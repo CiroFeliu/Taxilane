@@ -18,7 +18,7 @@ class LegacyLeftoversStateTest {
     private val plugin = LegacyLeftover.HerdrPlugin
     private var onDisk = listOf<LegacyLeftover>(app)
     private var startupFailures = emptyList<LegacyMigrationFailure>()
-    private var migrationResult = LegacyMigrationReport(listOf(app), emptyList(), emptyList(), emptyList())
+    private var migrationResult = LegacyMigrationReport(listOf(app), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
     private var replacedAtStartup = 0
 
     private fun state(scheduler: kotlinx.coroutines.test.TestCoroutineScheduler) = LegacyLeftoversState(
@@ -96,7 +96,7 @@ class LegacyLeftoversStateTest {
     @Test
     fun `a failed step stays listed with its error`() = runTest {
         val failure = LegacyMigrationFailure(plugin, "install failed")
-        migrationResult = LegacyMigrationReport(emptyList(), listOf(failure), listOf(plugin), emptyList())
+        migrationResult = LegacyMigrationReport(emptyList(), listOf(failure), listOf(plugin), emptyList(), emptyList(), emptyList())
         val state = state(testScheduler)
 
         state.migrate()

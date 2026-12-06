@@ -26,7 +26,11 @@
 ## ADDED Requirements
 
 ### Requirement: Migrated hooks are up to date
-Replacing the legacy hooks of a settings file during `taxilane migrate` or the desktop app's "Migrate" action SHALL also bring that file's Taxilane hooks up to date with the current version, as installing them does, so that checking its hooks right after the migration reports them installed.
+Replacing the legacy hooks of a settings file during `taxilane migrate` or the desktop app's "Migrate" action SHALL also bring that file's Taxilane hooks up to date with the current version, as installing them does, so that checking its hooks right after the migration reports them installed. The plan shown before confirming SHALL say so.
+
+#### Scenario: User hooks renamed at startup
+- **WHEN** the desktop app renamed the user settings' ShogunAi hooks at startup and they lack hooks of the current version, and the user runs `taxilane migrate --yes` or the desktop app's "Migrate" action
+- **THEN** `taxilane hooks status` reports the user hooks installed
 
 #### Scenario: Repository hooks from an older ShogunAi release
 - **WHEN** the repository's `.claude/settings.json` has ShogunAi hooks without the `PreToolUse` entries of the current version, and the user runs `taxilane migrate --yes`

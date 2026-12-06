@@ -112,7 +112,7 @@ class LegacyCliTest {
         assertTrue(files.exists("$repository/.taxilane.json"))
         assertFalse(files.exists("$repository/.shogunai.json"))
         assertTrue("Done: $repository/.shogunai.json: renamed to .taxilane.json\n" in out)
-        assertTrue("Commit the renamed files: $repository/.shogunai.json.\n" in out)
+        assertTrue("Commit $repository/.taxilane.json and the removal of $repository/.shogunai.json.\n" in out)
         assertTrue(out.endsWith("The migration from ShogunAi is complete: nothing is left.\n"))
     }
 

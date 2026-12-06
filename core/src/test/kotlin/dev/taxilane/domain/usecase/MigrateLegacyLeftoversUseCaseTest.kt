@@ -1,6 +1,7 @@
 package dev.taxilane.domain.usecase
 
 import dev.taxilane.domain.FakeKmpTestWiring
+import dev.taxilane.domain.model.HooksInstallState
 import dev.taxilane.domain.model.InstallChannel
 import dev.taxilane.domain.model.LegacyLeftover
 import dev.taxilane.domain.model.LegacyMigrationFailure
@@ -70,6 +71,92 @@ class MigrateLegacyLeftoversUseCaseTest {
         assertEquals(1, kmp.installs)
         assertEquals(listOf("/Applications/ShogunAi.app"), trashed)
         assertFalse(fixture.hooks.hasLegacyHooks(fixture.userSettings))
+    }
+
+    @Test
+    fun `repository hooks from an older ShogunAi release are brought up to date`() = runTest {
+        fixture.legacyHooks(fixture.projectSettings)
+
+        val report = migrate(fixture.workingDirectory)
+
+        assertEquals(emptyList(), report.remaining)
+        assertEquals(HooksInstallState.INSTALLED, fixture.hooks.status(fixture.projectSettings).getOrThrow().state)
+        assertFalse(fixture.hooks.hasLegacyHooks(fixture.projectSettings))
+    }
+
+    @Test
+    fun `the report names the written files and the removed legacy file`() = runTest {
+        fixture.create("${fixture.repository}/.shogunai.json")
+        fixture.legacyHooks(fixture.projectSettings)
+
+        val report = migrate(fixture.workingDirectory)
+
+        assertEquals(listOf("${fixture.repository}/.taxilane.json", fixture.projectSettings), report.changedFiles)
+        assertEquals(listOf("${fixture.repository}/.shogunai.json"), report.removedFiles)
+    }
+
+    @Test
+    fun `a new file already in place leaves only the removal to commit`() = runTest {
+        fixture.create("${fixture.repository}/.shogunai.json")
+        fixture.files.writeText("${fixture.repository}/.taxilane.json", "new")
+
+        val report = migrate(fixture.workingDirectory)
+
+        assertEquals(emptyList(), report.changedFiles)
+        assertEquals(listOf("${fixture.repository}/.shogunai.json"), report.removedFiles)
+    }
+
+    @Test
+    fun `user hooks are brought up to date but never listed to commit`() = runTest {
+        fixture.legacyHooks(fixture.userSettings)
+
+        val report = migrate(fixture.workingDirectory)
+
+        assertEquals(HooksInstallState.INSTALLED, fixture.hooks.status(fixture.userSettings).getOrThrow().state)
+        assertEquals(emptyList(), report.changedFiles)
+        assertEquals(emptyList(), report.removedFiles)
+    }
+
+    @Test
+    fun `at startup the user hooks are only renamed`() = runTest {
+        fixture.legacyHooks(fixture.userSettings)
+
+        migrate.replaceUserIntegrations()
+
+        assertEquals(
+            """{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"taxilane hook stop"}]}]}}""",
+            fixture.files.readText(fixture.userSettings),
+        )
+    }
+
+    @Test
+    fun `user hooks already renamed at startup are brought up to date by the migration`() = runTest {
+        fixture.legacyHooks(fixture.userSettings)
+        migrate.replaceUserIntegrations()
+
+        migrate(fixture.workingDirectory)
+
+        assertEquals(HooksInstallState.INSTALLED, fixture.hooks.status(fixture.userSettings).getOrThrow().state)
+    }
+
+    @Test
+    fun `the machine's migration also brings user hooks renamed at startup up to date`() = runTest {
+        fixture.legacyHooks(fixture.userSettings)
+        migrate.replaceUserIntegrations()
+
+        migrate.migrateMachine("/home/dev")
+
+        assertEquals(HooksInstallState.INSTALLED, fixture.hooks.status(fixture.userSettings).getOrThrow().state)
+    }
+
+    @Test
+    fun `missing or invalid user settings are left alone`() = runTest {
+        migrate(fixture.workingDirectory)
+        assertFalse(fixture.files.exists(fixture.userSettings))
+
+        fixture.files.writeText(fixture.userSettings, "{")
+        migrate(fixture.workingDirectory)
+        assertEquals("{", fixture.files.readText(fixture.userSettings))
     }
 
     @Test

@@ -21,7 +21,7 @@ object EnglishLegacyMigrationStrings : LegacyMigrationStrings {
             if (leftover.alongsideCurrent) "${leftover.path}: deleted, because ~/.taxilane already exists" else "${leftover.path}: moved to ~/.taxilane"
         is LegacyLeftover.RepositoryConfig -> "${leftover.path}: renamed to .taxilane.json"
         is LegacyLeftover.MultirepoDeclaration -> "${leftover.path}: renamed to .taxilane-multirepo.json"
-        is LegacyLeftover.Hooks -> "${LegacyNames.PRODUCT} hooks in ${leftover.settingsPath}: replaced by taxilane hook commands"
+        is LegacyLeftover.Hooks -> "${LegacyNames.PRODUCT} hooks in ${leftover.settingsPath}: replaced by taxilane hook commands and brought up to date"
         is LegacyLeftover.InitScript -> "${leftover.path}: replaced by its Taxilane name"
         is LegacyLeftover.Launcher -> "The shogun command at ${leftover.path}: replaced by taxilane and the transition shogun command"
         LegacyLeftover.HerdrPlugin -> "The ${LegacyNames.HERDR_PLUGIN_ID} Herdr plugin: replaced by taxilane.worktrees"
@@ -41,6 +41,8 @@ object EnglishLegacyMigrationStrings : LegacyMigrationStrings {
     override val leftoversConfirmTitle = "Migrate from ${LegacyNames.PRODUCT}"
     override val leftoversConfirmIntro = "Taxilane will do this:"
     override val leftoversCancel = "Cancel"
-    override fun leftoversCommit(files: List<String>) = "Commit the renamed files: ${files.joinToString(", ")}."
+    override fun leftoversCommitChanged(changed: String) = "Commit $changed."
+    override fun leftoversCommitRemoved(removed: String) = "Commit the removal of $removed."
+    override fun leftoversCommitBoth(changed: String, removed: String) = "Commit $changed and the removal of $removed."
     override val leftoversComplete = "The migration from ${LegacyNames.PRODUCT} is complete."
 }

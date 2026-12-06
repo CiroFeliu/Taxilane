@@ -12,9 +12,9 @@ Issue: #362 (https://github.com/CiroFeliu/Taxilane/issues/362)
 
 ## What Changes
 
-- The migration report lists the files to commit: the files it wrote (`.taxilane.json`, `.taxilane-multirepo.json`, the repository's `.claude/settings.json`) and the legacy files it removed. The CLI hint and the desktop app's notice say "Commit the changed files: … and the removal of: …". `taxilane migrate --json` gains `changedFiles` and `removedFiles`; `renamedFiles` stays, with its current meaning, so scripts reading it keep working.
+- The migration report lists the files to commit: the files it wrote (`.taxilane.json`, `.taxilane-multirepo.json`, the repository's `.claude/settings.json`) and the legacy files it removed. The CLI hint and the desktop app's notice say "Commit <written files> and the removal of <legacy files>.", and the plan shown before confirming says the hooks are also brought up to date. `taxilane migrate --json` gains `changedFiles` and `removedFiles`; `renamedFiles` stays, with its current meaning, so scripts reading it keep working.
 - Writing a Claude Code settings file (migrating, installing or uninstalling hooks) keeps its formatting: every setting and every hook event the write doesn't change keeps its exact text, and the events it changes are written with the file's own indentation.
-- `taxilane migrate` and the desktop app's "Migrate" action bring the hooks they migrate up to date with the current version (the same result as `taxilane hooks install` for that file), so no hooks are left outdated. The silent replacement of the user hooks at the desktop app's startup still only renames the commands.
+- `taxilane migrate` and the desktop app's "Migrate" action bring the hooks they migrate up to date with the current version (the same result as `taxilane hooks install` for that file), so no hooks are left outdated. The silent replacement of the user hooks at the desktop app's startup still only renames the commands; the next migration brings those renamed user hooks up to date when they read as outdated.
 
 ## Capabilities
 
