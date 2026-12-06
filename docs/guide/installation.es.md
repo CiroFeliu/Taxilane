@@ -74,7 +74,7 @@ Además de la app, Taxilane añade algunas cosas a tu máquina: sus hooks en los
 | `.deb` | Primero `taxilane uninstall`, después `sudo apt remove taxilane` |
 | `.zip` | Primero `taxilane uninstall`, después borra la carpeta descomprimida y su entrada del `PATH` |
 
-`brew uninstall --cask taxilane` sin más, `brew upgrade` y `scoop update` conservan tu configuración, así que al reinstalar la recuperas. Con un Homebrew anterior al que ejecuta el `zap` de un cask antes de quitar la app, ejecuta `taxilane uninstall` antes de `brew uninstall --zap`. El plugin de Taxilane para Herdr se instala a través de Herdr, así que se queda: el comando imprime la orden `herdr plugin` que lo quita. En Windows, `taxilane uninstall` desde un terminal puede imprimir «The batch file cannot be found.» al final, porque ha borrado el `taxilane.cmd` desde el que se ejecutó; todo se ha quitado.
+`brew uninstall --cask taxilane` sin más, `brew upgrade` y `scoop update` conservan tu configuración, así que al reinstalar la recuperas. El plugin de Taxilane para Herdr se instala a través de Herdr, así que se queda: el comando imprime la orden `herdr plugin` que lo quita. En Windows, `taxilane uninstall` desde un terminal puede imprimir «The batch file cannot be found.» al final, porque ha borrado el `taxilane.cmd` desde el que se ejecutó; todo se ha quitado.
 
 ## Pasar de ShogunAi
 
