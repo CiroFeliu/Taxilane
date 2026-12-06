@@ -32,17 +32,19 @@ Only the maintainer can do these steps, in SonarQube Cloud and in the repository
 
 1. **Organization**: sign in to SonarQube Cloud with GitHub and import the `CiroFeliu` GitHub account as an organization, on the free plan for open-source projects.
 2. **Project**: analyse the `CiroFeliu/Taxilane` repository as a new project. Check that the project key and the organization key SonarQube Cloud shows match `sonar.projectKey` and `sonar.organization` in the root `build.gradle.kts`, and change the build if they don't.
-3. **Main branch**: in the project's **Administration** → **Branches and Pull Requests**, rename the main branch to `develop`. SonarQube Cloud keeps its full history only for the main branch, and `main` only receives releases.
+3. **Main branch**: check in the project's **Branches** page that the main branch is `develop` (SonarQube Cloud takes GitHub's default branch when importing), and rename it there if it isn't. SonarQube Cloud keeps its full history only for the main branch, and `main` only receives releases.
 4. **Analysis method**: in **Administration** → **Analysis Method**, turn **Automatic Analysis** off. The analysis runs from CI, which is the only way to include coverage.
-5. **Quality profile**: create the "Taxilane Kotlin" profile described [below](#quality-profile) and set it as the project's Kotlin profile.
+5. **Quality profile**: keep the project on the default Kotlin profile, **Sonar way core**, and check that it still doesn't activate the rules listed [below](#quality-profile).
 6. **Token**: create a personal access token in **My Account** → **Security**, used only for this purpose, and store it as the `SONAR_TOKEN` repository secret (**Settings** → **Secrets and variables** → **Actions**). The token grants what the maintainer's account can do, so regenerate it if it ever leaks. Never write it anywhere else.
 7. Start the `Quality` workflow by hand on `develop`, or wait for the next push, and check that the analysis appears on the dashboard.
 
 ## Quality profile
 
-The "Taxilane Kotlin" profile extends **Sonar way** and deactivates only the rules that a barrier in the build already enforces, so the same finding isn't counted as debt twice:
+The project uses SonarQube Cloud's default Kotlin profile, **Sonar way core**, with no custom profile.
+It doesn't activate any of the rules that a barrier in the build already enforces, so the same finding isn't counted as debt twice.
+Moving to **Sonar way extended** or **Sonar way comprehensive** would bring some of them back (`kotlin:S3776` in both, `kotlin:S107` in comprehensive): a profile that extends one of those must deactivate these rules:
 
-| SonarQube Cloud rule | Deactivated because of |
+| SonarQube Cloud rule | Already enforced by |
 |---|---|
 | `kotlin:S107` Functions should not have too many parameters | detekt's `LongParameterList` |
 | `kotlin:S138` Functions should not have too many lines of code | detekt's `LongMethod` |

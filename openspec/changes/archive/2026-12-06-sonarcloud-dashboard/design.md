@@ -92,6 +92,7 @@ The profile ("Taxilane Kotlin") extends Sonar way and deactivates only the Kotli
 Complexity and duplication are measures, not rules, so they stay in the dashboard whatever the profile.
 Alternative: keep Sonar way unchanged. Rejected: once detekt is in, the same finding would be counted as debt twice, once as a baseline entry and once as a Sonar issue, and the issue count would stop meaning anything.
 Until detekt reaches `develop`, the trimmed rules simply aren't counted anywhere outside the dashboard; that is accepted for the few weeks between the two changes.
+Outcome during setup: SonarQube Cloud has replaced "Sonar way" with three built-in tiers, and the default Kotlin one the project uses, Sonar way core, activates none of the four rules (Sonar way extended activates `kotlin:S3776`, Sonar way comprehensive `kotlin:S107` and `kotlin:S3776`). No custom profile was created: the default already avoids the double count, and the documentation keeps the table for anyone who moves the project to a larger tier.
 
 ### detekt's reports in a follow-up
 
@@ -122,7 +123,7 @@ The page contains no token, no local path and no personal data.
 ## Migration Plan
 
 1. Merge with the secret absent: the workflow runs on `develop` and skips the analysis, saying the token is missing.
-2. The maintainer does the one-time setup (organization, project, main branch `develop`, Automatic Analysis off, profile, `SONAR_TOKEN`) and starts the workflow by hand.
+2. The maintainer does the one-time setup (organization, project, main branch `develop`, Automatic Analysis off, default Kotlin profile checked, `SONAR_TOKEN`) and starts the workflow by hand.
 3. Rollback: delete `quality.yml` and the plugin; the SonarQube Cloud project can be deleted from its administration page.
 
 GitHub only offers `workflow_dispatch` for workflows already on the repository's default branch (`develop`), and the job only analyses `develop`, so the first real analysis is the first push to `develop` after merging. Before merging, the change is validated without a token (properties dump, configuration cache, workflow syntax); the checks that need a real analysis are listed in tasks.md's Workflow follow-up and done right after the merge.

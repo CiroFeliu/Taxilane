@@ -32,17 +32,19 @@ Solo el maintainer puede hacer estos pasos, en SonarQube Cloud y en la configura
 
 1. **Organización**: entra en SonarQube Cloud con GitHub e importa la cuenta de GitHub `CiroFeliu` como organización, en el plan gratuito para proyectos de código abierto.
 2. **Proyecto**: analiza el repositorio `CiroFeliu/Taxilane` como proyecto nuevo. Comprueba que la clave de proyecto y la de organización que muestra SonarQube Cloud coinciden con `sonar.projectKey` y `sonar.organization` en el `build.gradle.kts` raíz, y cambia el build si no coinciden.
-3. **Rama principal**: en **Administration** → **Branches and Pull Requests** del proyecto, renombra la rama principal a `develop`. SonarQube Cloud solo guarda el historial completo de la rama principal, y `main` solo recibe releases.
+3. **Rama principal**: comprueba en la página **Branches** del proyecto que la rama principal es `develop` (SonarQube Cloud toma la rama por defecto de GitHub al importar), y renómbrala allí si no lo es. SonarQube Cloud solo guarda el historial completo de la rama principal, y `main` solo recibe releases.
 4. **Método de análisis**: en **Administration** → **Analysis Method**, desactiva **Automatic Analysis**. El análisis se ejecuta desde CI, que es la única forma de incluir la cobertura.
-5. **Perfil de calidad**: crea el perfil "Taxilane Kotlin" descrito [abajo](#perfil-de-calidad) y asígnalo como perfil de Kotlin del proyecto.
+5. **Perfil de calidad**: deja el proyecto con el perfil de Kotlin por defecto, **Sonar way core**, y comprueba que sigue sin activar las reglas de la lista de [abajo](#perfil-de-calidad).
 6. **Token**: crea un token de acceso personal en **My Account** → **Security**, usado solo para esto, y guárdalo como secreto del repositorio `SONAR_TOKEN` (**Settings** → **Secrets and variables** → **Actions**). El token permite lo mismo que la cuenta del maintainer, así que regenéralo si alguna vez se filtra. No lo escribas en ningún otro sitio.
 7. Lanza el workflow `Quality` a mano sobre `develop`, o espera al siguiente push, y comprueba que el análisis aparece en el panel.
 
 ## Perfil de calidad
 
-El perfil "Taxilane Kotlin" extiende **Sonar way** y desactiva solo las reglas que ya impone una barrera del build, para que el mismo hallazgo no cuente dos veces como deuda:
+El proyecto usa el perfil de Kotlin por defecto de SonarQube Cloud, **Sonar way core**, sin perfil propio.
+No activa ninguna de las reglas que ya impone una barrera del build, así que el mismo hallazgo no cuenta dos veces como deuda.
+Pasar a **Sonar way extended** o **Sonar way comprehensive** traería algunas de vuelta (`kotlin:S3776` en los dos, `kotlin:S107` en comprehensive): un perfil que extienda uno de ellos tiene que desactivar estas reglas:
 
-| Regla de SonarQube Cloud | Desactivada por |
+| Regla de SonarQube Cloud | Ya la impone |
 |---|---|
 | `kotlin:S107` Functions should not have too many parameters | `LongParameterList` de detekt |
 | `kotlin:S138` Functions should not have too many lines of code | `LongMethod` de detekt |
