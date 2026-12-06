@@ -250,7 +250,7 @@ taxilane remove <task id | path | branch> [--force|-f] [--delete-branch | --forc
                 [--keep-compose-project | --compose-volumes]
 ```
 
-Removes one linked worktree, the way the desktop app's remove does. The target is, in this order, the path of a worktree, the exact name of its branch, or a task id (the worktree at `<worktrees folder>/<task id>`); no match, or more than one, removes nothing and fails (listing the candidates). The main worktree is never removed.
+Removes one linked worktree, the way the desktop app's remove does. The target is, in this order, the path of a worktree, the exact name of its branch, or a task id (the worktree at `<worktrees folder>/<task id>`, or else the one linked worktree whose folder is named after the task id, wherever it is, such as one made by `claude --worktree` or by `new --worktrees-root` in a repository that isn't a project); no match, or more than one, removes nothing and fails (listing the candidates). The main worktree is never removed.
 
 Without `--force` it refuses a worktree with uncommitted or untracked changes, a locked one (`taxilane: <path> is locked (<reason>); use --force to remove it anyway`), or one where an agent is running (`taxilane: claude is running in <path>; use --force to remove it anyway`), and exits with `1`. With `--force` it removes it anyway, overriding the lock. The branch is kept unless you pass `--delete-branch`, which deletes it only when it's merged into its recorded [base](#base) or into the project's main branch (`deleted branch …`, or `kept branch … (not merged into its base or the main branch)`; a kept branch doesn't make the command fail). `--force-delete-branch` deletes it even if it isn't merged.
 
