@@ -18,6 +18,7 @@ This change adds those barriers so new debt of these kinds fails the build; it d
   - use cases throw only typed domain errors (no `IOException`, `IllegalStateException`, `error`, `check` or `require`);
   - no Spanish text in string literals of production code and test fixtures, outside the translation tables.
 - Contract tests: one battery of `FileManager` behaviour that runs against `NioFileManager` on a temporary folder and against a new coherent in-memory fake (`InMemoryFileManager`), and one battery of the git commands `FakeGitRepositories` models that runs against it and against real git in a temporary repository. `FakeFileManager` stays for the tests that use it today, with a cap on how many test files use it that only goes down. Its Spanish messages are translated.
+- Fix found by the git contract: since git 2.42 a branch checked out in another worktree is reported as `already used by worktree`, which Taxilane didn't recognise, so creating a worktree of a branch in use showed a generic git failure instead of saying where the branch is checked out.
 - Release process docs (English and Spanish): before preparing a release, a design review of what goes in, whose findings become issues.
 
 ## Capabilities
@@ -40,4 +41,4 @@ This change adds those barriers so new debt of these kinds fails the build; it d
 - Gradle: detekt plugin in the root and the three modules, `config/detekt/detekt.yml`, one `detekt-baseline.xml` per module, a task that checks baselines for stale entries.
 - `.github/workflows/test-suite.yml`: detekt step and ratchet step on macOS; base branch fetched on pull requests.
 - `AGENTS.md`, `docs/architecture/overview.md` and `.es.md`, `docs/process/release.md` and `.es.md`, roadmap if affected.
-- No production code or user-facing behaviour changes: the caps and exception lists live in test sources.
+- Production code changes only in `WorktreeCreation.kt`, for the fix above; the caps and exception lists live in test sources.

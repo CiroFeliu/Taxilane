@@ -132,8 +132,8 @@ internal suspend fun addWorktreeAndCopySecrets(
 ): Worktree {
     val add = executor.executeWithin(command = addArgs, timeout = CommandTimeouts.LOCAL_WORK, workingDirectory = config.baseRepositoryPath)
     if (!add.isSuccess) {
-        val alreadyCheckedOutPath = BRANCH_ALREADY_CHECKED_OUT.find(add.stderr)?.let { it.groupValues[1] }
-        if (alreadyCheckedOutPath != null || add.stderr.contains("is already checked out")) {
+        val alreadyCheckedOutPath = branchAlreadyCheckedOutPath(add.stderr)
+        if (alreadyCheckedOutPath != null || BRANCH_IN_USE_MARKERS.any { add.stderr.contains(it) }) {
             throw WorktreeError.BranchAlreadyCheckedOut(branch, alreadyCheckedOutPath)
         }
 
@@ -392,4 +392,8 @@ internal val GIT_LFS_MISSING_MARKERS = listOf(
     "git-lfs filter-process: git-lfs: command not found",
 )
 
-private val BRANCH_ALREADY_CHECKED_OUT = Regex("is already checked out at '([^']*)'")
+private val BRANCH_IN_USE_MARKERS = listOf("is already checked out", "is already used by worktree")
+
+private val BRANCH_ALREADY_CHECKED_OUT = Regex("is already (?:checked out|used by worktree) at '([^']*)'")
+
+internal fun branchAlreadyCheckedOutPath(stderr: String): String? = BRANCH_ALREADY_CHECKED_OUT.find(stderr)?.let { it.groupValues[1] }

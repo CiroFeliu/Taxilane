@@ -40,6 +40,24 @@ On a pull request, a check SHALL compare the file length caps with those of the 
 - **WHEN** a pull request lowers a cap or removes a file from the caps
 - **THEN** the check reports nothing for it
 
+### Requirement: Exception counts are never raised against the base branch
+On a pull request, the check SHALL also fail when a use case's listed count of defaulted parameters is raised or a use case is added to that list, and when the legacy file manager fake's cap is raised, naming the entry and both values.
+
+#### Scenario: Legacy fake cap raised
+- **WHEN** a pull request adds a test with the legacy fake and raises its cap from 99 to 100
+- **THEN** the check fails naming the cap, 99 and 100
+
+#### Scenario: Count lowered
+- **WHEN** a pull request lowers a use case's count of defaulted parameters
+- **THEN** the check reports nothing for it
+
+### Requirement: Ratchet results are never reused
+When the ratchet check runs against a base branch, its result SHALL NOT be taken from an earlier run or from the build cache, since the base branch may have moved.
+
+#### Scenario: Base moved after a fetch
+- **WHEN** the ratchet check passed against `origin/develop`, `develop` then lowers a cap and the branch is fetched again
+- **THEN** running the check again reruns it against the new base
+
 ### Requirement: Worktree models name no runner or platform
 The domain's worktree models (a worktree, the results of removing and cleaning up worktrees, and the files provisioned into one) SHALL NOT name a concrete runner, provider or the platform behind one (such as Herdr, Orca, Flutter, CocoaPods or emulators) in their property names or types, except for the properties on an exception list. Every runner and provider the domain declares SHALL be part of that vocabulary.
 

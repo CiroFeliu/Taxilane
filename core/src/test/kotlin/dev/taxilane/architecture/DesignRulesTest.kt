@@ -1,0 +1,208 @@
+package dev.taxilane.architecture
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class DesignRulesTest {
+
+    private fun source(path: String, sourceSet: String, vararg lines: String): KotlinSource =
+        KotlinSource(path, path.substringBefore('/'), sourceSet, lines.joinToString("\n") + "\n")
+
+    private fun core(path: String, packageName: String, vararg lines: String): KotlinSource =
+        source("core/src/main/kotlin/dev/taxilane/$path", "main", "package $packageName", "", *lines)
+
+    private fun useCase(file: String, vararg lines: String): KotlinSource =
+        core("domain/usecase/$file", "dev.taxilane.domain.usecase", *lines)
+
+    private fun tree(vararg sources: KotlinSource): SourceTree = SourceTree(sources.toList(), emptyList())
+
+    private val vocabulary = setOf("herdr", "orca", "zellij", "flutter", "avd")
+
+    @Test
+    fun `a worktree model field naming a runner fails, also through its type`() {
+        val removal = useCase(
+            "RemoveWorktreeUseCase.kt",
+            "data class WorktreeRemoval(",
+            "    val zellijFailure: WorktreeError? = null,",
+            "    val branch: BranchDeletion? = null,",
+            "    val avds: AvdDeletion = AvdDeletion(),",
+            ")",
+        )
+        val worktree = core("domain/model/Worktree.kt", "dev.taxilane.domain.model", "data class Worktree(val path: String, val prepared: FlutterPubGet? = null)")
+        assertEquals(
+            listOf(
+                "${removal.path}:4: WorktreeRemoval.zellijFailure names the runner or platform \"zellij\"; attach it to the worktree from outside the model",
+                "${removal.path}:6: WorktreeRemoval.avds names the runner or platform \"avd\"; attach it to the worktree from outside the model",
+                "${worktree.path}:3: Worktree.prepared names the runner or platform \"flutter\"; attach it to the worktree from outside the model",
+            ),
+            ModelVocabulary.violations(tree(removal, worktree), emptySet(), vocabulary),
+        )
+    }
+
+    @Test
+    fun `nested classes and other models are not checked, and a stale vocabulary entry fails`() {
+        val owner = core("domain/model/ComposeProject.kt", "dev.taxilane.domain.model", "sealed interface Owner {", "    data class Worktree(val herdr: String) : Owner", "}")
+        val other = core("domain/model/Orca.kt", "dev.taxilane.domain.model", "data class OrcaWorkspace(val orca: String)")
+        assertEquals(
+            listOf("Worktree.flutter: no longer names a runner or platform, remove it from the model vocabulary exceptions"),
+            ModelVocabulary.violations(tree(owner, other), setOf("Worktree.flutter"), vocabulary),
+        )
+    }
+
+    @Test
+    fun `the vocabulary holds every declared runner and provider and leaves generic words out`() {
+        assertTrue(ModelVocabulary.vocabulary.containsAll(setOf("herdr", "orca", "emulator", "simulator", "docker", "compose", "pods", "avd")))
+        assertTrue("app" !in ModelVocabulary.vocabulary)
+    }
+
+    @Test
+    fun `a runner built outside the engine fails, and the engine and stale entries are handled`() {
+        val runner = useCase("HerdrAgentRunner.kt", "class HerdrAgentRunner(", "    private val client: HerdrClient,", ") : AgentRunner {", "}")
+        val cli = source("cli/src/main/kotlin/dev/taxilane/cli/Cli.kt", "main", "package dev.taxilane.cli", "val r = HerdrAgentRunner(client)")
+        val engine = core("engine/TaxilaneEngine.kt", "dev.taxilane.engine", "val r = HerdrAgentRunner(client)")
+        val unrelated = core("domain/model/AgentNotification.kt", "dev.taxilane.domain.model", "enum class AgentRunner { HERDR, ORCA }", "val f = HerdrAgentRunnerFactory(x)")
+        val qualified = source("desktopApp/src/main/kotlin/dev/taxilane/ui/Vm.kt", "main", "package dev.taxilane.ui", "val r = dev.taxilane.domain.usecase.HerdrAgentRunner(client)", "val m = listOf(::HerdrAgentRunner)")
+        assertEquals(
+            listOf(
+                "cli/src/main/kotlin/dev/taxilane/cli/Cli.kt:2: constructs HerdrAgentRunner; runners are constructed only in the engine",
+                "desktopApp/src/main/kotlin/dev/taxilane/ui/Vm.kt:2: constructs HerdrAgentRunner; runners are constructed only in the engine",
+                "desktopApp/src/main/kotlin/dev/taxilane/ui/Vm.kt:3: constructs HerdrAgentRunner; runners are constructed only in the engine",
+                "desktopApp/src/main/kotlin/dev/taxilane/AppContainer.kt: no longer constructs a runner, remove it from the runner construction exceptions",
+            ),
+            RunnerConstruction.violations(tree(runner, cli, engine, unrelated, qualified), setOf("desktopApp/src/main/kotlin/dev/taxilane/AppContainer.kt")),
+        )
+    }
+
+    @Test
+    fun `without runners every runner exception is stale`() {
+        assertEquals(1, RunnerConstruction.violations(tree(), setOf("cli/Gone.kt")).size)
+    }
+
+    @Test
+    fun `defaults are found through parentheses, lambdas and generic types`() {
+        val subject = useCase(
+            "CreateUseCase.kt",
+            "class CreateUseCase internal constructor(",
+            "    private val config: ProjectConfig,",
+            "    private val pairs: Map<String, List<Int>> = emptyMap(),",
+            "    private val now: () -> Long = { clock(1, 2) },",
+            "    @Volatile private var retries: Int = maxOf(1, 2),",
+            "    val check: (Int) -> Boolean,",
+            ") {",
+            "}",
+        )
+        val parameters = UseCaseDefaults.defaults(tree(subject)).values.single()
+        assertEquals(listOf("pairs" to 5, "now" to 6, "retries" to 7), parameters.map { it.name to it.line })
+    }
+
+    @Test
+    fun `comparisons in defaults don't hide the parameters after them`() {
+        val subject = useCase("FooUseCase.kt", "class FooUseCase(val keep: (Int) -> Boolean = { it > 0 }, val clock: Clock = Clock.System, val n: Int = if (a < b) 1 else 2, val last: Int = 1)")
+        assertEquals(listOf("keep", "clock", "n", "last"), UseCaseDefaults.defaults(tree(subject)).values.single().map { it.name })
+    }
+
+    @Test
+    fun `annotated and generic classes are read with their parameters and supertypes`() {
+        val model = core("domain/model/Worktree.kt", "dev.taxilane.domain.model", "@Serializable data class Worktree(val orcaFailure: String?)")
+        val generic = core("domain/usecase/Generic.kt", "dev.taxilane.domain.usecase", "class Generic<T> : AgentRunner {", "}")
+        assertEquals(listOf("orcaFailure"), Declarations.classes(model).single().parameters.map { it.name })
+        assertEquals(listOf("AgentRunner"), Declarations.classes(generic).single().supertypes)
+    }
+
+    @Test
+    fun `a new default fails, a grown count fails and a lowered count asks to lower the entry`() {
+        val fresh = useCase("NewUseCase.kt", "class NewUseCase(private val fileManager: FileManager? = null)")
+        val grown = useCase("GrownUseCase.kt", "class GrownUseCase(val a: Int = 1, val b: Int = 2)")
+        val lowered = useCase("LoweredUseCase.kt", "class LoweredUseCase(val a: Int = 1, val b: Int)")
+        val clean = useCase("CleanUseCase.kt", "class CleanUseCase(val a: Int)")
+        val exceptions = mapOf("GrownUseCase" to 1, "LoweredUseCase" to 2, "CleanUseCase" to 1, "GoneUseCase" to 3, "SameUseCase" to 1)
+        val same = useCase("SameUseCase.kt", "class SameUseCase(val a: Int = 1)")
+        assertEquals(
+            listOf(
+                "${fresh.path}:3: NewUseCase's parameter fileManager has a default value; pass it from the engine",
+                "GrownUseCase: has 2 parameters with a default value, over its listed 1",
+                "LoweredUseCase: has 1 parameters with a default value, lower its entry from 2 to 1",
+                "CleanUseCase: has no parameter with a default value, remove it from the use case default exceptions",
+                "GoneUseCase: no longer exists, remove it from the use case default exceptions",
+            ),
+            UseCaseDefaults.violations(tree(fresh, grown, lowered, clean, same), exceptions),
+        )
+    }
+
+    @Test
+    fun `typed errors are the sealed exception hierarchies and their subclasses`() {
+        val errors = core(
+            "domain/model/WorktreeError.kt",
+            "dev.taxilane.domain.model",
+            "sealed class WorktreeError(override val message: String) : Exception(message) {",
+            "    class BranchInUse(branch: String) : WorktreeError(branch)",
+            "}",
+            "class CustomPoolFailure(val problem: String) : WorktreeError(problem)",
+            "sealed class Shape : Comparable<Shape>",
+            "class Plain : Exception()",
+        )
+        assertEquals(setOf("WorktreeError", "BranchInUse", "CustomPoolFailure"), TypedThrows.typedErrors(tree(errors)))
+    }
+
+    @Test
+    fun `untyped throws and precondition helpers fail, rethrows and own functions do not`() {
+        val errors = core("domain/model/WorktreeError.kt", "dev.taxilane.domain.model", "sealed class WorktreeError(message: String) : Exception(message) {", "    class BranchInUse(b: String) : WorktreeError(b)", "}")
+        val subject = useCase(
+            "SubjectUseCase.kt",
+            "fun a() { throw IOException(\"could not read\") }",
+            "fun b(name: String) { require(name.isNotBlank()) }",
+            "fun c(b: String) { throw WorktreeError.BranchInUse(b) }",
+            "fun d(e: Throwable) { throw e }",
+            "fun e() { runCatching { check() } }",
+            "fun f() { other.error(\"x\") }",
+        )
+        val own = useCase("OwnUseCase.kt", "private fun check(folder: String) = folder", "fun g() = check(\"x\")")
+        val listed = useCase("ListedUseCase.kt", "fun h() { error(\"boom\") }")
+        assertEquals(
+            listOf(
+                "${subject.path}:3: throws IOException, which is not a typed domain error",
+                "${subject.path}:4: calls require, which throws an untyped exception",
+                "$DOMAIN_SOURCES/usecase/Gone.kt: throws only typed errors now, remove it from the typed throw exceptions",
+            ),
+            TypedThrows.violations(tree(errors, subject, own, listed), setOf(listed.path, "$DOMAIN_SOURCES/usecase/Gone.kt")),
+        )
+    }
+
+    @Test
+    fun `spanish text is found by letters and by words, and English text is not`() {
+        assertTrue(EnglishText.isSpanish("copia fallida de \$source"))
+        assertTrue(EnglishText.isSpanish("Arranque más rápido"))
+        assertTrue(EnglishText.isSpanish("el fichero de la rama"))
+        assertTrue(!EnglishText.isSpanish("ls -la de/main con-figured delegate"))
+        assertTrue(!EnglishText.isSpanish("Speak to the user in English"))
+    }
+
+    @Test
+    fun `spanish text fails in production and fixtures, not in tests, exempt folders or listed literals`() {
+        val fixture = source("core/src/testFixtures/kotlin/dev/taxilane/domain/FakeFileManager.kt", "testFixtures", "val m = \"copia fallida de \$source\"")
+        val test = source("core/src/test/kotlin/ATest.kt", "test", "val s = \"Novedades de la app\"")
+        val table = source("desktopApp/src/main/kotlin/dev/taxilane/ui/i18n/SpanishStrings.kt", "main", "val s = \"Novedades de la app\"")
+        val listed = useCase("TourScript.kt", "val s = \"in Spanish (español)\"")
+        val exceptions = mapOf(listed.path to mapOf("in Spanish (español)" to "reason", "gone" to "reason"))
+        assertEquals(
+            listOf(
+                "${fixture.path}:1: Spanish text in \"copia fallida de \$source\"; code text is written in English",
+                "${listed.path}: no longer has \"gone\", remove it from the English text exceptions",
+            ),
+            EnglishText.violations(tree(fixture, test, table, listed), setOf("desktopApp/src/main/kotlin/dev/taxilane/ui/i18n"), exceptions),
+        )
+    }
+
+    @Test
+    fun `the legacy fake cap fails above and below the count`() {
+        val fake = source("core/src/testFixtures/kotlin/dev/taxilane/domain/FakeFileManager.kt", "testFixtures", "class FakeFileManager")
+        val user = source("core/src/test/kotlin/ATest.kt", "test", "val f = FakeFileManager()")
+        val mention = source("core/src/test/kotlin/BTest.kt", "test", "val s = \"FakeFileManager\"")
+        val production = core("domain/A.kt", "dev.taxilane.domain", "val f = FakeFileManager()")
+        val sources = tree(fake, user, mention, production)
+        assertEquals(emptyList(), LegacyFileManagerFake.violations(sources, 1))
+        assertEquals(listOf("1 test files use FakeFileManager, over its cap of 0; new tests use InMemoryFileManager"), LegacyFileManagerFake.violations(sources, 0))
+        assertEquals(listOf("1 test files use FakeFileManager, lower its cap from 2 to 1"), LegacyFileManagerFake.violations(sources, 2))
+    }
+}

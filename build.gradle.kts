@@ -1,3 +1,6 @@
+import dev.detekt.gradle.Detekt
+import dev.detekt.gradle.DetektCreateBaselineTask
+import dev.detekt.gradle.extensions.DetektExtension
 import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 
@@ -7,12 +10,66 @@ plugins {
     alias(libs.plugins.kotlinJvm) apply false
     alias(libs.plugins.kotlinSerialization) apply false
     alias(libs.plugins.kover) apply false
+    alias(libs.plugins.detekt) apply false
 }
 
 val testSourceSets = setOf("test", "testFixtures")
 
+fun detektSourceSet(taskName: String, prefix: String): String? =
+    taskName.removePrefix(prefix).takeIf { taskName.startsWith(prefix) && it.isNotEmpty() && !it.endsWith("SourceSet") }
+        ?.replaceFirstChar { it.lowercase() }
+
 subprojects {
     plugins.withId("org.jetbrains.kotlin.jvm") {
+        apply(plugin = "dev.detekt")
+        extensions.configure<DetektExtension> {
+            buildUponDefaultConfig.set(true)
+            parallel.set(true)
+            config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+            baseline.set(file("detekt-baseline.xml"))
+        }
+        val freshBaselines = layout.buildDirectory.dir("detekt/fresh-baselines")
+        tasks.withType<DetektCreateBaselineTask>().configureEach {
+            detektSourceSet(name, "detektBaseline")?.let { sourceSet ->
+                baseline.set(freshBaselines.map { it.file("detekt-baseline-$sourceSet.xml") })
+            }
+        }
+        tasks.register("detektAll") {
+            group = "verification"
+            description = "Runs detekt with type resolution on every source set."
+            dependsOn(tasks.withType<Detekt>().matching { detektSourceSet(it.name, "detekt") != null })
+        }
+        tasks.named<Detekt>("detekt") {
+            enabled = false
+            dependsOn("detektAll")
+        }
+        tasks.named("check") {
+            dependsOn("detektBaselineCheck")
+        }
+        tasks.register("detektBaselineCheck") {
+            group = "verification"
+            description = "Fails when a committed detekt baseline holds entries no current finding matches."
+            val creators = tasks.withType<DetektCreateBaselineTask>().matching { detektSourceSet(it.name, "detektBaseline") != null }
+            dependsOn(creators)
+            val fresh = freshBaselines.map { it.asFile }
+            val committed = layout.projectDirectory.asFile
+            val moduleName = project.name
+            doLast {
+                val id = Regex("<ID>(.*?)</ID>")
+                fun baselineIds(file: File): Set<String> =
+                    if (file.isFile) id.findAll(file.readText()).map { it.groupValues[1] }.toSet() else emptySet()
+                val stale = committed.listFiles().orEmpty()
+                    .filter { it.name.startsWith("detekt-baseline-") && it.name.endsWith(".xml") }
+                    .sortedBy { it.name }
+                    .flatMap { file ->
+                        val current = baselineIds(fresh.get().resolve(file.name))
+                        (baselineIds(file) - current).sorted().map { "$moduleName/${file.name}: $it" }
+                    }
+                if (stale.isNotEmpty()) {
+                    throw GradleException("Remove the baseline entries no finding matches any more:\n" + stale.joinToString("\n"))
+                }
+            }
+        }
         extensions.configure<KotlinJvmProjectExtension> {
             compilerOptions.allWarningsAsErrors.set(true)
             sourceSets.matching { it.name in testSourceSets }.configureEach {
