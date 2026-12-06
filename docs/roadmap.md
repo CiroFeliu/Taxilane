@@ -294,6 +294,7 @@ Follow-ups of the pools a repository declares in `.taxilane.json`:
 - Letting cancellations through in the command-line tool and the desktop app as `core` now does, where `runCatching` still turns one into an ordinary failure.
 - Reserving a Claude session's name while `taxilane open` starts it, so two opens of the same checkout at the same moment (two `--new`, for example) can't both pick the same `-2` name.
 - Checking on a real Herdr that `herdr agent focus` brings forward the tab of a pane in another tab, as sessions opened with `taxilane open --new` live in tabs of their own; focusing the tab first if it doesn't.
+- Importing detekt's reports into the [quality dashboard](process/quality-dashboard.md) once detekt is in `develop`: running its tasks before `sonar` in the `Quality` workflow and passing each module's reports in `sonar.kotlin.detekt.reportPaths`.
 
 ## Later
 
