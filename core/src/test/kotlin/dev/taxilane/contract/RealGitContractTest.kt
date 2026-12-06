@@ -1,13 +1,12 @@
 package dev.taxilane.contract
 
 import dev.taxilane.domain.executor.ShellCommandExecutor
+import dev.taxilane.infrastructure.NioFileManager
 import dev.taxilane.infrastructure.ProcessBuilderShellCommandExecutor
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.createTempDirectory
-import kotlin.io.path.deleteRecursively
 import kotlin.test.AfterTest
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -36,9 +35,8 @@ class RealGitContractTest : GitContract() {
 
     override fun branch(repository: String, name: String) = run(repository, "branch", name)
 
-    @OptIn(ExperimentalPathApi::class)
     @AfterTest
     fun deleteFolder() {
-        folder.deleteRecursively()
+        NioFileManager().deleteRecursively(folder.toString())
     }
 }
