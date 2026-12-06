@@ -164,15 +164,40 @@ The main worktree, worktrees Orca doesn't list and folder workspaces are left al
 
 **Multirepos.** In a multirepo folder, `taxilane open <id> --orca` and the group header's "Open all in Orca" open every worktree of the group under its own Orca repository, and `taxilane open --orca` and "Open multirepo agent in Orca" run the multirepo agent in Orca's workspace for the multirepo folder. A folder that isn't a Git repository needs a one-time setup in Orca's app first; see [Multirepos and groups](guide/multirepo.md#groups). While Orca reports an agent in that workspace, the multirepo view shows its state as for a worktree's agent.
 
+## Herdr app
+
+The [Herdr desktop app](https://herdr.dev) is Herdr's window app: spaces with tabs of terminals, run by its own server, herdr-core. It shares nothing with Herdr in the terminal (its own server, settings in `~/.config/herdr-app` and worktrees folder), so Taxilane treats it as a third runner. It's optional: without it nothing changes. Taxilane finds its two commands, `herdr-app` (the window) and `hc` (herdr-core), on the `PATH` or in `~/.local/bin`.
+
+**Recommended flow.** Create the worktree from Taxilane, then use "Open in Herdr app" in its detail, its row's context menu, the command palette, the tray or the menu bar, or `taxilane open <task id> --herdr-app` from a terminal or an agent (`--agent <name>` picks another of the project's agents). Taxilane:
+
+- starts the app when its window isn't running and waits up to 30 seconds for it to accept commands, failing without changing anything if it doesn't;
+- focuses the agent when a terminal the app shows in the worktree's folder reports an agent status, without typing anything;
+- otherwise opens a new tab in the worktree's open space, or a new focused space named after the worktree when it has none, running the project's agent command with the worktree's environment, and waits up to 10 seconds for herdr-core to report the agent, or for Claude Code's session registry to show its session, failing with the terminal and the command if neither does. The terminal stays open either way.
+
+Claude sessions get the same `-n` name as in Herdr and Orca, so inter-agent messages reach them. `taxilane open --herdr-app --json` reports `herdr_app` (`opened`, `started-agent` or `focused`), the agent's `terminal`, `agent` and `session_name`.
+
+**The worktree's environment.** The app's commands take a program to run but no environment, so the agent runs behind an `env` prefix: `/bin/sh -c "PORT='…' … claude -n <session name>"`, or `powershell.exe -NoExit -Command "$env:PORT = '…'; …"` on Windows. Only the agent gets the variables: the shell the app leaves open after the agent exits doesn't have them, as in Orca. Run `eval "$(taxilane env)"` there, or use the `envFile` or `direnv`, when you need them in that shell.
+
+**Another session in the same checkout.** `taxilane open <task id | path> --herdr-app --new` starts the agent in a new tab of the checkout's space even when one of its terminals runs a live agent, with a session name ending in `-2`, `-3`…, for a checkout a worktree doesn't fit, such as the main checkout.
+
+**Agent states.** While herdr-core is running, the desktop app and `taxilane status` show the state the app reports for each agent in a worktree: working, blocked (also when the agent reports an error), done or idle, with `stateSource` `herdr-app`. A worktree whose agent is blocked or done is listed under "Waiting for you", and clicking the agent focuses it in the app. Taxilane reads herdr-core once per refresh for all projects with `hc ls --json`, matches terminals to worktrees by folder, and never starts herdr-core or the window for this: it first checks that herdr-core's socket accepts connections. After a failed read it waits 30 seconds before asking again. An agent that `cd`s out of its worktree is no longer matched to it.
+
+**Removal.** Removing a worktree from Taxilane (the remove action, "Clean up", `taxilane remove`, `taxilane clean --yes` or Claude Code's removal) also closes its Herdr app space and the agents in it once the worktree is removed: with the window running, the space is closed (`herdr-app do space.close`); without it, herdr-core ends the worktree's terminals (`hc kill`). A folder locked by those shells gets them closed and the removal retried once. The dialogs and `taxilane clean`'s dry run say beforehand which worktrees have Herdr app terminals. If herdr-core isn't running, nothing changes and nothing is started; if closing fails, the removal still counts and a warning shows the app's message.
+
+**Multirepos.** In a multirepo folder, `taxilane open <id> --herdr-app` and the group header's "Open all in the Herdr app" open every worktree of the group as above, reporting each one, and `taxilane open --herdr-app` and "Open multirepo agent in the Herdr app" run the multirepo agent in a space for the multirepo folder.
+
+
 ## Choosing the runner
 
-Herdr and Orca are both first-class runners. Choose the one you use in the desktop app's Settings, under **Tools** → **Default runner**; it's saved in `~/.taxilane/settings.json`, so `taxilane` uses it too. The runner in use is the one you chose while it's installed; otherwise it's the first installed of Herdr and Orca, and Herdr when neither is. It decides:
+Herdr, Orca and the Herdr app are all first-class runners. Choose the one you use in the desktop app's Settings, under **Tools** → **Default runner**, which lists the installed ones; it's saved in `~/.taxilane/settings.json`, so `taxilane` uses it too. The runner in use is the one you chose while it's installed; otherwise it's the first installed of Herdr, Orca and the Herdr app, and Herdr when none is. It decides:
 
 - what a worktree's main open action, the Worktree menu's open item and its shortcut (Cmd+O on macOS, Ctrl+O elsewhere) open in, and what the guided tour offers;
-- which runner comes first in a worktree's detail, its row's context menu, a group's header and the multirepo agent's menu (the other stays available);
+- which runner comes first in a worktree's detail, its row's context menu, a group's header and the multirepo agent's menu (the others stay available, in the order Herdr, Orca, Herdr app);
 - where the "New change" selector starts;
-- where `taxilane open <target>` opens when you pass neither `--herdr` nor `--orca`;
-- which runner the workflow rules below name: `taxilane open <id> --orca` when Orca is in use.
+- where `taxilane open <target>` opens when you pass none of `--herdr`, `--orca` and `--herdr-app`;
+- which runner the workflow rules below name: `taxilane open <id> --orca` when Orca is in use, `--herdr-app` when the Herdr app is.
+
+Versions of Taxilane older than the Herdr app runner can't read a settings file that records the Herdr app as the runner, and fall back to every default setting. Before going back to one, choose Herdr or Orca as the default runner.
 
 ## Taxilane's workflow rules
 

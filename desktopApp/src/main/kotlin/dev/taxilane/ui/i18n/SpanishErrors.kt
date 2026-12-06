@@ -10,6 +10,7 @@ import dev.taxilane.domain.model.ORCA_START_SECONDS
 import dev.taxilane.domain.model.ShellQuoting
 import dev.taxilane.domain.model.MacPermission
 import dev.taxilane.domain.executor.CommandExecutionException
+import dev.taxilane.domain.model.HerdrAppError
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.UnavailableReason
 import dev.taxilane.domain.model.UnavailableLocalFile
@@ -424,6 +425,7 @@ private fun spanishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
         "El agente no arrancó en Herdr en $AGENT_START_SECONDS segundos.",
         "Su panel sigue abierto en Herdr: revísalo y lanza allí el agente, o vuelve a abrirlo en Herdr.",
     )
+    is HerdrAppError -> spanishHerdrAppTexts(error)
     WorktreeError.OrcaNotInstalled -> ErrorTexts(
         "Orca no está instalado.",
         "Instálalo desde https://onorca.dev y vuelve a intentarlo.",

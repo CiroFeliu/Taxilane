@@ -2,6 +2,7 @@ package dev.taxilane.cli
 
 import dev.taxilane.domain.model.BranchType
 import dev.taxilane.domain.model.RunnerId
+import dev.taxilane.domain.model.flag
 import dev.taxilane.domain.usecase.EnvironmentFormat
 
 internal fun parseNew(rest: List<String>): CliCommand.New {
@@ -80,31 +81,24 @@ internal fun parseRemove(rest: List<String>): CliCommand.Remove {
 
 internal fun parseOpen(rest: List<String>): CliCommand.Open {
     var target: String? = null
-    var herdr = false
-    var orca = false
+    val runners = mutableSetOf<RunnerId>()
     var agent: String? = null
     var newSession = false
     val remaining = ArrayDeque(rest)
     while (remaining.isNotEmpty()) {
-        when (val argument = remaining.removeFirst()) {
-            "--herdr" -> herdr = true
-            "--orca" -> orca = true
-            "--new" -> newSession = true
-            "--agent" -> agent = remaining.valueOf(argument)
-            else -> {
-                if (argument.startsWith("-")) throw UsageException("unknown option '$argument' for 'open'")
-                if (target != null) throw UsageException("'open' takes a single target, got '$target' and '$argument'")
-                target = argument
-            }
+        val argument = remaining.removeFirst()
+        val runner = RunnerId.entries.firstOrNull { "--${it.flag}" == argument }
+        when {
+            runner != null -> runners += runner
+            argument == "--new" -> newSession = true
+            argument == "--agent" -> agent = remaining.valueOf(argument)
+            argument.startsWith("-") -> throw UsageException("unknown option '$argument' for 'open'")
+            target != null -> throw UsageException("'open' takes a single target, got '$target' and '$argument'")
+            else -> target = argument
         }
     }
-    if (herdr && orca) throw UsageException("'open' opens in one place at a time: pass either --herdr or --orca")
-    val runner = when {
-        herdr -> RunnerId.HERDR
-        orca -> RunnerId.ORCA
-        else -> null
-    }
-    return CliCommand.Open(target, runner, agent, newSession = newSession)
+    if (runners.size > 1) throw UsageException("'open' opens in one place at a time: pass one of --herdr, --orca or --herdr-app")
+    return CliCommand.Open(target, runners.singleOrNull(), agent, newSession = newSession)
 }
 
 internal fun parseStatus(rest: List<String>): CliCommand.Status {

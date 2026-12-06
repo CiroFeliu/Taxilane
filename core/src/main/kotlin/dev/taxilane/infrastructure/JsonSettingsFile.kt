@@ -26,6 +26,7 @@ class JsonSettingsFile(
         json = Json {
             prettyPrint = true
             ignoreUnknownKeys = true
+            coerceInputValues = true
             encodeDefaults = true
         },
         empty = Settings(),

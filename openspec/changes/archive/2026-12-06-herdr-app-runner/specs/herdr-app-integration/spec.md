@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Lets Taxilane use the Herdr desktop app (herdr-app on herdr-core) as a runner: opening worktrees and agents in its spaces, reading its agents' states, closing its spaces when worktrees are removed, and provisioning worktrees the app creates itself.
+Lets Taxilane use the Herdr desktop app (herdr-app on herdr-core) as a runner: opening worktrees and agents in its spaces, reading its agents' states and closing its spaces when worktrees are removed.
 
 ## ADDED Requirements
 
@@ -65,7 +65,7 @@ After starting the agent command in the Herdr app, Taxilane SHALL wait up to 10 
 - **THEN** the open fails naming the terminal's address and the agent command, and the terminal is left open for the user to read
 
 ### Requirement: Open from the command line
-`taxilane open <target> --herdr-app`, or `taxilane open <target>` without a runner flag when Herdr app is the runner in use, SHALL open the worktree in the Herdr app exactly as the desktop app's "Open in Herdr app" does, print one line saying what happened, and with `--json` report `path`, `branch`, `herdr_app` (`opened`, `started_agent` or `focused`), `terminal`, `agent` and `session_name`. `--herdr`, `--orca` and `--herdr-app` SHALL be mutually exclusive.
+`taxilane open <target> --herdr-app`, or `taxilane open <target>` without a runner flag when Herdr app is the runner in use, SHALL open the worktree in the Herdr app exactly as the desktop app's "Open in Herdr app" does, print one line saying what happened, and with `--json` report `path`, `branch`, `herdr_app` (`opened`, `started-agent` or `focused`), `terminal`, `agent` and `session_name`. `--herdr`, `--orca` and `--herdr-app` SHALL be mutually exclusive.
 
 #### Scenario: JSON output
 - **WHEN** the user runs `taxilane open TASK-123 --herdr-app --json` on a worktree without a Herdr app space
@@ -138,47 +138,3 @@ Before the user confirms a removal, Taxilane SHALL say which of the worktrees to
 #### Scenario: Cleanup dialog
 - **WHEN** the user opens "Clean up" with a merged worktree that has a Herdr app agent
 - **THEN** the dialog says that worktree's Herdr app space and agent will be closed
-
-### Requirement: Ship a Taxilane mod for the app
-The repository SHALL ship a Herdr app mod in `integrations/herdr-app/mods/taxilane/` with no visible panel. `taxilane hooks --herdr-app`, and an action in Settings, SHALL install it into the app's mods folder (`$HERDR_APP_HOME/mods/taxilane`, default `~/.config/herdr-app/mods/taxilane`), replacing an older copy, and say where.
-
-#### Scenario: Install the mod
-- **WHEN** the user runs `taxilane hooks --herdr-app` with the Herdr app installed
-- **THEN** the mod's files are copied into `~/.config/herdr-app/mods/taxilane/` and the command prints that path
-
-#### Scenario: App not installed
-- **WHEN** the user runs `taxilane hooks --herdr-app` and the Herdr app isn't installed
-- **THEN** the command fails saying the Herdr app isn't installed and copies nothing
-
-### Requirement: The mod reports worktrees the app creates
-While the app runs, the mod SHALL run `taxilane hook herdr-app created <path>` once for each checkout that appears in the app's worktrees folder (`worktrees.directory` in its settings, default `~/.herdr/worktrees`), and `taxilane hook herdr-app removed <path> --branch <branch> --repo <repository>` once for each that disappears, with the branch and main repository it recorded when the checkout appeared.
-
-#### Scenario: New worktree in the app
-- **WHEN** the user creates a worktree with the app's "New worktree" dialog
-- **THEN** the mod runs `taxilane hook herdr-app created` with the new checkout's path
-
-#### Scenario: Worktree made by Taxilane
-- **WHEN** Taxilane creates a worktree in its own worktrees folder and opens it in the app
-- **THEN** the mod runs no hook for it
-
-### Requirement: Provision worktrees the app creates
-`taxilane hook herdr-app created <path>` SHALL provision the worktree like `taxilane provision <path>`, printing each copied file's relative path, and when the repository has a Taxilane project and the worktree isn't inside its worktrees folder, SHALL print a note naming that folder and recommending creating worktrees from Taxilane.
-
-#### Scenario: Provisioned
-- **WHEN** the mod reports a new checkout of a repository with a Taxilane project
-- **THEN** the worktree gets the project's files and the note names the project's worktrees folder
-
-### Requirement: Delete the merged branch of a worktree the app removes
-`taxilane hook herdr-app removed <path> --branch <branch> --repo <repository>` SHALL, when the repository has a Taxilane project, delete the branch only if it is merged into the project's main branch, keeping it otherwise, as `taxilane hook herdr` does for Herdr's `worktree.removed`. It SHALL exit with code 0 in every case but a usage error.
-
-#### Scenario: Merged branch
-- **WHEN** the app removes a checkout whose branch `feature/login` is merged
-- **THEN** the hook deletes `feature/login` and exits with code 0
-
-#### Scenario: Unmerged branch
-- **WHEN** the removed checkout's branch isn't merged
-- **THEN** the branch is kept, a note saying so goes to standard error, and the command exits with code 0
-
-#### Scenario: Repository without a Taxilane project
-- **WHEN** the removed checkout's repository has no Taxilane project
-- **THEN** no branch is deleted and the command exits with code 0

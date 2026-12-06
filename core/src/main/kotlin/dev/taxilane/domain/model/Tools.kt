@@ -33,6 +33,7 @@ enum class TerminalId(val displayName: String, val usesPowerShell: Boolean = fal
 enum class RunnerId(val displayName: String) {
     HERDR("Herdr"),
     ORCA("Orca"),
+    HERDR_APP("Herdr app"),
 }
 
 @Serializable

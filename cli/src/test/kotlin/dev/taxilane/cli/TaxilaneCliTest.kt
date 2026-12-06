@@ -37,6 +37,7 @@ import dev.taxilane.domain.FakeEnvironmentStateStore
 import dev.taxilane.domain.FakeFileManager
 import dev.taxilane.domain.model.UnavailableReason
 import dev.taxilane.domain.FakeHerdrClient
+import dev.taxilane.domain.FakeHerdrAppClient
 import dev.taxilane.domain.io.HerdrClient
 import dev.taxilane.domain.model.HerdrPlugin
 import dev.taxilane.domain.model.HerdrPluginStep
@@ -65,6 +66,9 @@ import dev.taxilane.domain.model.EmulatorState
 import dev.taxilane.domain.model.HerdrAgent
 import dev.taxilane.domain.model.AgentSessionRecord
 import dev.taxilane.domain.model.AgentState
+import dev.taxilane.domain.model.HerdrAppError
+import dev.taxilane.domain.model.HerdrAppSpace
+import dev.taxilane.domain.model.HerdrAppTerminal
 import dev.taxilane.domain.model.ClaudeSession
 import dev.taxilane.domain.model.SimulatorState
 import dev.taxilane.domain.model.WorktreeError
@@ -202,6 +206,7 @@ class TaxilaneCliTest {
         claudeSessions: FakeClaudeSessionRegistry = FakeClaudeSessionRegistry(),
         packageCaches: PackageCacheSizes = PackageCacheSizes(),
         orca: FakeOrcaClient = FakeOrcaClient(installed = false),
+        herdrApp: FakeHerdrAppClient = FakeHerdrAppClient(installed = false),
         gitHub: FakeGitHubClient = FakeGitHubClient(),
         orcaWorkspaces: OrcaWorkspaceStore = OrcaWorkspaceStore.NONE,
         runner: dev.taxilane.domain.io.ToolPreferenceRepository = FakeToolPreferenceRepository(),
@@ -225,6 +230,7 @@ class TaxilaneCliTest {
                 derivedData = derivedDataSource,
                 herdrConfig = FakeHerdrConfigSource(herdrWorktreesRoot),
                 orca = orca,
+                herdrApp = herdrApp,
                 gitHub = gitHub,
                 orcaWorkspaces = orcaWorkspaces,
                 workingDirectory = workingDirectory,
@@ -2011,6 +2017,20 @@ class TaxilaneCliTest {
     }
 
     @Test
+    fun `status json reports a blocked Herdr app agent with the app as its state source`() {
+        val herdrApp = FakeHerdrAppClient(terminals = listOf(HerdrAppTerminal("t1", merged, AgentState.BLOCKED, "TASK-1 / 1", "claude")))
+
+        val exitCode = cli(repositoryExecutor(), herdrApp = herdrApp).run(listOf("status", "--json"))
+
+        assertEquals(0, exitCode, err.toString())
+        val worktree = Json.parseToJsonElement(out.toString()).jsonObject.getValue("worktrees").jsonArray
+            .map { it.jsonObject }.single { it["path"]?.jsonPrimitive?.content == merged }
+        val agent = worktree.getValue("agents").jsonArray.single().jsonObject
+        assertEquals("herdr-app", agent["stateSource"]?.jsonPrimitive?.content)
+        assertEquals("blocked", agent["state"]?.jsonPrimitive?.content)
+    }
+
+    @Test
     fun `status json reports what an agent waits on in Orca`() {
         val activity = AgentActivity(AgentTool("Bash", "curl -s https://example.com -o page.html"), prompt = "Download the page")
         val orca = FakeOrcaClient(psRows = listOf(OrcaWorktree(merged, createdByOrca = false, listOf(OrcaAgent("claude", AgentState.BLOCKED, activity)))))
@@ -2494,6 +2514,49 @@ class TaxilaneCliTest {
 
         assertEquals(0, exitCode)
         assertTrue(err.contains("taxilane: couldn't close the Orca terminals of $merged: runtime_unavailable\n"), err.toString())
+    }
+
+    @Test
+    fun `clean without yes says which worktrees will have their Herdr app space closed`() {
+        val herdrApp = FakeHerdrAppClient(
+            terminals = listOf(HerdrAppTerminal("t1", merged, shownAs = "TASK-1 / 1")),
+            spaces = listOf(HerdrAppSpace("sp1", "TASK-1", merged, listOf("t1"))),
+        )
+
+        val exitCode = cli(repositoryExecutor(), herdrApp = herdrApp).run(listOf("clean"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(out.lines().contains("would close the Herdr app space of $merged and its agents"), out.toString())
+        assertTrue(herdrApp.closedSpaces.isEmpty())
+    }
+
+    @Test
+    fun `clean with yes closes the Herdr app spaces of the removed worktrees and reports a failing close`() {
+        val herdrApp = FakeHerdrAppClient(
+            terminals = listOf(HerdrAppTerminal("t1", merged, shownAs = "TASK-1 / 1")),
+            spaces = listOf(HerdrAppSpace("sp1", "TASK-1", merged, listOf("t1"))),
+            closeFailures = mapOf("sp1" to HerdrAppError.CommandFailed(listOf("herdr-app"), "no space")),
+        )
+
+        val exitCode = cli(repositoryExecutor(), herdrApp = herdrApp).run(listOf("clean", "--yes"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(err.contains("taxilane: couldn't close the Herdr app spaces of $merged: no space\n"), err.toString())
+    }
+
+    @Test
+    fun `remove closes the Herdr app space of the removed worktree and reports a failing close`() {
+        val herdrApp = FakeHerdrAppClient(
+            terminals = listOf(HerdrAppTerminal("t1", merged, AgentState.IDLE, "TASK-1 / 1", "claude"), HerdrAppTerminal("t2", "$merged/app", shownAs = "TASK-1 / 2")),
+            spaces = listOf(HerdrAppSpace("sp1", "TASK-1", merged, listOf("t1"))),
+            closeFailures = mapOf("t2" to HerdrAppError.CommandFailed(listOf("hc"), "no terminal")),
+        )
+
+        val exitCode = cli(repositoryExecutor(), herdrApp = herdrApp).run(listOf("remove", "TASK-1", "--force"))
+
+        assertEquals(0, exitCode)
+        assertEquals(listOf("sp1"), herdrApp.closedSpaces)
+        assertEquals("taxilane: couldn't close the Herdr app spaces of $merged: no terminal\n", err.toString())
     }
 
     @Test
@@ -3451,6 +3514,74 @@ class TaxilaneCliTest {
         assertEquals("focused $merged in Herdr (already open, pane w1:p1)\n", out.toString())
         assertEquals(listOf("w1:p1"), herdr.focusedAgents)
         assertTrue(herdr.ran.isEmpty())
+    }
+
+    @Test
+    fun `open in the Herdr app opens a space with the environment and reports it`() {
+        val herdrApp = FakeHerdrAppClient()
+        val provisioning = FakeRepositoryProvisioningSource(
+            byRepository = mapOf(
+                base to RepositoryProvisioning(environment = EnvironmentDeclaration(listOf(parseEnvironmentVariable("APP", "app")))),
+            ),
+        )
+        val trust = FakeRepositoryTrust(mapOf(base to RepositoryApprovalSubject(variables = listOf("APP" to "app"))))
+
+        val exitCode = cli(executorWithAdminDirectories(), provisioning = provisioning, herdrApp = herdrApp, trust = trust)
+            .run(listOf("open", "TASK-1", "--herdr-app"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals("opened $merged in the Herdr app with Claude (terminal t101)\n", out.toString())
+        val line = if (HostOs.current() == HostOs.WINDOWS) "\$env:APP = 'app'; claude -n main-repo-task-1" else "env 'APP=app' claude -n main-repo-task-1"
+        assertEquals(line, herdrApp.launched.single().argv.last())
+    }
+
+    @Test
+    fun `open in the Herdr app reports JSON with its outcome and terminal`() {
+        val exitCode = cli(repositoryExecutor(), herdrApp = FakeHerdrAppClient()).run(listOf("open", "TASK-1", "--herdr-app", "--json"))
+
+        assertEquals(0, exitCode, err.toString())
+        val json = Json.parseToJsonElement(out.toString()).jsonObject
+        assertEquals("opened", json["herdr_app"]?.jsonPrimitive?.content)
+        assertEquals("t101", json["terminal"]?.jsonPrimitive?.content)
+        assertEquals(merged, json["path"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun `open in the Herdr app says when it focused or started an agent`() {
+        val live = FakeHerdrAppClient(terminals = listOf(HerdrAppTerminal("t7", merged, AgentState.IDLE, "TASK-1 / 1", "claude")))
+        assertEquals(0, cli(repositoryExecutor(), herdrApp = live).run(listOf("open", "TASK-1", "--herdr-app")), err.toString())
+        assertEquals("focused $merged's running agent in the Herdr app (terminal t7)\n", out.toString())
+
+        out.clear()
+        val space = FakeHerdrAppClient(spaces = listOf(HerdrAppSpace("sp1", "TASK-1", merged, emptyList())))
+        assertEquals(0, cli(repositoryExecutor(), herdrApp = space).run(listOf("open", "TASK-1", "--herdr-app", "--new")), err.toString())
+        assertEquals("started Claude in $merged's open Herdr app space (terminal t101)\n", out.toString())
+    }
+
+    @Test
+    fun `open uses the Herdr app when it's the runner in use`() {
+        val herdrApp = FakeHerdrAppClient()
+
+        val exitCode = cli(repositoryExecutor(), herdrApp = herdrApp, runner = FakeToolPreferenceRepository(runner = RunnerId.HERDR_APP)).run(listOf("open", "TASK-1"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals(merged, herdrApp.launched.single().folder)
+    }
+
+    @Test
+    fun `open in a missing Herdr app fails saying so`() {
+        val exitCode = cli(repositoryExecutor()).run(listOf("open", "TASK-1", "--herdr-app"))
+
+        assertEquals(1, exitCode)
+        assertTrue(err.toString().contains("The Herdr app isn't installed"), err.toString())
+    }
+
+    @Test
+    fun `open with two runner flags is a usage error that opens nothing`() {
+        val herdrApp = FakeHerdrAppClient()
+
+        assertEquals(2, cli(repositoryExecutor(), herdrApp = herdrApp).run(listOf("open", "TASK-1", "--herdr", "--herdr-app")))
+        assertTrue(herdrApp.events.isEmpty())
     }
 
     @Test

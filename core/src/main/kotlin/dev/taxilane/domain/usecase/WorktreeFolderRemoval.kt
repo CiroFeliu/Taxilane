@@ -4,6 +4,7 @@ import dev.taxilane.domain.executor.CommandResult
 import dev.taxilane.domain.executor.CommandTimeouts
 import dev.taxilane.domain.executor.ShellCommandExecutor
 import dev.taxilane.domain.io.FileManager
+import dev.taxilane.domain.io.HerdrAppClient
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.runSuspendCatching
@@ -21,19 +22,20 @@ internal class WorktreeFolderRemoval(
     private val releasePhysicalDevices: ReleasePhysicalDeviceUseCase? = null,
     private val releaseCustomPools: ReleaseCustomPoolUseCase? = null,
     private val removeAvds: WorktreeAvdRemoval? = null,
+    private val closeHerdrAppSpaces: CloseHerdrAppSpacesUseCase = CloseHerdrAppSpacesUseCase(HerdrAppClient.NONE),
 ) {
-    suspend fun remove(path: String, force: Boolean, workspaceId: String?, hasOrcaTerminals: Boolean): HolderClosing {
+    suspend fun remove(path: String, force: Boolean, workspaceId: String?, hasOrcaTerminals: Boolean, appHolders: HerdrAppHolders?): HolderClosing {
         val headlessAppFailure = stopHeadlessApp?.beforeRemoving(path)
         releaseDesktopTurn?.onWorktreeRemoved(path)
         releasePhysicalDevices?.onWorktreeRemoved(path)
         val poolReleaseFailures = releaseCustomPools?.let { runSuspendCatching { it.onWorktreeRemoved(path) }.getOrDefault(emptyList()) }.orEmpty()
         val pendingAvds = if (removeAvds == null) PendingAvdDeletion() else removeAvds.beforeRemoving(config, path)
-        val closing = removeFolder(path, force, workspaceId, hasOrcaTerminals)
+        val closing = removeFolder(path, force, workspaceId, hasOrcaTerminals, appHolders)
         val avds = if (removeAvds == null) AvdDeletion() else removeAvds.delete(config, pendingAvds)
         return closing.copy(headlessAppFailure = headlessAppFailure, poolReleaseFailures = poolReleaseFailures, avds = avds)
     }
 
-    private suspend fun removeFolder(path: String, force: Boolean, workspaceId: String?, hasOrcaTerminals: Boolean): HolderClosing {
+    private suspend fun removeFolder(path: String, force: Boolean, workspaceId: String?, hasOrcaTerminals: Boolean, appHolders: HerdrAppHolders?): HolderClosing {
         var removeCommand = removeCommand(path, forces = if (force) 1 else 0)
         var first = git(removeCommand)
         if (force && isLockedWorktreeFailure(first.stderr)) {
@@ -51,9 +53,12 @@ internal class WorktreeFolderRemoval(
         val herdrClosing = if (closeHerdrWorkspaces != null) closeHerdrWorkspaces.closeHolders(path, workspaceId) else HolderClosing()
         val orcaCloser = closeOrcaTerminals?.takeIf { hasOrcaTerminals }
         val orcaFailure = orcaCloser?.closeOne(path)
+        val appFailure = appHolders?.let { closeHerdrAppSpaces.closeOne(it) }
         val closing = herdrClosing.copy(
             closedOrcaTerminals = orcaCloser != null && orcaFailure == null,
             orcaFailure = orcaFailure,
+            closedHerdrAppSpaces = appHolders != null && appFailure == null,
+            herdrAppFailure = appFailure,
         )
         val retry = git(removeCommand)
         when {

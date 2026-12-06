@@ -392,7 +392,8 @@ private fun projectListItems(board: WorktreeBoard): List<ListItem> = board.group
 }
 
 private val ProjectWorktrees.hasNotice: Boolean
-    get() = loadState is ProjectLoadState.Failed || error != null || cleanupIssues != null || herdrCloseFailures.isNotEmpty() || orcaCloseFailures.isNotEmpty() || headlessStopFailures.isNotEmpty() ||
+    get() = loadState is ProjectLoadState.Failed || error != null || cleanupIssues != null || herdrCloseFailures.isNotEmpty() || orcaCloseFailures.isNotEmpty() || herdrApp.closeFailures.isNotEmpty() ||
+        headlessStopFailures.isNotEmpty() ||
         keptBranchNotice != null
 
 private val ProjectWorktrees.hasGroupState: Boolean
@@ -506,16 +507,7 @@ private fun GroupState(holder: ProjectWorktrees, projectId: String, projectName:
             HeadlessStopFailures(holder.headlessStopFailures, onDismiss = { holder.dismissHeadlessStopFailures() })
         }
     }
-    if (holder.herdrCloseFailures.isNotEmpty()) {
-        Box(Modifier.padding(horizontal = Spacing.md)) {
-            HerdrCloseFailures(holder.herdrCloseFailures, onDismiss = { holder.dismissHerdrCloseFailures() })
-        }
-    }
-    if (holder.orcaCloseFailures.isNotEmpty()) {
-        Box(Modifier.padding(horizontal = Spacing.md)) {
-            OrcaCloseFailures(holder.orcaCloseFailures, onDismiss = { holder.dismissOrcaCloseFailures() })
-        }
-    }
+    Box(Modifier.padding(horizontal = Spacing.md)) { RunnerCloseFailures(holder) }
 }
 
 @Composable
@@ -702,6 +694,8 @@ internal fun groupCatalogOf(board: WorktreeBoard, group: ChangeGroup, strings: S
     GroupActionContext(
         orcaInstalled = board.isOrcaInstalled,
         isOpeningInOrca = group.branch in board.openingGroupsInOrca,
+        herdrAppInstalled = board.isHerdrAppInstalled,
+        isOpeningInHerdrApp = group.branch in board.openingGroupsInHerdrApp,
         defaultRunner = board.defaultRunner,
         addableAliases = if (board.canAddRepositories(group)) board.missingAliases(group) else emptyList(),
         isAdding = board.addingToGroup.any { it.startsWith("${group.branch}:") },

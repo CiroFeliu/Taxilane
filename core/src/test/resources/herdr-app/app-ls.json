@@ -1,0 +1,103 @@
+{
+  "spaces": [
+    {
+      "id": "sp6ebdd474fc2cd4bbc1809d60e8ab4242",
+      "name": "TASK-123",
+      "folder": "/home/user/projects/main-repo-worktrees/TASK-123",
+      "machine": null,
+      "active": true,
+      "tabs": [
+        {
+          "id": "tb27b4ca758e15a79101486bbcea4de602",
+          "name": "1",
+          "active": true,
+          "settled": false,
+          "terminals": [
+            {
+              "terminal": "t10",
+              "pane": "p0d4c45f7b54b486439138a993e4290ef",
+              "status": "blocked",
+              "app": null,
+              "name": null,
+              "sub_agents": []
+            }
+          ]
+        },
+        {
+          "id": "tb5200922bf91c893760608b77c9469a49",
+          "name": "2",
+          "active": false,
+          "settled": false,
+          "terminals": [
+            {
+              "terminal": "t11",
+              "pane": "p7b136bacf0297e4431c1152f0442328e",
+              "status": "idle",
+              "app": null,
+              "name": null,
+              "sub_agents": []
+            }
+          ]
+        },
+        {
+          "id": "tbfd17cfbde1728a6833c312ef5adc2247",
+          "name": "3",
+          "active": false,
+          "settled": false,
+          "terminals": [
+            {
+              "terminal": "t12",
+              "pane": "p5c538675be2b27e7261f88afbdb8faa1",
+              "status": null,
+              "app": null,
+              "name": null,
+              "sub_agents": []
+            }
+          ]
+        },
+        {
+          "id": "tbf85a57afee9beea78d3b39cae4c629aa",
+          "name": "4",
+          "active": false,
+          "settled": false,
+          "terminals": [
+            {
+              "terminal": "t14",
+              "pane": "pdfbff353210d138b3b233713b6dd5e2b",
+              "status": "idle",
+              "app": null,
+              "name": null,
+              "sub_agents": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spfe4e1e9b55ec112c837bd67fefd5dd73",
+      "name": "TASK-456",
+      "folder": "/home/user/projects/main-repo-worktrees/TASK-456/src",
+      "machine": null,
+      "active": false,
+      "tabs": [
+        {
+          "id": "tb5ac669ecf4c4293a6d139b89b5edbc18",
+          "name": "1",
+          "active": true,
+          "settled": false,
+          "terminals": [
+            {
+              "terminal": "t13",
+              "pane": "p5ac198e501f5db871f9377c942bf5883",
+              "status": "working",
+              "app": null,
+              "name": null,
+              "sub_agents": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "recent": []
+}

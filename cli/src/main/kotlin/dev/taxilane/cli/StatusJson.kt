@@ -108,6 +108,7 @@ private fun sourceLabel(source: AgentStateSource): String = when (source) {
     AgentStateSource.HERDR -> "herdr"
     AgentStateSource.ORCA -> "orca"
     AgentStateSource.CLAUDE_CODE -> "claude-code"
+    AgentStateSource.HERDR_APP -> "herdr-app"
 }
 
 private fun statusObject(status: WorktreeStatus): JsonObject = buildJsonObject {

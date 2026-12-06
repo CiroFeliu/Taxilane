@@ -122,7 +122,7 @@ private fun TourStepMessage(
     }
 }
 
-private val TourLaunchTargets = listOf(OpenTarget.TERMINAL, OpenTarget.HERDR, OpenTarget.ORCA, OpenTarget.CLAUDE_DESKTOP)
+private val TourLaunchTargets = listOf(OpenTarget.TERMINAL, OpenTarget.HERDR, OpenTarget.ORCA, OpenTarget.HERDR_APP, OpenTarget.CLAUDE_DESKTOP)
 
 @Composable
 fun TourAgentChoices(board: WorktreeBoard, project: Project, onLaunched: () -> Unit, onCopied: () -> Unit) {

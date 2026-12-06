@@ -50,4 +50,5 @@ data class EnginePorts(
     val androidCliPreferences: AndroidCliPreferenceRepository,
     val dyldCaches: DyldCacheSource = DyldCacheSource.NONE,
     val hostOs: HostOs = HostOs.MACOS,
+    val herdrApp: HerdrAppClient = HerdrAppClient.NONE,
 )

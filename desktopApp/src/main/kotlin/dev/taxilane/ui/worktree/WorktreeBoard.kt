@@ -137,8 +137,9 @@ class WorktreeBoard(
         private set
     var isOpeningMultirepoAgent by mutableStateOf(false)
         private set
-    var openingGroupsInOrca by mutableStateOf<Set<String>>(emptySet())
-        private set
+    private val groupOpenings = GroupOpenings(viewModelScope, ioDispatcher, { runner, group -> multirepoActions.openGroup(runner, group) }) { multirepoNotice = it }
+    val openingGroupsInOrca: Set<String> get() = groupOpenings.of(RunnerId.ORCA)
+    val openingGroupsInHerdrApp: Set<String> get() = groupOpenings.of(RunnerId.HERDR_APP)
     var isTrustingMultirepo by mutableStateOf(false)
         private set
     var newChange by mutableStateOf<NewChange?>(null)
@@ -645,6 +646,7 @@ class WorktreeBoard(
         when (id) {
             ActionId.OpenMultirepoAgent(OpenTarget.HERDR) -> openMultirepoAgent()
             ActionId.OpenMultirepoAgent(OpenTarget.ORCA) -> openMultirepoAgentInOrca()
+            ActionId.OpenMultirepoAgent(OpenTarget.HERDR_APP) -> openMultirepoAgentIn(RunnerId.HERDR_APP)
             ActionId.CleanUp -> openCleanup()
             ActionId.NewChange -> openNewChange()
             ActionId.NewWorktree -> openCreateDialog()
@@ -656,6 +658,7 @@ class WorktreeBoard(
         when (id) {
             ActionId.OpenAll(OpenTarget.HERDR) -> openAllInHerdr(group)
             ActionId.OpenAll(OpenTarget.ORCA) -> openAllInOrca(group)
+            ActionId.OpenAll(OpenTarget.HERDR_APP) -> openAllInHerdrApp(group)
             is ActionId.AddRepository -> addRepositoryToGroup(group, id.alias)
             ActionId.CleanUpGroup -> openGroupCleanup(group)
             else -> Unit
@@ -667,35 +670,14 @@ class WorktreeBoard(
     }
 
     val isOrcaInstalled: Boolean get() = multirepoActions.orcaInstalled
+    val isHerdrAppInstalled: Boolean get() = RunnerId.HERDR_APP in multirepoActions.installedRunners
 
     val defaultRunner: RunnerId
         get() = entries.values.firstOrNull()?.let { it.holder.tools.defaultRunner } ?: RunnerId.HERDR
 
-    fun openAllInOrca(group: ChangeGroup) {
-        if (group.branch in openingGroupsInOrca) return
-        openingGroupsInOrca = openingGroupsInOrca + group.branch
-        val members = group.members
-        viewModelScope.launch {
-            try {
-                withContext(ioDispatcher) { multirepoActions.openGroup(RunnerId.ORCA, branchGroupOf(group)) }
-                    .onSuccess { openings ->
-                        openings.forEach { opening ->
-                            members.firstOrNull { it.entry.worktree.path == opening.path }?.let { it.entry.holder.showOpenResult(opening.path, opening.result) }
-                        }
-                        val outcomes = openings.mapNotNull { opening -> opening.result.getOrNull()?.let { opening.alias to it.outcome } }
-                        val failures = openings.mapNotNull { it.result.exceptionOrNull() }
-                        multirepoNotice = when {
-                            outcomes.isNotEmpty() -> MultirepoNotice.GroupOpenedInOrca(group.title, outcomes)
-                            failures.isNotEmpty() -> MultirepoNotice.Failed(failures.first())
-                            else -> null
-                        }
-                    }
-                    .onFailure { multirepoNotice = MultirepoNotice.Failed(it) }
-            } finally {
-                openingGroupsInOrca = openingGroupsInOrca - group.branch
-            }
-        }
-    }
+    fun openAllInOrca(group: ChangeGroup) = groupOpenings.open(RunnerId.ORCA, group, branchGroupOf(group))
+
+    fun openAllInHerdrApp(group: ChangeGroup) = groupOpenings.open(RunnerId.HERDR_APP, group, branchGroupOf(group))
 
     private fun branchGroupOf(group: ChangeGroup): BranchGroup =
         BranchGroup(group.branch, group.members.map { GroupWorktree(it.alias, it.entry.project.config, it.entry.worktree) })

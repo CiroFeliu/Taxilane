@@ -102,11 +102,29 @@ class JsonSettingsFileTest {
     }
 
     @Test
-    fun `falls back to defaults when a stored value is unknown`() {
+    fun `an unknown stored value reads as its default and keeps the other settings`() {
         Files.writeString(storagePath, """{ "themeMode": "DARK", "language": "KLINGON" }""")
 
-        assertEquals(ThemeMode.SYSTEM, themeRepository.load())
+        assertEquals(ThemeMode.DARK, themeRepository.load())
         assertEquals(AppLanguage.ENGLISH, languageRepository.load())
+    }
+
+    @Test
+    fun `an unknown runner reads as no choice and keeps the other settings`() {
+        Files.writeString(storagePath, """{ "themeMode": "DARK", "terminal": "ITERM2", "runner": "SOMETHING_NEWER" }""")
+        val tools = JsonToolPreferenceRepository(settingsFile)
+
+        assertNull(tools.loadRunner())
+        assertEquals(TerminalId.ITERM2, tools.loadTerminal())
+        assertEquals(ThemeMode.DARK, themeRepository.load())
+    }
+
+    @Test
+    fun `the Herdr app is remembered as the default runner`() {
+        JsonToolPreferenceRepository(settingsFile).saveRunner(RunnerId.HERDR_APP)
+
+        assertEquals(RunnerId.HERDR_APP, JsonToolPreferenceRepository(JsonSettingsFile(storagePath)).loadRunner())
+        assertTrue(Files.readString(storagePath).contains("\"HERDR_APP\""))
     }
 
     @Test

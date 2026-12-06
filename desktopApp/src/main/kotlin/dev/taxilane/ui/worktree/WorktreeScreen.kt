@@ -160,6 +160,7 @@ private fun ViewHeader(board: WorktreeBoard, onOpenProjectSettings: (Project) ->
             multirepoNeedsReview = reviewReason,
             orcaInstalled = board.isOrcaInstalled,
             defaultRunner = board.defaultRunner,
+            herdrAppInstalled = board.isHerdrAppInstalled,
         ),
         strings,
     )
@@ -261,10 +262,7 @@ private fun RemoveWorktreeDialog(holder: ProjectWorktrees) {
     val strings = LocalStrings.current
     val worktree = holder.worktreePendingRemoval ?: return
     val requiresForce = holder.pendingRemovalRequiresForce
-    val runnerNotices = listOfNotNull(
-        strings.herdrWorkspaceWillClose.takeIf { holder.pendingRemovalOpenInHerdr },
-        strings.orcaTerminalsWillClose.takeIf { holder.pendingRemovalHasOrcaTerminals },
-    )
+    val runnerNotices = holder.removalRunnerNotices(strings)
     TaxilaneDialog(
         title = if (requiresForce) strings.forceRemoveTitle else strings.removeWorktreeTitle,
         onDismissRequest = { holder.dismissPendingRemoval() },

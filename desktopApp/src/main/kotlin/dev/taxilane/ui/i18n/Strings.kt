@@ -356,6 +356,10 @@ interface Strings : XcodeStrings, LegacyMigrationStrings {
     val orcaTerminalsWillClose: String
     val orcaCleanupNotice: String
     val openInOrcaMark: String
+    val herdrAppSpaceWillClose: String
+    val herdrAppCleanupNotice: String
+    val openInHerdrAppMark: String
+    fun herdrAppCloseFailed(path: String, detail: String): String
     fun orcaCloseFailed(path: String, detail: String): String
     val simulatorSection: String
     val simulatorSectionDescription: String
@@ -633,6 +637,10 @@ interface Strings : XcodeStrings, LegacyMigrationStrings {
     val openInOrca: String
     fun agentStartedInOrca(name: String): String
     fun focusedInOrca(name: String): String
+    val openInHerdrApp: String
+    fun openedInHerdrApp(name: String): String
+    fun agentStartedInHerdrApp(name: String): String
+    fun focusedInHerdrApp(name: String): String
 
     val toolsLabel: String
     val terminalToolLabel: String
@@ -794,6 +802,7 @@ interface Strings : XcodeStrings, LegacyMigrationStrings {
     val createChange: String
     val openAllInHerdr: String
     val openAllInOrca: String
+    val openAllInHerdrApp: String
     val addRepositoryToGroup: String
     val openAllWith: String
     val showInMultirepo: String
@@ -805,8 +814,12 @@ interface Strings : XcodeStrings, LegacyMigrationStrings {
     val multirepoAgentFocused: String
     val multirepoAgentStarted: String
     val openMultirepoAgentInOrca: String
+    val openMultirepoAgentInHerdrApp: String
     val multirepoAgentStartedInOrca: String
     val multirepoAgentFocusedInOrca: String
+    val multirepoAgentOpenedInHerdrApp: String
+    val multirepoAgentStartedInHerdrApp: String
+    val multirepoAgentFocusedInHerdrApp: String
     val openNewChangeIn: String
     val dontOpen: String
     val runnerOpened: String
@@ -881,6 +894,7 @@ interface Strings : XcodeStrings, LegacyMigrationStrings {
     fun repositoryAddedToGroup(alias: String, title: String): String
     fun changeCreated(title: String, aliases: List<String>): String
     fun groupOpenedInOrca(title: String, started: List<String>, focused: List<String>): String
+    fun groupOpenedInHerdrApp(title: String, started: List<String>, focused: List<String>): String
     fun runnerOpenFailed(reason: String): String
     fun multirepoInsideRepository(repository: String): String
     fun useWorktreesFolder(folder: String): String
