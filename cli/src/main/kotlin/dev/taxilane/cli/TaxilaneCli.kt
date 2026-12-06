@@ -18,6 +18,7 @@ import dev.taxilane.domain.model.PhysicalDeviceWait
 import dev.taxilane.domain.model.RecordedDevice
 import dev.taxilane.domain.model.RepositoryApprovalSubject
 import dev.taxilane.domain.model.approvalSubject
+import dev.taxilane.domain.model.runSuspendCatching
 import dev.taxilane.domain.model.ANDROID_SERIAL
 import dev.taxilane.domain.model.AgentSessionRecord
 import dev.taxilane.domain.model.AgentState
@@ -2052,7 +2053,7 @@ class TaxilaneCli(
     private fun guideAgentPath(agent: String): String = GuideAgentPaths.forAgent(agent, environmentVariable(GuideAgentPaths.CODEX_HOME), userHome)
 
     private suspend fun projectInstructionsPath(): String =
-        engine.resolveRepository(workingDirectory).getOrThrow().trimEnd('/') + "/AGENTS.md"
+        worktreeTopLevel(workingDirectory).trimEnd('/') + "/AGENTS.md"
 
     private fun guideDuplicateWarnings(statuses: List<GuideBlockStatus>): List<String> =
         statuses.filter { it.duplicatesOutside }.map {
@@ -2063,7 +2064,7 @@ class TaxilaneCli(
     private suspend fun guideStatus(command: CliCommand.GuideBlock): Int {
         val targets = buildList {
             GUIDE_AGENTS.forEach { add(it to guideAgentPath(it)) }
-            engine.resolveRepository(workingDirectory).getOrNull()?.let { add("project" to it.trimEnd('/') + "/AGENTS.md") }
+            runSuspendCatching { projectInstructionsPath() }.getOrNull()?.let { add("project" to it) }
             command.file?.let { add("file" to absolute(it)) }
         }
         val statuses = targets.map { (label, path) -> label to instructionsBlock.status(path) }
@@ -2088,7 +2089,7 @@ class TaxilaneCli(
     private suspend fun sessionStartHookInstalled(): Boolean {
         val paths = listOfNotNull(
             userHooksSettingsPath(),
-            engine.resolveRepository(workingDirectory).getOrNull()?.let(ClaudeCodeHooks::projectSettingsPath),
+            currentProjectHooksSettingsPath(),
         )
         return paths.any { claudeHooks.status(it).getOrNull()?.state == HooksInstallState.INSTALLED }
     }
@@ -2997,10 +2998,13 @@ class TaxilaneCli(
 
     private suspend fun hooksSettingsPath(project: Boolean): String =
         if (project) {
-            ClaudeCodeHooks.projectSettingsPath(engine.resolveRepository(workingDirectory).getOrThrow())
+            ClaudeCodeHooks.projectSettingsPath(worktreeTopLevel(workingDirectory))
         } else {
             userHooksSettingsPath()
         }
+
+    private suspend fun currentProjectHooksSettingsPath(): String? =
+        runSuspendCatching { ClaudeCodeHooks.projectSettingsPath(worktreeTopLevel(workingDirectory)) }.getOrNull()
 
     private fun userHooksSettingsPath() =
         ClaudeCodeHooks.userSettingsPath(environmentVariable(CLAUDE_CONFIG_DIR), userHome)
@@ -3008,8 +3012,7 @@ class TaxilaneCli(
     private suspend fun hooksStatus(command: CliCommand.Hooks): Int {
         val scopes = buildList {
             add("user" to userHooksSettingsPath())
-            engine.resolveRepository(workingDirectory).getOrNull()
-                ?.let { add("project" to ClaudeCodeHooks.projectSettingsPath(it)) }
+            currentProjectHooksSettingsPath()?.let { add("project" to it) }
         }
         val statuses = scopes.map { (scope, path) -> scope to claudeHooks.status(path).getOrThrow() }
         val herdrPlugin = herdrPluginHealth.status()

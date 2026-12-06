@@ -25,7 +25,7 @@ data class ProjectConfig(
     fun agentNamed(displayName: String?): AgentLaunchConfig =
         agents.firstOrNull { it.displayName == displayName } ?: agentLaunchConfig
 
-    fun worktreePathFor(taskId: String): String = joinPath(worktreesRoot, taskId.replace("/", "-"))
+    fun worktreePathFor(taskId: String): String = joinPath(worktreesRoot, worktreeFolderName(taskId))
 
     fun worktreePathForBranch(branch: String): String {
         val knownPrefix = BranchType.entries.map { "${it.prefix}/" }.firstOrNull { branch.startsWith(it) }
@@ -45,3 +45,5 @@ private val LOCAL_PATTERN_CHARACTERS = setOf('*', '?', '[')
 
 internal fun joinPath(vararg parts: String): String =
     parts.joinToString("/") { it.trimEnd('/') }
+
+fun worktreeFolderName(taskId: String): String = taskId.replace("/", "-")
