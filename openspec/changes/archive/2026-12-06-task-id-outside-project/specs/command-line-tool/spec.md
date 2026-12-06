@@ -21,6 +21,10 @@ A task id given as the target of `open`, `base`, `overlap` or `remove` SHALL res
 - **WHEN** no worktree sits at the task id's folder in the worktrees folder and two linked worktrees elsewhere are named `TASK-123`
 - **THEN** the command fails with exit code 1 and lists both paths
 
+#### Scenario: Stale entry with the task id's name
+- **WHEN** a live linked worktree and a prunable entry whose folder no longer exists are both named `TASK-123`, outside the worktrees folder
+- **THEN** the task id resolves to the live worktree
+
 #### Scenario: No folder with the task id's name
 - **WHEN** no linked worktree's folder is named after the task id and no branch or path matches it
 - **THEN** the command fails with exit code 1 saying the worktree wasn't found

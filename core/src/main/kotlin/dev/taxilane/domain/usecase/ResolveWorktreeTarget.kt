@@ -3,6 +3,7 @@ package dev.taxilane.domain.usecase
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.model.WorktreeError
+import dev.taxilane.domain.model.worktreeFolderName
 
 fun resolveWorktreeTarget(
     target: String,
@@ -34,10 +35,26 @@ private fun byTaskId(
     config: ProjectConfig,
     canonicalPath: (String) -> String,
 ): Worktree? {
-    if (config.worktreesRoot.isBlank() || target.isBlank()) return null
-    val folder = canonicalPath(config.worktreePathFor(normalizeTaskId(target)))
-    return unique(target, worktrees.filter { !it.isMain && canonicalPath(it.path) == folder })
+    if (target.isBlank()) return null
+    val linked = worktrees.filter { !it.isMain }
+    val named = linked.filter { folderName(it.path) == worktreeFolderName(normalizeTaskId(target)) }
+    return inWorktreesFolder(target, linked, config, canonicalPath)
+        ?: unique(target, named.filter { !it.isPrunable })
+        ?: unique(target, named)
 }
+
+private fun inWorktreesFolder(
+    target: String,
+    linked: List<Worktree>,
+    config: ProjectConfig,
+    canonicalPath: (String) -> String,
+): Worktree? {
+    if (config.worktreesRoot.isBlank()) return null
+    val folder = canonicalPath(config.worktreePathFor(normalizeTaskId(target)))
+    return unique(target, linked.filter { canonicalPath(it.path) == folder })
+}
+
+private fun folderName(path: String): String = path.replace('\\', '/').trimEnd('/').substringAfterLast('/')
 
 private fun unique(target: String, matches: List<Worktree>): Worktree? = when (matches.size) {
     0 -> null

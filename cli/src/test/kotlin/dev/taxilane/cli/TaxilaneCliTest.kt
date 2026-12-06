@@ -4925,9 +4925,18 @@ class TaxilaneCliTest {
 
     @Test
     fun `remove json prints nothing on standard output when the worktree has changes`() {
-        val exitCode = cli(executorWithAdminDirectories()).run(listOf("remove", "spike", "--json"))
+        val executor = executorWithAdminDirectories { command, _ ->
+            if (command.take(3) == listOf("git", "worktree", "remove")) {
+                Executor.fail(command, "fatal: '$merged' contains modified or untracked files, use --force to delete it")
+            } else {
+                null
+            }
+        }
+
+        val exitCode = cli(executor).run(listOf("remove", "TASK-1", "--json"))
 
         assertEquals(1, exitCode)
+        assertTrue(err.contains("has uncommitted or untracked changes"), err.toString())
         assertEquals("", out.toString())
     }
 
