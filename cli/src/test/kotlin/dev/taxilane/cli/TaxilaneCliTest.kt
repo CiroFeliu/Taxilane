@@ -1488,6 +1488,140 @@ class TaxilaneCliTest {
         assertTrue(executor.ran("git", "worktree", "add", "--no-track", "$worktreesRoot/TASK-123", "-b", "feature/TASK-123", "fetched1"))
     }
 
+    private fun fetchedBranchExecutor(
+        localBranch: String? = "develop",
+        remoteCommit: String? = "remote1",
+        ancestors: Set<Pair<String, String>> = setOf("local1" to "remote1"),
+    ) = repositoryExecutor { command, _ ->
+        when {
+            command == listOf("git", "rev-parse", "--verify", "--quiet", "HEAD^{commit}") -> Executor.ok(command, "local1\n")
+            command == listOf("git", "rev-parse", "--verify", "--quiet", "develop^{commit}") -> Executor.ok(command, "local1\n")
+            command.take(5) == listOf("git", "rev-parse", "--verify", "--quiet", "--symbolic-full-name") ->
+                localBranch?.let { Executor.ok(command, "refs/heads/$it\n") } ?: Executor.ok(command, "HEAD\n")
+            command == listOf("git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/develop^{commit}") ->
+                remoteCommit?.let { Executor.ok(command, "$it\n") } ?: Executor.fail(command)
+            command.take(3) == listOf("git", "merge-base", "--is-ancestor") ->
+                if (command[3] to command[4] in ancestors) Executor.ok(command) else Executor.fail(command)
+            command.take(2) == listOf("git", "log") -> Executor.ok(command, "${command.last()} Merge TASK-1\n")
+            else -> null
+        }
+    }
+
+    private fun startedAt(executor: Executor, commit: String) =
+        executor.ran("git", "worktree", "add", "--no-track", "$worktreesRoot/TASK-123", "-b", "feature/TASK-123", commit)
+
+    @Test
+    fun `new with fetch starts from origin when the local branch is behind it`() {
+        val executor = fetchedBranchExecutor()
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--fetch"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(startedAt(executor, "remote1"), executor.calls.map { it.first }.toString())
+        assertTrue(err.contains("develop is behind origin/develop; branched from origin/develop"), err.toString())
+        assertTrue(executor.ran("git", "config", "branch.feature/TASK-123.gh-merge-base", "develop"), executor.calls.map { it.first }.toString())
+    }
+
+    @Test
+    fun `new with fetch names origin as where a branch behind it started`() {
+        val executor = fetchedBranchExecutor()
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--fetch"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(err.contains("taxilane: branched from origin/develop at remote1 Merge TASK-1"), err.toString())
+    }
+
+    @Test
+    fun `new with fetch in json mode prints no origin note`() {
+        val executor = fetchedBranchExecutor()
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--fetch", "--json"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(startedAt(executor, "remote1"))
+        assertFalse(err.contains("origin/develop"), err.toString())
+    }
+
+    @Test
+    fun `new with fetch from a local branch behind origin starts from origin`() {
+        val executor = fetchedBranchExecutor()
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--from", "develop", "--fetch"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(startedAt(executor, "remote1"))
+    }
+
+    @Test
+    fun `new with fetch keeps a local branch ahead of origin`() {
+        val executor = fetchedBranchExecutor(ancestors = setOf("remote1" to "local1"))
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--fetch"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(startedAt(executor, "local1"))
+        assertTrue(err.contains("develop has commits not on origin/develop; branched from the local develop"), err.toString())
+        assertTrue(err.contains("taxilane: branched at local1 Merge TASK-1"), err.toString())
+    }
+
+    @Test
+    fun `new with fetch from a local branch ahead of origin names that branch`() {
+        val executor = fetchedBranchExecutor(ancestors = setOf("remote1" to "local1"))
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--from", "develop", "--fetch"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(startedAt(executor, "local1"))
+        assertTrue(err.contains("taxilane: branched from develop at local1 Merge TASK-1"), err.toString())
+    }
+
+    @Test
+    fun `new with fetch keeps a local branch diverged from origin and warns`() {
+        val executor = fetchedBranchExecutor(ancestors = emptySet())
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--fetch"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(startedAt(executor, "local1"))
+        assertTrue(err.contains("develop has diverged from origin/develop; branched from the local develop"), err.toString())
+        assertTrue(err.contains("--from origin/develop"), err.toString())
+    }
+
+    @Test
+    fun `new with fetch says nothing about origin when the local branch matches it`() {
+        val executor = fetchedBranchExecutor(remoteCommit = "local1")
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--fetch"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(startedAt(executor, "local1"))
+        assertFalse(err.contains("origin/develop"), err.toString())
+    }
+
+    @Test
+    fun `new without fetch starts from the local branch even when origin is ahead`() {
+        val executor = fetchedBranchExecutor()
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(startedAt(executor, "local1"))
+        assertFalse(executor.calls.any { it.first.getOrNull(1) == "merge-base" })
+    }
+
+    @Test
+    fun `new with fetch in a repository without commits says so`() {
+        val executor = repositoryExecutor { command, _ ->
+            if (command.take(2) == listOf("git", "rev-parse") && command.last() == "HEAD^{commit}") Executor.fail(command) else null
+        }
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--fetch"))
+
+        assertEquals(1, exitCode)
+        assertTrue(err.contains(WorktreeError.RepositoryHasNoCommits.message), err.toString())
+    }
+
     @Test
     fun `new with fetch that fails creates nothing and exits with 1`() {
         val executor = repositoryExecutor { command, _ ->

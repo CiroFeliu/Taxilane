@@ -4,7 +4,7 @@
 
 `taxilane new <id>` resolves its start point with `ResolveStartPointUseCase` (`git rev-parse --verify --quiet <ref>^{commit}` in the working directory, `ref` being `--from` or `HEAD`) and passes the commit to `git worktree add --no-track … -b <branch> <commit>`. `--fetch` only runs `FetchRemoteUseCase` first, so a local `develop` behind `origin/develop` still yields the local commit (see proposal.md - Why).
 
-The desktop dialog does the same with its "Start from" ref, resolved in the base repository after its optional fetch; without a ref it passes no start point and Git uses the base repository's `HEAD`.
+The desktop dialog does the same with its "Start from" ref, resolved in the base repository after its optional fetch; without a ref it passes no start point and Git uses the base repository's `HEAD`. With the fetch on, it resolves `HEAD` explicitly instead, so the comparison applies to the current branch too.
 
 `CreateGroupUseCase` resolves each repository's base with `ResolveMainBranchUseCase`, which prefers `origin/<name>` whenever that ref exists, so a group already starts at `origin/<base>` (fresh after `--fetch`), as its spec requires.
 
@@ -20,7 +20,7 @@ The desktop dialog does the same with its "Start from" ref, resolved in the base
 - Changing behaviour without a fetch: the user may want the local state on purpose, and without fetching `origin/B` may itself be stale.
 - Updating the local branch (`git pull`/fast-forward) in the main checkout: Taxilane doesn't touch the user's checkout.
 - Changing the group path, which already starts at `origin/<base>` (a local `<base>` ahead of `origin` is ignored there by design, since the group's spec defines it that way).
-- A desktop notice for the ahead/diverged cases, or a new field in `taxilane new --json`: the CLI note goes to standard error; both can follow if asked for.
+- A desktop notice for the ahead/diverged cases, or a dedicated no-commits message when the desktop app resolves `HEAD` in an empty repository with the fetch on (it shows `StartPointNotFound`, a rare case), or a new field in `taxilane new --json`: the CLI note goes to standard error; both can follow if asked for.
 
 ## Decisions
 
@@ -41,6 +41,8 @@ Alternatives for diverged: fail and ask for `--from`, or start at `origin/B`. Fa
 ### One fetch-aware resolution in `core`, shared by the CLI and the desktop app
 
 `ResolveStartPointUseCase` gains `afterFetch(directory, ref): Result<FetchedStartPoint>`, returning the commit plus, when a comparison happened, the local branch, its `origin` ref and how they relate (`BEHIND`, `AHEAD`, `DIVERGED`; equal gives no comparison). Unknown refs fail with `StartPointNotFound` as today. The result model lives in `domain/model`. The CLI prints one note per non-equal relation before the existing "branched at" line; the desktop app only takes the commit.
+
+The comparison is best effort: when one of its Git calls fails (a timeout, or `merge-base --is-ancestor` exiting with more than 1, as in a shallow clone), the start point is the ref's own commit with no comparison, rather than failing a creation that would work without `--fetch`. The CLI prints the note only after the worktree is created and not with `--json`, next to the existing "branched at" line, which names `origin/B` when the branch moved there.
 
 The recorded base branch (`gh-merge-base`) is unchanged: it is still the branch name `B`, whichever commit the branch starts at.
 

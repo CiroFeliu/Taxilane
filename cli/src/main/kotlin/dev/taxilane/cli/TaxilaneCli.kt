@@ -47,6 +47,7 @@ import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.RunnerOpening
 import dev.taxilane.domain.model.RunnerOutcome
 import dev.taxilane.domain.model.runnerInUse
+import dev.taxilane.domain.model.FetchedStartPoint
 import dev.taxilane.domain.model.MainBranch
 import dev.taxilane.domain.model.Multirepo
 import dev.taxilane.domain.model.MultirepoUnavailability
@@ -434,15 +435,15 @@ class TaxilaneCli(
         }
         if (command.fetch) engine.project(config).fetchRemote().getOrThrow()
         val approval = if (command.json) RepositoryApproval.SKIP else terminalApproval
-        var startPoint: String? = null
+        var startPoint: FetchedStartPoint? = null
         val created = if (command.branch != null) {
             engine.project(config).createFromBranch(approval)(command.branch)
         } else {
-            startPoint = resolveStartPoint(workingDirectory, command.from)
+            startPoint = resolveStartPoint(workingDirectory, command.from, command.fetch)
             engine.project(config).create(approval)(
                 command.taskId!!,
                 command.branchType,
-                startPoint,
+                startPoint.commit,
                 resolveBaseBranch(workingDirectory, command.from),
             )
         }
@@ -1035,18 +1036,18 @@ class TaxilaneCli(
         return EXIT_OK
     }
 
-    private suspend fun resolveStartPoint(directory: String, from: String?): String? {
+    private suspend fun resolveStartPoint(directory: String, from: String?, fetched: Boolean = false): FetchedStartPoint {
         val resolve = engine.resolveStartPoint
-        return if (from != null) {
-            resolve(directory, from).getOrThrow()
-        } else {
-            resolve(directory, "HEAD").getOrElse { throw WorktreeError.RepositoryHasNoCommits }
-        }
+        val ref = from ?: "HEAD"
+        val resolved = if (fetched) resolve.afterFetch(directory, ref) else resolve(directory, ref).map { FetchedStartPoint(it) }
+        return if (from != null) resolved.getOrThrow() else resolved.getOrElse { throw WorktreeError.RepositoryHasNoCommits }
     }
 
-    private suspend fun noteStartCommit(commit: String, from: String?) {
-        val described = engine.resolveStartPoint.describe(workingDirectory, commit) ?: return
-        err.line(if (from != null) "taxilane: branched from $from at $described" else "taxilane: branched at $described")
+    private suspend fun noteStartCommit(start: FetchedStartPoint, from: String?) {
+        start.comparison?.let { err.line("taxilane: ${originComparisonNote(it)}") }
+        val label = startLabel(start.comparison, from)
+        val described = engine.resolveStartPoint.describe(workingDirectory, start.commit) ?: return
+        err.line(if (label != null) "taxilane: branched from $label at $described" else "taxilane: branched at $described")
     }
 
     private suspend fun resolveBaseBranch(directory: String, from: String?): String? =
@@ -2682,7 +2683,7 @@ class TaxilaneCli(
             val created = engine.project(config).create(RepositoryApproval.SKIP)(
                 name,
                 BranchType.FEATURE,
-                resolveStartPoint(directory, null),
+                resolveStartPoint(directory, null).commit,
                 resolveBaseBranch(directory, null),
             )
             when (val failure = created.exceptionOrNull()) {

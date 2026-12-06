@@ -282,6 +282,7 @@ class ProjectWorktreesTest {
             listBranches = ListBranchesUseCase(config, executor),
             fetchRemote = FetchRemoteUseCase(config, executor),
             resolveStartPoint = { ref -> ResolveStartPointUseCase(executor)(config.baseRepositoryPath, ref) },
+            resolveFetchedStartPoint = { ref -> ResolveStartPointUseCase(executor).afterFetch(config.baseRepositoryPath, ref).map { it.commit } },
             resolveBaseBranch = { ref -> ResolveBaseBranchUseCase(executor)(config.baseRepositoryPath, ref) },
             remove = RemoveWorktreeUseCase(config, executor),
             deleteBranch = DeleteBranchUseCase(config, executor),
@@ -1237,10 +1238,17 @@ class ProjectWorktreesTest {
         hasOrigin: Boolean = true,
         mainBranch: String? = "develop",
         projectConfig: ProjectConfig = config,
+        localBehindOrigin: Boolean = true,
     ): Pair<WorktreeBoard, FakeShellCommandExecutor> {
         val executor = FakeShellCommandExecutor { command ->
             when {
                 command == listCommand -> success(command, "worktree ${config.baseRepositoryPath}\nHEAD abc123\nbranch refs/heads/develop\n\n$porcelainOutput")
+                command.take(3) == listOf("git", "merge-base", "--is-ancestor") ->
+                    if ((command[3] == "local11") == localBehindOrigin) success(command) else failure(command)
+                command.take(2) == listOf("git", "rev-parse") && command.last() == "refs/remotes/origin/develop^{commit}" ->
+                    success(command, stdout = "fetched1\n")
+                command.take(2) == listOf("git", "rev-parse") && command.last() == "HEAD^{commit}" ->
+                    success(command, stdout = "local11\n")
                 command.take(2) == listOf("git", "show-ref") ->
                     if (command.last().startsWith("refs/remotes/origin/")) success(command) else failure(command)
                 command == forEachRefCommand ->
@@ -1254,6 +1262,7 @@ class ProjectWorktreesTest {
                     success(command, stdout = "local11\n")
                 "--symbolic-full-name" in command && command.last() == "origin/develop" -> success(command, stdout = "refs/remotes/origin/develop\n")
                 "--symbolic-full-name" in command && command.last() == "HEAD" -> success(command, stdout = "refs/heads/develop\n")
+                "--symbolic-full-name" in command && command.last() == "develop" -> success(command, stdout = "refs/heads/develop\n")
                 command.take(2) == listOf("git", "rev-parse") -> failure(command)
                 command.take(3) == listOf("git", "remote", "get-url") ->
                     if (hasOrigin) success(command, stdout = "git@example.com:team/repo.git") else failure(command, exitCode = 2)
@@ -1365,6 +1374,61 @@ class ProjectWorktreesTest {
         val resolve = commands.indexOf(listOf("git", "rev-parse", "--verify", "--quiet", "origin/develop^{commit}"))
         assertTrue(fetch in 0 until resolve, commands.toString())
         assertTrue(executor.executed(*(addPrefix + "fetched1").toTypedArray()))
+    }
+
+    private fun TestScope.createFrom(board: WorktreeBoard, start: StartOption?, fetch: Boolean) {
+        board.openCreateDialog()
+        advanceUntilIdle()
+        board.updateTaskId("TASK-456")
+        board.startFrom = start
+        board.fetchFirst = fetch
+        board.confirmCreate()
+    }
+
+    @Test
+    fun `fetching first starts from origin when the local start branch is behind it`() = runTest(dispatcher) {
+        val (board, executor) = startPointScenario()
+        advanceUntilIdle()
+
+        createFrom(board, StartOption.Branch("develop"), fetch = true)
+        advanceUntilIdle()
+
+        assertTrue(executor.executed(*(addPrefix + "fetched1").toTypedArray()), executor.executedCommands.toString())
+        assertTrue(executor.executed("git", "config", "branch.feature/TASK-456.gh-merge-base", "develop"), executor.executedCommands.toString())
+    }
+
+    @Test
+    fun `fetching first from the current branch starts from origin when it is behind`() = runTest(dispatcher) {
+        val (board, executor) = startPointScenario()
+        advanceUntilIdle()
+
+        createFrom(board, null, fetch = true)
+        advanceUntilIdle()
+
+        assertTrue(executor.executed(*(addPrefix + "fetched1").toTypedArray()), executor.executedCommands.toString())
+    }
+
+    @Test
+    fun `fetching first keeps a local start branch with unpushed commits`() = runTest(dispatcher) {
+        val (board, executor) = startPointScenario(localBehindOrigin = false)
+        advanceUntilIdle()
+
+        createFrom(board, StartOption.Branch("develop"), fetch = true)
+        advanceUntilIdle()
+
+        assertTrue(executor.executed(*(addPrefix + "local11").toTypedArray()), executor.executedCommands.toString())
+    }
+
+    @Test
+    fun `without fetching a local start branch behind origin is kept`() = runTest(dispatcher) {
+        val (board, executor) = startPointScenario()
+        advanceUntilIdle()
+
+        createFrom(board, StartOption.Branch("develop"), fetch = false)
+        advanceUntilIdle()
+
+        assertTrue(executor.executed(*(addPrefix + "local11").toTypedArray()), executor.executedCommands.toString())
+        assertFalse(executor.executedCommands.any { it.getOrNull(1) == "merge-base" })
     }
 
     @Test
