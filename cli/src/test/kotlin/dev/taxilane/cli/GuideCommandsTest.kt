@@ -102,6 +102,7 @@ class GuideCommandsTest {
         orca: FakeOrcaClient = FakeOrcaClient(installed = false),
         androidCli: FakeAndroidCli = FakeAndroidCli(),
         androidCliPreferences: FakeAndroidCliPreferences = FakeAndroidCliPreferences(),
+        herdrApp: dev.taxilane.domain.io.HerdrAppClient = dev.taxilane.domain.io.HerdrAppClient.NONE,
     ) = TaxilaneCli(
         engine = TaxilaneEngine(
             cliEnginePorts(
@@ -109,6 +110,7 @@ class GuideCommandsTest {
                 fileManager = files,
                 projectRepository = FakeProjectRepository(if (registered) listOf(project) else emptyList()),
                 provisioningSource = provisioning,
+                herdrApp = herdrApp,
                 gradleDaemons = FakeGradleDaemonSource(),
                 gradleUserHome = "$home/.gradle",
                 environmentStateStore = FakeEnvironmentStateStore(),
@@ -304,6 +306,14 @@ class GuideCommandsTest {
 
         assertTrue(out.contains("taxilane open <id> --herdr"), out.toString())
         assertFalse(out.contains("--orca"), out.toString())
+    }
+
+    @Test
+    fun `guide parallel with the Herdr app in use names --herdr-app`() {
+        assertEquals(0, cli(herdrApp = dev.taxilane.domain.FakeHerdrAppClient(), runner = FakeToolPreferenceRepository(runner = RunnerId.HERDR_APP)).run(listOf("guide", "parallel")))
+
+        val applicable = out.lines().takeWhile { !it.startsWith("Not applicable") }
+        assertTrue(applicable.any { it.contains("taxilane open <id> --herdr-app") }, out.toString())
     }
 
     @Test

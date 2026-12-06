@@ -82,9 +82,17 @@ internal object CliHelp {
                               its repository with its environment and its project's agent
   open --orca [--json]        In a multirepo folder: open the multirepo's agent in Orca's workspace for the
                               folder; a folder that isn't a Git repository must be added in Orca's app first
+  open <task id | path | branch> --herdr-app [--agent <name>] [--new] [--json]
+                              Open the worktree in the Herdr desktop app as a focused space running the
+                              project's agent with its environment, or focus its live agent; starts the
+                              app when its window isn't open;
+                              --new starts another agent session in a new tab of the worktree's space instead
+  open <task id | branch> --herdr-app [--json]
+                              In a multirepo folder: open every worktree of the group, each as its own space
+  open --herdr-app [--json]   In a multirepo folder: open the multirepo's agent in a space of its own
   open <task id | path | branch> [--agent <name>] [--json]
-                              Without --herdr or --orca: open in the runner chosen in the desktop app's
-                              Settings, or the first installed of Herdr and Orca
+                              Without --herdr, --orca or --herdr-app: open in the runner chosen in the desktop
+                              app's Settings, or the first installed of Herdr, Orca and Herdr app
 """.trimIndent(),
         "orca" to """
   orca sync [<task id | path | branch>] [--json]

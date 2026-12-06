@@ -28,7 +28,7 @@ core/src/main/kotlin/dev/taxilane/
 │   ├── executor/     # ShellCommandExecutor and ClipboardWriter ports + CommandResult
 │   ├── io/           # ports: FileManager, ProjectRepository, preferences, RepositoryProvisioningSource,
 │   │                 #   EnvironmentStateStore, PortProbe, AndroidSdk, AppleSimulators, KmpTestWiring,
-│   │                 #   HerdrClient, HerdrConfigSource, OrcaClient, OrcaWorkspaceStore, GitHubClient,
+│   │                 #   HerdrClient, HerdrConfigSource, OrcaClient, OrcaWorkspaceStore, HerdrAppClient, GitHubClient,
 │   │                 #   GradleDaemonSource, DerivedDataSource
 │   └── usecase/      # worktrees (create, list, provision, remove, repair, clean up, status, overview),
 │                     #   environment and ports, providers (Gradle, emulator, simulator, Xcode), Herdr, Orca

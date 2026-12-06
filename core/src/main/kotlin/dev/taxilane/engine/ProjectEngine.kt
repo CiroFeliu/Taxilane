@@ -54,6 +54,7 @@ class ProjectEngine(
         engine.removeWorktreeAvds,
         ports.composeProjects,
         ports.composeRegistry,
+        engine.closeHerdrAppSpaces,
     )
 
     val cleanUp = CleanUpWorktreesUseCase(
@@ -69,6 +70,7 @@ class ProjectEngine(
         engine.releasePhysicalDevice,
         engine.releaseCustomPool,
         engine.removeWorktreeAvds,
+        engine.closeHerdrAppSpaces,
     )
 
     fun create(approval: RepositoryApproval): CreateWorktreeUseCase = CreateWorktreeUseCase(

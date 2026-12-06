@@ -14,6 +14,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import dev.taxilane.domain.usecase.CleanupFailure
 import dev.taxilane.domain.usecase.CleanupReport
 import dev.taxilane.domain.usecase.herdrDetail
+import dev.taxilane.ui.i18n.herdrAppDetail
 import dev.taxilane.domain.usecase.orcaDetail
 import dev.taxilane.ui.components.DialogSize
 import dev.taxilane.ui.components.GroupTitle
@@ -45,6 +46,7 @@ fun CleanupDialog(board: WorktreeBoard) {
     val runnerNotices = listOfNotNull(
         strings.herdrCleanupNotice.takeIf { groups.any { group -> group.worktrees.any { it.path in group.holder.openInHerdrPaths } } },
         strings.orcaCleanupNotice.takeIf { groups.any { group -> group.worktrees.any { it.path in group.holder.orcaTerminalPaths } } },
+        strings.herdrAppCleanupNotice.takeIf { groups.any { group -> group.worktrees.any { it.path in group.holder.herdrApp.holderPaths } } },
     )
     TaxilaneDialog(
         title = if (isGroupCleanup) strings.cleanUpGroupTitle else strings.cleanUpTitle,
@@ -81,6 +83,7 @@ fun CleanupDialog(board: WorktreeBoard) {
                             worktree.branch,
                             strings.openInHerdrMark.takeIf { worktree.path in group.holder.openInHerdrPaths },
                             strings.openInOrcaMark.takeIf { worktree.path in group.holder.orcaTerminalPaths },
+                            strings.openInHerdrAppMark.takeIf { worktree.path in group.holder.herdrApp.holderPaths },
                         ).joinToString(" · "),
                         style = TaxilaneTheme.typography.dataSmall,
                         maxLines = 1,
@@ -217,6 +220,21 @@ fun OrcaCloseFailures(failures: List<CleanupFailure>, onDismiss: () -> Unit) {
         onDismiss = onDismiss,
         modifier = Modifier.padding(top = Spacing.sm),
     )
+}
+
+@Composable
+fun RunnerCloseFailures(holder: ProjectWorktrees) {
+    if (holder.herdrCloseFailures.isNotEmpty()) HerdrCloseFailures(holder.herdrCloseFailures, onDismiss = { holder.dismissHerdrCloseFailures() })
+    if (holder.orcaCloseFailures.isNotEmpty()) OrcaCloseFailures(holder.orcaCloseFailures, onDismiss = { holder.dismissOrcaCloseFailures() })
+    if (holder.herdrApp.closeFailures.isNotEmpty()) {
+        val strings = LocalStrings.current
+        Notice(
+            kind = NoticeKind.WARNING,
+            message = holder.herdrApp.closeFailures.joinToString("\n") { strings.herdrAppCloseFailed(it.path, strings.herdrAppDetail(it.error)) },
+            onDismiss = { holder.herdrApp.dismissCloseFailures() },
+            modifier = Modifier.padding(top = Spacing.sm),
+        )
+    }
 }
 
 @Composable

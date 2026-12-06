@@ -87,6 +87,16 @@ What only Orca offers: **Planned**.
 - A worktree's Android emulator shows up in Orca's emulator view when it starts or the worktree opens in Orca.
 - The default runner is chosen in Settings, and `taxilane open`, the workflow guide and the session-start context follow it.
 
+#### Herdr app
+
+The [Herdr desktop app](https://herdr.dev), a window on top of herdr-core, is a third runner.
+Status: **Available**.
+
+- A worktree, a multirepo group or the multirepo agent opens in the app as a space running the agent with its environment, or focuses the agent already running there.
+- The control tower shows the states herdr-core reports for the app's agents.
+- Removing a worktree closes its space in the app.
+- The app can be the default runner in Settings, and `taxilane open --herdr-app` opens in it from the command line.
+
 ## How priorities are set
 
 Agent tools are learning to create worktrees, copy local files into them and show which session works where, so Taxilane keeps that part small and reaches it through their hooks.
@@ -143,6 +153,15 @@ In order:
   - That Orca detects an agent wrapped by Headroom.
   - That Orca's notifications and its mobile companion follow the agents Taxilane starts in Orca.
 - Left out on purpose: Orca's remote and SSH worktrees, since Taxilane prepares worktrees on this machine; and Orca's orchestration runs, since the multirepo agent already coordinates a group.
+
+### The Herdr app, beyond opening worktrees
+
+- Provisioning the worktrees the app's own "New worktree" creates, and deleting their merged branches when the app removes them.
+  A Taxilane mod for the app did this, but the app only runs mods placed in a personal layout, so it never ran with the default one.
+  The options are documenting a personal layout with the mod, or having Taxilane's desktop app watch the app's worktrees folder itself.
+- Focusing the exact agent clicked when one worktree runs several different agents in the app.
+- That the app's notifications follow the agents Taxilane starts in it.
+- Worktrees on the app's remote machines.
 
 ### Provisioning and resources of mobile stacks
 

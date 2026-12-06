@@ -109,6 +109,8 @@ import dev.taxilane.domain.model.HerdrPluginState
 import dev.taxilane.domain.model.HerdrPluginStatus
 import dev.taxilane.domain.usecase.isLiveClaudeProcess
 import dev.taxilane.domain.usecase.HerdrAgentRunner
+import dev.taxilane.domain.usecase.HerdrAppAgentLauncher
+import dev.taxilane.domain.usecase.HerdrAppAgentRunner
 import dev.taxilane.domain.usecase.usesFvm
 import dev.taxilane.domain.usecase.findNodeProject
 import dev.taxilane.domain.usecase.findPythonProject
@@ -1262,6 +1264,7 @@ class TaxilaneCli(
         say("removed ${worktree.path}")
         removal.herdrFailure?.let { err.line(herdrCloseFailure(worktree.path, it)) }
         removal.orcaFailure?.let { err.line(orcaCloseFailure(worktree.path, it)) }
+        removal.herdrAppFailure?.let { err.line(herdrAppCloseFailure(worktree.path, it)) }
         removal.headlessAppFailure?.let { err.line(headlessStopFailure(worktree.path, it)) }
         removal.poolReleaseFailures.forEach { err.line("taxilane: ${it.message}") }
         reportAvds(removal.avds, say)
@@ -1332,6 +1335,11 @@ class TaxilaneCli(
             runningSimulator = readSimulatorStates::runningUdid,
             heldPhysicalDevice = physicalDevices::connectedAndroidSerial,
         )
+        RunnerId.HERDR_APP -> HerdrAppAgentRunner(
+            ports.herdrApp,
+            resolveEnvironment,
+            HerdrAppAgentLauncher(ports.herdrApp, claudeSessionNaming(herdrAgentStartTimeout), environment.os.isWindows, timeout = herdrAgentStartTimeout),
+        )
     }
 
     private fun runnerFor(command: CliCommand.Open): AgentRunner = agentRunner(command.runner ?: runnerInUse())
@@ -1344,23 +1352,6 @@ class TaxilaneCli(
 
     private fun herdrLauncher() =
         HerdrAgentLauncher(herdr, herdrAgentStartTimeout, registry = claudeSessions, isClaudeProcessAlive = isClaudeProcessAlive, usesPowerShell = environment.os.isWindows)
-
-    private fun openingLine(path: String, opening: RunnerOpening): String {
-        val agent = opening.agent
-        val handle = opening.handle
-        val line = when (opening.runner) {
-            RunnerId.HERDR -> when (opening.outcome) {
-                RunnerOutcome.OPENED -> "opened $path in Herdr with $agent (pane $handle)"
-                RunnerOutcome.STARTED_AGENT -> "started $agent in $path's open Herdr workspace (pane $handle)"
-                RunnerOutcome.FOCUSED -> "focused $path in Herdr (already open, pane $handle)"
-            }
-            RunnerId.ORCA ->
-                if (opening.outcome == RunnerOutcome.FOCUSED) "focused $path's running agent in Orca (terminal $handle)" else "opened $path in Orca with $agent (terminal $handle)"
-        }
-        val named = if (opening.sessionName == null) line else "$line as session ${opening.sessionName}"
-        val device = opening.physicalDevice ?: opening.emulator ?: opening.simulator
-        return if (device == null) named else "$named, with $device in its emulator view"
-    }
 
     private fun reportSkippedDevices(path: String, opening: RunnerOpening) {
         if (opening.devicesSkipped) {
@@ -1398,7 +1389,7 @@ class TaxilaneCli(
             .filterNot { it.isMain || it.isPrunable || it.isLocked }
             .associateWith { worktree -> readStatus(worktree, mainBranch, worktree.branch?.let(bases::get) ?: mainBranch) }
         val statuses = statusReads.mapNotNull { (worktree, read) -> read.getOrNull()?.let { worktree.path to it } }.toMap()
-        val agents = DetectRunningAgentsUseCase(executor, herdr, sessionStore, orca = orcaReader)(config, worktrees.filterNot { it.isMain || it.isPrunable })
+        val agents = DetectRunningAgentsUseCase(executor, herdr, sessionStore, orca = orcaReader, herdrApp = engine.herdrAppReader)(config, worktrees.filterNot { it.isMain || it.isPrunable })
             .onFailure { err.line("taxilane: couldn't check for running agents, so none were taken into account: ${it.message}") }
             .getOrNull()
         val selection = selectCleanup(worktrees, statuses, agents)
@@ -1455,10 +1446,12 @@ class TaxilaneCli(
             }
             val herdrWorkspaces = closeHerdrWorkspaces.openWorkspaces(candidates.map { it.path })
             val orcaTerminals = closeOrcaTerminals.withTerminals(candidates.filterNot { it.isPrunable }.map { it.path })
+            val appHolders = engine.closeHerdrAppSpaces.holders(candidates.filterNot { it.isPrunable }.map { it.path })
             candidates.forEach {
                 out.line("would remove ${it.path}${if (it.isPrunable) " (folder missing)" else ""}")
                 if (it.path in herdrWorkspaces) out.line("would close Herdr workspace of ${it.path}")
                 if (it.path in orcaTerminals) out.line("would close Orca terminals of ${it.path}")
+                if (it.path in appHolders) out.line("would close the Herdr app space of ${it.path} and its agents")
             }
             idleDaemonsOfRemovedWorktrees(daemons, worktrees, candidates.map { it.path })
                 .forEach { out.line("would stop Gradle daemon $it") }
@@ -1486,6 +1479,7 @@ class TaxilaneCli(
         report.failures.forEach { err.line("taxilane: couldn't remove ${it.path}: ${it.error.message}") }
         report.herdrFailures.forEach { err.line(herdrCloseFailure(it.path, it.error)) }
         report.orcaFailures.forEach { err.line(orcaCloseFailure(it.path, it.error)) }
+        report.herdrAppFailures.forEach { err.line(herdrAppCloseFailure(it.path, it.error)) }
         report.headlessAppFailures.forEach { err.line(headlessStopFailure(it.path, it.error)) }
         report.poolReleaseFailures.forEach { err.line("taxilane: ${it.error.message}") }
         report.deletedAvds.forEach { say("deleted AVD $it") }
@@ -1981,6 +1975,7 @@ class TaxilaneCli(
     private suspend fun runnerAvailable(runner: RunnerId): Boolean = when (runner) {
         RunnerId.HERDR -> herdrAvailable()
         RunnerId.ORCA -> orca.isInstalled()
+        RunnerId.HERDR_APP -> ports.herdrApp.isInstalled()
     }
 
     private suspend fun herdrAvailable(): Boolean = try {
@@ -2562,7 +2557,7 @@ class TaxilaneCli(
     }
 
     private suspend fun activeWorktrees(searches: List<AgentSearch>): Set<String> {
-        val agents = DetectRunningAgentsUseCase(executor, herdr, sessionStore, orca = orcaReader)(searches).getOrNull().orEmpty()
+        val agents = DetectRunningAgentsUseCase(executor, herdr, sessionStore, orca = orcaReader, herdrApp = engine.herdrAppReader)(searches).getOrNull().orEmpty()
         return agents.filterValues { running -> running.any { it.keepsWorktreeInUse } }.keys
     }
 
@@ -2721,6 +2716,7 @@ class TaxilaneCli(
         ).getOrThrow()
         removal.herdrFailure?.let { err.line(herdrCloseFailure(worktree.path, it)) }
         removal.orcaFailure?.let { err.line(orcaCloseFailure(worktree.path, it)) }
+        removal.herdrAppFailure?.let { err.line(herdrAppCloseFailure(worktree.path, it)) }
         removal.headlessAppFailure?.let { err.line(headlessStopFailure(worktree.path, it)) }
         removal.poolReleaseFailures.forEach { err.line("taxilane: ${it.message}") }
         reportAvds(removal.avds) {}

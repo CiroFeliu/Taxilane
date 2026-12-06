@@ -88,6 +88,7 @@ class TrayMenuModelTest {
                     "Open with",
                     listOf(
                         TrayEntry.Item("Open in Herdr", TrayAction.Run(ref, ActionId.Open(OpenTarget.HERDR))),
+                        TrayEntry.Item("Open in Herdr app", TrayAction.Run(ref, ActionId.Open(OpenTarget.HERDR_APP))),
                         TrayEntry.Item("Open in iTerm2", TrayAction.Run(ref, ActionId.Open(OpenTarget.TERMINAL))),
                         TrayEntry.Item("Open in IntelliJ IDEA", TrayAction.Run(ref, ActionId.Open(OpenTarget.EDITOR))),
                         TrayEntry.Item("Open folder", TrayAction.Run(ref, ActionId.Open(OpenTarget.FOLDER))),

@@ -179,6 +179,15 @@ class WorkflowRulesTest {
     }
 
     @Test
+    fun `with the Herdr app in use the open rules name --herdr-app`() {
+        val text = WorkflowRules.sessionStartLines(worktree.copy(runner = RunnerId.HERDR_APP)).joinToString("\n")
+
+        assertTrue("`taxilane open <id> --herdr-app`" in text, text)
+        assertTrue(WorkflowRules.forRunner(RunnerId.HERDR_APP).any { "--herdr-app --new" in it.text })
+        assertTrue(WorkflowRules.forRunner(RunnerId.HERDR_APP).none { "--herdr`" in it.text || "--herdr " in it.text })
+    }
+
+    @Test
     fun `the guide names --new for another session in a checkout with the runner in use, never at session start`() {
         val herdr = WorkflowRules.rulesFor(worktree, WorkflowTopic.PARALLEL).applicable.single { it.id == "parallel.open-new" }
         val orca = WorkflowRules.rulesFor(worktree.copy(runner = RunnerId.ORCA), WorkflowTopic.PARALLEL).applicable.single { it.id == "parallel.open-new" }

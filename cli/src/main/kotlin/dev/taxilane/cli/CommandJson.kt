@@ -23,7 +23,7 @@ import dev.taxilane.domain.model.OrcaEmulatorView
 import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.RunnerOpening
 import dev.taxilane.domain.model.RunnerOutcome
-import dev.taxilane.domain.model.flag
+import dev.taxilane.domain.model.jsonKey
 import dev.taxilane.domain.model.MavenDaemon
 import dev.taxilane.domain.model.MavenDaemonStopReport
 import dev.taxilane.domain.model.SuggestionReport
@@ -781,7 +781,7 @@ fun removeJson(
 fun openJson(path: String, branch: String?, opening: RunnerOpening): JsonObject = buildJsonObject {
     put("path", path)
     put("branch", branch)
-    put(opening.runner.flag, opening.outcome.jsonValue)
+    put(opening.runner.jsonKey, opening.outcome.jsonValue)
     put(opening.runner.handleKey, opening.handle)
     put("agent", opening.agent)
     put("session_name", opening.sessionName)
@@ -796,7 +796,7 @@ fun openJson(path: String, branch: String?, opening: RunnerOpening): JsonObject 
 val RunnerId.handleKey: String
     get() = when (this) {
         RunnerId.HERDR -> "pane_id"
-        RunnerId.ORCA -> "terminal"
+        RunnerId.ORCA, RunnerId.HERDR_APP -> "terminal"
     }
 
 val RunnerOutcome.jsonValue: String

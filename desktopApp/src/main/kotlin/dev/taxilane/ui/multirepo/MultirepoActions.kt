@@ -37,7 +37,7 @@ sealed interface MultirepoNotice {
     data class AddedToGroup(val alias: String, val title: String) : MultirepoNotice
     data class ChangeCreated(val title: String, val aliases: List<String>) : MultirepoNotice
     data class AgentOpened(val runner: RunnerId, val outcome: RunnerOutcome) : MultirepoNotice
-    data class GroupOpenedInOrca(val title: String, val outcomes: List<Pair<String, RunnerOutcome>>) : MultirepoNotice
+    data class GroupOpened(val title: String, val outcomes: List<Pair<String, RunnerOutcome>>, val runner: RunnerId = RunnerId.ORCA) : MultirepoNotice
     data class Failed(val error: Throwable) : MultirepoNotice
 }
 

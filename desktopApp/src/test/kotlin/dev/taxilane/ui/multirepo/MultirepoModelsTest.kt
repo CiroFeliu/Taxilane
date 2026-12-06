@@ -108,7 +108,7 @@ class MultirepoModelsTest {
         assertEquals("app", MultirepoNotice.AddedToGroup("app", "TASK-1").alias)
         assertEquals(listOf("app"), MultirepoNotice.ChangeCreated("TASK-1", listOf("app")).aliases)
         assertEquals(RunnerId.HERDR, MultirepoNotice.AgentOpened(RunnerId.HERDR, RunnerOutcome.OPENED).runner)
-        assertEquals("TASK-1", MultirepoNotice.GroupOpenedInOrca("TASK-1", emptyList()).title)
+        assertEquals("TASK-1", MultirepoNotice.GroupOpened("TASK-1", emptyList()).title)
         assertSame(failure, MultirepoNotice.Failed(failure).error)
     }
 

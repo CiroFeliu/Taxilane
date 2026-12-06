@@ -76,6 +76,8 @@ data class HolderClosing(
     val headlessAppFailure: WorktreeError? = null,
     val closedOrcaTerminals: Boolean = false,
     val orcaFailure: WorktreeError? = null,
+    val closedHerdrAppSpaces: Boolean = false,
+    val herdrAppFailure: WorktreeError? = null,
     val poolReleaseFailures: List<WorktreeError> = emptyList(),
     val avds: AvdDeletion = AvdDeletion(),
 )

@@ -2,6 +2,7 @@ package dev.taxilane.ui.worktree
 
 import dev.taxilane.domain.model.HerdrOutcome
 import dev.taxilane.domain.model.OrcaOutcome
+import dev.taxilane.domain.model.RunnerOutcome
 import dev.taxilane.ui.i18n.Strings
 import dev.taxilane.ui.shell.MessageAction
 import java.io.File
@@ -26,6 +27,14 @@ internal fun Strings.successMessage(success: WorktreeSuccess): String = when (su
         when (success.outcome) {
             OrcaOutcome.STARTED_AGENT -> agentStartedInOrca(name)
             OrcaOutcome.FOCUSED -> focusedInOrca(name)
+        }
+    }
+    is WorktreeSuccess.OpenedInHerdrApp -> {
+        val name = File(success.path).name
+        when (success.outcome) {
+            RunnerOutcome.OPENED -> openedInHerdrApp(name)
+            RunnerOutcome.STARTED_AGENT -> agentStartedInHerdrApp(name)
+            RunnerOutcome.FOCUSED -> focusedInHerdrApp(name)
         }
     }
     is WorktreeSuccess.CleanedUp -> listOfNotNull(

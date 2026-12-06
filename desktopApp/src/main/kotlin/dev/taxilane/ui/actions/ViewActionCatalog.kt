@@ -14,12 +14,15 @@ data class ViewActionContext(
     val multirepoNeedsReview: String? = null,
     val orcaInstalled: Boolean = false,
     val defaultRunner: RunnerId = RunnerId.HERDR,
+    val herdrAppInstalled: Boolean = false,
 )
 
 data class GroupActionContext(
     val orcaInstalled: Boolean,
     val isOpeningInOrca: Boolean,
     val defaultRunner: RunnerId = RunnerId.HERDR,
+    val herdrAppInstalled: Boolean = false,
+    val isOpeningInHerdrApp: Boolean = false,
     val addableAliases: List<String> = emptyList(),
     val isAdding: Boolean = false,
     val cleanUpBlocked: String? = null,
@@ -81,6 +84,7 @@ fun viewCatalog(context: ViewActionContext, strings: Strings): ViewCatalog {
             ),
             multirepoAgent(OpenTarget.HERDR, strings.openMultirepoAgent, context, strings, installed = true),
             multirepoAgent(OpenTarget.ORCA, strings.openMultirepoAgentInOrca, context, strings, installed = context.orcaInstalled),
+            multirepoAgent(OpenTarget.HERDR_APP, strings.openMultirepoAgentInHerdrApp, context, strings, installed = context.herdrAppInstalled),
             ActionSpec(
                 ActionId.CleanUp,
                 multirepoScope,
@@ -109,6 +113,18 @@ fun groupCatalog(context: GroupActionContext, strings: Strings): GroupCatalog = 
             when {
                 !context.orcaInstalled -> Availability.Hidden
                 context.isOpeningInOrca -> Availability.Disabled(strings.openingReason)
+                else -> Availability.Available
+            },
+        ),
+        ActionSpec(
+            ActionId.OpenAll(OpenTarget.HERDR_APP),
+            ActionScope.MULTIREPO,
+            ActionGroup.OPEN,
+            strings.openAllInHerdrApp,
+            ActionIcon.RUNNER,
+            when {
+                !context.herdrAppInstalled -> Availability.Hidden
+                context.isOpeningInHerdrApp -> Availability.Disabled(strings.openingReason)
                 else -> Availability.Available
             },
         ),

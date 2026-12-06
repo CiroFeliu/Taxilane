@@ -34,6 +34,7 @@ import dev.taxilane.ui.actions.WorktreeActionContext
 import dev.taxilane.ui.actions.WorktreeCatalog
 import dev.taxilane.ui.actions.worktreeCatalog
 import dev.taxilane.ui.i18n.Strings
+import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.model.SimulatorDevice
 import dev.taxilane.domain.model.WorktreeEmulator
@@ -142,8 +143,9 @@ class ProjectWorktrees(
         private set
     var herdrCloseFailures by mutableStateOf<List<CleanupFailure>>(emptyList())
         private set
-    var openingInOrca by mutableStateOf<Set<String>>(emptySet())
-        private set
+    private val openings = RunnerOpenings(scope, { path, opened -> clearActionError(path); success = opened }, { path, failure -> recordActionError(path, failure) })
+    val openingInOrca: Set<String> get() = openings.of(OpenTarget.ORCA)
+    val herdrApp = HerdrAppRemovals(scope, useCases.herdrApp)
     var orcaTerminalPaths by mutableStateOf<Set<String>>(emptySet())
         private set
     var orcaCloseFailures by mutableStateOf<List<CleanupFailure>>(emptyList())
@@ -800,6 +802,7 @@ class ProjectWorktrees(
                         launch { useCases.releaseResources.release(resources) }
                         removal.herdrFailure?.let { herdrCloseFailures = listOf(CleanupFailure(worktree.path, it)) }
                         removal.orcaFailure?.let { orcaCloseFailures = listOf(CleanupFailure(worktree.path, it)) }
+                        removal.herdrAppFailure?.let { herdrApp.failed(listOf(CleanupFailure(worktree.path, it))) }
                         removal.headlessAppFailure?.let { headlessStopFailures = listOf(CleanupFailure(worktree.path, it)) }
                         removal.compose?.let(::composeTeardownIssues)?.let { cleanupIssues = it }
                         worktrees = worktrees.filterNot { it.path == worktree.path }
@@ -885,9 +888,8 @@ class ProjectWorktrees(
         scope.launch {
             openInHerdrPaths = useCases.herdr.openWorkspaces(paths).keys
         }
-        scope.launch {
-            orcaTerminalPaths = useCases.orca.withTerminals(paths)
-        }
+        scope.launch { orcaTerminalPaths = useCases.orca.withTerminals(paths) }
+        herdrApp.lookUp(paths)
     }
 
     fun setPendingRemovalDeleteBranch(deleteBranch: Boolean) {
@@ -929,7 +931,7 @@ class ProjectWorktrees(
         val target = agentFocusTarget(agents.orEmpty()[worktree.path].orEmpty()) ?: return false
         val pane = target.herdrPaneId
         if (pane == null) {
-            openInOrca(worktree)
+            if (target.runner == RunnerId.HERDR_APP) openInHerdrApp(worktree) else openInOrca(worktree)
         } else if (worktree.path !in openingInHerdr) {
             onUsed(worktree.path)
             inHerdr(worktree) { focusHerdrPane(target.agent, pane) }
@@ -959,23 +961,19 @@ class ProjectWorktrees(
         }
     }
 
-    fun openInOrca(worktree: Worktree, picked: AgentLaunchConfig? = null) {
-        if (worktree.path in openingInOrca) return
+    fun openInOrca(worktree: Worktree, picked: AgentLaunchConfig? = null) = openIn(OpenTarget.ORCA, worktree, picked) { agent ->
+        useCases.orca.open(worktree, agent).map { WorktreeSuccess.OpenedInOrca(worktree.path, it.outcome) }
+    }
+
+    fun openInHerdrApp(worktree: Worktree, picked: AgentLaunchConfig? = null) = openIn(OpenTarget.HERDR_APP, worktree, picked) { agent ->
+        useCases.herdrApp.open(worktree, agent).map { WorktreeSuccess.OpenedInHerdrApp(worktree.path, it.outcome) }
+    }
+
+    private fun openIn(target: OpenTarget, worktree: Worktree, picked: AgentLaunchConfig?, open: suspend (AgentLaunchConfig) -> Result<WorktreeSuccess>) {
+        if (worktree.path in openings.of(target)) return
         onUsed(worktree.path)
         val agent = resolveAgent(worktree, picked)
-        openingInOrca = openingInOrca + worktree.path
-        scope.launch {
-            try {
-                useCases.orca.open(worktree, agent)
-                    .onSuccess { opening ->
-                        clearActionError(worktree.path)
-                        success = WorktreeSuccess.OpenedInOrca(path = worktree.path, outcome = opening.outcome)
-                    }
-                    .onFailure { recordActionError(worktree.path, it) }
-            } finally {
-                openingInOrca = openingInOrca - worktree.path
-            }
-        }
+        openings.open(target, worktree.path) { open(agent) }
     }
 
     val tools: ToolsPreferences get() = useCases.tools.preferences
@@ -1015,6 +1013,7 @@ class ProjectWorktrees(
             opening = setOfNotNull(
                 OpenTarget.HERDR.takeIf { worktree.path in openingInHerdr },
                 OpenTarget.ORCA.takeIf { worktree.path in openingInOrca },
+                OpenTarget.HERDR_APP.takeIf { worktree.path in openings.of(OpenTarget.HERDR_APP) },
             ),
         ),
         strings,
@@ -1026,6 +1025,7 @@ class ProjectWorktrees(
             is ActionId.Open -> when (id.target) {
                 OpenTarget.HERDR -> openInHerdr(worktree, picked)
                 OpenTarget.ORCA -> openInOrca(worktree, picked)
+                OpenTarget.HERDR_APP -> openInHerdrApp(worktree, picked)
                 OpenTarget.TERMINAL -> openInTerminal(worktree, picked)
                 OpenTarget.EDITOR -> openInEditor(worktree)
                 OpenTarget.CLAUDE_DESKTOP -> openInClaudeDesktop(worktree)
@@ -1178,6 +1178,7 @@ class ProjectWorktrees(
                     )
                     herdrCloseFailures = report.herdrFailures
                     orcaCloseFailures = report.orcaFailures
+                    herdrApp.failed(report.herdrAppFailures)
                     headlessStopFailures = report.headlessAppFailures
                     cleanupIssues = report.takeIf { it.hasIssues() }
                 }

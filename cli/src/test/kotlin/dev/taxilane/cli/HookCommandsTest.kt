@@ -40,6 +40,10 @@ import dev.taxilane.domain.FakeHerdrClient
 import dev.taxilane.domain.FakeHerdrConfigSource
 import dev.taxilane.domain.FakeGitHubClient
 import dev.taxilane.domain.FakeOrcaClient
+import dev.taxilane.domain.model.HerdrAppTerminal
+import dev.taxilane.domain.model.HerdrAppSpace
+import dev.taxilane.domain.model.HerdrAppError
+import dev.taxilane.domain.FakeHerdrAppClient
 import dev.taxilane.domain.model.OrcaWorktree
 import dev.taxilane.domain.model.OrcaTerminal
 import dev.taxilane.domain.FakePortProbe
@@ -135,6 +139,7 @@ class HookCommandsTest {
         notificationSetup: NotificationSetup? = null,
         claudeAlive: (Long) -> Boolean = { false },
         composeProjects: FakeComposeProjectSource = FakeComposeProjectSource(),
+        herdrApp: FakeHerdrAppClient = FakeHerdrAppClient(installed = false),
     ) = TaxilaneCli(
         engine = TaxilaneEngine(
             cliEnginePorts(
@@ -164,6 +169,7 @@ class HookCommandsTest {
                 agentSessions = sessionStore,
                 desktopTurns = desktopTurnStore,
                 composeProjects = composeProjects,
+                herdrApp = herdrApp,
             ),
         ),
         workingDirectory = "/",
@@ -1356,6 +1362,23 @@ class HookCommandsTest {
 
         assertEquals(0, cli(Executor(porcelain(path to "feature/TASK-123")), """{"worktree_path":"$path","cwd":"$base"}""").run(listOf("hook", "worktree-remove")), err.toString())
         assertEquals(0, cli(Executor(porcelain(path to "feature/TASK-123")), """{"worktree_path":"$path"}""").run(listOf("hook", "worktree-remove")), err.toString())
+    }
+
+    @Test
+    fun `worktree-remove closes the Herdr app space and reports a failing close without changing the exit code`() {
+        val path = "$worktreesRoot/TASK-123"
+        val herdrApp = FakeHerdrAppClient(
+            terminals = listOf(HerdrAppTerminal("t1", path, AgentState.IDLE, "TASK-123 / 1", "claude"), HerdrAppTerminal("t2", "$path/app", shownAs = "TASK-123 / 2")),
+            spaces = listOf(HerdrAppSpace("sp1", "TASK-123", path, listOf("t1"))),
+            closeFailures = mapOf("t2" to HerdrAppError.CommandFailed(listOf("hc"), "no terminal")),
+        )
+
+        val exitCode = cli(Executor(porcelain(path to "feature/TASK-123")), """{"worktree_path":"$path"}""", existing = listOf(base, path), herdrApp = herdrApp)
+            .run(listOf("hook", "worktree-remove"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals(listOf("sp1"), herdrApp.closedSpaces)
+        assertTrue(err.contains("couldn't close the Herdr app spaces of $path: no terminal"), err.toString())
     }
 
     @Test

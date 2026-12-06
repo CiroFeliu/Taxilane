@@ -308,6 +308,7 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
         AgentStateSource.HERDR -> "State from Herdr"
         AgentStateSource.ORCA -> "State from Orca"
         AgentStateSource.CLAUDE_CODE -> "State from Claude Code hooks"
+        AgentStateSource.HERDR_APP -> "State from the Herdr app"
     }
     override val backgroundStateSource = "State from Claude Code's background processes"
     override fun agentsUpdated(relative: String) = "Updated $relative"
@@ -425,6 +426,10 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
     override val orcaTerminalsWillClose = "It has terminals open in Orca: they, and the agent running in them, will be closed."
     override val orcaCleanupNotice = "The worktrees with terminals open in Orca will have those terminals, and the agents running in them, closed."
     override val openInOrcaMark = "open in Orca"
+    override val herdrAppSpaceWillClose = "It has terminals open in the Herdr app: its space, and the agents running in it, will be closed."
+    override val herdrAppCleanupNotice = "The worktrees with terminals open in the Herdr app will have their space, and the agents running in it, closed."
+    override val openInHerdrAppMark = "open in the Herdr app"
+    override fun herdrAppCloseFailed(path: String, detail: String) = "Removed, but couldn't close the Herdr app space of \"$path\": $detail"
     override fun orcaCloseFailed(path: String, detail: String) = "Removed, but couldn't close the Orca terminals of \"$path\": $detail"
     override val simulatorSection = "iOS simulator"
     override val simulatorSectionDescription =
@@ -760,6 +765,10 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
     override val openInOrca = "Open in Orca"
     override fun agentStartedInOrca(name: String) = "Opened \"$name\" in Orca and started its agent in a new terminal"
     override fun focusedInOrca(name: String) = "\"$name\" already had an agent running in Orca; switched to it"
+    override val openInHerdrApp = "Open in Herdr app"
+    override fun openedInHerdrApp(name: String) = "Opened \"$name\" in the Herdr app with its agent"
+    override fun agentStartedInHerdrApp(name: String) = "\"$name\" was open in the Herdr app without an agent; started its agent in a new tab"
+    override fun focusedInHerdrApp(name: String) = "\"$name\" already had an agent running in the Herdr app; switched to it"
     override val toolsLabel = "Tools"
     override val terminalToolLabel = "Terminal"
     override val editorToolLabel = "IDE"
@@ -977,6 +986,7 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
     override val createChange = "Create change"
     override val openAllInHerdr = "Open all in Herdr"
     override val openAllInOrca = "Open all in Orca"
+    override val openAllInHerdrApp = "Open all in the Herdr app"
     override val addRepositoryToGroup = "Add repository"
     override val openAllWith = "Open all with…"
     override val showInMultirepo = "Show in multirepo"
@@ -988,8 +998,12 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
     override val multirepoAgentFocused = "Multirepo agent focused in Herdr"
     override val multirepoAgentStarted = "Multirepo agent started in its open Herdr workspace"
     override val openMultirepoAgentInOrca = "Open multirepo agent in Orca"
+    override val openMultirepoAgentInHerdrApp = "Open multirepo agent in the Herdr app"
     override val multirepoAgentStartedInOrca = "Multirepo agent started in a new Orca terminal"
     override val multirepoAgentFocusedInOrca = "The multirepo agent was already running in Orca; switched to it"
+    override val multirepoAgentOpenedInHerdrApp = "Multirepo agent opened in a new Herdr app space"
+    override val multirepoAgentStartedInHerdrApp = "Multirepo agent started in a new tab of its Herdr app space"
+    override val multirepoAgentFocusedInHerdrApp = "The multirepo agent was already running in the Herdr app; switched to it"
     override val openNewChangeIn = "Then open it in"
     override val dontOpen = "Don't open"
     override val runnerOpened = "opened"
@@ -1058,6 +1072,11 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
             started.takeIf { it.isNotEmpty() }?.let { "agent started in ${it.joinToString()}" },
             focused.takeIf { it.isNotEmpty() }?.let { "running agent focused in ${it.joinToString()}" },
         ).joinToString("; ", prefix = "$title opened in Orca: ")
+    override fun groupOpenedInHerdrApp(title: String, started: List<String>, focused: List<String>) =
+        listOfNotNull(
+            started.takeIf { it.isNotEmpty() }?.let { "agent started in ${it.joinToString()}" },
+            focused.takeIf { it.isNotEmpty() }?.let { "running agent focused in ${it.joinToString()}" },
+        ).joinToString("; ", prefix = "$title opened in the Herdr app: ")
     override fun runnerOpenFailed(reason: String) = "not opened: $reason"
     override val multirepoNeedsReview = "Needs review"
     override val multirepoNeedsReviewExplanation =

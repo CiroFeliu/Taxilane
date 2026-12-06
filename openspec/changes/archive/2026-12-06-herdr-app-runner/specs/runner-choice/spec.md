@@ -1,0 +1,58 @@
+## MODIFIED Requirements
+
+### Requirement: Choose the default runner in Settings
+The Tools section of Settings SHALL offer a "Default runner" choice between the installed runners, Herdr, Orca and Herdr app, saved in `~/.taxilane/settings.json` so the desktop app and the `taxilane` command share it. When no runner is installed, the section SHALL say so instead of offering a choice.
+
+#### Scenario: Choose Orca
+- **WHEN** Herdr and Orca are installed and the user picks Orca as the runner
+- **THEN** `~/.taxilane/settings.json` records Orca, and the app and `taxilane` use Orca as the runner in use from then on
+
+#### Scenario: Choose Herdr app
+- **WHEN** Herdr and Herdr app are installed and the user picks Herdr app as the runner
+- **THEN** `~/.taxilane/settings.json` records Herdr app, and the app and `taxilane` use Herdr app as the runner in use from then on
+
+#### Scenario: Only one runner installed
+- **WHEN** only Orca is installed
+- **THEN** the choice lists Orca only, selected
+
+#### Scenario: No runner installed
+- **WHEN** none of Herdr, Orca and Herdr app is installed
+- **THEN** the "Default runner" choice says no runner was found
+
+### Requirement: Resolve the runner in use
+The runner in use SHALL be the chosen runner when it's installed; otherwise the first installed of Herdr, Orca and Herdr app, in that order; otherwise the chosen runner, or Herdr when none was chosen. A missing or unreadable choice SHALL count as no choice.
+
+#### Scenario: Nothing chosen, Herdr installed
+- **WHEN** no runner was chosen and Herdr and Orca are installed
+- **THEN** the runner in use is Herdr
+
+#### Scenario: Nothing chosen, only Orca installed
+- **WHEN** no runner was chosen and only Orca is installed
+- **THEN** the runner in use is Orca
+
+#### Scenario: Nothing chosen, only Herdr app installed
+- **WHEN** no runner was chosen and only Herdr app is installed
+- **THEN** the runner in use is Herdr app
+
+#### Scenario: Chosen runner uninstalled
+- **WHEN** Orca was chosen and later uninstalled while Herdr is installed
+- **THEN** the runner in use is Herdr, and the choice stays recorded for when Orca is installed again
+
+#### Scenario: Settings from an older version
+- **WHEN** `~/.taxilane/settings.json` records Herdr or Orca, written before Herdr app existed
+- **THEN** the choice is read as before
+
+### Requirement: The app's runner actions follow the runner in use
+The worktree's detail, its row's context menu, a group's header and the multirepo agent's menu SHALL list the action of the runner in use first, followed by the other installed runners' actions in the order Herdr, Orca, Herdr app, and all of them SHALL stay available.
+
+#### Scenario: Orca in use
+- **WHEN** the runner in use is Orca and the user opens a worktree's context menu
+- **THEN** "Open in Orca" comes before "Open in Herdr"
+
+#### Scenario: Herdr in use
+- **WHEN** the runner in use is Herdr
+- **THEN** the detail, the context menu, the group header and the multirepo agent's menu keep today's order, Herdr first
+
+#### Scenario: Herdr app in use
+- **WHEN** the runner in use is Herdr app and Herdr and Orca are installed
+- **THEN** the context menu lists "Open in Herdr app", "Open in Herdr" and "Open in Orca", in that order
