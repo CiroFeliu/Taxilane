@@ -188,4 +188,27 @@ class HerdrPluginHealthTest {
         assertTrue(HerdrPluginHealth(failing).hasLegacyPlugin())
         assertEquals(false, HerdrPluginHealth(unreadable).hasLegacyPlugin())
     }
+
+    @Test
+    fun `the removal step unlinks a linked plugin and uninstalls one installed from GitHub`() = runTest {
+        val linked = brokenLink.copy(warnings = emptyList())
+        val linkedHealth = HerdrPluginHealth(FakeHerdrClient(plugins = listOf(linked)))
+        val installedHealth = HerdrPluginHealth(FakeHerdrClient(plugins = listOf(gitHubInstall)))
+
+        assertEquals(HerdrPluginStep.Unlink(HerdrPlugin.TAXILANE_PLUGIN_ID), linkedHealth.removalStep(linkedHealth.status()))
+        assertEquals(HerdrPluginStep.Uninstall(HerdrPlugin.TAXILANE_PLUGIN_ID), installedHealth.removalStep(installedHealth.status()))
+    }
+
+    @Test
+    fun `there is no removal step when the plugin is missing or Herdr isn't installed`() = runTest {
+        val missing = HerdrPluginHealth(FakeHerdrClient(plugins = emptyList()))
+        val noHerdr = HerdrPluginHealth(
+            object : HerdrClient by FakeHerdrClient() {
+                override fun isInstalled() = false
+            },
+        )
+
+        assertNull(missing.removalStep(missing.status()))
+        assertNull(noHerdr.removalStep(noHerdr.status()))
+    }
 }

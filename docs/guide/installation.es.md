@@ -59,6 +59,21 @@ A mano:
 
 El lanzador del `.msi` de Windows no tiene consola, así que con winget o el `.msi` usa el zip para el comando, o instala con Scoop. Consulta la [referencia de la línea de comandos](cli.md) para ver qué hace.
 
+## Desinstalar
+
+Además de la app, Taxilane añade algunas cosas a tu máquina: sus hooks en los ajustes de usuario de Claude Code, el bloque de la guía en las instrucciones de Codex y de Gemini, el script de init de Gradle para los tests en el simulador de iOS, el lanzador `taxilane` que creó la app y `~/.taxilane`. [`taxilane uninstall`](cli.md#uninstall) lo quita todo, igual que «Desinstalar Taxilane…» en las Preferencias de la app, que después la cierra. Tus repositorios y worktrees nunca se tocan. Cierra la app antes de ejecutar el comando o `brew uninstall --zap`: si la app sigue abierta, por ejemplo pidiendo confirmar que dejas sesiones activas, el comando se niega y solo se quita `~/.taxilane`.
+
+| Cómo instalaste Taxilane | Para quitarlo todo |
+|---|---|
+| Homebrew | `brew uninstall --zap --cask taxilane` |
+| Scoop | `scoop uninstall taxilane` |
+| winget | Primero «Desinstalar Taxilane…» en las Preferencias de la app, después `winget uninstall CiroFeliu.Taxilane` |
+| `.msi` | Primero «Desinstalar Taxilane…» en las Preferencias de la app, después quita Taxilane de las aplicaciones instaladas de Windows |
+| `.deb` | Primero `taxilane uninstall`, después `sudo apt remove taxilane` |
+| `.zip` | Primero `taxilane uninstall`, después borra la carpeta descomprimida y su entrada del `PATH` |
+
+`brew uninstall --cask taxilane` sin más, `brew upgrade` y `scoop update` conservan tu configuración, así que al reinstalar la recuperas. Con un Homebrew anterior al que ejecuta el `zap` de un cask antes de quitar la app, ejecuta `taxilane uninstall` antes de `brew uninstall --zap`. El plugin de Taxilane para Herdr se instala a través de Herdr, así que se queda: el comando imprime la orden `herdr plugin` que lo quita. En Windows, `taxilane uninstall` desde un terminal puede imprimir «The batch file cannot be found.» al final, porque ha borrado el `taxilane.cmd` desde el que se ejecutó; todo se ha quitado.
+
 ## Pasar de ShogunAi
 
 ShogunAi ahora se llama Taxilane. La primera vez que se ejecuta, Taxilane mueve `~/.shogunai` a `~/.taxilane` y, hasta el 10 de enero de 2027, sigue leyendo los nombres antiguos de todos los ficheros que usa. Después de esa fecha los nombres antiguos dejan de funcionar.

@@ -63,5 +63,5 @@ fun LegacyLeftoversNotice(state: LegacyLeftoversState, modifier: Modifier = Modi
 
 @Composable
 private fun CommitLine(report: LegacyMigrationReport, strings: Strings) {
-    if (report.renamedFiles.isNotEmpty()) Text(strings.leftoversCommit(report.renamedFiles), style = MaterialTheme.typography.bodySmall)
+    legacyCommitHint(report, strings)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 }

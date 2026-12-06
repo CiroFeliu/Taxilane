@@ -76,8 +76,29 @@ if [ "$PRINTED" != "taxilane $VERSION" ]; then fail "shogun --version printed '$
 if ! grep -q 'shogun is now taxilane' "$WORK/out/shogun-stderr.log"; then fail "shogun --version didn't print the transition notice."; fi
 echo "ok: shogun runs taxilane and prints the notice"
 
+echo "Installing the Claude Code hooks and the Gradle init script with the installed taxilane."
+SETTINGS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
+"$COMMAND" hooks install --yes
+INIT_SCRIPT="$("$COMMAND" simulator gradle-init install --yes | sed -n 's/^Installed //p')"
+mkdir -p "$HOME/.taxilane"
+setup_complete() {
+  grep -q 'taxilane hook' "$SETTINGS" && [ -e "$INIT_SCRIPT" ] && [ -d "$HOME/.taxilane" ]
+}
+if ! setup_complete; then fail "taxilane didn't install the hooks in $SETTINGS or the init script at $INIT_SCRIPT."; fi
+echo "ok: hooks in $SETTINGS and init script at $INIT_SCRIPT"
+
 brew uninstall --cask "$CASK" 2>&1 | tee "$WORK/out/brew-uninstall.log"
 if [ -e "$APP" ]; then fail "brew uninstall --cask left $APP."; fi
 if [ -e "$COMMAND" ] || [ -L "$COMMAND" ]; then fail "brew uninstall --cask left $COMMAND."; fi
 if [ -L "$(dirname "$COMMAND")/shogun" ]; then fail "brew uninstall --cask left the shogun link."; fi
-echo "ok: the app and the taxilane link were removed"
+if ! setup_complete; then fail "brew uninstall --cask without --zap removed the user's setup."; fi
+echo "ok: the app and the taxilane link were removed, and the setup was kept"
+
+brew install --cask "$CASK" 2>&1 | tee "$WORK/out/brew-reinstall.log"
+brew uninstall --zap --cask "$CASK" 2>&1 | tee "$WORK/out/brew-zap.log"
+if [ -e "$APP" ]; then fail "brew uninstall --zap --cask left $APP."; fi
+if [ -e "$COMMAND" ] || [ -L "$COMMAND" ]; then fail "brew uninstall --zap --cask left $COMMAND."; fi
+if grep -q 'taxilane hook' "$SETTINGS" 2>/dev/null; then fail "brew uninstall --zap --cask left the hooks in $SETTINGS."; fi
+if [ -e "$INIT_SCRIPT" ]; then fail "brew uninstall --zap --cask left $INIT_SCRIPT."; fi
+if [ -e "$HOME/.taxilane" ]; then fail "brew uninstall --zap --cask left $HOME/.taxilane."; fi
+echo "ok: brew uninstall --zap removed the app, the link, the hooks, the init script and ~/.taxilane"

@@ -27,7 +27,7 @@ import dev.taxilane.ui.shell.HooksAction
 import dev.taxilane.domain.usecase.GitFailureCause
 import dev.taxilane.domain.model.PodsInstallReason
 
-object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigrationStrings by EnglishLegacyMigrationStrings {
+object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigrationStrings by EnglishLegacyMigrationStrings, UninstallStrings by EnglishUninstallStrings {
     override val language = AppLanguage.ENGLISH
     override val languageName = "English"
 

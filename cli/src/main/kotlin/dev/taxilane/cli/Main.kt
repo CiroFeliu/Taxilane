@@ -58,18 +58,19 @@ fun runTaxilane(args: Array<String>): Int {
         userPath = PowerShellUserPath(ports.executor),
         transitionCommand = resources?.let { if (environment.os == HostOs.WINDOWS) "$it\\shogun.cmd" else "$it/shogun" },
     )
+    val installChannel = DetectInstallChannelUseCase(
+        environment.os,
+        System.getProperty("java.home").orEmpty(),
+        { Files.exists(Path.of(it)) },
+        ports.executor,
+        environment.homebrewCaskrooms,
+    )
     val leftovers = LegacyLeftovers(
         ports,
         environment.variable("CLAUDE_CONFIG_DIR"),
         environment.applicationFolders,
         commandLineTool,
-        DetectInstallChannelUseCase(
-            environment.os,
-            System.getProperty("java.home").orEmpty(),
-            { Files.exists(Path.of(it)) },
-            ports.executor,
-            environment.homebrewCaskrooms,
-        ),
+        installChannel,
         NioUserFolderStore(),
         NioTrash(environment.home)::move,
     )
@@ -85,6 +86,7 @@ fun runTaxilane(args: Array<String>): Int {
         files = files,
         notificationSetup = HostNotificationSetup(environment, files, ports.executor),
         legacy = legacy,
+        installChannel = installChannel::invoke,
     ).run(args.toList())
     out.flush()
     err.flush()

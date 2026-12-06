@@ -17,6 +17,10 @@ class FakeKmpTestWiring(
 
     override fun isInitScriptInstalled(): Boolean = installed
 
+    var legacyInstalled = false
+
+    override fun hasInitScript(): Boolean = installed || legacyInstalled
+
     override fun initScriptPath(): String = "/home/dev/.gradle/init.d/taxilane-ios-simulator.init.gradle.kts"
 
     override fun installInitScript() {
@@ -26,5 +30,6 @@ class FakeKmpTestWiring(
 
     override fun uninstallInitScript() {
         installed = false
+        legacyInstalled = false
     }
 }

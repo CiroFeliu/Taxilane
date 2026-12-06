@@ -14,6 +14,9 @@
         "Set-Content -Path \"$dir\\taxilane.cmd\" -Encoding ASCII -Value '@\"%~dp0runtime\\bin\\java.exe\" -cp \"%~dp0app\\*\" dev.taxilane.MainKt %*'",
         "Copy-Item -Path \"$dir\\app\\resources\\shogun.cmd\" -Destination \"$dir\\shogun.cmd\""
     ],
+    "pre_uninstall": [
+        "if ($cmd -eq 'uninstall') { & \"$dir\\taxilane.cmd\" uninstall --yes }"
+    ],
     "bin": ["taxilane.cmd", "shogun.cmd"],
     "shortcuts": [["Taxilane.exe", "Taxilane"]]
 }

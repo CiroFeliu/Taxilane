@@ -1410,3 +1410,61 @@ When a Compose project of a removed worktree still exists, `taxilane compose` SH
 #### Scenario: Running project of a removed worktree
 - **WHEN** a worktree was removed with `--keep-compose-project` and the user runs `taxilane compose`
 - **THEN** its project is listed with `worktree=removed` and the output says to run `taxilane compose down`
+
+### Requirement: Start from origin after a fetch on the command line
+After `taxilane new <id> --fetch` fetches, when the start ref (`--from`, or the working directory's `HEAD`) is a local branch `B` and `origin/B` exists, the new branch SHALL start at `origin/B` when `B` is behind it, and at the local `B` when `B` has commits `origin/B` lacks, saying on standard error which one it used and why. Other start refs, and `taxilane new` without `--fetch`, SHALL keep starting at the ref's own commit.
+
+#### Scenario: Local branch behind origin
+- **WHEN** the working directory is on `develop`, the fetch brings commits to `origin/develop` that `develop` lacks, and the user runs `taxilane new TASK-123 --fetch`
+- **THEN** the new branch starts at `origin/develop`, standard error says `develop` is behind `origin/develop` and the branch starts from `origin/develop`, and its recorded base branch is `develop`
+
+#### Scenario: Local branch named with --from behind origin
+- **WHEN** `develop` is behind `origin/develop` after the fetch and the user runs `taxilane new TASK-123 --from develop --fetch`
+- **THEN** the new branch starts at `origin/develop`
+
+#### Scenario: Local branch ahead of origin
+- **WHEN** `develop` has commits `origin/develop` lacks and `origin/develop` has none that `develop` lacks, and the user runs `taxilane new TASK-123 --fetch` on `develop`
+- **THEN** the new branch starts at the local `develop`, and standard error says `develop` has commits not on `origin/develop` and the branch starts from the local `develop`
+
+#### Scenario: Local branch diverged from origin
+- **WHEN** `develop` and `origin/develop` each have commits the other lacks, and the user runs `taxilane new TASK-123 --fetch` on `develop`
+- **THEN** the new branch starts at the local `develop`, and standard error warns that `develop` has diverged from `origin/develop` and the new branch lacks `origin/develop`'s new commits
+
+#### Scenario: Local branch equal to origin
+- **WHEN** `develop` and `origin/develop` point at the same commit after the fetch
+- **THEN** the new branch starts at that commit and no note about `origin` is printed
+
+#### Scenario: Start ref that isn't a local branch with an origin counterpart
+- **WHEN** the start ref is a tag, a commit, a detached `HEAD`, or a local branch with no `origin/<branch>`, and the user runs `taxilane new TASK-123 --fetch`
+- **THEN** the new branch starts at that ref's commit, as without `--fetch`
+
+#### Scenario: Without fetch
+- **WHEN** `develop` is behind `origin/develop` and the user runs `taxilane new TASK-123` on `develop` without `--fetch`
+- **THEN** the new branch starts at the local `develop`
+
+### Requirement: Resolve a task id to a worktree
+A task id given as the target of `open`, `base`, `overlap` or `remove` SHALL resolve to the linked worktree at that task id's folder in the project's worktrees folder. When there is none, or the repository has no worktrees folder, it SHALL resolve to the one linked worktree whose folder is named as `taxilane new` names a task id's folder, wherever it is. The main worktree SHALL never match by its folder name.
+
+#### Scenario: Repository that isn't a project
+- **WHEN** the repository isn't a project of the app, the user ran `taxilane new TASK-123 --worktrees-root ~/projects/worktrees`, and then runs `taxilane open TASK-123`
+- **THEN** the command acts on `~/projects/worktrees/TASK-123`
+
+#### Scenario: Worktree made by another tool
+- **WHEN** a linked worktree was made by `claude --worktree TASK-123` at `~/projects/main-repo/.claude/worktrees/TASK-123` and the user runs `taxilane base TASK-123`
+- **THEN** the command acts on that worktree, whether or not the repository is a project of the app
+
+#### Scenario: Worktree in the worktrees folder wins
+- **WHEN** the project's worktrees folder holds `TASK-123` and another linked worktree elsewhere is also named `TASK-123`
+- **THEN** the task id resolves to the one in the worktrees folder
+
+#### Scenario: Several folders with the task id's name
+- **WHEN** no worktree sits at the task id's folder in the worktrees folder and two linked worktrees elsewhere are named `TASK-123`
+- **THEN** the command fails with exit code 1 and lists both paths
+
+#### Scenario: Stale entry with the task id's name
+- **WHEN** a live linked worktree and a prunable entry whose folder no longer exists are both named `TASK-123`, outside the worktrees folder
+- **THEN** the task id resolves to the live worktree
+
+#### Scenario: No folder with the task id's name
+- **WHEN** no linked worktree's folder is named after the task id and no branch or path matches it
+- **THEN** the command fails with exit code 1 saying the worktree wasn't found

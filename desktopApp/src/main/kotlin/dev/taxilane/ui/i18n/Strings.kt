@@ -29,7 +29,7 @@ import dev.taxilane.domain.model.RepositoryConfigIssue
 import dev.taxilane.domain.usecase.GitFailureCause
 import dev.taxilane.domain.model.PodsInstallReason
 
-interface Strings : XcodeStrings, LegacyMigrationStrings {
+interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     val language: AppLanguage
     val languageName: String
 

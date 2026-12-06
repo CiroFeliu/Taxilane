@@ -8,6 +8,8 @@ interface KmpTestWiring {
 
     fun isInitScriptInstalled(): Boolean
 
+    fun hasInitScript(): Boolean
+
     fun initScriptPath(): String
 
     fun installInitScript()

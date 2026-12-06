@@ -1,5 +1,6 @@
 package dev.taxilane.cli
 
+import dev.taxilane.domain.model.GuideAgentPaths
 import dev.taxilane.domain.model.WorkflowTopic
 
 internal fun parseHook(rest: List<String>): CliCommand {
@@ -57,7 +58,7 @@ enum class GuideAction { INSTALL, UNINSTALL, STATUS }
 
 internal val GUIDE_ACTIONS = GuideAction.entries.map { it.name.lowercase() }.toSet()
 
-val GUIDE_AGENTS = listOf("codex", "gemini")
+val GUIDE_AGENTS = GuideAgentPaths.agents
 
 internal fun parseGuide(rest: List<String>): CliCommand {
     val action = rest.firstOrNull()?.let { name -> GuideAction.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } }

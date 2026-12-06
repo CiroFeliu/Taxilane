@@ -149,4 +149,17 @@ class FileKmpTestWiringTest {
 
         assertFalse(legacy.exists())
     }
+
+    @Test
+    fun `asking whether a script is there changes nothing`() {
+        assertFalse(wiring.hasInitScript())
+        val legacy = gradleHome.resolve("init.d").createDirectories().resolve("shogunai-ios-simulator.init.gradle.kts").apply { writeText("old") }
+
+        assertTrue(wiring.hasInitScript())
+
+        assertEquals("old", legacy.readText())
+        assertFalse(gradleHome.resolve("init.d/taxilane-ios-simulator.init.gradle.kts").exists())
+        wiring.installInitScript()
+        assertTrue(wiring.hasInitScript())
+    }
 }

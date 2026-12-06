@@ -163,6 +163,7 @@ class TaxilaneCliTest {
             command.take(2) == listOf("git", "symbolic-ref") -> Executor.fail(command)
             command.take(2) == listOf("git", "rev-parse") && command.last() == "refs/heads/main" -> Executor.ok(command)
             command.take(2) == listOf("git", "rev-parse") && command.last() == "HEAD^{commit}" -> Executor.ok(command, "abc123\n")
+            "--show-toplevel" in command -> topLevelOf(directory)?.let { Executor.ok(command, "$it\n") } ?: Executor.fail(command)
             command.take(2) == listOf("git", "rev-parse") -> Executor.fail(command)
             "status" in command && directory == dirty -> Executor.ok(command, " M a.kt\n M b.kt\n")
             "rev-list" in command && command.last() == "@{upstream}...HEAD" -> Executor.fail(command)
@@ -171,6 +172,9 @@ class TaxilaneCliTest {
             else -> null
         }
     }
+
+    private fun topLevelOf(directory: String?): String? =
+        listOf(dirty, merged, base).firstOrNull { directory == it || directory?.startsWith("$it/") == true }
 
     private val environmentStore = FakeEnvironmentStateStore()
 
@@ -1492,6 +1496,140 @@ class TaxilaneCliTest {
         val resolve = commands.indexOf(listOf("git", "rev-parse", "--verify", "--quiet", "origin/develop^{commit}"))
         assertTrue(fetch in 0 until resolve, commands.toString())
         assertTrue(executor.ran("git", "worktree", "add", "--no-track", "$worktreesRoot/TASK-123", "-b", "feature/TASK-123", "fetched1"))
+    }
+
+    private fun fetchedBranchExecutor(
+        localBranch: String? = "develop",
+        remoteCommit: String? = "remote1",
+        ancestors: Set<Pair<String, String>> = setOf("local1" to "remote1"),
+    ) = repositoryExecutor { command, _ ->
+        when {
+            command == listOf("git", "rev-parse", "--verify", "--quiet", "HEAD^{commit}") -> Executor.ok(command, "local1\n")
+            command == listOf("git", "rev-parse", "--verify", "--quiet", "develop^{commit}") -> Executor.ok(command, "local1\n")
+            command.take(5) == listOf("git", "rev-parse", "--verify", "--quiet", "--symbolic-full-name") ->
+                localBranch?.let { Executor.ok(command, "refs/heads/$it\n") } ?: Executor.ok(command, "HEAD\n")
+            command == listOf("git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/develop^{commit}") ->
+                remoteCommit?.let { Executor.ok(command, "$it\n") } ?: Executor.fail(command)
+            command.take(3) == listOf("git", "merge-base", "--is-ancestor") ->
+                if (command[3] to command[4] in ancestors) Executor.ok(command) else Executor.fail(command)
+            command.take(2) == listOf("git", "log") -> Executor.ok(command, "${command.last()} Merge TASK-1\n")
+            else -> null
+        }
+    }
+
+    private fun startedAt(executor: Executor, commit: String) =
+        executor.ran("git", "worktree", "add", "--no-track", "$worktreesRoot/TASK-123", "-b", "feature/TASK-123", commit)
+
+    @Test
+    fun `new with fetch starts from origin when the local branch is behind it`() {
+        val executor = fetchedBranchExecutor()
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--fetch"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(startedAt(executor, "remote1"), executor.calls.map { it.first }.toString())
+        assertTrue(err.contains("develop is behind origin/develop; branched from origin/develop"), err.toString())
+        assertTrue(executor.ran("git", "config", "branch.feature/TASK-123.gh-merge-base", "develop"), executor.calls.map { it.first }.toString())
+    }
+
+    @Test
+    fun `new with fetch names origin as where a branch behind it started`() {
+        val executor = fetchedBranchExecutor()
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--fetch"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(err.contains("taxilane: branched from origin/develop at remote1 Merge TASK-1"), err.toString())
+    }
+
+    @Test
+    fun `new with fetch in json mode prints no origin note`() {
+        val executor = fetchedBranchExecutor()
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--fetch", "--json"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(startedAt(executor, "remote1"))
+        assertFalse(err.contains("origin/develop"), err.toString())
+    }
+
+    @Test
+    fun `new with fetch from a local branch behind origin starts from origin`() {
+        val executor = fetchedBranchExecutor()
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--from", "develop", "--fetch"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(startedAt(executor, "remote1"))
+    }
+
+    @Test
+    fun `new with fetch keeps a local branch ahead of origin`() {
+        val executor = fetchedBranchExecutor(ancestors = setOf("remote1" to "local1"))
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--fetch"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(startedAt(executor, "local1"))
+        assertTrue(err.contains("develop has commits not on origin/develop; branched from the local develop"), err.toString())
+        assertTrue(err.contains("taxilane: branched at local1 Merge TASK-1"), err.toString())
+    }
+
+    @Test
+    fun `new with fetch from a local branch ahead of origin names that branch`() {
+        val executor = fetchedBranchExecutor(ancestors = setOf("remote1" to "local1"))
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--from", "develop", "--fetch"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(startedAt(executor, "local1"))
+        assertTrue(err.contains("taxilane: branched from develop at local1 Merge TASK-1"), err.toString())
+    }
+
+    @Test
+    fun `new with fetch keeps a local branch diverged from origin and warns`() {
+        val executor = fetchedBranchExecutor(ancestors = emptySet())
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--fetch"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(startedAt(executor, "local1"))
+        assertTrue(err.contains("develop has diverged from origin/develop; branched from the local develop"), err.toString())
+        assertTrue(err.contains("--from origin/develop"), err.toString())
+    }
+
+    @Test
+    fun `new with fetch says nothing about origin when the local branch matches it`() {
+        val executor = fetchedBranchExecutor(remoteCommit = "local1")
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--fetch"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(startedAt(executor, "local1"))
+        assertFalse(err.contains("origin/develop"), err.toString())
+    }
+
+    @Test
+    fun `new without fetch starts from the local branch even when origin is ahead`() {
+        val executor = fetchedBranchExecutor()
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(startedAt(executor, "local1"))
+        assertFalse(executor.calls.any { it.first.getOrNull(1) == "merge-base" })
+    }
+
+    @Test
+    fun `new with fetch in a repository without commits says so`() {
+        val executor = repositoryExecutor { command, _ ->
+            if (command.take(2) == listOf("git", "rev-parse") && command.last() == "HEAD^{commit}") Executor.fail(command) else null
+        }
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--fetch"))
+
+        assertEquals(1, exitCode)
+        assertTrue(err.contains(WorktreeError.RepositoryHasNoCommits.message), err.toString())
     }
 
     @Test
@@ -5056,9 +5194,18 @@ class TaxilaneCliTest {
 
     @Test
     fun `remove json prints nothing on standard output when the worktree has changes`() {
-        val exitCode = cli(executorWithAdminDirectories()).run(listOf("remove", "spike", "--json"))
+        val executor = executorWithAdminDirectories { command, _ ->
+            if (command.take(3) == listOf("git", "worktree", "remove")) {
+                Executor.fail(command, "fatal: '$merged' contains modified or untracked files, use --force to delete it")
+            } else {
+                null
+            }
+        }
+
+        val exitCode = cli(executor).run(listOf("remove", "TASK-1", "--json"))
 
         assertEquals(1, exitCode)
+        assertTrue(err.contains("has uncommitted or untracked changes"), err.toString())
         assertEquals("", out.toString())
     }
 
@@ -5225,6 +5372,68 @@ class TaxilaneCliTest {
         val json = Json.parseToJsonElement(out.toString()).jsonObject
         assertEquals("missing", json.getValue("user").jsonObject.getValue("state").jsonPrimitive.content)
         assertEquals(projectSettings, json.getValue("project").jsonObject.getValue("path").jsonPrimitive.content)
+    }
+
+    private val linkedSettings = "$merged/.claude/settings.json"
+
+    @Test
+    fun `hooks status in a linked worktree reports the worktree's project settings`() {
+        val files = FakeFileManager(existing = listOf(base, merged))
+        cli(repositoryExecutor(), fileManager = files).run(listOf("hooks", "install", "--project", "--yes"))
+        out.clear()
+
+        val exitCode = cli(repositoryExecutor(), fileManager = files, workingDirectory = merged).run(listOf("hooks", "status"))
+        val text = out.toString()
+        out.clear()
+        cli(repositoryExecutor(), fileManager = files, workingDirectory = merged).run(listOf("hooks", "status", "--json"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(text.lines().any { it == "project: missing  $linkedSettings" }, text)
+        val project = Json.parseToJsonElement(out.toString()).jsonObject.getValue("project").jsonObject
+        assertEquals(linkedSettings, project.getValue("path").jsonPrimitive.content)
+        assertEquals("missing", project.getValue("state").jsonPrimitive.content)
+    }
+
+    @Test
+    fun `hooks install and uninstall with --project in a linked worktree touch only the worktree's settings`() {
+        val files = FakeFileManager(existing = listOf(base, merged))
+
+        val installed = cli(repositoryExecutor(), fileManager = files, workingDirectory = merged)
+            .run(listOf("hooks", "install", "--project", "--yes"))
+        val written = files.writtenTexts.keys.toSet()
+        val uninstalled = cli(repositoryExecutor(), fileManager = files, workingDirectory = merged)
+            .run(listOf("hooks", "uninstall", "--project", "--yes"))
+
+        assertEquals(0, installed, err.toString())
+        assertEquals(setOf(linkedSettings), written)
+        assertEquals(0, uninstalled, err.toString())
+        assertEquals("{}\n", files.writtenTexts.getValue(linkedSettings))
+        assertEquals(setOf(linkedSettings), files.writtenTexts.keys)
+    }
+
+    @Test
+    fun `hooks install --project from a subfolder of a linked worktree writes the worktree's settings`() {
+        val files = FakeFileManager(existing = listOf(base, merged))
+
+        val exitCode = cli(repositoryExecutor(), fileManager = files, workingDirectory = "$merged/app/src")
+            .run(listOf("hooks", "install", "--project", "--yes"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals(setOf(linkedSettings), files.writtenTexts.keys)
+    }
+
+    @Test
+    fun `hooks install --project outside a repository fails and status reports the user settings only`() {
+        val outside = repositoryExecutor { command, _ -> if (command.take(2) == listOf("git", "rev-parse")) Executor.fail(command) else null }
+        val files = FakeFileManager(existing = listOf(base))
+
+        val installed = cli(outside, fileManager = files).run(listOf("hooks", "install", "--project", "--yes"))
+        val status = cli(outside, fileManager = files).run(listOf("hooks", "status"))
+
+        assertEquals(1, installed)
+        assertTrue(files.writtenTexts.isEmpty())
+        assertEquals(0, status, err.toString())
+        assertFalse(out.lines().any { it.startsWith("project:") }, out.toString())
     }
 
     private fun withoutHerdr(): HerdrClient = object : HerdrClient by FakeHerdrClient() {

@@ -62,6 +62,7 @@ fun PreferencesWindow(
     notifications: AgentNotificationWatch,
     bringToFrontRequests: Int,
     onClose: () -> Unit,
+    uninstall: UninstallState? = null,
 ) {
     Window(
         onCloseRequest = onClose,
@@ -74,7 +75,7 @@ fun PreferencesWindow(
         },
     ) {
         LaunchedEffect(bringToFrontRequests) { window.toFront() }
-        AppearanceScope(appearance) { PreferencesContent(appearance, tools, resources, claudeHooks, herdrPlugin, updates, tray, inactivity, notifications) }
+        AppearanceScope(appearance) { PreferencesContent(appearance, tools, resources, claudeHooks, herdrPlugin, updates, tray, inactivity, notifications, uninstall) }
     }
 }
 
@@ -89,6 +90,7 @@ internal fun PreferencesContent(
     tray: TrayPreferences,
     inactivity: InactivityPreferences,
     notifications: AgentNotificationWatch,
+    uninstall: UninstallState? = null,
 ) {
     val strings = LocalStrings.current
     LaunchedEffect(Unit) { tools.refresh() }
@@ -122,6 +124,7 @@ internal fun PreferencesContent(
         InactivitySection(inactivity)
         ResourcesSection(resources)
         ClaudeHooksSection(claudeHooks, herdrPlugin = herdrPlugin)
+        uninstall?.let { UninstallSection(it) }
         NotificationsSection(notifications)
         if (tray.isSupported) TraySection(tray)
         UpdatesPreferences(updates)

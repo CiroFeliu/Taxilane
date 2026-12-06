@@ -733,7 +733,8 @@ class ProjectWorktrees(
         fetch: Boolean = false,
         onCreated: (Worktree) -> Unit = {},
     ) = runCreation(fetch, onCreated) {
-        val startPoint = startRef?.let { ref -> useCases.resolveStartPoint(ref).getOrElse { return@runCreation Result.failure(it) } }
+        val resolve = if (fetch) useCases.resolveFetchedStartPoint else useCases.resolveStartPoint
+        val startPoint = (startRef ?: "HEAD".takeIf { fetch })?.let { ref -> resolve(ref).getOrElse { return@runCreation Result.failure(it) } }
         useCases.create(taskId, branchType, startPoint, useCases.resolveBaseBranch(startRef ?: "HEAD"))
     }
 

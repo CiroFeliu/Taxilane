@@ -165,6 +165,9 @@ import dev.taxilane.domain.model.RefreshCadence
 import dev.taxilane.infrastructure.AwtClipboardWriter
 import dev.taxilane.infrastructure.FileKmpTestWiring
 import dev.taxilane.domain.usecase.HerdrPluginHealth
+import dev.taxilane.domain.usecase.MachineUninstall
+import dev.taxilane.domain.usecase.MachineUninstallPaths
+import dev.taxilane.domain.model.GuideAgentPaths
 import dev.taxilane.ui.shell.HerdrPluginSettings
 import dev.taxilane.infrastructure.JsonLanguagePreferenceRepository
 import dev.taxilane.infrastructure.JsonSettingsFile
@@ -416,6 +419,19 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
     private val claudeSessions = ports.claudeSessions
     private val herdrLauncher = HerdrAgentLauncher(herdrClient, registry = claudeSessions)
     val herdrPlugin = HerdrPluginSettings(HerdrPluginHealth(herdrClient))
+    val machineUninstall = MachineUninstall(
+        fileManager,
+        kmpTestWiring,
+        commandLineTool,
+        MachineUninstallPaths(
+            ClaudeCodeHooks.userSettingsPath(hostEnvironment.variable("CLAUDE_CONFIG_DIR"), hostEnvironment.home),
+            GuideAgentPaths.codex(hostEnvironment.variable(GuideAgentPaths.CODEX_HOME), hostEnvironment.home),
+            GuideAgentPaths.gemini(hostEnvironment.home),
+            files.folder.toString(),
+        ),
+        HerdrPluginHealth(herdrClient),
+        installChannel::invoke,
+    )
     private val processEnvironment = SystemProcessEnvironmentReader(shellCommandExecutor)
 
     private fun orcaSessionNaming() = ClaudeSessionNaming(claudeSessions, processEnvironment = processEnvironment)
@@ -680,6 +696,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         listBranches = project.listBranches,
         fetchRemote = project.fetchRemote,
         resolveStartPoint = { ref -> engine.resolveStartPoint(config.baseRepositoryPath, ref) },
+        resolveFetchedStartPoint = { ref -> engine.resolveStartPoint.afterFetch(config.baseRepositoryPath, ref).map { it.commit } },
         resolveBaseBranch = { ref -> engine.resolveBaseBranch(config.baseRepositoryPath, ref) },
         remove = project.remove,
         deleteBranch = project.deleteBranch,
@@ -848,6 +865,7 @@ data class WorktreeUseCases(
     val listBranches: ListBranchesUseCase,
     val fetchRemote: FetchRemoteUseCase,
     val resolveStartPoint: suspend (String) -> Result<String>,
+    val resolveFetchedStartPoint: suspend (String) -> Result<String> = resolveStartPoint,
     val resolveBaseBranch: suspend (String) -> String? = { null },
     val remove: RemoveWorktreeUseCase,
     val deleteBranch: DeleteBranchUseCase,

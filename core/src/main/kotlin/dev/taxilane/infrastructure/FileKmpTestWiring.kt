@@ -56,6 +56,8 @@ class FileKmpTestWiring(
         return initScript().exists()
     }
 
+    override fun hasInitScript(): Boolean = initScript().exists() || legacyInitScript().exists()
+
     override fun initScriptPath(): String = initScript().toString()
 
     override fun installInitScript() {

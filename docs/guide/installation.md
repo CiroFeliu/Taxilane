@@ -59,6 +59,21 @@ By hand:
 
 The Windows `.msi` launcher has no console, so with winget or the `.msi` use the zip for the command, or install with Scoop instead. See the [command-line reference](cli.md) for what it does.
 
+## Uninstall
+
+Taxilane adds a few things to your machine besides the app: its hooks in Claude Code's user settings, the guide block in Codex's and Gemini's instructions, the Gradle init script for iOS simulator tests, the `taxilane` launcher the app created and `~/.taxilane`. [`taxilane uninstall`](cli.md#uninstall) removes all of them, or "Uninstall Taxilane…" in the app's Preferences, which then quits the app. Your repositories and worktrees are never touched. Quit the app before running the command or `brew uninstall --zap`: if the app stays open, for instance asking to confirm leaving active sessions, the command refuses and only `~/.taxilane` is removed.
+
+| How you installed Taxilane | To remove everything |
+|---|---|
+| Homebrew | `brew uninstall --zap --cask taxilane` |
+| Scoop | `scoop uninstall taxilane` |
+| winget | "Uninstall Taxilane…" in the app's Preferences first, then `winget uninstall CiroFeliu.Taxilane` |
+| `.msi` | "Uninstall Taxilane…" in the app's Preferences first, then remove Taxilane from Windows' installed apps |
+| `.deb` | `taxilane uninstall` first, then `sudo apt remove taxilane` |
+| `.zip` | `taxilane uninstall` first, then delete the unzipped folder and its `PATH` entry |
+
+Plain `brew uninstall --cask taxilane`, `brew upgrade` and `scoop update` keep your setup, so reinstalling picks it up again. With a Homebrew older than the one that runs a cask's `zap` before removing the app, run `taxilane uninstall` before `brew uninstall --zap`. Taxilane's Herdr plugin is installed through Herdr, so it stays: the command prints the `herdr plugin` command that removes it. On Windows, running `taxilane uninstall` from a terminal may print "The batch file cannot be found." at the end, because it deleted the `taxilane.cmd` it was started from; everything was removed.
+
 ## Moving from ShogunAi
 
 ShogunAi is now Taxilane. The first time Taxilane runs, it moves `~/.shogunai` to `~/.taxilane`, and until January 10, 2027 it keeps reading the old names of every file it uses. After that date the old names stop working.

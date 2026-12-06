@@ -52,6 +52,7 @@ Crea un worktree, copia en él los archivos declarados, prepara su [entorno](../
 - Una rama nueva nunca sigue a su punto de partida, así que al hacer push nunca apunta a la rama de la que partió.
 - La rama de la que parte queda registrada como la [base](#base) de la rama nueva: la rama del worktree actual, o la que nombra `--from` (`origin/develop` se registra como `develop`). Un tag, un commit o un HEAD separado no registran nada, y `--branch` conserva lo que ya tuviera una rama existente.
 - `--fetch` ejecuta antes `git fetch --prune origin`, para que `--from origin/develop` o una rama remota estén al día. Nunca espera credenciales: si el fetch falla, se imprime el error de Git, no se crea nada y el código de salida es 1.
+  Cuando el punto de partida (el HEAD del worktree actual, o `--from`) es una rama local con su equivalente en `origin`, la rama nueva parte de `origin/<rama>` si la local está por detrás, y de la rama local si tiene commits que `origin` no tiene, así que el trabajo sin subir nunca se pierde; la salida de errores dice cuál y por qué (por ejemplo `develop is behind origin/develop; branched from origin/develop`).
 - `--worktrees-root <dir>` indica dónde va el worktree. Es obligatorio cuando el repositorio no tiene proyecto en la app de escritorio; las rutas relativas se resuelven desde el directorio actual.
 - Un id de tarea con `/` (`team/TASK-1`) conserva la `/` en la rama (`feature/team/TASK-1`) y se convierte en una sola carpeta, `team-TASK-1`.
 - Si la creación del worktree falla después de que Git haya creado el worktree o su rama nueva, se eliminan ambos, así que volver a intentarlo con el mismo id de tarea funciona. Una rama que ya existía nunca se borra.
@@ -208,7 +209,7 @@ taxilane hooks install   --herdr [--yes] [--json]
 taxilane hooks status    [--json]
 ```
 
-Gestiona los [hooks de Claude Code](../agents.md#claude-code) de Taxilane en el archivo de ajustes de Claude Code: `$CLAUDE_CONFIG_DIR/settings.json`, o `~/.claude/settings.json`; con `--project`, el `.claude/settings.json` del repositorio.
+Gestiona los [hooks de Claude Code](../agents.md#claude-code) de Taxilane en el archivo de ajustes de Claude Code: `$CLAUDE_CONFIG_DIR/settings.json`, o `~/.claude/settings.json`; con `--project`, el `.claude/settings.json` del worktree donde lo ejecutas (el del propio worktree enlazado, no el del checkout principal). `hooks status` informa de ese mismo archivo como `project`.
 
 - `install` añade los hooks `WorktreeCreate`, `WorktreeRemove`, `SessionStart`, `UserPromptSubmit`, `Notification`, `Stop`, `SessionEnd` y `PreToolUse` (este último seis veces: para los comandos `Bash` que mencionan `computer` y para las herramientas de computer use de Claude que actúan sobre el escritorio, que toman el [turno del escritorio](#desktop), y para los comandos `Bash` que mencionan `gradle`, `mvn`, `xcodebuild` o `swift `, que pasan por el [turno de build](#build)), conservando todos los demás ajustes y hooks. Un hook es de Taxilane cuando su comando empieza por `taxilane hook `; instalar otra vez añade los que faltan, reemplaza aquellos cuyo comando, filtro de herramienta o filtro `if` difieren y nunca duplica. Imprime lo que va a añadir (`+`), reemplazar (`~`) o quitar (`-`) y pregunta `[y/N]` salvo con `--yes`; si respondes que no, no escribe nada y sale con `0`.
 - `uninstall` quita todos los hooks de Taxilane, conserva todo lo demás y elimina un evento que se queda vacío.
@@ -238,9 +239,9 @@ Las reglas de flujo de Taxilane para agentes, en los temas `worktrees`, `paralle
 - `guide [<tema>]` imprime la primera línea (las reglas son valores por defecto; el `AGENTS.md` del proyecto y las instrucciones de la persona tienen prioridad) y después las reglas del tema, o de todos los temas, que aplican en el directorio actual: checkout principal o worktree, si el [runner en uso](../agents.md#elegir-el-runner) está disponible (Herdr responde, u Orca está instalado) y qué providers declara el repositorio. La regla para abrir sesiones nombra ese runner: `taxilane open <id> --orca` con Orca en uso; `--plain` también lo nombra. Las reglas que no aplican van a continuación bajo "Not applicable here:", cada una con la condición que necesita. Un tema desconocido es un error de uso (código `2`) que lista los temas; fuera de un repositorio Git sale con `1` y apunta a `--plain`.
 - `--plain` imprime todas las reglas de los temas pedidos con su condición, sin mirar el directorio actual, así que funciona en cualquier sitio.
 - `--migrate` imprime cada regla con su id y una instrucción para un agente: comparar el fichero indicado con las reglas, listar lo que repite, proponer quitarlo y mostrar el diff sin aplicar nada hasta que la persona lo confirme. No lee ni escribe el fichero.
-- `install` escribe un bloque que dice que se ejecute `taxilane guide`, entre `<!-- taxilane:guide v1 -->` y `<!-- /taxilane:guide -->`, en un fichero elegido con `--agent` (`codex`: `$CODEX_HOME/AGENTS.md`, o `~/.codex/AGENTS.md`; `gemini`: `~/.gemini/GEMINI.md`), `--project` (el `AGENTS.md` del repositorio) o `--file`; hace falta uno de ellos, y Cursor no tiene fichero de usuario, así que `--agent cursor` es un error de uso. Crea el fichero si falta, conserva todos los demás bytes, nunca duplica el bloque, reemplaza uno de una versión anterior, imprime lo que va a escribir y pregunta `[y/N]` salvo con `--yes`; si respondes que no, no escribe nada y sale con `0`.
+- `install` escribe un bloque que dice que se ejecute `taxilane guide`, entre `<!-- taxilane:guide v1 -->` y `<!-- /taxilane:guide -->`, en un fichero elegido con `--agent` (`codex`: `$CODEX_HOME/AGENTS.md`, o `~/.codex/AGENTS.md`; `gemini`: `~/.gemini/GEMINI.md`), `--project` (el `AGENTS.md` del worktree donde lo ejecutas) o `--file`; hace falta uno de ellos, y Cursor no tiene fichero de usuario, así que `--agent cursor` es un error de uso. Crea el fichero si falta, conserva todos los demás bytes, nunca duplica el bloque, reemplaza uno de una versión anterior, imprime lo que va a escribir y pregunta `[y/N]` salvo con `--yes`; si respondes que no, no escribe nada y sale con `0`.
 - `uninstall` quita el bloque y el salto de línea que añadió `install` de los mismos destinos, y deja todo lo demás.
-- `status` dice, para los ficheros de Codex y Gemini, el `AGENTS.md` del repositorio (dentro de un repositorio) y `--file`, si el bloque está `installed`, `outdated` o `missing`.
+- `status` dice, para los ficheros de Codex y Gemini, el `AGENTS.md` del worktree actual (dentro de un repositorio) y `--file`, si el bloque está `installed`, `outdated` o `missing`.
 - `install` y `status` avisan por la salida de error cuando un fichero menciona `taxilane new`, `taxilane open` o `taxilane clean` fuera del bloque, y sugieren `guide --migrate`; `status` avisa además cuando el hook `SessionStart` de Claude Code está instalado y el `AGENTS.md` del repositorio o el `--file` también tiene el bloque, porque Claude Code recibiría las reglas dos veces. Los avisos nunca cambian un fichero.
 - Con `--json`, `install` y `uninstall` no preguntan nada y solo escriben con `--yes`, e imprimen `path`, `applied`, `state` y `warnings`; `status --json` imprime `targets` (`{ target, path, state, duplicates }`) y `warnings`.
 
@@ -251,7 +252,7 @@ taxilane remove <id de tarea | ruta | rama> [--force|-f] [--delete-branch | --fo
                 [--keep-compose-project | --compose-volumes]
 ```
 
-Elimina un worktree enlazado, igual que "Eliminar" en la app de escritorio. El objetivo es, por este orden, la ruta de un worktree, el nombre exacto de su rama o un id de tarea (el worktree en `<carpeta de worktrees>/<id de tarea>`); si no hay coincidencia, o hay más de una, no elimina nada y falla (listando los candidatos). El worktree principal nunca se elimina.
+Elimina un worktree enlazado, igual que "Eliminar" en la app de escritorio. El objetivo es, por este orden, la ruta de un worktree, el nombre exacto de su rama o un id de tarea (el worktree en `<carpeta de worktrees>/<id de tarea>` o, si no lo hay, el único worktree enlazado cuya carpeta se llama como el id de tarea, esté donde esté, como uno creado por `claude --worktree` o por `new --worktrees-root` en un repositorio que no es un proyecto); si no hay coincidencia, o hay más de una, no elimina nada y falla (listando los candidatos). El worktree principal nunca se elimina.
 
 Sin `--force` rechaza un worktree con cambios sin commitear o sin seguimiento, uno bloqueado (`taxilane: <ruta> is locked (<motivo>); use --force to remove it anyway`), o uno donde se ejecuta un agente (`taxilane: claude is running in <ruta>; use --force to remove it anyway`), y termina con `1`. Con `--force` lo elimina igualmente, saltándose el bloqueo. La rama se conserva salvo que pases `--delete-branch`, que la borra solo si está mergeada en su [base](#base) registrada o en la rama principal del proyecto (`deleted branch …`, o `kept branch … (not merged into its base or the main branch)`; una rama conservada no hace fallar el comando). `--force-delete-branch` la borra aunque no esté mergeada.
 
@@ -432,15 +433,35 @@ Limpia lo que dejó ShogunAi. Hasta el 10 de enero de 2027, mientras quede algo,
 `migrate` lista cada resto con lo que va a hacer con él y pregunta antes de cambiar nada, salvo con `--yes`:
 
 - `~/.shogunai` se mueve a `~/.taxilane`, o se borra si `~/.taxilane` ya existe.
-- El `.shogunai.json` del repositorio actual y el `.shogunai-multirepo.json` de la carpeta del multirepo se renombran; haz commit de los ficheros renombrados.
-- Los hooks cuyo comando empieza por `shogun hook`, en los ajustes del usuario o en el `.claude/settings.json` del repositorio, pasan a ser comandos `taxilane hook`, conservando el resto de hooks y ajustes.
+- El `.shogunai.json` del repositorio actual y el `.shogunai-multirepo.json` de la carpeta del multirepo se renombran; el comando indica los ficheros nuevos y el borrado de los antiguos para hacer commit.
+- Los hooks cuyo comando empieza por `shogun hook`, en los ajustes del usuario o en el `.claude/settings.json` del repositorio, pasan a ser comandos `taxilane hook`, conservando el resto de hooks y ajustes, y los hooks se actualizan a la versión actual. El fichero conserva su formato: solo se reescriben las entradas de hooks que cambian, y el `.claude/settings.json` de un repositorio aparece entre los ficheros para hacer commit.
 - El plugin `shogunai.worktrees` de Herdr se sustituye por `taxilane.worktrees`, los scripts de init de Gradle toman sus nombres de Taxilane, y el comando `shogun` o la entrada del `PATH` que la app instaló para ShogunAi se sustituyen por `taxilane` y el comando `shogun` de transición.
 - `ShogunAi.app` se mueve a la Papelera.
 - Una instalación hecha con el cask `shogunai` de Homebrew, el manifiesto `shogunai` de Scoop o `CiroFeliu.ShogunAi` de winget se lista con el comando que la mueve, que `migrate` no ejecuta.
 
-Cada paso se ejecuta aunque falle uno anterior. El comando informa de lo que ha hecho, lo que ha fallado y por qué, lo que queda, y los proyectos registrados cuyos repositorios aún tienen `.shogunai.json`. Sale con `0` si no ha fallado nada. `--check` solo lista los restos y sale con `1` si queda alguno. `--json` no pregunta nada ni cambia nada sin `--yes`, e imprime `complete`, `applied`, `leftovers`, `cleaned`, `failed` (cada uno con su `error`), `remaining`, `renamedFiles` y `otherProjects`; cada resto es `{ "kind", "label", "action" }`.
+Cada paso se ejecuta aunque falle uno anterior. El comando informa de lo que ha hecho, lo que ha fallado y por qué, lo que queda, y los proyectos registrados cuyos repositorios aún tienen `.shogunai.json`. Sale con `0` si no ha fallado nada. `--check` solo lista los restos y sale con `1` si queda alguno. `--json` no pregunta nada ni cambia nada sin `--yes`, e imprime `complete`, `applied`, `leftovers`, `cleaned`, `failed` (cada uno con su `error`), `remaining`, `renamedFiles` (los ficheros heredados que ha renombrado), `changedFiles` (los ficheros del repositorio que ha escrito, para hacer commit), `removedFiles` (los ficheros heredados que ha borrado, para hacer commit) y `otherProjects`; cada resto es `{ "kind", "label", "action" }`.
 
 El comando `shogun` de transición, que todos los instaladores ponen junto a `taxilane`, imprime en la salida de error que `shogun` ahora es `taxilane` y ejecuta `taxilane` con los mismos argumentos, entrada y código de salida.
+
+### `uninstall`
+
+```text
+taxilane uninstall [--yes] [--json]
+```
+
+Quita todo lo que Taxilane añadió a esta máquina fuera de los ficheros de su propia app, para que no quede nada al quitar la app:
+
+- Los hooks de Taxilane en los ajustes de usuario de Claude Code (`CLAUDE_CONFIG_DIR` o `~/.claude`), conservando el resto de hooks y ajustes.
+- El bloque de la guía en las instrucciones de Codex (`$CODEX_HOME/AGENTS.md` o `~/.codex/AGENTS.md`) y de Gemini (`~/.gemini/GEMINI.md`), conservando el resto de cada fichero.
+- El script de init de Gradle que escribió `simulator gradle-init install`.
+- El lanzador `taxilane` que creó la app de escritorio y, en Windows, la entrada del `PATH` que añadió. Un lanzador enlazado por Homebrew o Scoop no se toca.
+- `~/.taxilane`, lo último.
+
+Lista lo que ha encontrado, una línea por elemento con su ruta, y pregunta `[y/N]` salvo con `--yes` (o `-y`). Si no queda nada lo dice y sale con `0`, sin crear nada. Nunca toca repositorios, worktrees, el `.claude/settings.json` o el `AGENTS.md` de un proyecto, ni la configuración de Git. El plugin de Taxilane para Herdr se queda: la salida da el comando `herdr plugin` que lo quita.
+
+Si un elemento no se puede quitar, los demás se quitan igualmente, el fallo se informa con su ruta y su motivo, y el comando sale con `1`. Se niega a ejecutarse mientras la app de escritorio está abierta: ciérrala antes, o usa «Desinstalar Taxilane…» en sus preferencias, que quita los mismos elementos y cierra la app.
+
+`--json` solo lista los elementos salvo con `--yes`, y nunca pregunta; imprime `applied`, `items` (cada uno `{ "kind", "path", "outcome" }`, con `outcome` `pending`, `removed` o `failed` y un `error` cuando ha fallado) y `notes`. `kind` es uno de `claude-hooks`, `codex-guide`, `gemini-guide`, `gradle-init-script`, `command-line-tool` y `taxilane-folder`.
 
 ### `android`
 
@@ -638,7 +659,7 @@ taxilane xcode trim [--dry-run]
 
 ## Salida JSON
 
-Además de `status --json`, todos los comandos que informan de un resultado aceptan `--json`: `new`, `base`, `provision`, `trust`, `remove`, `repair`, `open`, `clean`, `gradle`, `gradle stop`, `stacks`, `maven`, `maven stop`, `compose`, `compose up`, `compose build`, `compose down`, `compose prune`, `pool status`, `pool trim`, `pool acquire`, `pool release`, `device`, `project add`, `project list`, `project remove`, `xcode`, `xcode clean`, `xcode trim`, `emulator`, `simulator`, `hooks`, `doctor`, `android` y `guide install|uninstall|status` (no `simulator gradle-init`, `env`, `hook`, `help` ni `--version`; en ellos es una opción desconocida y sale con `2`). La opción puede ir en cualquier posición tras el comando.
+Además de `status --json`, todos los comandos que informan de un resultado aceptan `--json`: `new`, `base`, `provision`, `trust`, `remove`, `repair`, `open`, `clean`, `gradle`, `gradle stop`, `stacks`, `maven`, `maven stop`, `compose`, `compose up`, `compose build`, `compose down`, `compose prune`, `pool status`, `pool trim`, `pool acquire`, `pool release`, `device`, `project add`, `project list`, `project remove`, `xcode`, `xcode clean`, `xcode trim`, `emulator`, `simulator`, `hooks`, `doctor`, `android`, `uninstall` y `guide install|uninstall|status` (no `simulator gradle-init`, `env`, `hook`, `help` ni `--version`; en ellos es una opción desconocida y sale con `2`). La opción puede ir en cualquier posición tras el comando.
 
 Las reglas son las mismas para todos:
 

@@ -18,6 +18,7 @@ import dev.taxilane.domain.model.PhysicalDeviceWait
 import dev.taxilane.domain.model.RecordedDevice
 import dev.taxilane.domain.model.RepositoryApprovalSubject
 import dev.taxilane.domain.model.approvalSubject
+import dev.taxilane.domain.model.runSuspendCatching
 import dev.taxilane.domain.model.ANDROID_SERIAL
 import dev.taxilane.domain.model.AgentSessionRecord
 import dev.taxilane.domain.model.AgentState
@@ -47,6 +48,7 @@ import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.RunnerOpening
 import dev.taxilane.domain.model.RunnerOutcome
 import dev.taxilane.domain.model.runnerInUse
+import dev.taxilane.domain.model.FetchedStartPoint
 import dev.taxilane.domain.model.MainBranch
 import dev.taxilane.domain.model.Multirepo
 import dev.taxilane.domain.model.MultirepoUnavailability
@@ -98,6 +100,10 @@ import dev.taxilane.domain.usecase.ListGradleDaemonsUseCase
 import dev.taxilane.domain.usecase.findWorktreeTarget
 import dev.taxilane.domain.usecase.HerdrAgentLauncher
 import dev.taxilane.domain.usecase.HerdrPluginHealth
+import dev.taxilane.domain.usecase.MachineUninstall
+import dev.taxilane.domain.usecase.MachineUninstallPaths
+import dev.taxilane.domain.model.GuideAgentPaths
+import dev.taxilane.domain.model.InstallChannel
 import dev.taxilane.domain.model.HerdrPlugin
 import dev.taxilane.domain.model.HerdrPluginState
 import dev.taxilane.domain.model.HerdrPluginStatus
@@ -232,6 +238,7 @@ class TaxilaneCli(
         userPath = PowerShellUserPath(engine.ports.executor),
     ),
     private val legacy: LegacyCli? = null,
+    private val installChannel: (suspend () -> InstallChannel)? = null,
 ) {
     private val ports = engine.ports
     private val executor = ports.executor
@@ -375,6 +382,7 @@ class TaxilaneCli(
             is AndroidCliCommand -> AndroidCliCommands(ports.androidCli, ports.androidCliPreferences, androidSkillFolders()::installed) { out.line(it) }.run(command)
             CliCommand.HookSessionStart -> hookSessionStart().also { if (it == EXIT_OK) legacy?.let { found -> found.sessionStartLines().forEach { line -> out.line(line) } } }
             is CliCommand.Migrate -> legacy?.migrate(command) ?: EXIT_FAILURE
+            is UninstallCommand -> UninstallCommands(::machineUninstall, { fileManager.exists(files.appLock.toString()) && appLock.isHeldByAnyInstance() }, { out.line(it) }, { err.line(it) }, ::confirm).run(command)
             CliCommand.HookHerdr -> hookHerdr()
             is CliCommand.HookOrca -> hookOrca(command.action)
             CliCommand.HookAgentState -> hookAgentState()
@@ -430,15 +438,15 @@ class TaxilaneCli(
         }
         if (command.fetch) engine.project(config).fetchRemote().getOrThrow()
         val approval = if (command.json) RepositoryApproval.SKIP else terminalApproval
-        var startPoint: String? = null
+        var startPoint: FetchedStartPoint? = null
         val created = if (command.branch != null) {
             engine.project(config).createFromBranch(approval)(command.branch)
         } else {
-            startPoint = resolveStartPoint(workingDirectory, command.from)
+            startPoint = resolveStartPoint(workingDirectory, command.from, command.fetch)
             engine.project(config).create(approval)(
                 command.taskId!!,
                 command.branchType,
-                startPoint,
+                startPoint.commit,
                 resolveBaseBranch(workingDirectory, command.from),
             )
         }
@@ -1031,18 +1039,18 @@ class TaxilaneCli(
         return EXIT_OK
     }
 
-    private suspend fun resolveStartPoint(directory: String, from: String?): String? {
+    private suspend fun resolveStartPoint(directory: String, from: String?, fetched: Boolean = false): FetchedStartPoint {
         val resolve = engine.resolveStartPoint
-        return if (from != null) {
-            resolve(directory, from).getOrThrow()
-        } else {
-            resolve(directory, "HEAD").getOrElse { throw WorktreeError.RepositoryHasNoCommits }
-        }
+        val ref = from ?: "HEAD"
+        val resolved = if (fetched) resolve.afterFetch(directory, ref) else resolve(directory, ref).map { FetchedStartPoint(it) }
+        return if (from != null) resolved.getOrThrow() else resolved.getOrElse { throw WorktreeError.RepositoryHasNoCommits }
     }
 
-    private suspend fun noteStartCommit(commit: String, from: String?) {
-        val described = engine.resolveStartPoint.describe(workingDirectory, commit) ?: return
-        err.line(if (from != null) "taxilane: branched from $from at $described" else "taxilane: branched at $described")
+    private suspend fun noteStartCommit(start: FetchedStartPoint, from: String?) {
+        start.comparison?.let { err.line("taxilane: ${originComparisonNote(it)}") }
+        val label = startLabel(start.comparison, from)
+        val described = engine.resolveStartPoint.describe(workingDirectory, start.commit) ?: return
+        err.line(if (label != null) "taxilane: branched from $label at $described" else "taxilane: branched at $described")
     }
 
     private suspend fun resolveBaseBranch(directory: String, from: String?): String? =
@@ -2038,13 +2046,10 @@ class TaxilaneCli(
         else -> "file" to absolute(command.file!!)
     }
 
-    private fun guideAgentPath(agent: String): String = when (agent) {
-        "codex" -> (environmentVariable(CODEX_HOME)?.takeIf { it.isNotBlank() } ?: "$userHome/.codex").trimEnd('/') + "/AGENTS.md"
-        else -> "$userHome/.gemini/GEMINI.md"
-    }
+    private fun guideAgentPath(agent: String): String = GuideAgentPaths.forAgent(agent, environmentVariable(GuideAgentPaths.CODEX_HOME), userHome)
 
     private suspend fun projectInstructionsPath(): String =
-        engine.resolveRepository(workingDirectory).getOrThrow().trimEnd('/') + "/AGENTS.md"
+        worktreeTopLevel(workingDirectory).trimEnd('/') + "/AGENTS.md"
 
     private fun guideDuplicateWarnings(statuses: List<GuideBlockStatus>): List<String> =
         statuses.filter { it.duplicatesOutside }.map {
@@ -2055,7 +2060,7 @@ class TaxilaneCli(
     private suspend fun guideStatus(command: CliCommand.GuideBlock): Int {
         val targets = buildList {
             GUIDE_AGENTS.forEach { add(it to guideAgentPath(it)) }
-            engine.resolveRepository(workingDirectory).getOrNull()?.let { add("project" to it.trimEnd('/') + "/AGENTS.md") }
+            runSuspendCatching { projectInstructionsPath() }.getOrNull()?.let { add("project" to it) }
             command.file?.let { add("file" to absolute(it)) }
         }
         val statuses = targets.map { (label, path) -> label to instructionsBlock.status(path) }
@@ -2080,7 +2085,7 @@ class TaxilaneCli(
     private suspend fun sessionStartHookInstalled(): Boolean {
         val paths = listOfNotNull(
             userHooksSettingsPath(),
-            engine.resolveRepository(workingDirectory).getOrNull()?.let(ClaudeCodeHooks::projectSettingsPath),
+            currentProjectHooksSettingsPath(),
         )
         return paths.any { claudeHooks.status(it).getOrNull()?.state == HooksInstallState.INSTALLED }
     }
@@ -2674,7 +2679,7 @@ class TaxilaneCli(
             val created = engine.project(config).create(RepositoryApproval.SKIP)(
                 name,
                 BranchType.FEATURE,
-                resolveStartPoint(directory, null),
+                resolveStartPoint(directory, null).commit,
                 resolveBaseBranch(directory, null),
             )
             when (val failure = created.exceptionOrNull()) {
@@ -2990,10 +2995,13 @@ class TaxilaneCli(
 
     private suspend fun hooksSettingsPath(project: Boolean): String =
         if (project) {
-            ClaudeCodeHooks.projectSettingsPath(engine.resolveRepository(workingDirectory).getOrThrow())
+            ClaudeCodeHooks.projectSettingsPath(worktreeTopLevel(workingDirectory))
         } else {
             userHooksSettingsPath()
         }
+
+    private suspend fun currentProjectHooksSettingsPath(): String? =
+        runSuspendCatching { ClaudeCodeHooks.projectSettingsPath(worktreeTopLevel(workingDirectory)) }.getOrNull()
 
     private fun userHooksSettingsPath() =
         ClaudeCodeHooks.userSettingsPath(environmentVariable(CLAUDE_CONFIG_DIR), userHome)
@@ -3001,8 +3009,7 @@ class TaxilaneCli(
     private suspend fun hooksStatus(command: CliCommand.Hooks): Int {
         val scopes = buildList {
             add("user" to userHooksSettingsPath())
-            engine.resolveRepository(workingDirectory).getOrNull()
-                ?.let { add("project" to ClaudeCodeHooks.projectSettingsPath(it)) }
+            currentProjectHooksSettingsPath()?.let { add("project" to it) }
         }
         val statuses = scopes.map { (scope, path) -> scope to claudeHooks.status(path).getOrThrow() }
         val herdrPlugin = herdrPluginHealth.status()
@@ -3019,6 +3026,15 @@ class TaxilaneCli(
     }
 
     private val herdrPluginHealth by lazy { HerdrPluginHealth(herdr) }
+
+    private fun machineUninstall() = MachineUninstall(
+        fileManager,
+        kmpTestWiring,
+        commandLineTool,
+        MachineUninstallPaths(userHooksSettingsPath(), guideAgentPath(GuideAgentPaths.CODEX), guideAgentPath(GuideAgentPaths.GEMINI), files.folder.toString()),
+        herdrPluginHealth,
+        installChannel,
+    )
 
     private fun printHerdrPluginStatus(status: HerdrPluginStatus) {
         val plugin = status.plugin
@@ -3277,7 +3293,6 @@ class TaxilaneCli(
         private const val COMPOSE_SESSION_HINT = "Start its Docker Compose services with `taxilane compose up` (`--build` to rebuild)."
         private const val APPROVAL_QUESTION = "Approve them on this machine? [y/N] "
         private const val CLAUDE_CONFIG_DIR = "CLAUDE_CONFIG_DIR"
-        private const val CODEX_HOME = "CODEX_HOME"
         private const val HERDR_PROBE_MILLIS = 2_000L
         private const val IGNORED_DECLARED_AGENT =
             "The declaration's agent is ignored; set the multirepo agent on this machine with 'taxilane multirepo agent'."
