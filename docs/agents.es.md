@@ -53,7 +53,7 @@ El hook `WorktreeCreate` de Claude Code **sustituye** su propia creación de wor
 taxilane hooks install
 ```
 
-Muestra lo que va a añadir a tu `~/.claude/settings.json` y pregunta antes de escribir; `--yes` se salta la pregunta. El resto de tus ajustes y hooks se conserva, ejecutarlo otra vez no cambia nada y, tras actualizar Taxilane, solo añade o reemplaza los hooks que cambiaron. `taxilane hooks install --project` escribe en su lugar el `.claude/settings.json` del repositorio (compartido con el equipo), `taxilane hooks status` dice si están instalados, desactualizados o ausentes y `taxilane hooks uninstall` los quita. La app de escritorio hace lo mismo desde Ajustes › Claude Code, con "Instalar", "Actualizar" y "Quitar", y lo sugiere una vez cuando encuentra un agente Claude sin estado conocido. Se respeta `CLAUDE_CONFIG_DIR`. Un archivo de ajustes que no sea JSON válido nunca se sobrescribe.
+Muestra lo que va a añadir a tu `~/.claude/settings.json` y pregunta antes de escribir; `--yes` se salta la pregunta. El resto de tus ajustes y hooks se conserva, ejecutarlo otra vez no cambia nada y, tras actualizar Taxilane, solo añade o reemplaza los hooks que cambiaron. `taxilane hooks install --project` escribe en su lugar el `.claude/settings.json` del worktree donde lo ejecutas (compartido con el equipo), `taxilane hooks status` dice si están instalados, desactualizados o ausentes y `taxilane hooks uninstall` los quita. La app de escritorio hace lo mismo desde Ajustes › Claude Code, con "Instalar", "Actualizar" y "Quitar", y lo sugiere una vez cuando encuentra un agente Claude sin estado conocido. Se respeta `CLAUDE_CONFIG_DIR`. Un archivo de ajustes que no sea JSON válido nunca se sobrescribe.
 
 Los hooks que instala, todos de tipo `command`:
 
@@ -185,7 +185,7 @@ Los agentes que trabajan en los worktrees de Taxilane suelen romper su flujo: ca
     ```bash
     taxilane guide install --agent codex      # ~/.codex/AGENTS.md (o $CODEX_HOME/AGENTS.md)
     taxilane guide install --agent gemini     # ~/.gemini/GEMINI.md
-    taxilane guide install --project          # el AGENTS.md del repositorio, que lee Cursor
+    taxilane guide install --project          # el AGENTS.md del worktree actual, que lee Cursor
     taxilane guide install --file <ruta>      # cualquier otro fichero
     taxilane guide status                     # installed, outdated o missing en cada uno
     taxilane guide uninstall --agent codex

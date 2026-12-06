@@ -230,14 +230,14 @@ internal object CliHelp {
         "hooks" to """
   hooks install|uninstall [--project] [--yes] [--json]
                               Add or remove every Taxilane hook in Claude Code's user settings
-                              (--project: the repository's .claude/settings.json); shows what changes
+                              (--project: the current worktree's .claude/settings.json); shows what changes
                               and asks first unless --yes is given
   hooks install --herdr [--yes] [--json]
                               Reinstall Taxilane's Herdr plugin from the repository when it is broken
                               or missing; shows the Herdr commands and asks first unless --yes is given
   hooks status [--json]
                               Say whether the hooks are installed, outdated or missing, in the user
-                              settings and in the current repository's, and whether Herdr's plugin is
+                              settings and in the current worktree's, and whether Herdr's plugin is
                               installed, disabled, broken or missing
 """.trimIndent(),
         "doctor" to """
@@ -260,7 +260,7 @@ internal object CliHelp {
                               without applying, the lines of an AGENTS.md that repeat them
   guide install|uninstall [--agent codex|gemini | --project | --file <path>] [--yes] [--json]
                               Add or remove a block that points to 'taxilane guide' in an agent's user-level
-                              instructions file, the repository's AGENTS.md or another file; shows what
+                              instructions file, the current worktree's AGENTS.md or another file; shows what
                               changes and asks first unless --yes is given
   guide status [--file <path>] [--json]
                               Say whether the block is installed, outdated or missing in each known file
