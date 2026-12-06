@@ -95,7 +95,7 @@ The `resources` and `cleanup` topics SHALL tell agents that each worktree uses i
 - **THEN** the context says to start the worktree's services with `taxilane compose up`
 
 ### Requirement: Install the guide for agents without hooks
-`taxilane guide install` SHALL write into an instructions file a block delimited by markers that says to run `taxilane guide` for Taxilane's workflow rules and nothing else of the catalog. The file is chosen with `--agent <codex|cursor|gemini>` for that agent's user-level file, `--project` for the repository's `AGENTS.md`, or `--file <path>`. It SHALL create the file when missing, keep every line outside the markers, show what it will write and ask first unless `--yes` is given.
+`taxilane guide install` SHALL write into an instructions file a block delimited by markers that says to run `taxilane guide` for Taxilane's workflow rules and nothing else of the catalog. The file is chosen with `--agent <codex|cursor|gemini>` for that agent's user-level file, `--project` for the current worktree's `AGENTS.md`, or `--file <path>`. It SHALL create the file when missing, keep every line outside the markers, show what it will write and ask first unless `--yes` is given.
 
 #### Scenario: Gemini's user file
 - **WHEN** the user runs `taxilane guide install --agent gemini --yes`
@@ -104,6 +104,10 @@ The `resources` and `cleanup` topics SHALL tell agents that each worktree uses i
 #### Scenario: Project scope
 - **WHEN** the user runs `taxilane guide install --project --yes` inside a repository
 - **THEN** the repository's `AGENTS.md` gets the block and the user-level files are untouched
+
+#### Scenario: Project scope from a linked worktree
+- **WHEN** the user runs `taxilane guide install --project --yes` inside a linked worktree
+- **THEN** the worktree's `AGENTS.md` gets the block, the main checkout's is untouched, and `taxilane guide status` there reports the worktree's file as `project`
 
 #### Scenario: Declined
 - **WHEN** the user answers no to the confirmation
@@ -143,10 +147,14 @@ When installing, and in `status`, Taxilane SHALL warn when the target file has `
 - **THEN** the block is added, the paragraph is untouched and a warning mentions `taxilane guide --migrate`
 
 ### Requirement: Don't inject the same rules twice
-`taxilane guide status` SHALL warn when Claude Code's `SessionStart` hook is installed and a target file read by Claude Code, or one given with `--file`, also has the block, since both would give the rules to the same session.
+`taxilane guide status` SHALL warn when Claude Code's `SessionStart` hook is installed, in the user settings or in the current working tree's `.claude/settings.json`, and a target file read by Claude Code, or one given with `--file`, also has the block, since both would give the rules to the same session.
 
 #### Scenario: Both present
 - **WHEN** the hook is installed and the repository's `AGENTS.md`, which Claude Code reads through `CLAUDE.md`, has the block
+- **THEN** the status warns that Claude Code gets the rules twice
+
+#### Scenario: Hook in a linked worktree's settings
+- **WHEN** the hook is installed only in a linked worktree's `.claude/settings.json`, that worktree's `AGENTS.md` has the block, and the user runs `taxilane guide status` inside it
 - **THEN** the status warns that Claude Code gets the rules twice
 
 ### Requirement: Help migrating existing instructions

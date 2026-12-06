@@ -53,7 +53,7 @@ Claude Code's `WorktreeCreate` hook **replaces** its own worktree creation for `
 taxilane hooks install
 ```
 
-It shows what it will add to your `~/.claude/settings.json` and asks before writing; `--yes` skips the question. Your other settings and hooks are kept, running it again changes nothing, and after upgrading Taxilane it adds or replaces only the hooks that changed. `taxilane hooks install --project` writes the repository's `.claude/settings.json` instead (shared with the team), `taxilane hooks status` says whether they are installed, outdated or missing, and `taxilane hooks uninstall` removes them. The desktop app does the same from Settings › Claude Code, with "Install", "Update" and "Remove", and suggests it once when it finds a Claude agent without a known state. `CLAUDE_CONFIG_DIR` is honored. A settings file that isn't valid JSON is never overwritten.
+It shows what it will add to your `~/.claude/settings.json` and asks before writing; `--yes` skips the question. Your other settings and hooks are kept, running it again changes nothing, and after upgrading Taxilane it adds or replaces only the hooks that changed. `taxilane hooks install --project` writes the `.claude/settings.json` of the worktree you run it in instead (shared with the team), `taxilane hooks status` says whether they are installed, outdated or missing, and `taxilane hooks uninstall` removes them. The desktop app does the same from Settings › Claude Code, with "Install", "Update" and "Remove", and suggests it once when it finds a Claude agent without a known state. `CLAUDE_CONFIG_DIR` is honored. A settings file that isn't valid JSON is never overwritten.
 
 The hooks it installs, each one a `command` hook:
 
@@ -185,7 +185,7 @@ Agents that work in Taxilane's worktrees tend to break its flow: they switch the
     ```bash
     taxilane guide install --agent codex      # ~/.codex/AGENTS.md (or $CODEX_HOME/AGENTS.md)
     taxilane guide install --agent gemini     # ~/.gemini/GEMINI.md
-    taxilane guide install --project          # the repository's AGENTS.md, which Cursor reads
+    taxilane guide install --project          # the current worktree's AGENTS.md, which Cursor reads
     taxilane guide install --file <path>      # any other file
     taxilane guide status                     # installed, outdated or missing in each of them
     taxilane guide uninstall --agent codex

@@ -159,6 +159,7 @@ class TaxilaneCliTest {
             command.take(2) == listOf("git", "symbolic-ref") -> Executor.fail(command)
             command.take(2) == listOf("git", "rev-parse") && command.last() == "refs/heads/main" -> Executor.ok(command)
             command.take(2) == listOf("git", "rev-parse") && command.last() == "HEAD^{commit}" -> Executor.ok(command, "abc123\n")
+            "--show-toplevel" in command -> topLevelOf(directory)?.let { Executor.ok(command, "$it\n") } ?: Executor.fail(command)
             command.take(2) == listOf("git", "rev-parse") -> Executor.fail(command)
             "status" in command && directory == dirty -> Executor.ok(command, " M a.kt\n M b.kt\n")
             "rev-list" in command && command.last() == "@{upstream}...HEAD" -> Executor.fail(command)
@@ -167,6 +168,9 @@ class TaxilaneCliTest {
             else -> null
         }
     }
+
+    private fun topLevelOf(directory: String?): String? =
+        listOf(dirty, merged, base).firstOrNull { directory == it || directory?.startsWith("$it/") == true }
 
     private val environmentStore = FakeEnvironmentStateStore()
 
@@ -5059,9 +5063,18 @@ class TaxilaneCliTest {
 
     @Test
     fun `remove json prints nothing on standard output when the worktree has changes`() {
-        val exitCode = cli(executorWithAdminDirectories()).run(listOf("remove", "spike", "--json"))
+        val executor = executorWithAdminDirectories { command, _ ->
+            if (command.take(3) == listOf("git", "worktree", "remove")) {
+                Executor.fail(command, "fatal: '$merged' contains modified or untracked files, use --force to delete it")
+            } else {
+                null
+            }
+        }
+
+        val exitCode = cli(executor).run(listOf("remove", "TASK-1", "--json"))
 
         assertEquals(1, exitCode)
+        assertTrue(err.contains("has uncommitted or untracked changes"), err.toString())
         assertEquals("", out.toString())
     }
 
@@ -5228,6 +5241,68 @@ class TaxilaneCliTest {
         val json = Json.parseToJsonElement(out.toString()).jsonObject
         assertEquals("missing", json.getValue("user").jsonObject.getValue("state").jsonPrimitive.content)
         assertEquals(projectSettings, json.getValue("project").jsonObject.getValue("path").jsonPrimitive.content)
+    }
+
+    private val linkedSettings = "$merged/.claude/settings.json"
+
+    @Test
+    fun `hooks status in a linked worktree reports the worktree's project settings`() {
+        val files = FakeFileManager(existing = listOf(base, merged))
+        cli(repositoryExecutor(), fileManager = files).run(listOf("hooks", "install", "--project", "--yes"))
+        out.clear()
+
+        val exitCode = cli(repositoryExecutor(), fileManager = files, workingDirectory = merged).run(listOf("hooks", "status"))
+        val text = out.toString()
+        out.clear()
+        cli(repositoryExecutor(), fileManager = files, workingDirectory = merged).run(listOf("hooks", "status", "--json"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(text.lines().any { it == "project: missing  $linkedSettings" }, text)
+        val project = Json.parseToJsonElement(out.toString()).jsonObject.getValue("project").jsonObject
+        assertEquals(linkedSettings, project.getValue("path").jsonPrimitive.content)
+        assertEquals("missing", project.getValue("state").jsonPrimitive.content)
+    }
+
+    @Test
+    fun `hooks install and uninstall with --project in a linked worktree touch only the worktree's settings`() {
+        val files = FakeFileManager(existing = listOf(base, merged))
+
+        val installed = cli(repositoryExecutor(), fileManager = files, workingDirectory = merged)
+            .run(listOf("hooks", "install", "--project", "--yes"))
+        val written = files.writtenTexts.keys.toSet()
+        val uninstalled = cli(repositoryExecutor(), fileManager = files, workingDirectory = merged)
+            .run(listOf("hooks", "uninstall", "--project", "--yes"))
+
+        assertEquals(0, installed, err.toString())
+        assertEquals(setOf(linkedSettings), written)
+        assertEquals(0, uninstalled, err.toString())
+        assertEquals("{}\n", files.writtenTexts.getValue(linkedSettings))
+        assertEquals(setOf(linkedSettings), files.writtenTexts.keys)
+    }
+
+    @Test
+    fun `hooks install --project from a subfolder of a linked worktree writes the worktree's settings`() {
+        val files = FakeFileManager(existing = listOf(base, merged))
+
+        val exitCode = cli(repositoryExecutor(), fileManager = files, workingDirectory = "$merged/app/src")
+            .run(listOf("hooks", "install", "--project", "--yes"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals(setOf(linkedSettings), files.writtenTexts.keys)
+    }
+
+    @Test
+    fun `hooks install --project outside a repository fails and status reports the user settings only`() {
+        val outside = repositoryExecutor { command, _ -> if (command.take(2) == listOf("git", "rev-parse")) Executor.fail(command) else null }
+        val files = FakeFileManager(existing = listOf(base))
+
+        val installed = cli(outside, fileManager = files).run(listOf("hooks", "install", "--project", "--yes"))
+        val status = cli(outside, fileManager = files).run(listOf("hooks", "status"))
+
+        assertEquals(1, installed)
+        assertTrue(files.writtenTexts.isEmpty())
+        assertEquals(0, status, err.toString())
+        assertFalse(out.lines().any { it.startsWith("project:") }, out.toString())
     }
 
     private fun withoutHerdr(): HerdrClient = object : HerdrClient by FakeHerdrClient() {
