@@ -25,7 +25,6 @@ import dev.taxilane.domain.model.insideFolder
 import dev.taxilane.domain.model.parseEnvironmentVariable
 import kotlinx.coroutines.test.runTest
 import java.nio.file.Files
-import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -284,22 +283,23 @@ class OpenWorktreeInHerdrAppUseCaseTest {
     }
 
     @Test
-    fun `terminals under the private tmp alias count as the worktree's`() = runTest {
-        val tmp = Files.createTempDirectory(Path.of("/tmp"), "herdr-app")
-        val worktree = Files.createDirectories(tmp.resolve("TASK-8"))
-        val privateFolder = "/private" + worktree.toString().removePrefix("/private")
-        val publicFolder = worktree.toString().removePrefix("/private")
-        val app = FakeHerdrAppClient(terminals = listOf(agentIn("t9", privateFolder)))
+    fun `terminals under the real folder of a symlinked worktree count as the worktree's`() = runTest {
+        val root = Files.createTempDirectory("herdr-app").toRealPath()
+        val realFolder = Files.createDirectories(root.resolve("real").resolve("TASK-8")).toString()
+        val alias = root.resolve("alias")
+        runCatching { Files.createSymbolicLink(alias, root.resolve("real")) }.onFailure { return@runTest }
+        val aliasFolder = alias.resolve("TASK-8").toString()
+        val app = FakeHerdrAppClient(terminals = listOf(agentIn("t9", realFolder)))
         val open = OpenWorktreeInHerdrAppUseCase(
             config,
             ResolveWorktreeEnvironmentUseCase(gitExecutor, provisioning(), FakeEnvironmentStateStore(), FakePortProbe(), trust = FakeRepositoryTrust(approvesEverything = true)),
             launcher(app, inside = ::insideFolder),
         )
 
-        val opening = open(task.copy(path = publicFolder)).getOrThrow()
+        val opening = open(task.copy(path = aliasFolder)).getOrThrow()
 
         assertEquals(RunnerOutcome.FOCUSED, opening.outcome)
-        assertTrue(insideFolder("$privateFolder/app", publicFolder))
+        assertTrue(insideFolder("$realFolder/app", aliasFolder))
     }
 
     @Test
