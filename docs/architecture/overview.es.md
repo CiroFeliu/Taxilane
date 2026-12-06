@@ -86,6 +86,7 @@ Parte del código existente aún no cumple las reglas del sistema, las shells, l
 Un fichero por encima del límite de longitud tiene un tope igual a su longitud, y ese tope nunca se sube: un cambio que necesita sitio en él mueve antes código a ficheros nuevos.
 Un fichero con tope que queda más de 10 líneas por debajo de él falla hasta que el tope se baja a su longitud, así que los topes siguen a los ficheros hacia abajo.
 En una pull request, una comprobación compara los topes con los de la rama base y falla cuando uno se ha subido o añadido.
+La misma comprobación falla cuando crece el número de parámetros con valor por defecto de un caso de uso o el tope de usuarios del fake antiguo.
 Una carpeta exenta falla en cuanto ninguno de sus ficheros pasa del límite.
 
 ## Análisis estático

@@ -34,7 +34,7 @@ Don't load all of `docs/` into context by default: search for the specific page 
 - detekt runs with type resolution on every module (`./gradlew detekt`), with the configuration in `config/detekt/detekt.yml` and one baseline per module and source set (`<module>/detekt-baseline-<sourceSet>.xml`).
 - A baseline is never regenerated over the committed one: a new finding is fixed, not added. When you fix a finding, remove its entry by hand; `./gradlew detektBaselineCheck` names the entries no finding matches any more.
 - Don't change `detekt.yml` to silence a finding without its reason in your change's `design.md`.
-- Before opening a pull request, run the ratchet against its base: `RATCHET_BASE_REF=origin/develop ./gradlew :core:test --tests 'dev.taxilane.architecture.RatchetTest'`. It fails when a length cap was raised or added, or a baseline gained an entry.
+- Before opening a pull request, run the ratchet against its base: `RATCHET_BASE_REF=origin/develop ./gradlew :core:test --tests 'dev.taxilane.architecture.RatchetTest'`. It fails when a length cap was raised or added, a use case's default count or the legacy fake's cap grew, or a baseline gained an entry.
 
 ## Testing integrations with real tools
 

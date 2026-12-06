@@ -86,6 +86,7 @@ Some existing code doesn't follow the rules about the system, shells, length, wo
 A file over the length limit is capped at its length, and its cap is never raised: a change that needs room in it moves code to new files first.
 A capped file that ends up more than 10 lines under its cap fails until the cap is lowered to its length, so the caps follow the files down.
 On a pull request, a check compares the caps with the base branch's and fails when one was raised or added.
+The same check fails when a use case's count of defaulted parameters or the old fake's cap of users grows.
 An exempt folder fails once none of its files is over the limit.
 
 ## Static analysis
