@@ -7,6 +7,7 @@ import dev.taxilane.domain.io.ClaudeSessionRegistry
 import dev.taxilane.domain.io.HerdrClient
 import dev.taxilane.domain.model.AgentSessionRecord
 import dev.taxilane.domain.model.HerdrAgent
+import dev.taxilane.domain.model.HerdrAppTerminal
 import dev.taxilane.domain.model.OrcaAgent
 import dev.taxilane.domain.model.OrcaWorktree
 import dev.taxilane.domain.model.AgentState
@@ -39,6 +40,7 @@ class DetectRunningAgentsUseCase(
     private val orca: OrcaWorktreeReader? = null,
     private val canonical: (String) -> String = ::canonicalDirectory,
     private val backgroundShells: ClaudeBackgroundShells = ClaudeBackgroundShells(executor),
+    private val herdrApp: HerdrAppAgentReader? = null,
 ) {
     @Volatile
     private var herdrRetryAt = 0L
@@ -50,15 +52,17 @@ class DetectRunningAgentsUseCase(
         val worktrees = searches.flatMap { it.worktrees }
         if (worktrees.isEmpty()) return@runSuspendCatching emptyMap()
         val exact = searches.filter { it.exact }.flatMap { it.worktrees }.map { normalizePath(it.path) }.toSet()
-        val (processes, herdrAgents, orcaWorktrees) = coroutineScope {
+        val (processes, herdrAgents, runnerRows) = coroutineScope {
             val herdrAgents = async { readHerdrAgents() }
             val orcaWorktrees = async { orca?.read().orEmpty() }
+            val appTerminals = async { herdrApp?.read().orEmpty() }
             val processes = runSuspendCatching { scanProcesses(searches, worktrees, exact) }
-            Triple(processes, herdrAgents.await(), orcaWorktrees.await())
+            Triple(processes, herdrAgents.await(), orcaWorktrees.await() to appTerminals.await())
         }
         val scan = processes.getOrDefault(ProcessScan())
         merge(withSessionStates(scan, worktrees), herdrAgents, worktrees, exact)
-            .let { merged -> mergeOrca(merged, orcaWorktrees, worktrees) }
+            .let { merged -> mergeOrca(merged, runnerRows.first, worktrees) }
+            .let { merged -> mergeHerdrApp(merged, runnerRows.second, worktrees, exact) }
             .let { merged -> withClaudeSessions(merged, scan.claudePids, worktrees, exact) }
             .let { merged -> withBackgroundShells(merged, scan.claudePidsByPath) }
             .also { merged -> if (merged.isEmpty()) processes.getOrThrow() }
@@ -241,6 +245,31 @@ class DetectRunningAgentsUseCase(
         }
     }
 
+    private fun mergeHerdrApp(
+        agents: Map<String, List<RunningAgent>>,
+        terminals: List<HerdrAppTerminal>,
+        worktrees: List<Worktree>,
+        exact: Set<String>,
+    ): Map<String, List<RunningAgent>> {
+        if (terminals.isEmpty()) return agents
+        val byCanonical = worktrees.map { it.copy(path = canonical(it.path)) to it.path }
+        val canonicalExact = worktrees.filter { normalizePath(it.path) in exact }.map { normalizePath(canonical(it.path)) }.toSet()
+        val appByPath = terminals.mapNotNull { terminal ->
+            val owner = attributedWorktree(canonical(terminal.folder), byCanonical.map { it.first }, canonicalExact) ?: return@mapNotNull null
+            byCanonical.first { it.first == owner }.second to terminal
+        }.groupBy({ it.first }, { it.second })
+        return (agents.keys + appByPath.keys).associateWith { path ->
+            val appByName = appByPath[path].orEmpty().groupBy { it.agent ?: APP_AGENT }.mapValues { (_, same) -> same.maxBy { urgency(it.state) } }
+            val known = agents[path].orEmpty()
+            known.map { agent ->
+                val state = appByName[agent.name]?.state
+                if (state == null || urgency(agent.state) > urgency(state)) agent else agent.copy(state = state, stateSource = AgentStateSource.HERDR_APP)
+            } + appByName.filterKeys { name -> known.none { it.name == name } }.map { (name, terminal) ->
+                RunningAgent(name, terminal.state, stateSource = AgentStateSource.HERDR_APP)
+            }
+        }
+    }
+
     private fun withOrcaState(agent: RunningAgent, orcaAgent: OrcaAgent): RunningAgent {
         val detailed = agent.copy(activity = orcaAgent.activity)
         val state = orcaAgent.state ?: return detailed
@@ -283,6 +312,7 @@ class DetectRunningAgentsUseCase(
 
     private companion object {
         const val CLAUDE = "claude"
+        const val APP_AGENT = "agent"
         const val LSOF_SOME_NOT_FOUND = 1
         const val TRANSCRIPT_GRACE_MILLIS = 1_000L
         private val TURN_ENDED = setOf(AgentState.DONE, AgentState.IDLE)

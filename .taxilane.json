@@ -1,8 +1,14 @@
 {
-  "providers": {
-    "desktop-app": { "module": ":desktopApp" }
-  },
-  "overlap": {
-    "ignore": ["docs/roadmap.md", "docs/roadmap.es.md"]
-  }
+    "providers": {
+        "desktop-app": {
+            "module": ":desktopApp"
+        },
+        "gradle": {}
+    },
+    "overlap": {
+        "ignore": [
+            "docs/roadmap.md",
+            "docs/roadmap.es.md"
+        ]
+    }
 }

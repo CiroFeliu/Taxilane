@@ -53,7 +53,7 @@ El hook `WorktreeCreate` de Claude Code **sustituye** su propia creación de wor
 taxilane hooks install
 ```
 
-Muestra lo que va a añadir a tu `~/.claude/settings.json` y pregunta antes de escribir; `--yes` se salta la pregunta. El resto de tus ajustes y hooks se conserva, ejecutarlo otra vez no cambia nada y, tras actualizar Taxilane, solo añade o reemplaza los hooks que cambiaron. `taxilane hooks install --project` escribe en su lugar el `.claude/settings.json` del repositorio (compartido con el equipo), `taxilane hooks status` dice si están instalados, desactualizados o ausentes y `taxilane hooks uninstall` los quita. La app de escritorio hace lo mismo desde Ajustes › Claude Code, con "Instalar", "Actualizar" y "Quitar", y lo sugiere una vez cuando encuentra un agente Claude sin estado conocido. Se respeta `CLAUDE_CONFIG_DIR`. Un archivo de ajustes que no sea JSON válido nunca se sobrescribe.
+Muestra lo que va a añadir a tu `~/.claude/settings.json` y pregunta antes de escribir; `--yes` se salta la pregunta. El resto de tus ajustes y hooks se conserva, ejecutarlo otra vez no cambia nada y, tras actualizar Taxilane, solo añade o reemplaza los hooks que cambiaron. `taxilane hooks install --project` escribe en su lugar el `.claude/settings.json` del worktree donde lo ejecutas (compartido con el equipo), `taxilane hooks status` dice si están instalados, desactualizados o ausentes y `taxilane hooks uninstall` los quita. La app de escritorio hace lo mismo desde Ajustes › Claude Code, con "Instalar", "Actualizar" y "Quitar", y lo sugiere una vez cuando encuentra un agente Claude sin estado conocido. Se respeta `CLAUDE_CONFIG_DIR`. Un archivo de ajustes que no sea JSON válido nunca se sobrescribe.
 
 Los hooks que instala, todos de tipo `command`:
 
@@ -164,15 +164,40 @@ El worktree principal, los worktrees que Orca no lista y los espacios de trabajo
 
 **Multirepos.** En la carpeta de un multirepo, `taxilane open <id> --orca` y "Abrir todo en Orca" de la cabecera del grupo abren cada worktree del grupo bajo su propio repositorio de Orca, y `taxilane open --orca` y "Abrir agente del multirepo en Orca" ejecutan el agente del multirepo en el espacio de trabajo de Orca de la carpeta del multirepo. Una carpeta que no es un repositorio Git necesita antes una preparación única en la app de Orca; ver [Multirepos y grupos](guide/multirepo.md#grupos). Mientras Orca informa de un agente en ese espacio de trabajo, la vista del multirepo muestra su estado como el del agente de un worktree.
 
+## App de Herdr
+
+La [app de escritorio de Herdr](https://herdr.dev) es la app de ventana de Herdr: espacios con pestañas de terminales, ejecutados por su propio servidor, herdr-core. No comparte nada con Herdr en la terminal (su propio servidor, ajustes en `~/.config/herdr-app` y carpeta de worktrees), así que Taxilane la trata como un tercer runner. Es opcional: sin ella no cambia nada. Taxilane encuentra sus dos comandos, `herdr-app` (la ventana) y `hc` (herdr-core), en el `PATH` o en `~/.local/bin`.
+
+**Flujo recomendado.** Crea el worktree desde Taxilane y usa "Abrir en la app de Herdr" en su detalle, el menú contextual de su fila, la paleta de comandos, la bandeja o la barra de menús, o `taxilane open <task id> --herdr-app` desde una terminal o un agente (`--agent <nombre>` elige otro de los agentes del proyecto). Taxilane:
+
+- arranca la app cuando su ventana no está abierta y espera hasta 30 segundos a que acepte comandos, y falla sin cambiar nada si no lo hace;
+- enfoca el agente cuando un terminal que la app muestra en la carpeta del worktree informa de un estado de agente, sin escribir nada;
+- si no, abre una pestaña nueva en el espacio abierto del worktree, o un espacio nuevo enfocado con el nombre del worktree si no tiene ninguno, que ejecuta el comando del agente del proyecto con el entorno del worktree, y espera hasta 10 segundos a que herdr-core informe del agente, o a que el registro de sesiones de Claude Code muestre su sesión, y falla nombrando el terminal y el comando si no pasa ninguna de las dos cosas. El terminal queda abierto en cualquier caso.
+
+Las sesiones de Claude reciben el mismo nombre `-n` que en Herdr y Orca, así que los mensajes entre agentes les llegan. `taxilane open --herdr-app --json` informa de `herdr_app` (`opened`, `started-agent` o `focused`), el `terminal` del agente, `agent` y `session_name`.
+
+**El entorno del worktree.** Los comandos de la app reciben un programa que ejecutar pero no un entorno, así que el agente se ejecuta detrás de un prefijo `env`: `/bin/sh -c "PORT='…' … claude -n <nombre de sesión>"`, o `powershell.exe -NoExit -Command "$env:PORT = '…'; …"` en Windows. Solo el agente recibe las variables: el shell que la app deja abierto cuando el agente termina no las tiene, como en Orca. Ejecuta `eval "$(taxilane env)"` en él, o usa el `envFile` o `direnv`, cuando las necesites en ese shell.
+
+**Otra sesión en el mismo checkout.** `taxilane open <task id | ruta> --herdr-app --new` arranca el agente en una pestaña nueva del espacio del checkout aunque uno de sus terminales ejecute un agente vivo, con un nombre de sesión acabado en `-2`, `-3`…, para un checkout al que no le encaja un worktree, como el checkout principal.
+
+**Estados de los agentes.** Mientras herdr-core está en marcha, la app de escritorio y `taxilane status` muestran el estado que la app informa de cada agente de un worktree: trabajando, bloqueado (también cuando el agente informa de un error), terminado o inactivo, con `stateSource` `herdr-app`. Un worktree cuyo agente está bloqueado o ha terminado aparece en "Esperándote", y al hacer clic en el agente se enfoca en la app. Taxilane lee herdr-core una vez por refresco para todos los proyectos con `hc ls --json`, asigna los terminales a los worktrees por carpeta y nunca arranca herdr-core ni la ventana para esto: primero comprueba que el socket de herdr-core acepta conexiones. Tras una lectura fallida espera 30 segundos antes de volver a preguntar. Un agente que hace `cd` fuera de su worktree deja de asignarse a él.
+
+**Eliminación.** Eliminar un worktree desde Taxilane (la acción de eliminar, "Limpiar", `taxilane remove`, `taxilane clean --yes` o la eliminación de Claude Code) también cierra su espacio de la app de Herdr y los agentes que hay en él una vez eliminado el worktree: con la ventana abierta se cierra el espacio (`herdr-app do space.close`); sin ella, herdr-core termina los terminales del worktree (`hc kill`). Una carpeta bloqueada por esos shells hace que se cierren y la eliminación se reintenta una vez. Los diálogos y la simulación de `taxilane clean` dicen antes qué worktrees tienen terminales de la app de Herdr. Si herdr-core no está en marcha, no cambia nada ni se arranca nada; si cerrar falla, la eliminación cuenta igualmente y un aviso muestra el mensaje de la app.
+
+**Multirepos.** En una carpeta multirepo, `taxilane open <id> --herdr-app` y "Abrir todo en la app de Herdr" de la cabecera del grupo abren cada worktree del grupo como arriba, informando de cada uno, y `taxilane open --herdr-app` y "Abrir agente del multirepo en la app de Herdr" ejecutan el agente del multirepo en un espacio para la carpeta multirepo.
+
+
 ## Elegir el runner
 
-Herdr y Orca son los dos runners de primera clase. Elige el que usas en las preferencias de la app de escritorio, en **Herramientas** → **Runner por defecto**; se guarda en `~/.taxilane/settings.json`, así que `taxilane` también lo usa. El runner en uso es el que elegiste mientras esté instalado; si no, el primero instalado de Herdr y Orca, y Herdr si no hay ninguno. Decide:
+Herdr, Orca y la app de Herdr son runners de primera clase. Elige el que usas en las preferencias de la app de escritorio, en **Herramientas** → **Runner por defecto**, que lista los instalados; se guarda en `~/.taxilane/settings.json`, así que `taxilane` también lo usa. El runner en uso es el que elegiste mientras esté instalado; si no, el primero instalado de Herdr, Orca y la app de Herdr, y Herdr si no hay ninguno. Decide:
 
 - dónde abren la acción principal de apertura de un worktree, el elemento de apertura del menú Worktree y su atajo (Cmd+O en macOS, Ctrl+O en los demás), y qué ofrece el recorrido guiado;
-- qué runner va primero en el detalle de un worktree, el menú contextual de su fila, la cabecera de un grupo y el menú del agente del multirepo (el otro sigue disponible);
+- qué runner va primero en el detalle de un worktree, el menú contextual de su fila, la cabecera de un grupo y el menú del agente del multirepo (los demás siguen disponibles, en el orden Herdr, Orca, app de Herdr);
 - dónde empieza el selector de "Nuevo cambio";
-- dónde abre `taxilane open <destino>` cuando no pasas ni `--herdr` ni `--orca`;
-- qué runner nombran las reglas de flujo de abajo: `taxilane open <id> --orca` con Orca en uso.
+- dónde abre `taxilane open <destino>` cuando no pasas ninguno de `--herdr`, `--orca` y `--herdr-app`;
+- qué runner nombran las reglas de flujo de abajo: `taxilane open <id> --orca` con Orca en uso, `--herdr-app` con la app de Herdr.
+
+Las versiones de Taxilane anteriores al runner de la app de Herdr no pueden leer un fichero de ajustes que guarda la app de Herdr como runner, y vuelven a todos los ajustes por defecto. Antes de volver a una de ellas, elige Herdr u Orca como runner por defecto.
 
 ## Reglas de flujo de Taxilane
 
@@ -185,7 +210,7 @@ Los agentes que trabajan en los worktrees de Taxilane suelen romper su flujo: ca
     ```bash
     taxilane guide install --agent codex      # ~/.codex/AGENTS.md (o $CODEX_HOME/AGENTS.md)
     taxilane guide install --agent gemini     # ~/.gemini/GEMINI.md
-    taxilane guide install --project          # el AGENTS.md del repositorio, que lee Cursor
+    taxilane guide install --project          # el AGENTS.md del worktree actual, que lee Cursor
     taxilane guide install --file <ruta>      # cualquier otro fichero
     taxilane guide status                     # installed, outdated o missing en cada uno
     taxilane guide uninstall --agent codex

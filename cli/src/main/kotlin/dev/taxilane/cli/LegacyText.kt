@@ -31,7 +31,7 @@ internal object LegacyText {
         report.cleaned.forEach { add("Done: ${label(it)}: ${action(it)}") }
         report.failed.forEach { add("Failed: ${label(it.leftover)}: ${it.reason}") }
         report.remaining.forEach { add("Left: ${label(it)}: ${action(it)}") }
-        if (report.renamedFiles.isNotEmpty()) add("Commit the renamed files: ${report.renamedFiles.joinToString(", ")}.")
+        commitHint(report)?.let(::add)
         if (report.otherProjects.isNotEmpty()) add("Run $MIGRATE in these projects too: ${report.otherProjects.joinToString(", ")}.")
         if (report.remaining.isEmpty() && report.failed.isEmpty()) add(COMPLETE)
     }
@@ -48,7 +48,17 @@ internal object LegacyText {
         )
         put("remaining", items(remaining))
         put("renamedFiles", strings(report?.renamedFiles.orEmpty()))
+        put("changedFiles", strings(report?.changedFiles.orEmpty()))
+        put("removedFiles", strings(report?.removedFiles.orEmpty()))
         put("otherProjects", strings(report?.otherProjects.orEmpty()))
+    }
+
+    private fun commitHint(report: LegacyMigrationReport): String? {
+        val parts = listOfNotNull(
+            report.changedFiles.takeIf { it.isNotEmpty() }?.joinToString(", "),
+            report.removedFiles.takeIf { it.isNotEmpty() }?.let { "the removal of ${it.joinToString(", ")}" },
+        )
+        return if (parts.isEmpty()) null else "Commit ${parts.joinToString(" and ")}."
     }
 
     private fun items(leftovers: List<LegacyLeftover>) = buildJsonArray { leftovers.forEach { add(item(it, null)) } }
@@ -90,7 +100,7 @@ internal object LegacyText {
         is LegacyLeftover.UserFolder -> if (leftover.alongsideCurrent) "deleted, because ~/.taxilane already exists" else "moved to ~/.taxilane"
         is LegacyLeftover.RepositoryConfig -> "renamed to .taxilane.json"
         is LegacyLeftover.MultirepoDeclaration -> "renamed to .taxilane-multirepo.json"
-        is LegacyLeftover.Hooks -> "replaced by taxilane hook commands"
+        is LegacyLeftover.Hooks -> "replaced by taxilane hook commands and brought up to date"
         is LegacyLeftover.InitScript -> "replaced by its Taxilane name"
         is LegacyLeftover.Launcher -> "replaced by taxilane and the transition shogun command"
         LegacyLeftover.HerdrPlugin -> "replaced by taxilane.worktrees"

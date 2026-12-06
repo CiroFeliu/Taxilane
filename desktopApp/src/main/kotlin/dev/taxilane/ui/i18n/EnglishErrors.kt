@@ -9,6 +9,7 @@ import dev.taxilane.domain.model.AvdProblem
 import dev.taxilane.domain.model.CustomPoolFailure
 import dev.taxilane.domain.model.SimulatorRuntimeFailure
 import dev.taxilane.domain.model.SimulatorRuntimeProblem
+import dev.taxilane.domain.model.HerdrAppError
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.UnavailableReason
 import dev.taxilane.domain.model.UnavailableLocalFile
@@ -423,6 +424,7 @@ private fun englishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
         "The agent didn't start in Herdr within $AGENT_START_SECONDS seconds.",
         "Its pane is left open in Herdr: check it and run the agent there, or open it in Herdr again.",
     )
+    is HerdrAppError -> englishHerdrAppTexts(error)
     WorktreeError.OrcaNotInstalled -> ErrorTexts(
         "Orca isn't installed.",
         "Install it from https://onorca.dev and try again.",

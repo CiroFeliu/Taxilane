@@ -37,6 +37,7 @@ import dev.taxilane.domain.FakeEnvironmentStateStore
 import dev.taxilane.domain.FakeFileManager
 import dev.taxilane.domain.model.UnavailableReason
 import dev.taxilane.domain.FakeHerdrClient
+import dev.taxilane.domain.FakeHerdrAppClient
 import dev.taxilane.domain.io.HerdrClient
 import dev.taxilane.domain.model.HerdrPlugin
 import dev.taxilane.domain.model.HerdrPluginStep
@@ -65,6 +66,9 @@ import dev.taxilane.domain.model.EmulatorState
 import dev.taxilane.domain.model.HerdrAgent
 import dev.taxilane.domain.model.AgentSessionRecord
 import dev.taxilane.domain.model.AgentState
+import dev.taxilane.domain.model.HerdrAppError
+import dev.taxilane.domain.model.HerdrAppSpace
+import dev.taxilane.domain.model.HerdrAppTerminal
 import dev.taxilane.domain.model.ClaudeSession
 import dev.taxilane.domain.model.SimulatorState
 import dev.taxilane.domain.model.WorktreeError
@@ -159,6 +163,7 @@ class TaxilaneCliTest {
             command.take(2) == listOf("git", "symbolic-ref") -> Executor.fail(command)
             command.take(2) == listOf("git", "rev-parse") && command.last() == "refs/heads/main" -> Executor.ok(command)
             command.take(2) == listOf("git", "rev-parse") && command.last() == "HEAD^{commit}" -> Executor.ok(command, "abc123\n")
+            "--show-toplevel" in command -> topLevelOf(directory)?.let { Executor.ok(command, "$it\n") } ?: Executor.fail(command)
             command.take(2) == listOf("git", "rev-parse") -> Executor.fail(command)
             "status" in command && directory == dirty -> Executor.ok(command, " M a.kt\n M b.kt\n")
             "rev-list" in command && command.last() == "@{upstream}...HEAD" -> Executor.fail(command)
@@ -167,6 +172,9 @@ class TaxilaneCliTest {
             else -> null
         }
     }
+
+    private fun topLevelOf(directory: String?): String? =
+        listOf(dirty, merged, base).firstOrNull { directory == it || directory?.startsWith("$it/") == true }
 
     private val environmentStore = FakeEnvironmentStateStore()
 
@@ -202,6 +210,7 @@ class TaxilaneCliTest {
         claudeSessions: FakeClaudeSessionRegistry = FakeClaudeSessionRegistry(),
         packageCaches: PackageCacheSizes = PackageCacheSizes(),
         orca: FakeOrcaClient = FakeOrcaClient(installed = false),
+        herdrApp: FakeHerdrAppClient = FakeHerdrAppClient(installed = false),
         gitHub: FakeGitHubClient = FakeGitHubClient(),
         orcaWorkspaces: OrcaWorkspaceStore = OrcaWorkspaceStore.NONE,
         runner: dev.taxilane.domain.io.ToolPreferenceRepository = FakeToolPreferenceRepository(),
@@ -225,6 +234,7 @@ class TaxilaneCliTest {
                 derivedData = derivedDataSource,
                 herdrConfig = FakeHerdrConfigSource(herdrWorktreesRoot),
                 orca = orca,
+                herdrApp = herdrApp,
                 gitHub = gitHub,
                 orcaWorkspaces = orcaWorkspaces,
                 workingDirectory = workingDirectory,
@@ -1488,6 +1498,140 @@ class TaxilaneCliTest {
         assertTrue(executor.ran("git", "worktree", "add", "--no-track", "$worktreesRoot/TASK-123", "-b", "feature/TASK-123", "fetched1"))
     }
 
+    private fun fetchedBranchExecutor(
+        localBranch: String? = "develop",
+        remoteCommit: String? = "remote1",
+        ancestors: Set<Pair<String, String>> = setOf("local1" to "remote1"),
+    ) = repositoryExecutor { command, _ ->
+        when {
+            command == listOf("git", "rev-parse", "--verify", "--quiet", "HEAD^{commit}") -> Executor.ok(command, "local1\n")
+            command == listOf("git", "rev-parse", "--verify", "--quiet", "develop^{commit}") -> Executor.ok(command, "local1\n")
+            command.take(5) == listOf("git", "rev-parse", "--verify", "--quiet", "--symbolic-full-name") ->
+                localBranch?.let { Executor.ok(command, "refs/heads/$it\n") } ?: Executor.ok(command, "HEAD\n")
+            command == listOf("git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/develop^{commit}") ->
+                remoteCommit?.let { Executor.ok(command, "$it\n") } ?: Executor.fail(command)
+            command.take(3) == listOf("git", "merge-base", "--is-ancestor") ->
+                if (command[3] to command[4] in ancestors) Executor.ok(command) else Executor.fail(command)
+            command.take(2) == listOf("git", "log") -> Executor.ok(command, "${command.last()} Merge TASK-1\n")
+            else -> null
+        }
+    }
+
+    private fun startedAt(executor: Executor, commit: String) =
+        executor.ran("git", "worktree", "add", "--no-track", "$worktreesRoot/TASK-123", "-b", "feature/TASK-123", commit)
+
+    @Test
+    fun `new with fetch starts from origin when the local branch is behind it`() {
+        val executor = fetchedBranchExecutor()
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--fetch"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(startedAt(executor, "remote1"), executor.calls.map { it.first }.toString())
+        assertTrue(err.contains("develop is behind origin/develop; branched from origin/develop"), err.toString())
+        assertTrue(executor.ran("git", "config", "branch.feature/TASK-123.gh-merge-base", "develop"), executor.calls.map { it.first }.toString())
+    }
+
+    @Test
+    fun `new with fetch names origin as where a branch behind it started`() {
+        val executor = fetchedBranchExecutor()
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--fetch"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(err.contains("taxilane: branched from origin/develop at remote1 Merge TASK-1"), err.toString())
+    }
+
+    @Test
+    fun `new with fetch in json mode prints no origin note`() {
+        val executor = fetchedBranchExecutor()
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--fetch", "--json"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(startedAt(executor, "remote1"))
+        assertFalse(err.contains("origin/develop"), err.toString())
+    }
+
+    @Test
+    fun `new with fetch from a local branch behind origin starts from origin`() {
+        val executor = fetchedBranchExecutor()
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--from", "develop", "--fetch"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(startedAt(executor, "remote1"))
+    }
+
+    @Test
+    fun `new with fetch keeps a local branch ahead of origin`() {
+        val executor = fetchedBranchExecutor(ancestors = setOf("remote1" to "local1"))
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--fetch"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(startedAt(executor, "local1"))
+        assertTrue(err.contains("develop has commits not on origin/develop; branched from the local develop"), err.toString())
+        assertTrue(err.contains("taxilane: branched at local1 Merge TASK-1"), err.toString())
+    }
+
+    @Test
+    fun `new with fetch from a local branch ahead of origin names that branch`() {
+        val executor = fetchedBranchExecutor(ancestors = setOf("remote1" to "local1"))
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--from", "develop", "--fetch"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(startedAt(executor, "local1"))
+        assertTrue(err.contains("taxilane: branched from develop at local1 Merge TASK-1"), err.toString())
+    }
+
+    @Test
+    fun `new with fetch keeps a local branch diverged from origin and warns`() {
+        val executor = fetchedBranchExecutor(ancestors = emptySet())
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--fetch"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(startedAt(executor, "local1"))
+        assertTrue(err.contains("develop has diverged from origin/develop; branched from the local develop"), err.toString())
+        assertTrue(err.contains("--from origin/develop"), err.toString())
+    }
+
+    @Test
+    fun `new with fetch says nothing about origin when the local branch matches it`() {
+        val executor = fetchedBranchExecutor(remoteCommit = "local1")
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--fetch"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(startedAt(executor, "local1"))
+        assertFalse(err.contains("origin/develop"), err.toString())
+    }
+
+    @Test
+    fun `new without fetch starts from the local branch even when origin is ahead`() {
+        val executor = fetchedBranchExecutor()
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(startedAt(executor, "local1"))
+        assertFalse(executor.calls.any { it.first.getOrNull(1) == "merge-base" })
+    }
+
+    @Test
+    fun `new with fetch in a repository without commits says so`() {
+        val executor = repositoryExecutor { command, _ ->
+            if (command.take(2) == listOf("git", "rev-parse") && command.last() == "HEAD^{commit}") Executor.fail(command) else null
+        }
+
+        val exitCode = cli(executor).run(listOf("new", "TASK-123", "--fetch"))
+
+        assertEquals(1, exitCode)
+        assertTrue(err.contains(WorktreeError.RepositoryHasNoCommits.message), err.toString())
+    }
+
     @Test
     fun `new with fetch that fails creates nothing and exits with 1`() {
         val executor = repositoryExecutor { command, _ ->
@@ -2011,6 +2155,20 @@ class TaxilaneCliTest {
     }
 
     @Test
+    fun `status json reports a blocked Herdr app agent with the app as its state source`() {
+        val herdrApp = FakeHerdrAppClient(terminals = listOf(HerdrAppTerminal("t1", merged, AgentState.BLOCKED, "TASK-1 / 1", "claude")))
+
+        val exitCode = cli(repositoryExecutor(), herdrApp = herdrApp).run(listOf("status", "--json"))
+
+        assertEquals(0, exitCode, err.toString())
+        val worktree = Json.parseToJsonElement(out.toString()).jsonObject.getValue("worktrees").jsonArray
+            .map { it.jsonObject }.single { it["path"]?.jsonPrimitive?.content == merged }
+        val agent = worktree.getValue("agents").jsonArray.single().jsonObject
+        assertEquals("herdr-app", agent["stateSource"]?.jsonPrimitive?.content)
+        assertEquals("blocked", agent["state"]?.jsonPrimitive?.content)
+    }
+
+    @Test
     fun `status json reports what an agent waits on in Orca`() {
         val activity = AgentActivity(AgentTool("Bash", "curl -s https://example.com -o page.html"), prompt = "Download the page")
         val orca = FakeOrcaClient(psRows = listOf(OrcaWorktree(merged, createdByOrca = false, listOf(OrcaAgent("claude", AgentState.BLOCKED, activity)))))
@@ -2494,6 +2652,49 @@ class TaxilaneCliTest {
 
         assertEquals(0, exitCode)
         assertTrue(err.contains("taxilane: couldn't close the Orca terminals of $merged: runtime_unavailable\n"), err.toString())
+    }
+
+    @Test
+    fun `clean without yes says which worktrees will have their Herdr app space closed`() {
+        val herdrApp = FakeHerdrAppClient(
+            terminals = listOf(HerdrAppTerminal("t1", merged, shownAs = "TASK-1 / 1")),
+            spaces = listOf(HerdrAppSpace("sp1", "TASK-1", merged, listOf("t1"))),
+        )
+
+        val exitCode = cli(repositoryExecutor(), herdrApp = herdrApp).run(listOf("clean"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(out.lines().contains("would close the Herdr app space of $merged and its agents"), out.toString())
+        assertTrue(herdrApp.closedSpaces.isEmpty())
+    }
+
+    @Test
+    fun `clean with yes closes the Herdr app spaces of the removed worktrees and reports a failing close`() {
+        val herdrApp = FakeHerdrAppClient(
+            terminals = listOf(HerdrAppTerminal("t1", merged, shownAs = "TASK-1 / 1")),
+            spaces = listOf(HerdrAppSpace("sp1", "TASK-1", merged, listOf("t1"))),
+            closeFailures = mapOf("sp1" to HerdrAppError.CommandFailed(listOf("herdr-app"), "no space")),
+        )
+
+        val exitCode = cli(repositoryExecutor(), herdrApp = herdrApp).run(listOf("clean", "--yes"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(err.contains("taxilane: couldn't close the Herdr app spaces of $merged: no space\n"), err.toString())
+    }
+
+    @Test
+    fun `remove closes the Herdr app space of the removed worktree and reports a failing close`() {
+        val herdrApp = FakeHerdrAppClient(
+            terminals = listOf(HerdrAppTerminal("t1", merged, AgentState.IDLE, "TASK-1 / 1", "claude"), HerdrAppTerminal("t2", "$merged/app", shownAs = "TASK-1 / 2")),
+            spaces = listOf(HerdrAppSpace("sp1", "TASK-1", merged, listOf("t1"))),
+            closeFailures = mapOf("t2" to HerdrAppError.CommandFailed(listOf("hc"), "no terminal")),
+        )
+
+        val exitCode = cli(repositoryExecutor(), herdrApp = herdrApp).run(listOf("remove", "TASK-1", "--force"))
+
+        assertEquals(0, exitCode)
+        assertEquals(listOf("sp1"), herdrApp.closedSpaces)
+        assertEquals("taxilane: couldn't close the Herdr app spaces of $merged: no terminal\n", err.toString())
     }
 
     @Test
@@ -3451,6 +3652,74 @@ class TaxilaneCliTest {
         assertEquals("focused $merged in Herdr (already open, pane w1:p1)\n", out.toString())
         assertEquals(listOf("w1:p1"), herdr.focusedAgents)
         assertTrue(herdr.ran.isEmpty())
+    }
+
+    @Test
+    fun `open in the Herdr app opens a space with the environment and reports it`() {
+        val herdrApp = FakeHerdrAppClient()
+        val provisioning = FakeRepositoryProvisioningSource(
+            byRepository = mapOf(
+                base to RepositoryProvisioning(environment = EnvironmentDeclaration(listOf(parseEnvironmentVariable("APP", "app")))),
+            ),
+        )
+        val trust = FakeRepositoryTrust(mapOf(base to RepositoryApprovalSubject(variables = listOf("APP" to "app"))))
+
+        val exitCode = cli(executorWithAdminDirectories(), provisioning = provisioning, herdrApp = herdrApp, trust = trust)
+            .run(listOf("open", "TASK-1", "--herdr-app"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals("opened $merged in the Herdr app with Claude (terminal t101)\n", out.toString())
+        val line = if (HostOs.current() == HostOs.WINDOWS) "\$env:APP = 'app'; claude -n main-repo-task-1" else "env 'APP=app' claude -n main-repo-task-1"
+        assertEquals(line, herdrApp.launched.single().argv.last())
+    }
+
+    @Test
+    fun `open in the Herdr app reports JSON with its outcome and terminal`() {
+        val exitCode = cli(repositoryExecutor(), herdrApp = FakeHerdrAppClient()).run(listOf("open", "TASK-1", "--herdr-app", "--json"))
+
+        assertEquals(0, exitCode, err.toString())
+        val json = Json.parseToJsonElement(out.toString()).jsonObject
+        assertEquals("opened", json["herdr_app"]?.jsonPrimitive?.content)
+        assertEquals("t101", json["terminal"]?.jsonPrimitive?.content)
+        assertEquals(merged, json["path"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun `open in the Herdr app says when it focused or started an agent`() {
+        val live = FakeHerdrAppClient(terminals = listOf(HerdrAppTerminal("t7", merged, AgentState.IDLE, "TASK-1 / 1", "claude")))
+        assertEquals(0, cli(repositoryExecutor(), herdrApp = live).run(listOf("open", "TASK-1", "--herdr-app")), err.toString())
+        assertEquals("focused $merged's running agent in the Herdr app (terminal t7)\n", out.toString())
+
+        out.clear()
+        val space = FakeHerdrAppClient(spaces = listOf(HerdrAppSpace("sp1", "TASK-1", merged, emptyList())))
+        assertEquals(0, cli(repositoryExecutor(), herdrApp = space).run(listOf("open", "TASK-1", "--herdr-app", "--new")), err.toString())
+        assertEquals("started Claude in $merged's open Herdr app space (terminal t101)\n", out.toString())
+    }
+
+    @Test
+    fun `open uses the Herdr app when it's the runner in use`() {
+        val herdrApp = FakeHerdrAppClient()
+
+        val exitCode = cli(repositoryExecutor(), herdrApp = herdrApp, runner = FakeToolPreferenceRepository(runner = RunnerId.HERDR_APP)).run(listOf("open", "TASK-1"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals(merged, herdrApp.launched.single().folder)
+    }
+
+    @Test
+    fun `open in a missing Herdr app fails saying so`() {
+        val exitCode = cli(repositoryExecutor()).run(listOf("open", "TASK-1", "--herdr-app"))
+
+        assertEquals(1, exitCode)
+        assertTrue(err.toString().contains("The Herdr app isn't installed"), err.toString())
+    }
+
+    @Test
+    fun `open with two runner flags is a usage error that opens nothing`() {
+        val herdrApp = FakeHerdrAppClient()
+
+        assertEquals(2, cli(repositoryExecutor(), herdrApp = herdrApp).run(listOf("open", "TASK-1", "--herdr", "--herdr-app")))
+        assertTrue(herdrApp.events.isEmpty())
     }
 
     @Test
@@ -4925,9 +5194,18 @@ class TaxilaneCliTest {
 
     @Test
     fun `remove json prints nothing on standard output when the worktree has changes`() {
-        val exitCode = cli(executorWithAdminDirectories()).run(listOf("remove", "spike", "--json"))
+        val executor = executorWithAdminDirectories { command, _ ->
+            if (command.take(3) == listOf("git", "worktree", "remove")) {
+                Executor.fail(command, "fatal: '$merged' contains modified or untracked files, use --force to delete it")
+            } else {
+                null
+            }
+        }
+
+        val exitCode = cli(executor).run(listOf("remove", "TASK-1", "--json"))
 
         assertEquals(1, exitCode)
+        assertTrue(err.contains("has uncommitted or untracked changes"), err.toString())
         assertEquals("", out.toString())
     }
 
@@ -5094,6 +5372,68 @@ class TaxilaneCliTest {
         val json = Json.parseToJsonElement(out.toString()).jsonObject
         assertEquals("missing", json.getValue("user").jsonObject.getValue("state").jsonPrimitive.content)
         assertEquals(projectSettings, json.getValue("project").jsonObject.getValue("path").jsonPrimitive.content)
+    }
+
+    private val linkedSettings = "$merged/.claude/settings.json"
+
+    @Test
+    fun `hooks status in a linked worktree reports the worktree's project settings`() {
+        val files = FakeFileManager(existing = listOf(base, merged))
+        cli(repositoryExecutor(), fileManager = files).run(listOf("hooks", "install", "--project", "--yes"))
+        out.clear()
+
+        val exitCode = cli(repositoryExecutor(), fileManager = files, workingDirectory = merged).run(listOf("hooks", "status"))
+        val text = out.toString()
+        out.clear()
+        cli(repositoryExecutor(), fileManager = files, workingDirectory = merged).run(listOf("hooks", "status", "--json"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(text.lines().any { it == "project: missing  $linkedSettings" }, text)
+        val project = Json.parseToJsonElement(out.toString()).jsonObject.getValue("project").jsonObject
+        assertEquals(linkedSettings, project.getValue("path").jsonPrimitive.content)
+        assertEquals("missing", project.getValue("state").jsonPrimitive.content)
+    }
+
+    @Test
+    fun `hooks install and uninstall with --project in a linked worktree touch only the worktree's settings`() {
+        val files = FakeFileManager(existing = listOf(base, merged))
+
+        val installed = cli(repositoryExecutor(), fileManager = files, workingDirectory = merged)
+            .run(listOf("hooks", "install", "--project", "--yes"))
+        val written = files.writtenTexts.keys.toSet()
+        val uninstalled = cli(repositoryExecutor(), fileManager = files, workingDirectory = merged)
+            .run(listOf("hooks", "uninstall", "--project", "--yes"))
+
+        assertEquals(0, installed, err.toString())
+        assertEquals(setOf(linkedSettings), written)
+        assertEquals(0, uninstalled, err.toString())
+        assertEquals("{}\n", files.writtenTexts.getValue(linkedSettings))
+        assertEquals(setOf(linkedSettings), files.writtenTexts.keys)
+    }
+
+    @Test
+    fun `hooks install --project from a subfolder of a linked worktree writes the worktree's settings`() {
+        val files = FakeFileManager(existing = listOf(base, merged))
+
+        val exitCode = cli(repositoryExecutor(), fileManager = files, workingDirectory = "$merged/app/src")
+            .run(listOf("hooks", "install", "--project", "--yes"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals(setOf(linkedSettings), files.writtenTexts.keys)
+    }
+
+    @Test
+    fun `hooks install --project outside a repository fails and status reports the user settings only`() {
+        val outside = repositoryExecutor { command, _ -> if (command.take(2) == listOf("git", "rev-parse")) Executor.fail(command) else null }
+        val files = FakeFileManager(existing = listOf(base))
+
+        val installed = cli(outside, fileManager = files).run(listOf("hooks", "install", "--project", "--yes"))
+        val status = cli(outside, fileManager = files).run(listOf("hooks", "status"))
+
+        assertEquals(1, installed)
+        assertTrue(files.writtenTexts.isEmpty())
+        assertEquals(0, status, err.toString())
+        assertFalse(out.lines().any { it.startsWith("project:") }, out.toString())
     }
 
     private fun withoutHerdr(): HerdrClient = object : HerdrClient by FakeHerdrClient() {

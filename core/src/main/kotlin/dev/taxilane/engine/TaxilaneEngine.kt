@@ -29,6 +29,8 @@ import dev.taxilane.domain.usecase.DetectMobileSecretsUseCase
 import dev.taxilane.domain.usecase.DetectGroupsUseCase
 import dev.taxilane.domain.usecase.DetectRepositoryStacksUseCase
 import dev.taxilane.domain.usecase.DetectRunningAgentsUseCase
+import dev.taxilane.domain.usecase.HerdrAppAgentReader
+import dev.taxilane.domain.usecase.CloseHerdrAppSpacesUseCase
 import dev.taxilane.domain.usecase.HeadlessAppWorktrees
 import dev.taxilane.domain.usecase.ListComposeLeftoversUseCase
 import dev.taxilane.domain.usecase.ListComposeProjectsUseCase
@@ -285,12 +287,15 @@ class TaxilaneEngine(
 
     val orcaReader = OrcaWorktreeReader(ports.orca, ports.orcaWorkspaces, ports.userHome)
     val closeOrcaTerminals = CloseOrcaTerminalsUseCase(ports.orca)
+    val herdrAppReader = HerdrAppAgentReader(ports.herdrApp)
+    val closeHerdrAppSpaces = CloseHerdrAppSpacesUseCase(ports.herdrApp)
     val detectRunningAgents = DetectRunningAgentsUseCase(
         executor,
         ports.herdr,
         ports.agentSessions,
         claudeSessions = ports.claudeSessions,
         orca = orcaReader,
+        herdrApp = herdrAppReader,
     )
 
     val listDerivedData = ListDerivedDataUseCase(ports.derivedData, ports.derivedDataSizes, ports.packageCaches, ports.swiftBuilds)

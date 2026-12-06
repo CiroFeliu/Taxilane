@@ -2,6 +2,7 @@ package dev.taxilane.domain.usecase
 
 import dev.taxilane.domain.io.FileManager
 import dev.taxilane.domain.io.KmpTestWiring
+import dev.taxilane.domain.model.HooksInstallState
 import dev.taxilane.domain.model.LegacyLeftover
 import dev.taxilane.domain.model.LegacyMigrationFailure
 import dev.taxilane.domain.model.LegacyMigrationReport
@@ -31,16 +32,23 @@ class MigrateLegacyLeftoversUseCase(
 ) {
 
     suspend operator fun invoke(workingDirectory: String): LegacyMigrationReport {
-        val (cleaned, failed) = clean(detect.full(workingDirectory))
-        return LegacyMigrationReport(cleaned, failed, detect.full(workingDirectory), otherProjects(workingDirectory))
+        val outcome = clean(detect.full(workingDirectory), updateHooks = true)
+        updateRenamedUserHooks()
+        return outcome.report(detect.full(workingDirectory), otherProjects(workingDirectory))
     }
 
     suspend fun leftoversOfMachine(home: String): List<LegacyLeftover> =
         (detect.full(home) + registeredRepositoryLeftovers() + knownMultirepoDeclarations()).distinct()
 
     suspend fun migrateMachine(home: String): LegacyMigrationReport {
-        val (cleaned, failed) = clean(leftoversOfMachine(home))
-        return LegacyMigrationReport(cleaned, failed, leftoversOfMachine(home), emptyList())
+        val outcome = clean(leftoversOfMachine(home), updateHooks = true)
+        updateRenamedUserHooks()
+        return outcome.report(leftoversOfMachine(home), emptyList())
+    }
+
+    private fun updateRenamedUserHooks() {
+        val settings = detect.userSettings
+        if (hooks.status(settings).getOrNull()?.state == HooksInstallState.OUTDATED) hooks.install(settings)
     }
 
     private suspend fun registeredRepositoryLeftovers(): List<LegacyLeftover> = registeredRepositories().flatMap { repository ->
@@ -60,32 +68,31 @@ class MigrateLegacyLeftoversUseCase(
 
     private suspend fun registeredRepositories(): List<String> = runSuspendCatching { steps.registeredRepositories() }.getOrDefault(emptyList())
 
-    suspend fun replaceUserIntegrations(): List<LegacyMigrationFailure> = clean(detect.userIntegrations()).second
+    suspend fun replaceUserIntegrations(): List<LegacyMigrationFailure> = clean(detect.userIntegrations(), updateHooks = false).failed
 
-    private suspend fun clean(leftovers: List<LegacyLeftover>): Pair<List<LegacyLeftover>, List<LegacyMigrationFailure>> {
-        val cleaned = mutableListOf<LegacyLeftover>()
-        val failed = mutableListOf<LegacyMigrationFailure>()
+    private suspend fun clean(leftovers: List<LegacyLeftover>, updateHooks: Boolean): MigrationOutcome {
+        val outcome = MigrationOutcome()
         leftovers.forEach { leftover ->
-            val action = cleanup(leftover) ?: return@forEach
+            val action = cleanup(leftover, updateHooks, outcome) ?: return@forEach
             runSuspendCatching { action() }
-                .onSuccess { cleaned += leftover }
-                .onFailure { failed += LegacyMigrationFailure(leftover, it.message ?: it.javaClass.simpleName) }
+                .onSuccess { outcome.cleaned += leftover }
+                .onFailure { outcome.failed += LegacyMigrationFailure(leftover, it.message ?: it.javaClass.simpleName) }
         }
-        return cleaned to failed
+        return outcome
     }
 
-    private fun cleanup(leftover: LegacyLeftover): (suspend () -> Unit)? = when (leftover) {
+    private fun cleanup(leftover: LegacyLeftover, updateHooks: Boolean, outcome: MigrationOutcome): (suspend () -> Unit)? = when (leftover) {
         is LegacyLeftover.UserFolder -> {
             { if (leftover.alongsideCurrent) deleteLegacyUserFolder(leftover.path) else steps.moveUserFolder().getOrThrow() }
         }
         is LegacyLeftover.RepositoryConfig -> {
-            { rename(leftover.path, LegacyNames.REPOSITORY_CONFIG, RepositoryProvisioning.CONFIG_FILE_NAME) }
+            { rename(leftover.path, LegacyNames.REPOSITORY_CONFIG, RepositoryProvisioning.CONFIG_FILE_NAME, outcome) }
         }
         is LegacyLeftover.MultirepoDeclaration -> {
-            { rename(leftover.path, LegacyNames.MULTIREPO_DECLARATION, MULTIREPO_FILE_NAME) }
+            { rename(leftover.path, LegacyNames.MULTIREPO_DECLARATION, MULTIREPO_FILE_NAME, outcome) }
         }
         is LegacyLeftover.Hooks -> {
-            { hooks.replaceLegacy(leftover.settingsPath).getOrThrow() }
+            { replaceHooks(leftover, updateHooks, outcome) }
         }
         is LegacyLeftover.InitScript -> {
             { replaceInitScript(leftover.path) }
@@ -107,12 +114,20 @@ class MigrateLegacyLeftoversUseCase(
         fileManager.deleteRecursively(path)
     }
 
-    private fun rename(legacyPath: String, legacyName: String, newName: String) {
+    private fun replaceHooks(leftover: LegacyLeftover.Hooks, updateHooks: Boolean, outcome: MigrationOutcome) {
+        hooks.replaceLegacy(leftover.settingsPath).getOrThrow()
+        if (leftover.inRepository) outcome.changed += leftover.settingsPath
+        if (updateHooks) hooks.install(leftover.settingsPath).getOrThrow()
+    }
+
+    private fun rename(legacyPath: String, legacyName: String, newName: String, outcome: MigrationOutcome) {
         val target = legacyPath.removeSuffix(legacyName) + newName
         if (!fileManager.exists(target)) {
             fileManager.writeText(target, fileManager.readText(legacyPath) ?: throw IOException("Could not read $legacyPath"))
+            outcome.changed += target
         }
         fileManager.deleteFile(legacyPath)
+        outcome.removed += legacyPath
     }
 
     private fun replaceInitScript(path: String) {
@@ -124,4 +139,14 @@ class MigrateLegacyLeftoversUseCase(
         registeredRepositories()
             .filterNot { workingDirectory == it || workingDirectory.startsWith("$it/") }
             .filter { fileManager.exists(joinPath(it, LegacyNames.REPOSITORY_CONFIG)) }
+}
+
+private class MigrationOutcome {
+    val cleaned = mutableListOf<LegacyLeftover>()
+    val changed = mutableListOf<String>()
+    val removed = mutableListOf<String>()
+    val failed = mutableListOf<LegacyMigrationFailure>()
+
+    fun report(remaining: List<LegacyLeftover>, otherProjects: List<String>) =
+        LegacyMigrationReport(cleaned, failed, remaining, otherProjects, changed, removed)
 }

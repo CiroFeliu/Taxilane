@@ -6,6 +6,7 @@ import dev.taxilane.domain.executor.ShellCommandExecutor
 import dev.taxilane.domain.io.ComposeProjectRegistry
 import dev.taxilane.domain.io.ComposeProjectSource
 import dev.taxilane.domain.io.FileManager
+import dev.taxilane.domain.io.HerdrAppClient
 import dev.taxilane.domain.model.ComposeDownReport
 import dev.taxilane.domain.model.ComposeLeftoversReport
 import dev.taxilane.domain.model.MainBranch
@@ -23,6 +24,7 @@ data class CleanupReport(
     val failures: List<CleanupFailure>,
     val herdrFailures: List<CleanupFailure> = emptyList(),
     val orcaFailures: List<CleanupFailure> = emptyList(),
+    val herdrAppFailures: List<CleanupFailure> = emptyList(),
     val headlessAppFailures: List<CleanupFailure> = emptyList(),
     val poolReleaseFailures: List<CleanupFailure> = emptyList(),
     val deletedAvds: List<String> = emptyList(),
@@ -74,10 +76,11 @@ class CleanUpWorktreesUseCase(
     releasePhysicalDevices: ReleasePhysicalDeviceUseCase? = null,
     releaseCustomPools: ReleaseCustomPoolUseCase? = null,
     private val removeAvds: WorktreeAvdRemoval? = null,
+    private val closeHerdrAppSpaces: CloseHerdrAppSpacesUseCase = CloseHerdrAppSpacesUseCase(HerdrAppClient.NONE),
 ) {
     private val folderRemoval = WorktreeFolderRemoval(
         config, executor, fileManager, closeHerdrWorkspaces, stopHeadlessApp, releaseDesktopTurn, closeOrcaTerminals, releasePhysicalDevices, releaseCustomPools,
-        removeAvds,
+        removeAvds, closeHerdrAppSpaces,
     )
     private val composeTeardown = WorktreeComposeTeardown(config, composeProjects, composeRegistry)
 
@@ -90,6 +93,7 @@ class CleanUpWorktreesUseCase(
     ): Result<CleanupReport> = runSuspendCatching {
         val workspaces = closeHerdrWorkspaces?.openWorkspaces(candidates.map { it.path }).orEmpty()
         val orcaTerminals = closeOrcaTerminals?.withTerminals(candidates.filterNot { it.isPrunable }.map { it.path }).orEmpty()
+        val appHolders = closeHerdrAppSpaces.holders(candidates.filterNot { it.isPrunable }.map { it.path })
         val keptBranches = mutableListOf<String>()
         val failures = mutableListOf<CleanupFailure>()
 
@@ -98,6 +102,8 @@ class CleanUpWorktreesUseCase(
         val herdrFailures = mutableListOf<CleanupFailure>()
         val closedOrcaPaths = mutableSetOf<String>()
         val orcaFailures = mutableListOf<CleanupFailure>()
+        val closedAppPaths = mutableSetOf<String>()
+        val appFailures = mutableListOf<CleanupFailure>()
         val headlessAppFailures = mutableListOf<CleanupFailure>()
         val poolReleaseFailures = mutableListOf<CleanupFailure>()
         val deletedAvds = mutableListOf<String>()
@@ -105,7 +111,9 @@ class CleanUpWorktreesUseCase(
 
         candidates.filterNot { it.isPrunable }.forEach { worktree ->
             try {
-                val closing = folderRemoval.remove(worktree.path, force = false, workspaceId = workspaces[worktree.path], worktree.path in orcaTerminals)
+                val closing = folderRemoval.remove(worktree.path, force = false, workspaces[worktree.path], worktree.path in orcaTerminals, appHolders[worktree.path])
+                if (closing.closedHerdrAppSpaces || closing.herdrAppFailure != null) closedAppPaths += worktree.path
+                closing.herdrAppFailure?.let { appFailures += CleanupFailure(worktree.path, it) }
                 if (closing.closedWorkspace) closedWorkspacePaths += worktree.path
                 if (closing.closedOrcaTerminals || closing.orcaFailure != null) closedOrcaPaths += worktree.path
                 closing.orcaFailure?.let { orcaFailures += CleanupFailure(worktree.path, it) }
@@ -141,6 +149,7 @@ class CleanUpWorktreesUseCase(
 
         herdrFailures += closeHerdrWorkspaces?.close(workspaces, removedWorktrees.map { it.path }.filter { it !in closedWorkspacePaths }).orEmpty()
         orcaFailures += closeOrcaTerminals?.close(orcaTerminals, removedWorktrees.map { it.path }.filter { it !in closedOrcaPaths }).orEmpty()
+        appFailures += closeHerdrAppSpaces.close(appHolders, removedWorktrees.map { it.path }.filter { it !in closedAppPaths })
 
         if (deleteBranches) {
             removedWorktrees.mapNotNull { it.branch }.forEach { branch ->
@@ -156,6 +165,7 @@ class CleanUpWorktreesUseCase(
             failures = failures,
             herdrFailures = herdrFailures,
             orcaFailures = orcaFailures,
+            herdrAppFailures = appFailures,
             headlessAppFailures = headlessAppFailures,
             poolReleaseFailures = poolReleaseFailures,
             deletedAvds = deletedAvds,

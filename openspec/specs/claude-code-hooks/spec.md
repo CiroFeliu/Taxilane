@@ -56,11 +56,19 @@ A hook SHALL be recognized as Taxilane's when its command starts with `taxilane 
 - **THEN** those hooks are removed too
 
 ### Requirement: Install in a repository
-`taxilane hooks install --project` SHALL write the hooks to the repository's `.claude/settings.json` instead, with the same merging rules.
+`taxilane hooks install --project` SHALL write the hooks to the `.claude/settings.json` at the top level of the working tree the command runs in instead, with the same merging rules: a linked worktree's own file when run inside a linked worktree, the main checkout's when run inside the main checkout, also from a subfolder. `taxilane hooks uninstall --project` SHALL use the same file.
 
 #### Scenario: Project scope
 - **WHEN** the user runs `taxilane hooks install --project --yes` inside a repository
 - **THEN** the repository's `.claude/settings.json` gets the hooks and the user settings are untouched
+
+#### Scenario: Project scope from a linked worktree
+- **WHEN** the user runs `taxilane hooks install --project --yes` inside a linked worktree of the repository
+- **THEN** the worktree's `.claude/settings.json` gets the hooks and the main checkout's is untouched
+
+#### Scenario: Uninstall from a linked worktree
+- **WHEN** the user runs `taxilane hooks uninstall --project --yes` inside a linked worktree whose settings have Taxilane's hooks
+- **THEN** the hooks are removed from the worktree's `.claude/settings.json` and the main checkout's is untouched
 
 ### Requirement: Invalid settings are never overwritten
 When the target settings file isn't valid JSON, installing and uninstalling SHALL NOT write it, and SHALL report the file and the problem with exit code 1.
@@ -77,11 +85,15 @@ When the target settings file isn't valid JSON, installing and uninstalling SHAL
 - **THEN** only the user `Stop` hook remains
 
 ### Requirement: Check the hooks
-`taxilane hooks status` SHALL say, for the user settings and for the current repository's settings, whether Taxilane's hooks are installed, outdated or missing, listing the missing or outdated events. `--json` SHALL print the same as a JSON document.
+`taxilane hooks status` SHALL say, for the user settings and for the settings of the working tree it runs in (the `.claude/settings.json` at its top level, a linked worktree's own file inside a linked worktree), whether Taxilane's hooks are installed, outdated or missing, listing the missing or outdated events. Outside a repository it SHALL report the user settings only. `--json` SHALL print the same as a JSON document.
 
 #### Scenario: Missing event
 - **WHEN** the user settings have every Taxilane hook but `Notification`
 - **THEN** the status says the user settings are outdated and names `Notification`
+
+#### Scenario: Status from a linked worktree
+- **WHEN** the main checkout's settings have Taxilane's hooks, the linked worktree's have none, and the user runs `taxilane hooks status` inside the linked worktree
+- **THEN** the project scope names the worktree's `.claude/settings.json` and says it is missing
 
 ### Requirement: Hooks in the desktop app
 The app's Settings SHALL show whether the hooks are installed, outdated or missing in the user settings, with a prominent "Install" or "Update" action that shows what will change and writes it after confirmation, and a "Remove" action when they are installed. Next to that action it SHALL show whether the command-line tool is available, which the hooks need, with the action to install it. "Install" and "Update" SHALL be disabled while the tool is missing, saying why.
@@ -168,3 +180,14 @@ When Taxilane installs more than one hook for an event, installing, checking and
 #### Scenario: Update from the previous version
 - **WHEN** the settings have every Taxilane hook of the previous version and the user runs `taxilane hooks status`
 - **THEN** the hooks are reported as outdated, and `taxilane hooks install --yes` adds the build-turn hooks and keeps the desktop-turn ones
+
+### Requirement: Writing keeps the settings' formatting
+Whenever the system writes a Claude Code settings file to install, uninstall or migrate hooks, every setting and every hook event it doesn't change SHALL keep its exact text, and the events it adds or changes SHALL be written with the indentation the file already uses. The file's final newline, or its absence, SHALL be kept. A file that doesn't exist yet SHALL be written with two-space indentation and a final newline.
+
+#### Scenario: Four-space settings
+- **WHEN** a repository's `.claude/settings.json` is indented with four spaces, has a `permissions` block written on one line and ShogunAi hooks, and the user runs `taxilane migrate --yes`
+- **THEN** the `permissions` line is unchanged, and the only changed lines are the hook entries the migration renamed or added, indented with four spaces
+
+#### Scenario: Installing one missing event
+- **WHEN** the settings have every Taxilane hook but `Notification` and the user runs `taxilane hooks install --yes`
+- **THEN** the diff of the file only adds the `Notification` entry

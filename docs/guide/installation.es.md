@@ -61,6 +61,21 @@ A mano:
 
 El lanzador del `.msi` de Windows no tiene consola, así que con winget o el `.msi` usa el zip para el comando, o instala con Scoop. Consulta la [referencia de la línea de comandos](cli.md) para ver qué hace.
 
+## Desinstalar
+
+Además de la app, Taxilane añade algunas cosas a tu máquina: sus hooks en los ajustes de usuario de Claude Code, el bloque de la guía en las instrucciones de Codex y de Gemini, el script de init de Gradle para los tests en el simulador de iOS, el lanzador `taxilane` que creó la app y `~/.taxilane`. [`taxilane uninstall`](cli.md#uninstall) lo quita todo, igual que «Desinstalar Taxilane…» en las Preferencias de la app, que después la cierra. Tus repositorios y worktrees nunca se tocan. Cierra la app antes de ejecutar el comando o `brew uninstall --zap`: si la app sigue abierta, por ejemplo pidiendo confirmar que dejas sesiones activas, el comando se niega y solo se quita `~/.taxilane`.
+
+| Cómo instalaste Taxilane | Para quitarlo todo |
+|---|---|
+| Homebrew | `brew uninstall --zap --cask taxilane` |
+| Scoop | `scoop uninstall taxilane` |
+| winget | Primero «Desinstalar Taxilane…» en las Preferencias de la app, después `winget uninstall CiroFeliu.Taxilane` |
+| `.msi` | Primero «Desinstalar Taxilane…» en las Preferencias de la app, después quita Taxilane de las aplicaciones instaladas de Windows |
+| `.deb` | Primero `taxilane uninstall`, después `sudo apt remove taxilane` |
+| `.zip` | Primero `taxilane uninstall`, después borra la carpeta descomprimida y su entrada del `PATH` |
+
+`brew uninstall --cask taxilane` sin más, `brew upgrade` y `scoop update` conservan tu configuración, así que al reinstalar la recuperas. El plugin de Taxilane para Herdr se instala a través de Herdr, así que se queda: el comando imprime la orden `herdr plugin` que lo quita. En Windows, `taxilane uninstall` desde un terminal puede imprimir «The batch file cannot be found.» al final, porque ha borrado el `taxilane.cmd` desde el que se ejecutó; todo se ha quitado.
+
 ## Pasar de ShogunAi
 
 ShogunAi ahora se llama Taxilane. La primera vez que se ejecuta, Taxilane mueve `~/.shogunai` a `~/.taxilane` y, hasta el 10 de enero de 2027, sigue leyendo los nombres antiguos de todos los ficheros que usa. Después de esa fecha los nombres antiguos dejan de funcionar.
@@ -85,4 +100,5 @@ Taxilane solo necesita Git. Algunas funciones usan otras herramientas cuando est
 | El [CLI `android`](https://developer.android.com/tools/agents/android-cli) de Google | Los agentes de repositorios con el provider de emulador lo usan con el emulador de su worktree; consulta [Providers › El CLI de Android de Google](providers.md#el-cli-de-android-de-google). La comprobación de la instalación lo muestra como opcional y avisa cuando su skill `android-cli` está instalada. |
 | Xcode y `simctl` (macOS) | Los providers de [simulador de iOS](providers.md#simulador-de-ios) y de [Xcode](providers.md#xcode). |
 | [Herdr](https://herdr.dev) | "Abrir en Herdr" y el plugin de Herdr; consulta [Uso con agentes](../agents.md#herdr). |
+| [App de escritorio de Herdr](https://herdr.dev) | "Abrir en la app de Herdr" y los estados de sus agentes; consulta [Uso con agentes](../agents.md#app-de-herdr). Taxilane busca sus comandos `herdr-app` y `hc` en el `PATH` y en `~/.local/bin`. |
 | [Orca](https://onorca.dev) 1.4.243 o posterior | "Abrir en Orca", los estados de los agentes de Orca y los hooks de `orca.yaml`; consulta [Uso con agentes](../agents.md#orca). Taxilane busca `orca` (y, en Linux, solo `orca-ide`, porque allí `orca` suele ser el lector de pantalla de GNOME). Abrir un worktree puede hacer que su repositorio muestre en Orca los worktrees ajenos a Orca. Los estados de los agentes de Orca vienen de sus propios hooks de Claude Code; `orca agent hooks off` los quita si usas Orca sin sus estados, y Taxilane recurre entonces al registro de sesiones de Claude Code. |

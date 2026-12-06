@@ -75,6 +75,7 @@ class GuideCommandsTest {
             val stdout = when {
                 "--git-dir" in command -> if (inLinked) "$common/worktrees/TASK-123\n$common\n" else "$common\n$common\n"
                 "--git-common-dir" in command -> "$common\n"
+                "--show-toplevel" in command -> if (inLinked) "$linked\n" else "$base\n"
                 command.take(3) == listOf("git", "worktree", "list") -> porcelain
                 else -> ""
             }
@@ -101,6 +102,7 @@ class GuideCommandsTest {
         orca: FakeOrcaClient = FakeOrcaClient(installed = false),
         androidCli: FakeAndroidCli = FakeAndroidCli(),
         androidCliPreferences: FakeAndroidCliPreferences = FakeAndroidCliPreferences(),
+        herdrApp: dev.taxilane.domain.io.HerdrAppClient = dev.taxilane.domain.io.HerdrAppClient.NONE,
     ) = TaxilaneCli(
         engine = TaxilaneEngine(
             cliEnginePorts(
@@ -108,6 +110,7 @@ class GuideCommandsTest {
                 fileManager = files,
                 projectRepository = FakeProjectRepository(if (registered) listOf(project) else emptyList()),
                 provisioningSource = provisioning,
+                herdrApp = herdrApp,
                 gradleDaemons = FakeGradleDaemonSource(),
                 gradleUserHome = "$home/.gradle",
                 environmentStateStore = FakeEnvironmentStateStore(),
@@ -306,6 +309,14 @@ class GuideCommandsTest {
     }
 
     @Test
+    fun `guide parallel with the Herdr app in use names --herdr-app`() {
+        assertEquals(0, cli(herdrApp = dev.taxilane.domain.FakeHerdrAppClient(), runner = FakeToolPreferenceRepository(runner = RunnerId.HERDR_APP)).run(listOf("guide", "parallel")))
+
+        val applicable = out.lines().takeWhile { !it.startsWith("Not applicable") }
+        assertTrue(applicable.any { it.contains("taxilane open <id> --herdr-app") }, out.toString())
+    }
+
+    @Test
     fun `the plain guide names the runner in use`() {
         assertEquals(0, cli(orca = FakeOrcaClient(), runner = FakeToolPreferenceRepository(runner = RunnerId.ORCA)).run(listOf("guide", "--plain")))
 
@@ -409,7 +420,7 @@ class GuideCommandsTest {
 
     @Test
     fun `install in the project writes the repository AGENTS md only`() {
-        assertEquals(0, cli().run(listOf("guide", "install", "--project", "--yes")), err.toString())
+        assertEquals(0, cli(workingDirectory = base).run(listOf("guide", "install", "--project", "--yes")), err.toString())
 
         assertEquals(listOf("$base/AGENTS.md"), files.writtenTexts.keys.toList())
     }
@@ -488,7 +499,7 @@ class GuideCommandsTest {
 
         assertTrue(out.lines().contains("codex: installed  $home/.codex/AGENTS.md"), out.toString())
         assertTrue(out.lines().contains("gemini: outdated  $home/.gemini/GEMINI.md"), out.toString())
-        assertTrue(out.lines().contains("project: missing  $base/AGENTS.md"), out.toString())
+        assertTrue(out.lines().contains("project: missing  $linked/AGENTS.md"), out.toString())
     }
 
     @Test
@@ -512,6 +523,34 @@ class GuideCommandsTest {
         assertEquals(0, cli().run(listOf("guide", "status")), err.toString())
 
         assertTrue(err.contains("Claude Code gets the rules twice"), err.toString())
+    }
+
+    @Test
+    fun `status in a linked worktree looks for the hook in the worktree's project settings`() {
+        cli(workingDirectory = base).run(listOf("hooks", "install", "--project", "--yes"))
+        files.writeText("$linked/.claude/settings.json", files.writtenTexts.getValue("$base/.claude/settings.json"))
+        files.writeText("$base/.claude/settings.json", "{}\n")
+        cli().run(listOf("guide", "install", "--project", "--yes"))
+        err.clear()
+
+        assertEquals(0, cli().run(listOf("guide", "status")), err.toString())
+
+        assertTrue(err.contains("Claude Code gets the rules twice"), err.toString())
+    }
+
+    @Test
+    fun `guide project scope in a linked worktree is the worktree's AGENTS md`() {
+        assertEquals(0, cli().run(listOf("guide", "install", "--project", "--yes")), err.toString())
+        out.clear()
+
+        cli().run(listOf("guide", "status", "--json"))
+
+        assertTrue(files.writtenTexts.containsKey("$linked/AGENTS.md"))
+        assertFalse(files.writtenTexts.containsKey("$base/AGENTS.md"))
+        val targets = Json.parseToJsonElement(out.toString()).jsonObject.getValue("targets").jsonArray
+        val project = targets.first { it.jsonObject.getValue("target").jsonPrimitive.content == "project" }.jsonObject
+        assertEquals("$linked/AGENTS.md", project.getValue("path").jsonPrimitive.content)
+        assertEquals("installed", project.getValue("state").jsonPrimitive.content)
     }
 
     @Test
@@ -590,7 +629,7 @@ class GuideCommandsTest {
     fun `uninstall where there is no block says so`() {
         assertEquals(0, cli().run(listOf("guide", "uninstall", "--project", "--yes")), err.toString())
 
-        assertTrue(out.contains("There is no Taxilane guide block in $base/AGENTS.md"), out.toString())
+        assertTrue(out.contains("There is no Taxilane guide block in $linked/AGENTS.md"), out.toString())
     }
 
     @Test
@@ -598,7 +637,7 @@ class GuideCommandsTest {
         assertEquals(0, cli(answer = "y").run(listOf("guide", "install", "--project")), err.toString())
 
         assertTrue(err.contains("Write it? [y/N] "), err.toString())
-        assertTrue(out.contains("Installed in $base/AGENTS.md"), out.toString())
+        assertTrue(out.contains("Installed in $linked/AGENTS.md"), out.toString())
         out.clear()
         assertEquals(0, cli(answer = "y").run(listOf("guide", "uninstall", "--project")), err.toString())
         assertTrue(err.contains("Remove it? [y/N] "), err.toString())

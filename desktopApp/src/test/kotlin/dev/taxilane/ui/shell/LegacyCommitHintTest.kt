@@ -1,0 +1,29 @@
+package dev.taxilane.ui.shell
+
+import dev.taxilane.domain.model.LegacyMigrationReport
+import dev.taxilane.ui.i18n.EnglishStrings
+import dev.taxilane.ui.i18n.SpanishStrings
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class LegacyCommitHintTest {
+
+    private fun report(changed: List<String>, removed: List<String>) =
+        LegacyMigrationReport(emptyList(), emptyList(), emptyList(), emptyList(), changed, removed)
+
+    @Test
+    fun `the hint names the changed files and the removed ones in each language`() {
+        val both = report(listOf("/r/.taxilane.json", "/r/.claude/settings.json"), listOf("/r/.shogunai.json"))
+
+        assertEquals("Commit /r/.taxilane.json, /r/.claude/settings.json and the removal of /r/.shogunai.json.", legacyCommitHint(both, EnglishStrings))
+        assertEquals("Haz commit de /r/.taxilane.json, /r/.claude/settings.json y del borrado de /r/.shogunai.json.", legacyCommitHint(both, SpanishStrings))
+    }
+
+    @Test
+    fun `only changed or only removed files are named on their own and nothing gives no hint`() {
+        assertEquals("Commit /r/.claude/settings.json.", legacyCommitHint(report(listOf("/r/.claude/settings.json"), emptyList()), EnglishStrings))
+        assertEquals("Commit the removal of /r/.shogunai.json.", legacyCommitHint(report(emptyList(), listOf("/r/.shogunai.json")), EnglishStrings))
+        assertNull(legacyCommitHint(report(emptyList(), emptyList()), EnglishStrings))
+    }
+}

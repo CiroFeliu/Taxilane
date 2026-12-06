@@ -4,7 +4,7 @@ enum class WorktreeOrigin { TAXILANE, CLAUDE_CODE, HERDR, ORCA, OTHER }
 
 enum class AgentState { WORKING, BLOCKED, DONE, IDLE, BACKGROUND }
 
-enum class AgentStateSource { HERDR, ORCA, CLAUDE_CODE }
+enum class AgentStateSource { HERDR, ORCA, CLAUDE_CODE, HERDR_APP }
 
 data class RunningAgent(
     val name: String,

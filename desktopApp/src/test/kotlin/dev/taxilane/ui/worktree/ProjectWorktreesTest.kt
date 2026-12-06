@@ -1,5 +1,15 @@
 package dev.taxilane.ui.worktree
 
+import dev.taxilane.domain.FakeHerdrAppClient
+import dev.taxilane.domain.model.HerdrAppError
+import dev.taxilane.domain.model.HerdrAppSpace
+import dev.taxilane.domain.model.HerdrAppTerminal
+import dev.taxilane.domain.model.RunnerOpening
+import dev.taxilane.domain.model.RunnerOutcome
+import dev.taxilane.domain.model.RunnerId
+import dev.taxilane.domain.usecase.CloseHerdrAppSpacesUseCase
+import dev.taxilane.HerdrAppUseCases
+import dev.taxilane.ui.i18n.SpanishStrings
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.hasText
 import dev.taxilane.domain.ScriptedShellCommandExecutor
@@ -282,6 +292,7 @@ class ProjectWorktreesTest {
             listBranches = ListBranchesUseCase(config, executor),
             fetchRemote = FetchRemoteUseCase(config, executor),
             resolveStartPoint = { ref -> ResolveStartPointUseCase(executor)(config.baseRepositoryPath, ref) },
+            resolveFetchedStartPoint = { ref -> ResolveStartPointUseCase(executor).afterFetch(config.baseRepositoryPath, ref).map { it.commit } },
             resolveBaseBranch = { ref -> ResolveBaseBranchUseCase(executor)(config.baseRepositoryPath, ref) },
             remove = RemoveWorktreeUseCase(config, executor),
             deleteBranch = DeleteBranchUseCase(config, executor),
@@ -1237,10 +1248,17 @@ class ProjectWorktreesTest {
         hasOrigin: Boolean = true,
         mainBranch: String? = "develop",
         projectConfig: ProjectConfig = config,
+        localBehindOrigin: Boolean = true,
     ): Pair<WorktreeBoard, FakeShellCommandExecutor> {
         val executor = FakeShellCommandExecutor { command ->
             when {
                 command == listCommand -> success(command, "worktree ${config.baseRepositoryPath}\nHEAD abc123\nbranch refs/heads/develop\n\n$porcelainOutput")
+                command.take(3) == listOf("git", "merge-base", "--is-ancestor") ->
+                    if ((command[3] == "local11") == localBehindOrigin) success(command) else failure(command)
+                command.take(2) == listOf("git", "rev-parse") && command.last() == "refs/remotes/origin/develop^{commit}" ->
+                    success(command, stdout = "fetched1\n")
+                command.take(2) == listOf("git", "rev-parse") && command.last() == "HEAD^{commit}" ->
+                    success(command, stdout = "local11\n")
                 command.take(2) == listOf("git", "show-ref") ->
                     if (command.last().startsWith("refs/remotes/origin/")) success(command) else failure(command)
                 command == forEachRefCommand ->
@@ -1254,6 +1272,7 @@ class ProjectWorktreesTest {
                     success(command, stdout = "local11\n")
                 "--symbolic-full-name" in command && command.last() == "origin/develop" -> success(command, stdout = "refs/remotes/origin/develop\n")
                 "--symbolic-full-name" in command && command.last() == "HEAD" -> success(command, stdout = "refs/heads/develop\n")
+                "--symbolic-full-name" in command && command.last() == "develop" -> success(command, stdout = "refs/heads/develop\n")
                 command.take(2) == listOf("git", "rev-parse") -> failure(command)
                 command.take(3) == listOf("git", "remote", "get-url") ->
                     if (hasOrigin) success(command, stdout = "git@example.com:team/repo.git") else failure(command, exitCode = 2)
@@ -1365,6 +1384,61 @@ class ProjectWorktreesTest {
         val resolve = commands.indexOf(listOf("git", "rev-parse", "--verify", "--quiet", "origin/develop^{commit}"))
         assertTrue(fetch in 0 until resolve, commands.toString())
         assertTrue(executor.executed(*(addPrefix + "fetched1").toTypedArray()))
+    }
+
+    private fun TestScope.createFrom(board: WorktreeBoard, start: StartOption?, fetch: Boolean) {
+        board.openCreateDialog()
+        advanceUntilIdle()
+        board.updateTaskId("TASK-456")
+        board.startFrom = start
+        board.fetchFirst = fetch
+        board.confirmCreate()
+    }
+
+    @Test
+    fun `fetching first starts from origin when the local start branch is behind it`() = runTest(dispatcher) {
+        val (board, executor) = startPointScenario()
+        advanceUntilIdle()
+
+        createFrom(board, StartOption.Branch("develop"), fetch = true)
+        advanceUntilIdle()
+
+        assertTrue(executor.executed(*(addPrefix + "fetched1").toTypedArray()), executor.executedCommands.toString())
+        assertTrue(executor.executed("git", "config", "branch.feature/TASK-456.gh-merge-base", "develop"), executor.executedCommands.toString())
+    }
+
+    @Test
+    fun `fetching first from the current branch starts from origin when it is behind`() = runTest(dispatcher) {
+        val (board, executor) = startPointScenario()
+        advanceUntilIdle()
+
+        createFrom(board, null, fetch = true)
+        advanceUntilIdle()
+
+        assertTrue(executor.executed(*(addPrefix + "fetched1").toTypedArray()), executor.executedCommands.toString())
+    }
+
+    @Test
+    fun `fetching first keeps a local start branch with unpushed commits`() = runTest(dispatcher) {
+        val (board, executor) = startPointScenario(localBehindOrigin = false)
+        advanceUntilIdle()
+
+        createFrom(board, StartOption.Branch("develop"), fetch = true)
+        advanceUntilIdle()
+
+        assertTrue(executor.executed(*(addPrefix + "local11").toTypedArray()), executor.executedCommands.toString())
+    }
+
+    @Test
+    fun `without fetching a local start branch behind origin is kept`() = runTest(dispatcher) {
+        val (board, executor) = startPointScenario()
+        advanceUntilIdle()
+
+        createFrom(board, StartOption.Branch("develop"), fetch = false)
+        advanceUntilIdle()
+
+        assertTrue(executor.executed(*(addPrefix + "local11").toTypedArray()), executor.executedCommands.toString())
+        assertFalse(executor.executedCommands.any { it.getOrNull(1) == "merge-base" })
     }
 
     @Test
@@ -3914,6 +3988,129 @@ class ProjectWorktreesTest {
         assertEquals(listOf(worktreePath), board.project.orcaCloseFailures.map { it.path })
     }
 
+    private fun withHerdrApp(responder: (List<String>) -> CommandResult, app: FakeHerdrAppClient): WorktreeUseCases {
+        val executor = FakeShellCommandExecutor(responder)
+        val close = CloseHerdrAppSpacesUseCase(app) { path, root -> path == root || path.startsWith("$root/") }
+        return useCasesWith(executor).copy(
+            remove = RemoveWorktreeUseCase(config, executor, closeHerdrAppSpaces = close),
+            cleanUp = CleanUpWorktreesUseCase(config, executor, closeHerdrAppSpaces = close),
+            herdrApp = HerdrAppUseCases.NONE.copy(withHolders = { paths -> close.holders(paths).keys }),
+        )
+    }
+
+    private fun herdrAppWithSpaceIn(path: String, closeFailures: Map<String, Throwable> = emptyMap()) = FakeHerdrAppClient(
+        terminals = listOf(HerdrAppTerminal("t1", path, shownAs = "TASK / 1")),
+        spaces = listOf(HerdrAppSpace("sp1", "TASK", path, listOf("t1"))),
+        closeFailures = closeFailures,
+    )
+
+    @Test
+    fun `opening in the Herdr app passes the worktree and reports each outcome`() = runTest(dispatcher) {
+        val calls = mutableListOf<Worktree>()
+        var outcome = RunnerOutcome.OPENED
+        val app = HerdrAppUseCases.NONE.copy(open = { target, _ -> calls += target; Result.success(RunnerOpening(RunnerId.HERDR_APP, outcome, "t1", "Claude")) })
+        val viewModel = projectWorktrees(useCases(listingResponder()).copy(herdrApp = app))
+        advanceUntilIdle()
+        val target = viewModel.worktrees.first { it.path == worktreePath }
+
+        viewModel.perform(target, ActionId.Open(OpenTarget.HERDR_APP))
+        assertEquals(setOf(OpenTarget.HERDR_APP), viewModel.actionCatalog(target, EnglishStrings).context.opening)
+        viewModel.openInHerdrApp(target)
+        advanceUntilIdle()
+
+        assertEquals(listOf(target), calls)
+        assertEquals(WorktreeSuccess.OpenedInHerdrApp(worktreePath, RunnerOutcome.OPENED), viewModel.success)
+        outcome = RunnerOutcome.FOCUSED
+        viewModel.openInHerdrApp(target)
+        advanceUntilIdle()
+        assertEquals(WorktreeSuccess.OpenedInHerdrApp(worktreePath, RunnerOutcome.FOCUSED), viewModel.success)
+        assertTrue(viewModel.actionCatalog(target, EnglishStrings).context.opening.isEmpty())
+    }
+
+    @Test
+    fun `the Herdr app not installed or an agent that doesn't start is recorded for the worktree`() = runTest(dispatcher) {
+        val viewModel = projectWorktrees(useCases(listingResponder()))
+        advanceUntilIdle()
+        val target = viewModel.worktrees.first { it.path == worktreePath }
+
+        viewModel.openInHerdrApp(target)
+        advanceUntilIdle()
+
+        assertIs<HerdrAppError.NotInstalled>(viewModel.actionErrors[worktreePath])
+        assertNull(viewModel.success)
+    }
+
+    @Test
+    fun `clicking a Herdr app agent focuses it through the app`() = runTest(dispatcher) {
+        val calls = mutableListOf<Worktree>()
+        val app = HerdrAppUseCases.NONE.copy(open = { target, _ -> calls += target; Result.success(RunnerOpening(RunnerId.HERDR_APP, RunnerOutcome.FOCUSED, "t1", "claude")) })
+        val viewModel = projectWorktrees(
+            useCases(listingResponder()).copy(
+                herdrApp = app,
+                detectAgents = { Result.success(mapOf(worktreePath to listOf(RunningAgent("claude", AgentState.BLOCKED, stateSource = AgentStateSource.HERDR_APP)))) },
+            ),
+        )
+        advanceUntilIdle()
+
+        assertTrue(viewModel.focusAgent(viewModel.worktrees.first { it.path == worktreePath }))
+        advanceUntilIdle()
+
+        assertEquals(worktreePath, calls.single().path)
+    }
+
+    @Test
+    fun `removing a worktree warns about and closes its Herdr app space, showing a failing close`() = runTest(dispatcher) {
+        val failure = HerdrAppError.CommandFailed(listOf("herdr-app"), "no space")
+        val app = herdrAppWithSpaceIn(worktreePath, closeFailures = mapOf("sp1" to failure))
+        val viewModel = projectWorktrees(withHerdrApp(listingResponder(), app))
+        advanceUntilIdle()
+
+        viewModel.requestRemoval(viewModel.worktrees.first { it.path == worktreePath })
+        advanceUntilIdle()
+        assertEquals(listOf(EnglishStrings.herdrAppSpaceWillClose), viewModel.removalRunnerNotices(EnglishStrings))
+        assertEquals(listOf(SpanishStrings.herdrAppSpaceWillClose), viewModel.removalRunnerNotices(SpanishStrings))
+        viewModel.confirmPendingRemoval()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.worktrees.none { it.path == worktreePath })
+        assertEquals(failure, viewModel.herdrApp.closeFailures.single().error)
+        viewModel.herdrApp.dismissCloseFailures()
+        assertTrue(viewModel.herdrApp.closeFailures.isEmpty())
+    }
+
+    @Test
+    fun `a worktree without Herdr app terminals gets no notice and nothing closed`() = runTest(dispatcher) {
+        val app = herdrAppWithSpaceIn("/home/dev/elsewhere")
+        val viewModel = projectWorktrees(withHerdrApp(listingResponder(), app))
+        advanceUntilIdle()
+
+        viewModel.requestRemoval(viewModel.worktrees.first { it.path == worktreePath })
+        advanceUntilIdle()
+        assertTrue(viewModel.removalRunnerNotices(EnglishStrings).isEmpty())
+        viewModel.confirmPendingRemoval()
+        advanceUntilIdle()
+
+        assertTrue(app.closedSpaces.isEmpty())
+        assertTrue(viewModel.herdrApp.closeFailures.isEmpty())
+    }
+
+    @Test
+    fun `the cleanup dialog marks the candidates with a Herdr app space and cleanup closes it`() = runTest(dispatcher) {
+        val failure = HerdrAppError.CommandFailed(listOf("herdr-app"), "no space")
+        val app = herdrAppWithSpaceIn(worktreePath, closeFailures = mapOf("sp1" to failure))
+        val board = board(withHerdrApp(mergedResponder(), app))
+        advanceUntilIdle()
+
+        board.openCleanup()
+        advanceUntilIdle()
+        assertEquals(setOf(worktreePath), board.project.herdrApp.holderPaths)
+        board.confirmCleanup()
+        advanceUntilIdle()
+
+        assertEquals(WorktreeSuccess.CleanedUp(removedCount = 1), board.cleanupSuccess)
+        assertEquals(listOf(worktreePath), board.project.herdrApp.closeFailures.map { it.path })
+    }
+
     private fun withHerdr(
         responder: (List<String>) -> CommandResult,
         herdr: FakeHerdrClient,
@@ -4709,7 +4906,7 @@ class ProjectWorktreesTest {
     private fun ProjectWorktrees.toolOpens(worktree: Worktree): List<Pair<OpenTarget, String>> =
         actionCatalog(worktree, EnglishStrings).opens
             .map { (it.id as ActionId.Open).target to it.label }
-            .filter { it.first != OpenTarget.HERDR && it.first != OpenTarget.ORCA }
+            .filter { it.first != OpenTarget.HERDR && it.first != OpenTarget.ORCA && it.first != OpenTarget.HERDR_APP }
 
     @Test
     fun `cleanup reports the daemons it couldn't stop as neither stopped nor kept`() = runTest(dispatcher) {

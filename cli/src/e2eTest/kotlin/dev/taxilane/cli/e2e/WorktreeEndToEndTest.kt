@@ -107,6 +107,16 @@ class WorktreeEndToEndTest {
     }
 
     @Test
+    fun `a task id resolves in a repository that isn't a project`() {
+        sandbox.taxilaneSucceeds(repository, "new", "TASK-1", "--worktrees-root", worktreesRoot.toString())
+
+        assertEquals("main", sandbox.taxilaneSucceeds(repository, "base", "TASK-1").output)
+        sandbox.taxilaneSucceeds(repository, "remove", "TASK-1")
+
+        assertFalse(worktreesRoot.resolve("TASK-1").exists())
+    }
+
+    @Test
     fun `remove refuses a worktree with changes unless forced`() {
         sandbox.taxilaneSucceeds(repository, "project", "add")
         sandbox.taxilaneSucceeds(repository, "new", "TASK-1")

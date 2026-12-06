@@ -164,7 +164,7 @@ class NewChangeDialogUiTest {
         assertEquals(strings.multirepoAgentFocusedInOrca, strings.multirepoNoticeMessage(MultirepoNotice.AgentOpened(RunnerId.ORCA, RunnerOutcome.FOCUSED)))
         assertEquals(
             strings.groupOpenedInOrca("TASK-1", listOf("app"), listOf("api")),
-            strings.multirepoNoticeMessage(MultirepoNotice.GroupOpenedInOrca("TASK-1", listOf("app" to RunnerOutcome.STARTED_AGENT, "api" to RunnerOutcome.FOCUSED))),
+            strings.multirepoNoticeMessage(MultirepoNotice.GroupOpened("TASK-1", listOf("app" to RunnerOutcome.STARTED_AGENT, "api" to RunnerOutcome.FOCUSED))),
         )
         assertFalse(strings.multirepoNoticeMessage(MultirepoNotice.Failed(IllegalStateException("boom"))).isEmpty())
     }

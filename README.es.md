@@ -10,7 +10,8 @@ Un worktree de Git aísla el código de un agente, pero un agente necesita más 
 
 ![La vista Activos (Active) de Taxilane: dos worktrees cuyo agente te espera, dos con un agente trabajando y dos con trabajo sin terminar, en dos proyectos](docs/assets/control-tower.png)
 
-Mira el vídeo de 2 minutos y lee el artículo en [Agentes en paralelo sin chocar](https://cirofeliu.es/blog/agentes-en-paralelo-sin-chocar/), o reprodúcelo tú mismo con el [repositorio de demostración](https://github.com/CiroFeliu/taxilane-demo).
+Mira el [vídeo de 49 segundos](https://youtu.be/zvGhpEcbsCo) y lee el [artículo del lanzamiento](https://cirofeliu.es/blog/taxilane-1-0-es/), o reprodúcelo tú mismo con el [repositorio de demostración](https://github.com/CiroFeliu/taxilane-demo).
+Más información en [taxilane.dev](https://taxilane.dev).
 
 Tiene dos partes:
 

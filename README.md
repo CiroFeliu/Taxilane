@@ -10,7 +10,8 @@ A Git worktree isolates an agent's code, but an agent needs more than code to wo
 
 ![Taxilane's Active view: two worktrees whose agent is waiting for you, two with an agent working and two with unfinished work, across two projects](docs/assets/control-tower.png)
 
-Watch the 2-minute video and read the write-up in [Parallel agents without collisions](https://cirofeliu.es/blog/parallel-agents-without-collisions/), or reproduce it yourself with the [demo repository](https://github.com/CiroFeliu/taxilane-demo).
+Watch the [49-second video](https://youtu.be/asE-uaqAKqA) and read the [launch write-up](https://cirofeliu.es/blog/taxilane-1-0/), or reproduce it yourself with the [demo repository](https://github.com/CiroFeliu/taxilane-demo).
+Learn more at [taxilane.dev](https://taxilane.dev).
 
 It's built in two parts:
 

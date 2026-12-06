@@ -512,6 +512,26 @@ interface OrcaClient {
 
 The [Orca](https://onorca.dev) operations Taxilane uses, in Orca's own vocabulary (a repository with worktrees and terminals, not Herdr's workspaces and panes): whether Orca is installed and its runtime reachable, starting the desktop app or bringing its window to the front, registering a repository and showing its non-Orca worktrees, listing a repository's visible worktrees, every workspace's agents in one call (folder workspaces included), a workspace's terminals and the agent Orca identifies in one, setting a worktree's Orca metadata (comment, board status, linked pull request and issue), creating a focused terminal that runs a command, switching to a terminal, closing every terminal of a workspace and showing a running emulator or simulator in a workspace's emulator view. The terminal operations take an `OrcaWorkspace`, so the same calls serve a worktree and a multirepo's folder workspace. Opening goes through the [`AgentRunner`](#agentrunner) port. Errors are the `Orca*` cases of `WorktreeError`.
 
+### `HerdrAppClient`
+
+```kotlin
+interface HerdrAppClient {
+    fun isInstalled(): Boolean
+    suspend fun coreRunning(): Boolean
+    suspend fun windowRunning(): Boolean
+    suspend fun startWindow()
+    suspend fun terminals(): List<HerdrAppTerminal>
+    suspend fun spaces(): List<HerdrAppSpace>
+    suspend fun newSpace(name: String, folder: String, argv: List<String>): HerdrAppLaunch
+    suspend fun newTab(space: String, folder: String, argv: List<String>): HerdrAppLaunch
+    suspend fun focusAgent(terminal: String)
+    suspend fun closeSpace(space: String)
+    suspend fun killTerminal(terminal: String)
+}
+```
+
+The operations Taxilane uses on the Herdr desktop app, in its own vocabulary: herdr-core (`hc`) runs the terminals, and the window (`herdr-app`) arranges them in spaces and tabs. It shares nothing with Herdr TUI's `HerdrClient`. `coreRunning` and `windowRunning` check, without starting anything, whether the core and the window are running; `startWindow` opens the window. `terminals` lists the core's live terminals (`HerdrAppTerminal`: address, launch folder, agent state, and `shownAs`, the space and tab the app shows it in, null for a terminal the app doesn't show), and works without the window; `spaces` lists the window's spaces with their folder and terminals. `newSpace` and `newTab` open a focused space or tab running an argv in a folder and return its space, tab and terminal (`HerdrAppLaunch`); `focusAgent`, `closeSpace` (without asking) and `killTerminal` act on one terminal or space. Errors are the `HerdrAppError` cases of `WorktreeError`: `NotInstalled`, `NotStarted`, `CommandFailed` and, raised by the open use case, `AgentNotStarted`.
+
 ### `AgentRunner`
 
 ```kotlin
@@ -524,11 +544,11 @@ interface AgentRunner {
 }
 ```
 
-One port for opening agents in a runner, whichever it is. `HerdrAgentRunner` and `OrcaAgentRunner` implement it over each runner's own open use cases, which keep speaking their client's vocabulary, and map their outcome to `RunnerOpening` (`runner`, `outcome` `OPENED`, `STARTED_AGENT` or `FOCUSED`, `handle`, the Herdr pane or the Orca terminal, `agent` and `sessionName`, plus Orca's `emulator`, `simulator` and `devicesSkipped`). The CLI's `open` and the desktop app's multirepo actions and "New change" go through it. Closing workspaces and terminals on removal and reading agent states stay per runner, since they run for every installed runner whatever the choice.
+One port for opening agents in a runner, whichever it is. `HerdrAgentRunner`, `OrcaAgentRunner` and `HerdrAppAgentRunner` implement it over each runner's own open use cases, which keep speaking their client's vocabulary, and map their outcome to `RunnerOpening` (`runner`, `outcome` `OPENED`, `STARTED_AGENT` or `FOCUSED`, `handle`, the Herdr pane or the Orca terminal, `agent` and `sessionName`, plus Orca's `emulator`, `simulator` and `devicesSkipped`). The CLI's `open` and the desktop app's multirepo actions and "New change" go through it. Closing workspaces and terminals on removal and reading agent states stay per runner, since they run for every installed runner whatever the choice.
 
 ### Runner choice
 
-The runner chosen in Settings is `ToolPreferenceRepository.loadRunner()`/`saveRunner()` (`RunnerId?`, in `settings.json`, next to the terminal and the IDE). `runnerInUse(chosen, installed)` turns it into the runner in use: the chosen one while it's installed, otherwise the first installed of Herdr and Orca, otherwise the chosen one or Herdr.
+The runner chosen in Settings is `ToolPreferenceRepository.loadRunner()`/`saveRunner()` (`RunnerId?`, in `settings.json`, next to the terminal and the IDE). `runnerInUse(chosen, installed)` turns it into the runner in use: the chosen one while it's installed, otherwise the first installed of Herdr, Orca and Herdr app, otherwise the chosen one or Herdr. `RunnerId.flag` is the command-line flag (`herdr`, `orca`, `herdr-app`) and `RunnerId.jsonKey` the key of the outcome in JSON output (`herdr`, `orca`, `herdr_app`).
 
 ### `OrcaWorkspaceStore`
 
@@ -838,6 +858,8 @@ The branch a new branch starts from is recorded in the repository's Git config a
 ### `ResolveStartPointUseCase`
 
 Resolves the ref a new branch starts from to a commit id with `git rev-parse --verify --quiet <ref>^{commit}`, run in the caller's directory, so `HEAD` means the worktree the command runs in and not the base repository. An unknown ref fails with `StartPointNotFound` before anything is created. Used by `taxilane new`, the `WorktreeCreate` hook and the desktop app's "Start from" selector, which resolves its ref in the base repository after the optional fetch.
+
+`afterFetch(directory, ref)` is what `taxilane new --fetch` and the desktop app's "Fetch from origin first" use instead. When the ref is a local branch `B` (`git rev-parse --symbolic-full-name` gives `refs/heads/B`) and `refs/remotes/origin/B` names another commit, it compares them with `git merge-base --is-ancestor`: behind gives `origin/B`'s commit, ahead or diverged keeps `B`'s, so local commits are never dropped. The `FetchedStartPoint` it returns carries the commit and, when they differ, the `OriginComparison` (`BEHIND`, `AHEAD`, `DIVERGED`) the CLI reports on standard error. Any other ref resolves as above.
 
 ### `ResolveRepositoryUseCase`
 

@@ -54,6 +54,8 @@ import dev.taxilane.infrastructure.JsonLanguagePreferenceRepository
 import dev.taxilane.infrastructure.JsonSettingsFile
 import dev.taxilane.infrastructure.NioUserFolderStore
 import dev.taxilane.ui.shell.ShellViewModel
+import dev.taxilane.ui.shell.UninstallActions
+import dev.taxilane.ui.shell.UninstallState
 import dev.taxilane.infrastructure.SystemHostEnvironment
 import dev.taxilane.infrastructure.FileAppRequestChannel
 import dev.taxilane.ui.shell.AboutWindow
@@ -202,6 +204,7 @@ private fun openWindow() = application {
     val appInstanceLock = remember { FileAppInstanceLock(appContainer.files.appLock) }
     val servesAppRequests = remember { appInstanceLock.acquire() }
     DisposableEffect(Unit) { onDispose { appInstanceLock.release() } }
+    val uninstall = remember { UninstallState(UninstallActions(appContainer.machineUninstall::preview, appContainer.machineUninstall::apply, appInstanceLock::release, { appInstanceLock.acquire() }, { exitApplication() })) }
     val shellViewModelForRequests = shellViewModelHolder.value
     LaunchedEffect(shellViewModelForRequests, servesAppRequests) {
         if (!servesAppRequests || shellViewModelForRequests == null) return@LaunchedEffect
@@ -368,7 +371,7 @@ private fun openWindow() = application {
             LocalShownErrorLog provides appContainer.shownErrorLog,
             LocalWindowExceptionHandlerFactory provides preferencesErrorHandlers,
         ) {
-            PreferencesWindow(appearance, appContainer.tools, appContainer.resources, appContainer.claudeHooks, appContainer.herdrPlugin, appContainer.updates, trayPreferences, inactivityPreferences, appContainer.agentNotifications, preferencesFrontRequests, onClose = { preferencesOpen = false })
+            PreferencesWindow(appearance, appContainer.tools, appContainer.resources, appContainer.claudeHooks, appContainer.herdrPlugin, appContainer.updates, trayPreferences, inactivityPreferences, appContainer.agentNotifications, preferencesFrontRequests, onClose = { preferencesOpen = false }, uninstall = uninstall)
         }
     }
     if (installationCheckOpen) {

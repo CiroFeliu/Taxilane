@@ -61,6 +61,8 @@ class HerdrPluginHealth(private val herdr: HerdrClient) {
         true
     }
 
+    fun removalStep(status: HerdrPluginStatus?): HerdrPluginStep? = status?.plugin?.let(::removal)
+
     private fun removal(plugin: HerdrPlugin): HerdrPluginStep =
         if (plugin.isLinked) HerdrPluginStep.Unlink(plugin.id) else HerdrPluginStep.Uninstall(plugin.id)
 }

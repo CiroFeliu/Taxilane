@@ -173,6 +173,8 @@ class GroupStateAndContextTest {
         assertTrue("`taxilane open <id> --herdr`" in GroupContext(FakeFileManager()).multirepoLines(world.multirepo).last())
         val withOrca = GroupContext(FakeFileManager()).multirepoLines(world.multirepo, RunnerId.ORCA).last()
         assertTrue("`taxilane open <id> --orca`" in withOrca, withOrca)
+        val withApp = GroupContext(FakeFileManager()).multirepoLines(world.multirepo, RunnerId.HERDR_APP).last()
+        assertTrue("`taxilane open <id> --herdr-app`" in withApp, withApp)
     }
 
     @Test

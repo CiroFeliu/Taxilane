@@ -235,6 +235,7 @@ class ParseArgumentsTest {
         assertEquals(CliCommand.Open("TASK-123", RunnerId.ORCA, agent = "codex", json = true), command("open", "--orca", "--agent", "codex", "TASK-123", "--json"))
         assertEquals(CliCommand.Open("TASK-123", RunnerId.HERDR, newSession = true), command("open", "TASK-123", "--herdr", "--new"))
         assertEquals(CliCommand.Open("TASK-123", RunnerId.ORCA, newSession = true), command("open", "--new", "--orca", "TASK-123"))
+        assertEquals(CliCommand.Open("TASK-123", RunnerId.HERDR_APP, newSession = true), command("open", "TASK-123", "--herdr-app", "--new"))
     }
 
     @Test
@@ -253,7 +254,8 @@ class ParseArgumentsTest {
         assertEquals(CliCommand.Open(null, runner = RunnerId.HERDR), command("open", "--herdr"))
         assertEquals(CliCommand.Open("TASK-123"), command("open", "TASK-123"))
         assertEquals(CliCommand.Open(null), command("open"))
-        assertEquals("'open' opens in one place at a time: pass either --herdr or --orca", usageError("open", "TASK-123", "--herdr", "--orca"))
+        assertEquals("'open' opens in one place at a time: pass one of --herdr, --orca or --herdr-app", usageError("open", "TASK-123", "--herdr", "--orca"))
+        assertEquals("'open' opens in one place at a time: pass one of --herdr, --orca or --herdr-app", usageError("open", "TASK-123", "--herdr", "--herdr-app"))
         assertEquals("unknown option '--terminal' for 'open'", usageError("open", "TASK-123", "--terminal"))
         assertEquals("--agent needs a value", usageError("open", "TASK-123", "--herdr", "--agent"))
         assertEquals("'open' takes a single target, got 'TASK-1' and 'TASK-2'", usageError("open", "TASK-1", "TASK-2", "--herdr"))

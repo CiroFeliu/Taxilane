@@ -24,6 +24,7 @@ private fun knownPhase(state: AgentState): AgentPhase = when (state) {
 fun RunningAgent.runner(): RunnerId? = when {
     herdrPaneId != null -> RunnerId.HERDR
     stateSource == AgentStateSource.ORCA -> RunnerId.ORCA
+    stateSource == AgentStateSource.HERDR_APP -> RunnerId.HERDR_APP
     else -> null
 }
 

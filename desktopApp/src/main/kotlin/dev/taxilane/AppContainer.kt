@@ -13,6 +13,11 @@ import dev.taxilane.engine.EngineOptions
 import dev.taxilane.engine.TaxilaneEngine
 import dev.taxilane.infrastructure.hostEnginePorts
 import dev.taxilane.domain.usecase.OrcaAgentRunner
+import dev.taxilane.domain.usecase.HerdrAppAgentLauncher
+import dev.taxilane.domain.usecase.HerdrAppAgentRunner
+import dev.taxilane.domain.usecase.OpenWorktreeInHerdrAppUseCase
+import dev.taxilane.domain.model.HerdrAppError
+import dev.taxilane.domain.model.RunnerOpening
 import dev.taxilane.domain.model.MainBranch
 import dev.taxilane.domain.model.Project
 import dev.taxilane.domain.model.KnownMultirepos
@@ -160,6 +165,9 @@ import dev.taxilane.domain.model.RefreshCadence
 import dev.taxilane.infrastructure.AwtClipboardWriter
 import dev.taxilane.infrastructure.FileKmpTestWiring
 import dev.taxilane.domain.usecase.HerdrPluginHealth
+import dev.taxilane.domain.usecase.MachineUninstall
+import dev.taxilane.domain.usecase.MachineUninstallPaths
+import dev.taxilane.domain.model.GuideAgentPaths
 import dev.taxilane.ui.shell.HerdrPluginSettings
 import dev.taxilane.infrastructure.JsonLanguagePreferenceRepository
 import dev.taxilane.infrastructure.JsonSettingsFile
@@ -370,6 +378,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
     private val herdrConfig = ports.herdrConfig
     private val herdrClient = ports.herdr
     private val orcaClient = ports.orca
+    private val herdrAppClient = ports.herdrApp
     val checkInstallation by lazy {
         CheckInstallationUseCase(
             executor = shellCommandExecutor,
@@ -396,6 +405,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
     private fun isRunnerInstalled(runner: RunnerId): Boolean = when (runner) {
         RunnerId.HERDR -> herdrClient.isInstalled()
         RunnerId.ORCA -> orcaClient.isInstalled()
+        RunnerId.HERDR_APP -> herdrAppClient.isInstalled()
     }
     private val resourceLimitsRepository: ResourceLimitsRepository = ports.resourceLimits
     private val resolveResourceLimits = engine.resolveLimits
@@ -409,9 +419,23 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
     private val claudeSessions = ports.claudeSessions
     private val herdrLauncher = HerdrAgentLauncher(herdrClient, registry = claudeSessions)
     val herdrPlugin = HerdrPluginSettings(HerdrPluginHealth(herdrClient))
+    val machineUninstall = MachineUninstall(
+        fileManager,
+        kmpTestWiring,
+        commandLineTool,
+        MachineUninstallPaths(
+            ClaudeCodeHooks.userSettingsPath(hostEnvironment.variable("CLAUDE_CONFIG_DIR"), hostEnvironment.home),
+            GuideAgentPaths.codex(hostEnvironment.variable(GuideAgentPaths.CODEX_HOME), hostEnvironment.home),
+            GuideAgentPaths.gemini(hostEnvironment.home),
+            files.folder.toString(),
+        ),
+        HerdrPluginHealth(herdrClient),
+        installChannel::invoke,
+    )
     private val processEnvironment = SystemProcessEnvironmentReader(shellCommandExecutor)
 
     private fun orcaSessionNaming() = ClaudeSessionNaming(claudeSessions, processEnvironment = processEnvironment)
+    private val herdrAppLauncher by lazy { HerdrAppAgentLauncher(herdrAppClient, orcaSessionNaming(), hostEnvironment.os.isWindows) }
 
     private val agentRunners: Map<RunnerId, AgentRunner> = listOf(
         HerdrAgentRunner(herdrClient, resolveEnvironment, herdrLauncher),
@@ -423,6 +447,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
             runningSimulator = { config, path -> readSimulatorStates.runningUdid(config, path) },
             heldPhysicalDevice = { path -> physicalDeviceLedger.connectedAndroidSerial(path) },
         ),
+        HerdrAppAgentRunner(herdrAppClient, resolveEnvironment, herdrAppLauncher),
     ).associateBy { it.id }
     private val readPool = engine.readPool
     private val trimGradleDaemons = engine.trimGradleDaemons
@@ -671,6 +696,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         listBranches = project.listBranches,
         fetchRemote = project.fetchRemote,
         resolveStartPoint = { ref -> engine.resolveStartPoint(config.baseRepositoryPath, ref) },
+        resolveFetchedStartPoint = { ref -> engine.resolveStartPoint.afterFetch(config.baseRepositoryPath, ref).map { it.commit } },
         resolveBaseBranch = { ref -> engine.resolveBaseBranch(config.baseRepositoryPath, ref) },
         remove = project.remove,
         deleteBranch = project.deleteBranch,
@@ -759,6 +785,10 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
             origins = orcaReader::origins,
             ports = orcaReader::ports,
         ),
+        herdrApp = HerdrAppUseCases(
+            open = { worktree, agent -> OpenWorktreeInHerdrAppUseCase(config, resolveEnvironment, herdrAppLauncher)(worktree, agent) },
+            withHolders = { paths -> withContext(Dispatchers.IO) { engine.closeHerdrAppSpaces.holders(paths).keys } },
+        ),
         gradle = GradleUseCases(
             provider = {
                 withContext(Dispatchers.IO) {
@@ -835,6 +865,7 @@ data class WorktreeUseCases(
     val listBranches: ListBranchesUseCase,
     val fetchRemote: FetchRemoteUseCase,
     val resolveStartPoint: suspend (String) -> Result<String>,
+    val resolveFetchedStartPoint: suspend (String) -> Result<String> = resolveStartPoint,
     val resolveBaseBranch: suspend (String) -> String? = { null },
     val remove: RemoveWorktreeUseCase,
     val deleteBranch: DeleteBranchUseCase,
@@ -857,6 +888,7 @@ data class WorktreeUseCases(
     val compose: ComposeUseCases = ComposeUseCases.NONE,
     val herdr: HerdrUseCases = HerdrUseCases.NONE,
     val orca: OrcaUseCases = OrcaUseCases.NONE,
+    val herdrApp: HerdrAppUseCases = HerdrAppUseCases.NONE,
     val tools: ToolUseCases = ToolUseCases.NONE,
     val provisioning: ProvisioningUseCases = ProvisioningUseCases.NONE,
     val readEnvironment: suspend (Worktree) -> Result<WorktreeEnvironment> = { Result.success(WorktreeEnvironment()) },
@@ -953,6 +985,15 @@ data class OrcaUseCases(
 ) {
     companion object {
         val NONE = OrcaUseCases(open = { _, _ -> Result.failure(WorktreeError.OrcaNotInstalled) })
+    }
+}
+
+data class HerdrAppUseCases(
+    val open: suspend (Worktree, AgentLaunchConfig) -> Result<RunnerOpening>,
+    val withHolders: suspend (List<String>) -> Set<String> = { emptySet() },
+) {
+    companion object {
+        val NONE = HerdrAppUseCases(open = { _, _ -> Result.failure(HerdrAppError.NotInstalled) })
     }
 }
 

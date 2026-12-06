@@ -4,6 +4,7 @@ import dev.taxilane.domain.executor.ShellCommandExecutor
 import dev.taxilane.domain.io.ComposeProjectRegistry
 import dev.taxilane.domain.io.ComposeProjectSource
 import dev.taxilane.domain.io.FileManager
+import dev.taxilane.domain.io.HerdrAppClient
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.runSuspendCatching
@@ -13,6 +14,7 @@ data class WorktreeRemoval(
     val branch: BranchDeletion? = null,
     val headlessAppFailure: WorktreeError? = null,
     val orcaFailure: WorktreeError? = null,
+    val herdrAppFailure: WorktreeError? = null,
     val poolReleaseFailures: List<WorktreeError> = emptyList(),
     val avds: AvdDeletion = AvdDeletion(),
     val compose: ComposeTeardown? = null,
@@ -31,10 +33,11 @@ class RemoveWorktreeUseCase(
     removeAvds: WorktreeAvdRemoval? = null,
     composeProjects: ComposeProjectSource? = null,
     composeRegistry: ComposeProjectRegistry? = null,
+    private val closeHerdrAppSpaces: CloseHerdrAppSpacesUseCase = CloseHerdrAppSpacesUseCase(HerdrAppClient.NONE),
 ) {
     private val folderRemoval = WorktreeFolderRemoval(
         config, executor, fileManager, closeHerdrWorkspaces, stopHeadlessApp, releaseDesktopTurn, closeOrcaTerminals, releasePhysicalDevices, releaseCustomPools,
-        removeAvds,
+        removeAvds, closeHerdrAppSpaces,
     )
     private val composeTeardown = WorktreeComposeTeardown(config, composeProjects, composeRegistry)
 
@@ -48,15 +51,18 @@ class RemoveWorktreeUseCase(
     ): Result<WorktreeRemoval> = runSuspendCatching {
         val workspaces = closeHerdrWorkspaces?.openWorkspaces(listOf(worktreePath)).orEmpty()
         val orcaTerminals = closeOrcaTerminals?.withTerminals(listOf(worktreePath)).orEmpty()
-        val closing = folderRemoval.remove(worktreePath, force, workspaces[worktreePath], worktreePath in orcaTerminals)
+        val appHolders = closeHerdrAppSpaces.holders(listOf(worktreePath))
+        val closing = folderRemoval.remove(worktreePath, force, workspaces[worktreePath], worktreePath in orcaTerminals, appHolders[worktreePath])
         val remaining = if (closing.closedWorkspace) emptyMap() else workspaces
         val closeFailure = closeHerdrWorkspaces?.close(remaining, listOf(worktreePath)).orEmpty().firstOrNull()
         val herdrFailure = if (closeFailure != null) closeFailure.error else closing.failure
         val orcaFailure = closing.orcaFailure
             ?: if (closing.closedOrcaTerminals) null else closeOrcaTerminals?.close(orcaTerminals, listOf(worktreePath)).orEmpty().firstOrNull()?.error
+        val appFailure = closing.herdrAppFailure
+            ?: if (closing.closedHerdrAppSpaces) null else closeHerdrAppSpaces.close(appHolders, listOf(worktreePath)).firstOrNull()?.error
         val compose = if (downComposeProject) composeTeardown(listOf(worktreePath), removeComposeVolumes) else null
         val branch = branchToDelete?.let { deleteBranch(it, forceBranchDeletion) }
-        WorktreeRemoval(herdrFailure, branch, closing.headlessAppFailure, orcaFailure, closing.poolReleaseFailures, closing.avds, compose)
+        WorktreeRemoval(herdrFailure, branch, closing.headlessAppFailure, orcaFailure, appFailure, closing.poolReleaseFailures, closing.avds, compose)
     }
 
     private suspend fun deleteBranch(branch: String, forced: Boolean): BranchDeletion {

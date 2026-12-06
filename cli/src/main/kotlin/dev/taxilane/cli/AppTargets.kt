@@ -4,6 +4,7 @@ import dev.taxilane.domain.model.AppRequest
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.runSuspendCatching
 import dev.taxilane.domain.usecase.herdrDetail
+import dev.taxilane.domain.usecase.herdrAppDetail
 import dev.taxilane.domain.usecase.orcaDetail
 
 internal fun projectOrWorktreeRequest(createdAt: Long, projectId: String, settings: Boolean, worktree: String?): AppRequest =
@@ -33,3 +34,6 @@ internal fun herdrCloseFailure(path: String, error: WorktreeError) =
 
 internal fun orcaCloseFailure(path: String, error: WorktreeError) =
     "taxilane: couldn't close the Orca terminals of $path: ${error.orcaDetail()}"
+
+internal fun herdrAppCloseFailure(path: String, error: WorktreeError) =
+    "taxilane: couldn't close the Herdr app spaces of $path: ${error.herdrAppDetail()}"

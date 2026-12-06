@@ -2,6 +2,7 @@ package dev.taxilane.ui.worktree
 
 import dev.taxilane.domain.model.HerdrOutcome
 import dev.taxilane.domain.model.OrcaOutcome
+import dev.taxilane.domain.model.RunnerOutcome
 import dev.taxilane.domain.model.PodsPreparation
 import dev.taxilane.domain.model.Worktree
 
@@ -22,6 +23,7 @@ sealed interface WorktreeSuccess {
     data object RepairedAfterMove : WorktreeSuccess
     data class OpenedInHerdr(val path: String, val outcome: HerdrOutcome) : WorktreeSuccess
     data class OpenedInOrca(val path: String, val outcome: OrcaOutcome) : WorktreeSuccess
+    data class OpenedInHerdrApp(val path: String, val outcome: RunnerOutcome) : WorktreeSuccess
     data class BranchDeleted(val branch: String) : WorktreeSuccess
     data class CleanedUp(
         val removedCount: Int,

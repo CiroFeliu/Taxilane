@@ -25,6 +25,7 @@ val DOMAIN_SYSTEM_ACCESS_EXCEPTIONS: Map<String, Set<String>> = mapOf(
 )
 
 val ARGV_EXCEPTIONS: Set<String> = setOf(
+    core("domain/usecase/HerdrAppAgentLauncher.kt"),
     core("infrastructure/EditorLaunchers.kt"),
     core("infrastructure/PowerShellUserPath.kt"),
     core("infrastructure/WindowsTerminalLauncher.kt"),

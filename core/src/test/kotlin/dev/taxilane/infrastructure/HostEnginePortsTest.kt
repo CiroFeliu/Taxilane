@@ -43,6 +43,8 @@ class HostEnginePortsTest {
     @Test
     fun `tools are looked for on the host's PATH`() {
         assertEquals(false, ports(shareDeviceStates = false).herdr.isInstalled())
+        assertIs<CliHerdrAppClient>(ports(shareDeviceStates = false).herdrApp)
+        assertEquals(false, ports(shareDeviceStates = false).herdrApp.isInstalled())
     }
 
     @Test

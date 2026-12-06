@@ -1,6 +1,8 @@
 package dev.taxilane.domain.model
 
-val RunnerId.flag: String get() = name.lowercase()
+val RunnerId.flag: String get() = name.lowercase().replace('_', '-')
+
+val RunnerId.jsonKey: String get() = name.lowercase()
 
 enum class RunnerOutcome { OPENED, STARTED_AGENT, FOCUSED }
 

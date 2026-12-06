@@ -87,6 +87,16 @@ Lo que solo ofrece Orca: **Planificado**.
 - El emulador de Android de un worktree aparece en la vista de emuladores de Orca cuando arranca o cuando el worktree se abre en Orca.
 - El runner por defecto se elige en las preferencias, y `taxilane open`, la guía de flujo de trabajo y el contexto de inicio de sesión lo siguen.
 
+#### App de Herdr
+
+La [app de escritorio de Herdr](https://herdr.dev), una ventana sobre herdr-core, es un tercer runner.
+Estado: **Disponible**.
+
+- Un worktree, un grupo de un multirepo o el agente del multirepo se abren en la app como un espacio con el agente y su entorno, o enfocan el agente que ya corre allí.
+- La torre de control muestra los estados que informa herdr-core de los agentes de la app.
+- Eliminar un worktree cierra su espacio en la app.
+- La app puede ser el runner por defecto en las preferencias, y `taxilane open --herdr-app` abre en ella desde la línea de órdenes.
+
 ## Cómo se fijan las prioridades
 
 Las herramientas de agentes están aprendiendo a crear worktrees, copiar en ellos los archivos locales y mostrar qué sesión trabaja dónde, así que Taxilane mantiene esa parte pequeña y llega a ella a través de sus hooks.
@@ -143,6 +153,15 @@ Por orden:
   - Que Orca detecta un agente envuelto por Headroom.
   - Que los avisos de Orca y su app móvil siguen a los agentes que Taxilane arranca en Orca.
 - Fuera a propósito: los worktrees remotos y por SSH de Orca, porque Taxilane prepara worktrees en esta máquina; y las ejecuciones de orquestación de Orca, porque el agente del multirepo ya coordina un grupo.
+
+### La app de Herdr, más allá de abrir worktrees
+
+- Provisionar los worktrees que crea el «New worktree» de la propia app, y borrar sus ramas fusionadas cuando la app los elimina.
+  Un mod de Taxilane para la app lo hacía, pero la app solo ejecuta los mods colocados en una disposición personal, así que con la de serie nunca llegaba a ejecutarse.
+  Las opciones son documentar una disposición personal con el mod, o que la app de escritorio de Taxilane vigile ella misma la carpeta de worktrees de la app.
+- Enfocar el agente exacto que se pulsa cuando un worktree tiene varios agentes distintos en la app.
+- Que los avisos de la app sigan a los agentes que Taxilane arranca en ella.
+- Worktrees en las máquinas remotas de la app.
 
 ### Provisionado y recursos de los stacks móviles
 

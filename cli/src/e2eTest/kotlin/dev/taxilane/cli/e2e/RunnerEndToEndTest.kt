@@ -57,6 +57,21 @@ class RunnerEndToEndTest {
     }
 
     @Test
+    fun `open in the Herdr app opens a space running the project's agent in the worktree`() {
+        sandbox.taxilaneSucceeds(repository, "open", "TASK-1", "--herdr-app")
+
+        val calls = FakeRunners.calls(sandbox, "herdr-app")
+        val space = calls.single { it.take(2) == listOf("do", "space.new") }
+        assertEquals(worktree, space.pathAfter("--folder"))
+        assertEquals("TASK-1", space.after("--name"))
+        assertTrue(space.after("--argv").contains("claude"), space.toString())
+
+        sandbox.taxilaneSucceeds(repository, "open", "TASK-1", "--herdr-app")
+
+        assertEquals(1, FakeRunners.calls(sandbox, "herdr-app").count { it.take(2) == listOf("do", "agent.focus") })
+    }
+
+    @Test
     fun `hooks status notices a broken Herdr plugin and install --herdr reinstalls it`() {
         val before = sandbox.taxilaneSucceeds(repository, "hooks", "status").output
 

@@ -15,4 +15,16 @@ cask "taxilane" do
   app "Taxilane.app"
   binary "#{appdir}/Taxilane.app/Contents/MacOS/Taxilane", target: "taxilane"
   binary "#{appdir}/Taxilane.app/Contents/app/resources/shogun", target: "shogun"
+
+  zap quit:   "dev.taxilane",
+      script: {
+        executable: "/bin/sh",
+        args:       [
+          "-c",
+          'for launcher in "$0" "$1"; do if [ -x "$launcher" ]; then "$launcher" uninstall --yes; exit 0; fi; done',
+          "#{appdir}/Taxilane.app/Contents/MacOS/Taxilane",
+          "#{staged_path}/Taxilane.app/Contents/MacOS/Taxilane",
+        ],
+      },
+      trash:  "~/.taxilane"
 end

@@ -94,6 +94,7 @@ class EveryErrorTest {
 
     private fun samplesOf(type: KClass<out WorktreeError>): List<Pair<WorktreeError, List<Any?>>> {
         type.objectInstance?.let { return listOf(it to emptyList()) }
+        if (type.isSealed) return type.sealedSubclasses.flatMap { samplesOf(it) }
         val constructor = type.primaryConstructor!!
         val shown = constructor.parameters.map { it.name !in impliedByWhereTheErrorShows }
         return TextSamples.combinations(constructor.parameters.map { it.type })

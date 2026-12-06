@@ -19,9 +19,27 @@ class WorktreeActionCatalogTest {
         assertEquals(OpenShortcut, catalog.primary?.shortcut)
         assertNull(catalog.find(ActionId.Open(OpenTarget.HERDR))?.shortcut)
         assertEquals(
-            listOf(OpenTarget.ORCA, OpenTarget.HERDR, OpenTarget.TERMINAL, OpenTarget.EDITOR, OpenTarget.FOLDER),
+            listOf(OpenTarget.ORCA, OpenTarget.HERDR, OpenTarget.HERDR_APP, OpenTarget.TERMINAL, OpenTarget.EDITOR, OpenTarget.FOLDER),
             catalog.openTargets(),
         )
+    }
+
+    @Test
+    fun `with the Herdr app in use its action comes first, then Herdr and Orca`() {
+        val catalog = catalogFor(defaultRunner = RunnerId.HERDR_APP)
+
+        assertEquals(ActionId.Open(OpenTarget.HERDR_APP), catalog.primary?.id)
+        assertEquals("Open in Herdr app", catalog.primary?.label)
+        assertEquals(OpenShortcut, catalog.primary?.shortcut)
+        assertEquals(listOf(OpenTarget.HERDR_APP, OpenTarget.HERDR, OpenTarget.ORCA), catalog.openTargets().take(3))
+    }
+
+    @Test
+    fun `without the Herdr app installed no action opens in it, and with only the app Herdr isn't offered`() {
+        assertFalse(OpenTarget.HERDR_APP in catalogFor(runners = listOf(RunnerId.HERDR, RunnerId.ORCA)).openTargets())
+
+        val onlyApp = catalogFor(runners = listOf(RunnerId.HERDR_APP), defaultRunner = RunnerId.HERDR_APP)
+        assertEquals(listOf(OpenTarget.HERDR_APP), onlyApp.openTargets().filter { it in setOf(OpenTarget.HERDR, OpenTarget.ORCA, OpenTarget.HERDR_APP) })
     }
 
     @Test
@@ -74,7 +92,7 @@ class WorktreeActionCatalogTest {
         val aware = catalogFor().actions.filter { it.agentAware }.map { it.id }
 
         assertEquals(
-            listOf(ActionId.Open(OpenTarget.HERDR), ActionId.Open(OpenTarget.ORCA), ActionId.Open(OpenTarget.TERMINAL), ActionId.CopyLaunchCommand),
+            listOf(ActionId.Open(OpenTarget.HERDR), ActionId.Open(OpenTarget.ORCA), ActionId.Open(OpenTarget.HERDR_APP), ActionId.Open(OpenTarget.TERMINAL), ActionId.CopyLaunchCommand),
             aware,
         )
     }

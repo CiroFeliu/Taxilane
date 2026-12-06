@@ -167,8 +167,13 @@ fun Strings.multirepoNoticeMessage(notice: MultirepoNotice): String = when (noti
             RunnerOutcome.OPENED, RunnerOutcome.STARTED_AGENT -> multirepoAgentStartedInOrca
             RunnerOutcome.FOCUSED -> multirepoAgentFocusedInOrca
         }
+        RunnerId.HERDR_APP -> when (notice.outcome) {
+            RunnerOutcome.OPENED -> multirepoAgentOpenedInHerdrApp
+            RunnerOutcome.STARTED_AGENT -> multirepoAgentStartedInHerdrApp
+            RunnerOutcome.FOCUSED -> multirepoAgentFocusedInHerdrApp
+        }
     }
-    is MultirepoNotice.GroupOpenedInOrca -> groupOpenedInOrca(
+    is MultirepoNotice.GroupOpened -> (if (notice.runner == RunnerId.HERDR_APP) ::groupOpenedInHerdrApp else ::groupOpenedInOrca)(
         notice.title,
         notice.outcomes.filter { it.second != RunnerOutcome.FOCUSED }.map { it.first },
         notice.outcomes.filter { it.second == RunnerOutcome.FOCUSED }.map { it.first },

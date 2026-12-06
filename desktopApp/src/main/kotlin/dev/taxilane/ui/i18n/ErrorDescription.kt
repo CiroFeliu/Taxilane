@@ -3,6 +3,7 @@ package dev.taxilane.ui.i18n
 import dev.taxilane.domain.model.AvdFailure
 import dev.taxilane.domain.model.CustomPoolFailure
 import dev.taxilane.domain.executor.CommandExecutionException
+import dev.taxilane.domain.model.HerdrAppError
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.usecase.GitFailureCause
 import dev.taxilane.domain.usecase.classifyGitFailure
@@ -67,6 +68,8 @@ private fun technicalDetailsOf(error: Throwable): TechnicalDetails? = when (erro
         TechnicalDetails(null, null, "pane: ${error.paneId}\ncommand: ${error.command}" + error.lostFolder?.let { "\nlost folder: $it" }.orEmpty())
     is WorktreeError.OrcaCommandFailed -> TechnicalDetails(error.command, null, error.detail)
     is WorktreeError.OrcaAgentNotStarted -> TechnicalDetails(null, null, "terminal: ${error.terminalHandle}\ncommand: ${error.command}")
+    is HerdrAppError.CommandFailed -> TechnicalDetails(error.command.takeIf { it.isNotEmpty() }, null, error.detail)
+    is HerdrAppError.AgentNotStarted -> TechnicalDetails(null, null, "terminal: ${error.terminal}\ncommand: ${error.command}")
     is WorktreeError.TerminalLaunchFailed -> TechnicalDetails(null, null, error.detail)
     is WorktreeError.EditorLaunchFailed -> TechnicalDetails(null, null, error.detail)
     is WorktreeError.ClaudeDesktopLaunchFailed -> TechnicalDetails(null, null, error.detail)

@@ -1,5 +1,6 @@
 package dev.taxilane.ui.worktree
 
+import dev.taxilane.domain.model.HerdrAppError
 import dev.taxilane.domain.ScriptedShellCommandExecutor
 import dev.taxilane.domain.model.RefreshCadence
 import dev.taxilane.ui.WindowActivity
@@ -2248,11 +2249,13 @@ class WorktreeBoardTest {
         openGroupInOrca: suspend (BranchGroup) -> Result<List<GroupOrcaOpening>> = { Result.failure(UnsupportedOperationException()) },
         openAgentInOrca: suspend (Multirepo) -> Result<OrcaOpening> = { Result.failure(UnsupportedOperationException()) },
         openGroupInHerdr: suspend (BranchGroup) -> List<GroupOpening> = { emptyList() },
+        openGroupInHerdrApp: suspend (BranchGroup) -> Result<List<GroupRunnerOpening>> = { Result.failure(UnsupportedOperationException()) },
         createGroup: suspend (List<MultirepoMember>, String) -> Result<GroupCreation> = { members, taskId ->
             Result.success(GroupCreation("feature/$taskId", members.map { GroupRepositoryResult(it.alias, GroupRepositoryOutcome.CREATED, "/home/dev/projects/${it.alias}-$taskId") }))
         },
         herdrInstalled: Boolean = true,
         orcaInstalled: Boolean = true,
+        herdrAppInstalled: Boolean = false,
     ) = MultirepoActions(
         createGroup = { members, taskId, _, _, _ -> createGroup(members, taskId) },
         openAgent = { runner, multirepo ->
@@ -2264,9 +2267,10 @@ class WorktreeBoardTest {
                 RunnerId.ORCA -> openGroupInOrca(group).map { openings ->
                     openings.map { GroupRunnerOpening(it.alias, it.path, it.result.map { opening -> opening.toRunnerOpening() }) }
                 }
+                RunnerId.HERDR_APP -> openGroupInHerdrApp(group)
             }
         },
-        installedRunners = setOfNotNull(RunnerId.HERDR.takeIf { herdrInstalled }, RunnerId.ORCA.takeIf { orcaInstalled }),
+        installedRunners = setOfNotNull(RunnerId.HERDR.takeIf { herdrInstalled }, RunnerId.ORCA.takeIf { orcaInstalled }, RunnerId.HERDR_APP.takeIf { herdrAppInstalled }),
     )
 
     private fun orcaOpened(group: BranchGroup, outcome: (String) -> Result<OrcaOpening>) =
@@ -2290,7 +2294,7 @@ class WorktreeBoardTest {
 
         assertEquals("feature/TASK-1", groups.single().branch)
         assertEquals(setOf("/home/dev/projects/app-TASK-1", "/home/dev/projects/api-TASK-1"), groups.single().worktrees.map { it.worktree.path }.toSet())
-        val notice = board.multirepoNotice as MultirepoNotice.GroupOpenedInOrca
+        val notice = board.multirepoNotice as MultirepoNotice.GroupOpened
         assertEquals("TASK-1", notice.title)
         assertEquals(setOf("app" to RunnerOutcome.STARTED_AGENT, "api" to RunnerOutcome.FOCUSED), notice.outcomes.toSet())
         assertTrue(board.openingGroupsInOrca.isEmpty())
@@ -2309,11 +2313,75 @@ class WorktreeBoardTest {
         board.openAllInOrca(board.changeView.groups.single { it.title == "TASK-1" })
         advanceUntilIdle()
 
-        assertEquals(MultirepoNotice.GroupOpenedInOrca("TASK-1", listOf("app" to RunnerOutcome.STARTED_AGENT)), board.multirepoNotice)
+        assertEquals(MultirepoNotice.GroupOpened("TASK-1", listOf("app" to RunnerOutcome.STARTED_AGENT)), board.multirepoNotice)
         assertEquals(failure, board.holder("api")!!.actionErrors["/home/dev/projects/api-TASK-1"])
         assertNull(board.holder("app")!!.actionErrors["/home/dev/projects/app-TASK-1"])
         val details = EnglishStrings.describe(failure).details?.output.orEmpty()
         assertTrue(details.contains("term_api") && details.contains("claude -n api-task-1"), details)
+    }
+
+    @Test
+    fun `open all in the Herdr app opens the group's worktrees there and its group and multirepo actions run in it`() = runTest(dispatcher) {
+        val failure = HerdrAppError.NotStarted
+        var groupResult: Result<List<GroupRunnerOpening>> = Result.failure(failure)
+        val board = productBoard(
+            orcaActions(
+                openGroupInHerdrApp = { groupResult },
+                herdrAppInstalled = true,
+            ),
+        )
+        val group = board.changeView.groups.single { it.title == "TASK-1" }
+
+        assertTrue(board.isHerdrAppInstalled)
+        board.performGroupAction(group, ActionId.OpenAll(OpenTarget.HERDR_APP))
+        assertEquals(setOf("feature/TASK-1"), board.openingGroupsInHerdrApp)
+        board.openAllInHerdrApp(group)
+        advanceUntilIdle()
+        assertEquals(MultirepoNotice.Failed(failure), board.multirepoNotice)
+
+        groupResult = Result.success(emptyList())
+        board.openAllInHerdrApp(group)
+        advanceUntilIdle()
+        assertNull(board.multirepoNotice)
+        groupResult = Result.success(listOf(GroupRunnerOpening("app", "/home/dev/projects/app-TASK-1", Result.success(RunnerOpening(RunnerId.HERDR_APP, RunnerOutcome.OPENED, "t1", "claude")))))
+        board.openAllInHerdrApp(group)
+        advanceUntilIdle()
+
+        assertEquals(MultirepoNotice.GroupOpened("TASK-1", listOf("app" to RunnerOutcome.OPENED), RunnerId.HERDR_APP), board.multirepoNotice)
+        assertTrue(board.openingGroupsInHerdrApp.isEmpty())
+    }
+
+    @Test
+    fun `a group open in the Herdr app with only failures shows the first one`() = runTest(dispatcher) {
+        val failure = HerdrAppError.AgentNotStarted("t9", "claude")
+        val board = productBoard(
+            orcaActions(
+                openGroupInHerdrApp = { group -> Result.success(group.worktrees.map { GroupRunnerOpening(it.alias, it.worktree.path, Result.failure(failure)) }) },
+                herdrAppInstalled = true,
+            ),
+        )
+
+        board.openAllInHerdrApp(board.changeView.groups.single { it.title == "TASK-1" })
+        advanceUntilIdle()
+
+        assertEquals(MultirepoNotice.Failed(failure), board.multirepoNotice)
+    }
+
+    @Test
+    fun `the multirepo agent opens in the Herdr app from the view actions`() = runTest(dispatcher) {
+        val runners = mutableListOf<RunnerId>()
+        val board = productBoard(
+            MultirepoActions(
+                createGroup = { _, _, _, _, _ -> Result.failure(UnsupportedOperationException()) },
+                openAgent = { runner, _ -> runners += runner; Result.success(RunnerOpening(runner, RunnerOutcome.OPENED, "t1", "claude")) },
+            ),
+        )
+
+        board.performViewAction(ActionId.OpenMultirepoAgent(OpenTarget.HERDR_APP))
+        advanceUntilIdle()
+
+        assertEquals(listOf(RunnerId.HERDR_APP), runners)
+        assertEquals(MultirepoNotice.AgentOpened(RunnerId.HERDR_APP, RunnerOutcome.OPENED), board.multirepoNotice)
     }
 
     @Test
@@ -3351,7 +3419,7 @@ class WorktreeBoardTest {
         openings = listOf(GroupOrcaOpening("api", "/home/dev/projects/elsewhere", Result.success(OrcaOpening(OrcaOutcome.FOCUSED, "term_1", "claude"))))
         board.openAllInOrca(group)
         advanceUntilIdle()
-        assertIs<MultirepoNotice.GroupOpenedInOrca>(board.multirepoNotice)
+        assertIs<MultirepoNotice.GroupOpened>(board.multirepoNotice)
         board.dismissMultirepoNotice()
         assertNull(board.multirepoNotice)
     }

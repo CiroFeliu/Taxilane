@@ -71,6 +71,7 @@ fun hostEnginePorts(
         androidCliPreferences = JsonAndroidCliPreferenceRepository(settings),
         dyldCaches = MacDyldCacheSource(executor),
         hostOs = environment.os,
+        herdrApp = CliHerdrAppClient(executor, findExecutable, home, environment::variable, environment.os.name),
     )
 }
 

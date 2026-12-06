@@ -79,7 +79,22 @@ $transition = Invoke-InNewSession 'shogun --version'
 if ($transition.ExitCode -ne 0 -or $transition.Output -ne "taxilane $Version") { throw "shogun --version exited with $($transition.ExitCode) and printed '$($transition.Output)', expected 'taxilane $Version'." }
 Write-Host "ok: $($printed.Output)"
 
+Write-Host 'Installing the Claude Code hooks and the Gradle init script with the installed taxilane.'
+$settings = Join-Path $env:USERPROFILE '.claude\settings.json'
+$userFolder = Join-Path $env:USERPROFILE '.taxilane'
+& $Shim hooks install --yes
+if ($LASTEXITCODE -ne 0) { throw "taxilane hooks install exited with $LASTEXITCODE." }
+$initScript = (& $Shim simulator gradle-init install --yes | Select-String '^Installed (.+)$').Matches[0].Groups[1].Value
+New-Item -ItemType Directory -Force -Path $userFolder | Out-Null
+if (-not (Select-String -Path $settings -Pattern 'taxilane hook' -Quiet) -or -not (Test-Path $initScript)) { throw "taxilane didn't install the hooks in $settings or the init script at $initScript." }
+Write-Host "ok: hooks in $settings and init script at $initScript"
+
 scoop uninstall taxilane *>&1 | Tee-Object -FilePath (Join-Path $Out 'scoop-uninstall.log')
+if ((Test-Path $settings) -and (Select-String -Path $settings -Pattern 'taxilane hook' -Quiet)) { throw "scoop uninstall left the hooks in $settings." }
+foreach ($left in @($initScript, $userFolder)) {
+    if (Test-Path $left) { throw "scoop uninstall left $left." }
+}
+Write-Host 'ok: scoop uninstall removed the hooks, the init script and ~/.taxilane'
 foreach ($left in @($App, $Shim, $TransitionShim, $Shortcut)) {
     if (Test-Path $left) { throw "scoop uninstall left $left." }
 }

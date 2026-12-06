@@ -31,6 +31,8 @@ class DetectLegacyLeftoversUseCase(
     private val installChannel: suspend () -> InstallChannel,
 ) {
 
+    val userSettings: String get() = locations.userSettings
+
     fun quick(workingDirectory: String): List<LegacyLeftover> = buildList {
         if (fileManager.exists(locations.legacyUserFolder)) {
             add(LegacyLeftover.UserFolder(locations.legacyUserFolder, alongsideCurrent = fileManager.exists(locations.userFolder)))

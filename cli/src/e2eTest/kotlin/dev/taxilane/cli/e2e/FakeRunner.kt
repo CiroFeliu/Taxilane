@@ -46,9 +46,13 @@ object FakeRunners {
         if (Sandbox.isWindows) {
             writeWindowsExecutable(sandbox.pathFolder.resolve("herdr.exe"), "herdr", sandbox.logOf("herdr"))
             writeWindowsLauncher(sandbox.pathFolder.resolve("orca.cmd"), "orca", sandbox.logOf("orca"))
+            writeWindowsExecutable(sandbox.pathFolder.resolve("herdr-app.exe"), "herdr-app", sandbox.logOf("herdr-app"))
+            writeWindowsExecutable(sandbox.pathFolder.resolve("hc.exe"), "hc", sandbox.logOf("herdr-app"))
         } else {
             writeUnixLauncher(sandbox.pathFolder.resolve("herdr"), "herdr", sandbox.logOf("herdr"))
             writeUnixLauncher(sandbox.pathFolder.resolve(if (Sandbox.isLinux) "orca-ide" else "orca"), "orca", sandbox.logOf("orca"))
+            writeUnixLauncher(sandbox.pathFolder.resolve("herdr-app"), "herdr-app", sandbox.logOf("herdr-app"))
+            writeUnixLauncher(sandbox.pathFolder.resolve("hc"), "hc", sandbox.logOf("herdr-app"))
         }
     }
 
@@ -61,6 +65,7 @@ object FakeRunners {
     fun respond(tool: String, history: List<List<String>>, call: List<String>): String = when (tool) {
         "herdr" -> FakeHerdr(history).respond(call)
         "orca" -> FakeOrca(history).respond(call)
+        "herdr-app", "hc" -> FakeHerdrApp(history).respond(call)
         else -> error("unknown fake runner $tool")
     }
 
@@ -97,11 +102,11 @@ object FakeRunners {
     private const val MAIN_CLASS = "dev.taxilane.cli.e2e.FakeRunnerKt"
 }
 
-private fun List<String>.option(name: String): String? = indexOf(name).takeIf { it >= 0 }?.let { getOrNull(it + 1) }
+internal fun List<String>.option(name: String): String? = indexOf(name).takeIf { it >= 0 }?.let { getOrNull(it + 1) }
 
 private fun List<String>.startsWith(vararg words: String): Boolean = size >= words.size && words.indices.all { this[it] == words[it] }
 
-private fun agentOf(command: String): String =
+internal fun agentOf(command: String): String =
     command.substringAfterLast("&& ").substringAfterLast("; ").trim().substringBefore(' ').substringAfterLast('/').substringAfterLast('\\')
 
 private class FakeHerdr(history: List<List<String>>) {

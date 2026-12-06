@@ -38,11 +38,13 @@ data class WorktreeCatalog(val context: WorktreeActionContext, val actions: List
 fun RunnerId.openTarget(): OpenTarget = when (this) {
     RunnerId.HERDR -> OpenTarget.HERDR
     RunnerId.ORCA -> OpenTarget.ORCA
+    RunnerId.HERDR_APP -> OpenTarget.HERDR_APP
 }
 
 fun runnerLabel(runner: RunnerId, strings: Strings): String = when (runner) {
     RunnerId.HERDR -> strings.openInHerdr
     RunnerId.ORCA -> strings.openInOrca
+    RunnerId.HERDR_APP -> strings.openInHerdrApp
 }
 
 fun worktreeCatalog(context: WorktreeActionContext, strings: Strings): WorktreeCatalog {

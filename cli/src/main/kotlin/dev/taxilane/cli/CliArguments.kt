@@ -53,6 +53,7 @@ fun parseArguments(args: List<String>): ParsedArguments {
                 "device" -> parseDevice(arguments)
                 "android" -> parseAndroid(arguments)
                 "migrate" -> parseMigrate(arguments)
+                "uninstall" -> parseUninstall(arguments)
                 else -> throw UsageException("unknown command '$name'")
             }.withJsonOutput(json),
         )
