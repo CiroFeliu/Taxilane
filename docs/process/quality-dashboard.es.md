@@ -1,0 +1,58 @@
+# Panel de calidad
+
+Las cifras de calidad del código de Taxilane (cobertura, duplicación, complejidad, issues) se publican en [SonarQube Cloud](https://sonarcloud.io/project/overview?id=CiroFeliu_Taxilane) después de cada cambio en `develop`, para poder seguir su evolución en el tiempo.
+
+## Qué es y qué no es
+
+- Es un **historial**: el panel guarda un análisis por cada push a `develop` y muestra cómo se mueve cada cifra de uno al siguiente.
+- Es **solo informativo**: su quality gate nunca hace fallar el workflow, no es un check obligatorio, y ni las pull requests, ni los merges, ni las releases esperan por él. No lo añadas a la protección de ramas.
+- Las **barreras** que frenan la deuda nueva están en otra parte: los tests de arquitectura, las reglas de cobertura de Kover (`./gradlew koverVerify`) y, cuando llegue, detekt con baselines que solo encogen. Cuando el panel y una barrera no coinciden, cuenta la barrera.
+
+## Qué muestra
+
+- **Cobertura por módulo** (`core`, `cli`, `desktopApp`), leída de los mismos informes XML de Kover que miden las reglas de cobertura, generados en la misma ejecución en macOS, el sistema en el que se comprueban esas reglas. El código que Kover deja fuera de sus reglas (los composables de la app de escritorio, el punto de entrada de `cli`) puede contar igualmente como líneas por cubrir en el panel, así que la cifra de un módulo allí puede ser menor que la de `koverVerify`.
+- **Duplicación, complejidad y tamaño**, medidos por SonarQube Cloud sobre el código de producción.
+- **Issues** encontrados por el perfil de calidad de Kotlin del proyecto (ver [Perfil de calidad](#perfil-de-calidad)).
+
+El código de test (`src/test`, `src/testFixtures` de `core`, `src/e2eTest` de `cli`) se analiza como código de test, no como código de producción sin cubrir. El código generado (`build/generated/**`, como el `BuildInfo` de `core`) queda fuera.
+
+## Cómo se ejecuta el análisis
+
+El workflow `Quality` (`.github/workflows/quality.yml`) se ejecuta en cada push a `develop` (incluidos los merges de pull requests) y se puede lanzar a mano desde la pestaña Actions (**Quality** → **Run workflow**, sobre `develop`).
+
+- Un job de macOS descarga el historial completo (SonarQube Cloud lo necesita para el blame y el periodo de código nuevo) y ejecuta `./gradlew koverXmlReport sonar`: los tests, el informe XML de Kover de cada módulo y la subida a SonarQube Cloud.
+- El scanner sube el informe y termina sin esperar al quality gate, así que un gate fallido no puede hacer fallar el job.
+- Si llega otro push mientras un análisis está en marcha, el que está en marcha se cancela y solo se analiza el último commit.
+- Nunca se ejecuta para pull requests, vengan de donde vengan, ni para otras ramas, así que ningún secreto del análisis queda al alcance de código de una pull request. Una ejecución lanzada a mano en otra rama se salta el job.
+- En un fork, el job se salta. Cuando el secreto `SONAR_TOKEN` no está configurado, el job registra que falta el token y se salta el análisis sin fallar.
+
+## Configuración inicial
+
+Solo el maintainer puede hacer estos pasos, en SonarQube Cloud y en la configuración del repositorio:
+
+1. **Organización**: entra en SonarQube Cloud con GitHub e importa la cuenta de GitHub `CiroFeliu` como organización, en el plan gratuito para proyectos de código abierto.
+2. **Proyecto**: analiza el repositorio `CiroFeliu/Taxilane` como proyecto nuevo. Comprueba que la clave de proyecto y la de organización que muestra SonarQube Cloud coinciden con `sonar.projectKey` y `sonar.organization` en el `build.gradle.kts` raíz, y cambia el build si no coinciden.
+3. **Rama principal**: en **Administration** → **Branches and Pull Requests** del proyecto, renombra la rama principal a `develop`. SonarQube Cloud solo guarda el historial completo de la rama principal, y `main` solo recibe releases.
+4. **Método de análisis**: en **Administration** → **Analysis Method**, desactiva **Automatic Analysis**. El análisis se ejecuta desde CI, que es la única forma de incluir la cobertura.
+5. **Perfil de calidad**: crea el perfil "Taxilane Kotlin" descrito [abajo](#perfil-de-calidad) y asígnalo como perfil de Kotlin del proyecto.
+6. **Token**: crea un token de acceso personal en **My Account** → **Security**, usado solo para esto, y guárdalo como secreto del repositorio `SONAR_TOKEN` (**Settings** → **Secrets and variables** → **Actions**). El token permite lo mismo que la cuenta del maintainer, así que regenéralo si alguna vez se filtra. No lo escribas en ningún otro sitio.
+7. Lanza el workflow `Quality` a mano sobre `develop`, o espera al siguiente push, y comprueba que el análisis aparece en el panel.
+
+## Perfil de calidad
+
+El perfil "Taxilane Kotlin" extiende **Sonar way** y desactiva solo las reglas que ya impone una barrera del build, para que el mismo hallazgo no cuente dos veces como deuda:
+
+| Regla de SonarQube Cloud | Desactivada por |
+|---|---|
+| `kotlin:S107` Functions should not have too many parameters | `LongParameterList` de detekt |
+| `kotlin:S138` Functions should not have too many lines of code | `LongMethod` de detekt |
+| `kotlin:S3776` Cognitive Complexity of functions should not be too high | `CyclomaticComplexMethod` de detekt |
+| `kotlin:S104` Files should not have too many lines of code | `LargeClass` de detekt y el límite de longitud de fichero de los tests de arquitectura |
+
+`TooManyFunctions`, `UnsafeCallOnNullableType` y `ThrowsCount` de detekt no tienen equivalente entre las reglas de Kotlin de SonarQube Cloud, así que no hay nada que desactivar por ellas.
+La complejidad y la duplicación son medidas, no reglas: siguen en el panel sea cual sea el perfil.
+
+## Siguientes pasos
+
+- **Informes de detekt**: cuando detekt esté en `develop`, el workflow ejecutará sus tareas antes de `sonar` y cada módulo pasará sus informes XML en `sonar.kotlin.detekt.reportPaths`, para que los hallazgos de la baseline también aparezcan en el panel.
+- **CodeScene Community**: una edición gratuita para proyectos de código abierto que lee el historial de Git mediante una GitHub App y muestra hotspots (ficheros que cambian a menudo y son complejos) y tendencias de salud del código. Complementaría a SonarQube Cloud con una vista de comportamiento, a costa de un segundo panel; instalarla es decisión del maintainer.

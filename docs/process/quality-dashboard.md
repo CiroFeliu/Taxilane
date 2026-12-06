@@ -1,0 +1,58 @@
+# Quality dashboard
+
+Taxilane's code quality figures (coverage, duplication, complexity, issues) are published to [SonarQube Cloud](https://sonarcloud.io/project/overview?id=CiroFeliu_Taxilane) after every change to `develop`, so their evolution over time can be followed.
+
+## What it is and what it isn't
+
+- It is a **history**: the dashboard keeps one analysis per push to `develop` and shows how each figure moves from one to the next.
+- It is **informative only**: its quality gate never fails the workflow, it is not a required check, and pull requests, merges and releases never wait for it. Don't add it to branch protection.
+- The **barriers** that stop new debt are elsewhere: the architecture tests, Kover's coverage rules (`./gradlew koverVerify`) and, once it lands, detekt with baselines that only shrink. When the dashboard and a barrier disagree, the barrier is the one that counts.
+
+## What it shows
+
+- **Coverage per module** (`core`, `cli`, `desktopApp`), read from the same Kover XML reports the coverage rules measure, produced in the same run on macOS, the system those rules are checked on. Code that Kover leaves out of its rules (the desktop app's composables, `cli`'s entry point) may still count as lines to cover on the dashboard, so a module's figure there can be lower than `koverVerify`'s.
+- **Duplication, complexity and size**, measured by SonarQube Cloud on the production sources.
+- **Issues** found by the project's Kotlin quality profile (see [Quality profile](#quality-profile)).
+
+Test sources (`src/test`, `core`'s `src/testFixtures`, `cli`'s `src/e2eTest`) are analysed as test code, not as uncovered production code. Generated sources (`build/generated/**`, such as `core`'s `BuildInfo`) are left out.
+
+## How the analysis runs
+
+The `Quality` workflow (`.github/workflows/quality.yml`) runs on every push to `develop` (pull request merges included) and can be started by hand from the Actions tab (**Quality** → **Run workflow**, on `develop`).
+
+- One macOS job checks out the full history (SonarQube Cloud needs it for blame and the new code period), then runs `./gradlew koverXmlReport sonar`: the tests, every module's Kover XML report, and the upload to SonarQube Cloud.
+- The scanner uploads the report and ends without waiting for the quality gate, so a failed gate can't fail the job.
+- If another push arrives while an analysis is running, the running one is cancelled and only the latest commit is analysed.
+- It never runs for pull requests, whatever their source, or for other branches, so no analysis secret is ever available to code from a pull request. A run started by hand on another branch skips the job.
+- In a fork, the job is skipped. When the `SONAR_TOKEN` secret isn't set, the job logs that the token is missing and skips the analysis without failing.
+
+## One-time setup
+
+Only the maintainer can do these steps, in SonarQube Cloud and in the repository's settings:
+
+1. **Organization**: sign in to SonarQube Cloud with GitHub and import the `CiroFeliu` GitHub account as an organization, on the free plan for open-source projects.
+2. **Project**: analyse the `CiroFeliu/Taxilane` repository as a new project. Check that the project key and the organization key SonarQube Cloud shows match `sonar.projectKey` and `sonar.organization` in the root `build.gradle.kts`, and change the build if they don't.
+3. **Main branch**: in the project's **Administration** → **Branches and Pull Requests**, rename the main branch to `develop`. SonarQube Cloud keeps its full history only for the main branch, and `main` only receives releases.
+4. **Analysis method**: in **Administration** → **Analysis Method**, turn **Automatic Analysis** off. The analysis runs from CI, which is the only way to include coverage.
+5. **Quality profile**: create the "Taxilane Kotlin" profile described [below](#quality-profile) and set it as the project's Kotlin profile.
+6. **Token**: create a personal access token in **My Account** → **Security**, used only for this purpose, and store it as the `SONAR_TOKEN` repository secret (**Settings** → **Secrets and variables** → **Actions**). The token grants what the maintainer's account can do, so regenerate it if it ever leaks. Never write it anywhere else.
+7. Start the `Quality` workflow by hand on `develop`, or wait for the next push, and check that the analysis appears on the dashboard.
+
+## Quality profile
+
+The "Taxilane Kotlin" profile extends **Sonar way** and deactivates only the rules that a barrier in the build already enforces, so the same finding isn't counted as debt twice:
+
+| SonarQube Cloud rule | Deactivated because of |
+|---|---|
+| `kotlin:S107` Functions should not have too many parameters | detekt's `LongParameterList` |
+| `kotlin:S138` Functions should not have too many lines of code | detekt's `LongMethod` |
+| `kotlin:S3776` Cognitive Complexity of functions should not be too high | detekt's `CyclomaticComplexMethod` |
+| `kotlin:S104` Files should not have too many lines of code | detekt's `LargeClass` and the architecture tests' file length cap |
+
+detekt's `TooManyFunctions`, `UnsafeCallOnNullableType` and `ThrowsCount` have no equivalent among SonarQube Cloud's Kotlin rules, so there is nothing to deactivate for them.
+Complexity and duplication are measures, not rules: they stay on the dashboard whatever the profile.
+
+## Follow-ups
+
+- **detekt's reports**: once detekt is in `develop`, the workflow runs its tasks before `sonar` and each module passes its XML reports in `sonar.kotlin.detekt.reportPaths`, so the baseline's findings show up on the dashboard too.
+- **CodeScene Community**: a free edition for open-source projects that reads the Git history through a GitHub App and shows hotspots (files that change often and are complex) and code health trends. It would complement SonarQube Cloud with a behavioural view, at the cost of a second dashboard; installing it is the maintainer's call.
