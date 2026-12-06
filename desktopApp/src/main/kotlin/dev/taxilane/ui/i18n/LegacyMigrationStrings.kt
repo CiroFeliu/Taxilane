@@ -13,6 +13,8 @@ interface LegacyMigrationStrings {
     val leftoversConfirmTitle: String
     val leftoversConfirmIntro: String
     val leftoversCancel: String
-    fun leftoversCommit(files: List<String>): String
+    fun leftoversCommitChanged(changed: String): String
+    fun leftoversCommitRemoved(removed: String): String
+    fun leftoversCommitBoth(changed: String, removed: String): String
     val leftoversComplete: String
 }

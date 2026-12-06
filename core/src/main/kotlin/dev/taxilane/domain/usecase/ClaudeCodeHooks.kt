@@ -59,7 +59,7 @@ class ClaudeCodeHooks(private val fileManager: FileManager) {
         val settings = readSettings(path)
         val rebuilt = JsonObject(hooksOf(settings).mapValues { (_, groups) -> withCurrentCommands(groups) })
         val changed = rebuilt != hooksOf(settings)
-        if (changed) fileManager.writeText(path, render(withHooks(settings, rebuilt)))
+        if (changed) write(path, withHooks(settings, rebuilt))
         changed
     }
 
@@ -79,14 +79,14 @@ class ClaudeCodeHooks(private val fileManager: FileManager) {
     fun install(path: String): Result<HooksPreview> = runCatching {
         val settings = readSettings(path)
         val preview = diff(settings, install = true)
-        if (!preview.isEmpty) fileManager.writeText(path, render(applyInstall(settings)))
+        if (!preview.isEmpty) write(path, applyInstall(settings))
         preview
     }
 
     fun uninstall(path: String): Result<HooksPreview> = runCatching {
         val settings = readSettings(path)
         val preview = diff(settings, install = false)
-        if (!preview.isEmpty) fileManager.writeText(path, render(applyUninstall(settings)))
+        if (!preview.isEmpty) write(path, applyUninstall(settings))
         preview
     }
 
@@ -204,17 +204,13 @@ class ClaudeCodeHooks(private val fileManager: FileManager) {
         return JsonObject(result)
     }
 
-    private fun render(settings: JsonObject): String = PRETTY.encodeToString(JsonObject.serializer(), settings) + "\n"
+    private fun write(path: String, settings: JsonObject) = fileManager.writeText(path, JsonTextPatch.write(fileManager.readText(path), settings))
 
     companion object {
         const val TAXILANE_PREFIX = "taxilane hook "
         private const val HOOKS = "hooks"
         private const val MATCHER = "matcher"
         private const val IF = "if"
-        private val PRETTY = Json {
-            prettyPrint = true
-            prettyPrintIndent = "  "
-        }
 
         val DESIRED: List<DesiredHook> = listOf(
             DesiredHook("WorktreeCreate", "taxilane hook worktree-create"),

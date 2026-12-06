@@ -424,13 +424,13 @@ Cleans what ShogunAi left behind. Until January 10, 2027 every command prints a 
 `migrate` lists each leftover with what it will do to it and asks before changing anything, unless `--yes` is given:
 
 - `~/.shogunai` is moved to `~/.taxilane`, or deleted when `~/.taxilane` already exists.
-- The current repository's `.shogunai.json` and the multirepo folder's `.shogunai-multirepo.json` are renamed; commit the renamed files.
-- Hooks whose command starts with `shogun hook`, in the user settings or the repository's `.claude/settings.json`, become `taxilane hook` commands, keeping every other hook and setting.
+- The current repository's `.shogunai.json` and the multirepo folder's `.shogunai-multirepo.json` are renamed; the command names the new files and the removal of the old ones to commit.
+- Hooks whose command starts with `shogun hook`, in the user settings or the repository's `.claude/settings.json`, become `taxilane hook` commands, keeping every other hook and setting, and the hooks are brought up to date with the current version. The file keeps its formatting: only the hook entries that change are rewritten, and a repository's `.claude/settings.json` is named among the files to commit.
 - The `shogunai.worktrees` Herdr plugin is replaced by `taxilane.worktrees`, the Gradle init scripts get their Taxilane names, and the `shogun` command or `PATH` entry the app installed for ShogunAi is replaced by `taxilane` and the transition `shogun` command.
 - `ShogunAi.app` is moved to the Trash.
 - An installation held by the `shogunai` Homebrew cask, Scoop's `shogunai` manifest or winget's `CiroFeliu.ShogunAi` is listed with the command that moves it, which `migrate` doesn't run.
 
-Every step runs even when an earlier one fails. The command reports what it did, what failed and why, what is left, and the registered projects whose repositories still have `.shogunai.json`. It exits with `0` when nothing failed. `--check` only lists the leftovers, and exits with `1` when any is left. `--json` asks nothing and changes nothing without `--yes`, and prints `complete`, `applied`, `leftovers`, `cleaned`, `failed` (each with its `error`), `remaining`, `renamedFiles` and `otherProjects`; each leftover is `{ "kind", "label", "action" }`.
+Every step runs even when an earlier one fails. The command reports what it did, what failed and why, what is left, and the registered projects whose repositories still have `.shogunai.json`. It exits with `0` when nothing failed. `--check` only lists the leftovers, and exits with `1` when any is left. `--json` asks nothing and changes nothing without `--yes`, and prints `complete`, `applied`, `leftovers`, `cleaned`, `failed` (each with its `error`), `remaining`, `renamedFiles` (the legacy files it renamed), `changedFiles` (the repository files it wrote, to commit), `removedFiles` (the legacy files it removed, to commit) and `otherProjects`; each leftover is `{ "kind", "label", "action" }`.
 
 The transition `shogun` command, installed next to `taxilane` by every installer, prints that `shogun` is now `taxilane` on standard error and runs `taxilane` with the same arguments, input and exit code.
 

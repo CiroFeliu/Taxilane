@@ -17,6 +17,8 @@ data class LegacyMigrationReport(
     val failed: List<LegacyMigrationFailure>,
     val remaining: List<LegacyLeftover>,
     val otherProjects: List<String>,
+    val changedFiles: List<String>,
+    val removedFiles: List<String>,
 ) {
     val renamedFiles: List<String>
         get() = cleaned.mapNotNull {

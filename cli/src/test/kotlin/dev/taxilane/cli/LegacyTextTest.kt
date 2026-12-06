@@ -32,8 +32,8 @@ class LegacyTextTest {
                 "- /home/dev/.shogunai: moved to ~/.taxilane",
                 "- /home/dev/.shogunai: deleted, because ~/.taxilane already exists",
                 "- /home/dev/projects/.shogunai-multirepo.json: renamed to .taxilane-multirepo.json",
-                "- ShogunAi hooks in /home/dev/.claude/settings.json: replaced by taxilane hook commands",
-                "- ShogunAi hooks in /home/dev/projects/main-repo/.claude/settings.json: replaced by taxilane hook commands",
+                "- ShogunAi hooks in /home/dev/.claude/settings.json: replaced by taxilane hook commands and brought up to date",
+                "- ShogunAi hooks in /home/dev/projects/main-repo/.claude/settings.json: replaced by taxilane hook commands and brought up to date",
                 "- /home/dev/.gradle/init.d/shogunai-ios-simulator.init.gradle.kts: replaced by its Taxilane name",
                 "- the shogun command at /usr/local/bin/shogun: replaced by taxilane and the transition shogun command",
                 "- the shogunai.worktrees Herdr plugin: replaced by taxilane.worktrees",
@@ -52,7 +52,7 @@ class LegacyTextTest {
     @Test
     fun `the report names the other projects still to migrate`() {
         val left = LegacyLeftover.MacApp("/Applications/ShogunAi.app")
-        val report = LegacyMigrationReport(emptyList(), emptyList(), listOf(left), listOf("/home/dev/projects/other-repo"))
+        val report = LegacyMigrationReport(emptyList(), emptyList(), listOf(left), listOf("/home/dev/projects/other-repo"), emptyList(), emptyList())
 
         assertEquals(
             listOf(
@@ -66,8 +66,35 @@ class LegacyTextTest {
     @Test
     fun `a failure with nothing left doesn't call the migration complete`() {
         val failure = dev.taxilane.domain.model.LegacyMigrationFailure(LegacyLeftover.HerdrPlugin, "denied")
-        val report = LegacyMigrationReport(emptyList(), listOf(failure), emptyList(), emptyList())
+        val report = LegacyMigrationReport(emptyList(), listOf(failure), emptyList(), emptyList(), emptyList(), emptyList())
 
         assertEquals(listOf("Failed: the shogunai.worktrees Herdr plugin: denied"), LegacyText.report(report))
+    }
+
+    @Test
+    fun `the report names the changed files and the removed ones to commit`() {
+        val config = LegacyLeftover.RepositoryConfig("/home/dev/projects/main-repo/.shogunai.json")
+        val changed = listOf("/home/dev/projects/main-repo/.taxilane.json", "/home/dev/projects/main-repo/.claude/settings.json")
+        val removed = listOf("/home/dev/projects/main-repo/.shogunai.json")
+
+        val report = LegacyMigrationReport(listOf(config), emptyList(), emptyList(), emptyList(), changed, removed)
+
+        assertEquals(
+            "Commit /home/dev/projects/main-repo/.taxilane.json, /home/dev/projects/main-repo/.claude/settings.json and the removal of /home/dev/projects/main-repo/.shogunai.json.",
+            LegacyText.report(report)[1],
+        )
+        val json = LegacyText.json(listOf(config), report)
+        assertEquals("[\"${changed[0]}\",\"${changed[1]}\"]", json["changedFiles"].toString())
+        assertEquals("[\"/home/dev/projects/main-repo/.shogunai.json\"]", json["removedFiles"].toString())
+        assertEquals("[\"/home/dev/projects/main-repo/.shogunai.json\"]", json["renamedFiles"].toString())
+    }
+
+    @Test
+    fun `only removed or only changed files are named on their own`() {
+        val onlyRemoved = LegacyMigrationReport(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), listOf("/r/.shogunai.json"))
+        val onlyChanged = LegacyMigrationReport(emptyList(), emptyList(), emptyList(), emptyList(), listOf("/r/.claude/settings.json"), emptyList())
+
+        assertEquals("Commit the removal of /r/.shogunai.json.", LegacyText.report(onlyRemoved).first())
+        assertEquals("Commit /r/.claude/settings.json.", LegacyText.report(onlyChanged).first())
     }
 }

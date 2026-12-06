@@ -1,0 +1,15 @@
+package dev.taxilane.ui.shell
+
+import dev.taxilane.domain.model.LegacyMigrationReport
+import dev.taxilane.ui.i18n.LegacyMigrationStrings
+
+internal fun legacyCommitHint(report: LegacyMigrationReport, strings: LegacyMigrationStrings): String? {
+    val changed = report.changedFiles.joinToString(", ")
+    val removed = report.removedFiles.joinToString(", ")
+    return when {
+        changed.isEmpty() && removed.isEmpty() -> null
+        removed.isEmpty() -> strings.leftoversCommitChanged(changed)
+        changed.isEmpty() -> strings.leftoversCommitRemoved(removed)
+        else -> strings.leftoversCommitBoth(changed, removed)
+    }
+}
