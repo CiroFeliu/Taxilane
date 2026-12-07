@@ -48,7 +48,10 @@ subprojects {
                     .filter { it.isDirectory }
                 if (extraTestDirs.isNotEmpty()) {
                     val testDirs = (properties["sonar.tests"] as? Collection<*>).orEmpty()
-                    property("sonar.tests", testDirs + extraTestDirs)
+                    val existingTestDirs = (testDirs.map { file(it!!) } + extraTestDirs)
+                        .filter { it.isDirectory }
+                        .distinct()
+                    property("sonar.tests", existingTestDirs)
                 }
             }
         }
