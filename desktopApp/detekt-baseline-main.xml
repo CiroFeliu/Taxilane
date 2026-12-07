@@ -1,0 +1,349 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:DataRow.kt:slot.alwaysVisible || slot.pinned || hovered || focusInside</ID>
+    <ID>ComplexCondition:InspectorModels.kt:environment?.variables.isNullOrEmpty() &amp;&amp; ports.isEmpty() &amp;&amp; environment?.awaitingApproval.isNullOrEmpty() &amp;&amp; observed.isEmpty()</ID>
+    <ID>ComplexCondition:KeyboardShortcuts.kt:enabled &amp;&amp; event.type == KeyEventType.KeyDown &amp;&amp; (event.key == Key.Enter || event.key == Key.NumPadEnter)</ID>
+    <ID>ComplexCondition:KeyboardShortcuts.kt:enabled &amp;&amp; event.type == KeyEventType.KeyDown &amp;&amp; event.key == Key.N &amp;&amp; shortcutModifierPressed &amp;&amp; !event.isShiftPressed</ID>
+    <ID>ComplexCondition:WorktreeBoard.kt:WorktreeBoard$(isTextFiltering || isActiveView) &amp;&amp; rows.isEmpty() &amp;&amp; holder.listFailure == null</ID>
+    <ID>ComplexCondition:WorktreeBoard.kt:WorktreeBoard$collapsing &amp;&amp; stateGroups.any { group -&gt; group.items.any { it is StateItem.Change &amp;&amp; it.group.key == key &amp;&amp; it.holds(selected) } }</ID>
+    <ID>ComplexCondition:WorktreeBoard.kt:WorktreeBoard$isCreateDialogOpen || isCleanupDialogOpen || pendingRemoval != null || keptBranchDeletion != null || terminalChoice != null || TextInputFocus.isActive</ID>
+    <ID>CyclomaticComplexMethod:ActionPresentation.kt:fun ActionIcon.vector: ImageVector</ID>
+    <ID>CyclomaticComplexMethod:AddMultirepoDialog.kt:@Composable private fun AddMultirepoContent</ID>
+    <ID>CyclomaticComplexMethod:AppMenuBar.kt:@Composable fun FrameWindowScope.AppMenuBar</ID>
+    <ID>CyclomaticComplexMethod:AppShell.kt:@Composable fun AppShell</ID>
+    <ID>CyclomaticComplexMethod:ClaudeHooksViews.kt:@Composable internal fun CommandLineToolPrerequisite</ID>
+    <ID>CyclomaticComplexMethod:CleanupDialog.kt:@Composable fun CleanupDialog</ID>
+    <ID>CyclomaticComplexMethod:CommandPalette.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun CommandPalette</ID>
+    <ID>CyclomaticComplexMethod:EnglishErrors.kt:private fun englishWorktreeTexts: ErrorTexts</ID>
+    <ID>CyclomaticComplexMethod:EnglishInstallationTexts.kt:internal fun englishInstallationFix: String?</ID>
+    <ID>CyclomaticComplexMethod:EnglishInstallationTexts.kt:internal fun englishInstallationSummary: String</ID>
+    <ID>CyclomaticComplexMethod:EnglishInstallationTexts.kt:private fun englishProviderFix: String</ID>
+    <ID>CyclomaticComplexMethod:EnglishInstallationTexts.kt:private fun englishProviderSummary: String</ID>
+    <ID>CyclomaticComplexMethod:ErrorDescription.kt:private fun technicalDetailsOf: TechnicalDetails?</ID>
+    <ID>CyclomaticComplexMethod:MachineLabels.kt:fun MachineSummary.text: String</ID>
+    <ID>CyclomaticComplexMethod:MachineResources.kt:MachineResources$suspend fun refreshSummaries</ID>
+    <ID>CyclomaticComplexMethod:NewChangeDialog.kt:@Composable fun NewChangeDialog</ID>
+    <ID>CyclomaticComplexMethod:NewChangeDialog.kt:fun Strings.multirepoNoticeMessage: String</ID>
+    <ID>CyclomaticComplexMethod:ProjectSettingsView.kt:@Composable private fun SettingsForm</ID>
+    <ID>CyclomaticComplexMethod:ProjectWorktrees.kt:ProjectWorktrees$fun perform</ID>
+    <ID>CyclomaticComplexMethod:ProjectWorktrees.kt:ProjectWorktrees$suspend fun cleanUp: WorktreeSuccess.CleanedUp?</ID>
+    <ID>CyclomaticComplexMethod:ResourcesSection.kt:@Composable fun ResourcesSection</ID>
+    <ID>CyclomaticComplexMethod:Sidebar.kt:@Composable fun Sidebar</ID>
+    <ID>CyclomaticComplexMethod:SpanishErrors.kt:private fun spanishWorktreeTexts: ErrorTexts</ID>
+    <ID>CyclomaticComplexMethod:SpanishInstallationTexts.kt:internal fun spanishInstallationFix: String?</ID>
+    <ID>CyclomaticComplexMethod:SpanishInstallationTexts.kt:internal fun spanishInstallationSummary: String</ID>
+    <ID>CyclomaticComplexMethod:SpanishInstallationTexts.kt:private fun spanishProviderFix: String</ID>
+    <ID>CyclomaticComplexMethod:SpanishInstallationTexts.kt:private fun spanishProviderSummary: String</ID>
+    <ID>CyclomaticComplexMethod:TaxilaneMenu.kt:@Composable private fun MenuPanel</ID>
+    <ID>CyclomaticComplexMethod:WorktreeListPane.kt:@OptIn(ExperimentalFoundationApi::class) @Composable fun WorktreeListPane</ID>
+    <ID>CyclomaticComplexMethod:WorktreeScreen.kt:@Composable private fun ViewHeader</ID>
+    <ID>CyclomaticComplexMethod:WorktreeSuccessMessage.kt:internal fun Strings.successMessage: String</ID>
+    <ID>CyclomaticComplexMethod:XcodeDerivedDataView.kt:@Composable private fun LoadedDerivedData</ID>
+    <ID>CyclomaticComplexMethod:main.kt:@OptIn(ExperimentalComposeUiApi::class) private fun openWindow</ID>
+    <ID>InjectDispatcher:AndroidCliPreferences.kt:AndroidCliPreferences$IO</ID>
+    <ID>InjectDispatcher:AppContainer.kt:AppContainer$IO</ID>
+    <ID>InjectDispatcher:AppContainer.kt:AppContainer.&lt;no name provided&gt;$IO</ID>
+    <ID>InjectDispatcher:ClaudeHooksState.kt:ClaudeHooksState$IO</ID>
+    <ID>InjectDispatcher:DesktopNotificationServices.kt:IO</ID>
+    <ID>InjectDispatcher:ErrorNotice.kt:IO</ID>
+    <ID>InjectDispatcher:HerdrPluginSettings.kt:HerdrPluginSettings$IO</ID>
+    <ID>InjectDispatcher:InstallationCheckWindow.kt:IO</ID>
+    <ID>InjectDispatcher:SimulatorStorageWiring.kt:IO</ID>
+    <ID>InjectDispatcher:ToolsPreferences.kt:ToolsPreferences$IO</ID>
+    <ID>InjectDispatcher:TourState.kt:TourState$IO</ID>
+    <ID>InjectDispatcher:main.kt:IO</ID>
+    <ID>LargeClass:EnglishStrings.kt:EnglishStrings : StringsXcodeStringsLegacyMigrationStringsUninstallStrings</ID>
+    <ID>LargeClass:MachineResources.kt:MachineResources</ID>
+    <ID>LargeClass:ProjectConfigViewModel.kt:ProjectConfigViewModel : ViewModelLeaveGuard</ID>
+    <ID>LargeClass:ProjectWorktrees.kt:ProjectWorktrees</ID>
+    <ID>LargeClass:SpanishStrings.kt:SpanishStrings : StringsXcodeStringsLegacyMigrationStringsUninstallStrings</ID>
+    <ID>LargeClass:Strings.kt:Strings : XcodeStringsLegacyMigrationStringsUninstallStrings</ID>
+    <ID>LargeClass:WorktreeBoard.kt:WorktreeBoard : ViewModelWorktreeReveal</ID>
+    <ID>LongMethod:AddMultirepoDialog.kt:@Composable private fun AddMultirepoContent</ID>
+    <ID>LongMethod:AppContainer.kt:AppContainer$fun worktreeUseCases: WorktreeUseCases</ID>
+    <ID>LongMethod:AppShell.kt:@Composable fun AppShell</ID>
+    <ID>LongMethod:CleanupDialog.kt:@Composable fun CleanupDialog</ID>
+    <ID>LongMethod:CommandPalette.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun CommandPalette</ID>
+    <ID>LongMethod:EnglishErrors.kt:private fun englishWorktreeTexts: ErrorTexts</ID>
+    <ID>LongMethod:MultirepoSettingsView.kt:@Composable fun MultirepoSettingsView</ID>
+    <ID>LongMethod:NewChangeDialog.kt:@Composable fun NewChangeDialog</ID>
+    <ID>LongMethod:ProjectSettingsView.kt:@Composable private fun GeneralSection</ID>
+    <ID>LongMethod:ProjectSettingsView.kt:@Composable private fun SettingsForm</ID>
+    <ID>LongMethod:ProjectSettingsView.kt:@Composable private fun WorktreeFilesSection</ID>
+    <ID>LongMethod:ProjectWorktrees.kt:ProjectWorktrees$suspend fun cleanUp: WorktreeSuccess.CleanedUp?</ID>
+    <ID>LongMethod:RepositoryConfigSection.kt:@Composable private fun ProvidersEditor</ID>
+    <ID>LongMethod:ResourcesSection.kt:@Composable fun ResourcesSection</ID>
+    <ID>LongMethod:Sidebar.kt:@Composable fun Sidebar</ID>
+    <ID>LongMethod:SpanishErrors.kt:private fun spanishWorktreeTexts: ErrorTexts</ID>
+    <ID>LongMethod:TaxilaneMenu.kt:@Composable private fun MenuPanel</ID>
+    <ID>LongMethod:WorktreeActionCatalog.kt:fun worktreeCatalog: WorktreeCatalog</ID>
+    <ID>LongMethod:WorktreeListPane.kt:@Composable internal fun StateGroupHeader</ID>
+    <ID>LongMethod:WorktreeListPane.kt:@OptIn(ExperimentalFoundationApi::class) @Composable fun WorktreeListPane</ID>
+    <ID>LongMethod:WorktreeScreen.kt:@Composable private fun ViewHeader</ID>
+    <ID>LongMethod:main.kt:@OptIn(ExperimentalComposeUiApi::class) private fun openWindow</ID>
+    <ID>LongParameterList:ActionBar.kt:@Composable fun SplitButton</ID>
+    <ID>LongParameterList:ActiveChangeRow.kt:@Composable internal fun ActiveChangeRow</ID>
+    <ID>LongParameterList:AgentNotificationWatch.kt:AgentNotificationWatch</ID>
+    <ID>LongParameterList:AppMenuBar.kt:@Composable fun FrameWindowScope.AppMenuBar</ID>
+    <ID>LongParameterList:AppShell.kt:@Composable fun AppShell</ID>
+    <ID>LongParameterList:Buttons.kt:@Composable private fun TaxilaneButton</ID>
+    <ID>LongParameterList:DataRow.kt:@Composable fun DataRow</ID>
+    <ID>LongParameterList:Field.kt:@Composable fun Field</ID>
+    <ID>LongParameterList:Field.kt:@Composable fun PathField</ID>
+    <ID>LongParameterList:Field.kt:@Composable internal fun FieldInput</ID>
+    <ID>LongParameterList:IconAction.kt:@Composable fun IconAction</ID>
+    <ID>LongParameterList:InlineConfirm.kt:@Composable fun InlineConfirmButton</ID>
+    <ID>LongParameterList:InspectorSection.kt:@Composable fun InspectorSection</ID>
+    <ID>LongParameterList:MachineResources.kt:MachineResources</ID>
+    <ID>LongParameterList:MachineStatusBar.kt:@Composable fun MachineStatusBar</ID>
+    <ID>LongParameterList:MachineUseCases.kt:MachineUseCases</ID>
+    <ID>LongParameterList:Notice.kt:@Composable fun Notice</ID>
+    <ID>LongParameterList:PaletteIndex.kt:fun buildPaletteIndex: List&lt;PaletteItem&gt;</ID>
+    <ID>LongParameterList:PaletteIndex.kt:private fun viewItem</ID>
+    <ID>LongParameterList:PreferencesWindow.kt:@Composable fun PreferencesWindow</ID>
+    <ID>LongParameterList:PreferencesWindow.kt:@Composable internal fun PreferencesContent</ID>
+    <ID>LongParameterList:PreferencesWindow.kt:@Composable private fun &lt;T&gt; ToolChoice</ID>
+    <ID>LongParameterList:ProjectConfigViewModel.kt:ProjectConfigViewModel</ID>
+    <ID>LongParameterList:ProjectSettingsView.kt:@Composable fun ProjectSettingsView</ID>
+    <ID>LongParameterList:ProjectSettingsView.kt:@Composable private fun GeneralSection</ID>
+    <ID>LongParameterList:ProjectWorktrees.kt:ProjectWorktrees</ID>
+    <ID>LongParameterList:ResourcesSection.kt:@Composable private fun ComposeRow</ID>
+    <ID>LongParameterList:ResourcesSection.kt:@Composable private fun EmulatorRow</ID>
+    <ID>LongParameterList:ResourcesSection.kt:@Composable private fun SimulatorRow</ID>
+    <ID>LongParameterList:SectionCard.kt:@Composable fun SectionCard</ID>
+    <ID>LongParameterList:Selector.kt:@Composable fun &lt;T&gt; SegmentedSelector</ID>
+    <ID>LongParameterList:Selector.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun &lt;T&gt; DropdownSelector</ID>
+    <ID>LongParameterList:ShellActions.kt:internal fun runPaletteAction</ID>
+    <ID>LongParameterList:ShellViewModel.kt:ShellViewModel</ID>
+    <ID>LongParameterList:Sidebar.kt:@Composable fun Sidebar</ID>
+    <ID>LongParameterList:Sidebar.kt:@Composable fun SidebarFooterLine</ID>
+    <ID>LongParameterList:SurfaceStates.kt:@Composable fun EmptyState</ID>
+    <ID>LongParameterList:TaxilaneDialog.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun TaxilaneDialog</ID>
+    <ID>LongParameterList:TaxilaneMenu.kt:@Composable private fun MenuRow</ID>
+    <ID>LongParameterList:TourState.kt:TourActions</ID>
+    <ID>LongParameterList:TourViews.kt:@Composable private fun TourStepMessage</ID>
+    <ID>LongParameterList:ViewHeaderRow.kt:@Composable internal fun ViewHeaderRow</ID>
+    <ID>LongParameterList:WorktreeActionCatalog.kt:private fun open: ActionSpec</ID>
+    <ID>LongParameterList:WorktreeBoard.kt:WorktreeBoard</ID>
+    <ID>LongParameterList:WorktreeDetailPane.kt:@Composable fun WorktreeDetailPane</ID>
+    <ID>LongParameterList:WorktreeListPane.kt:@Composable internal fun StateGroupHeader</ID>
+    <ID>LongParameterList:WorktreeListPane.kt:@Composable private fun ActiveChangeRowFor</ID>
+    <ID>LongParameterList:WorktreeListPane.kt:@Composable private fun WorktreeRowFor</ID>
+    <ID>LongParameterList:WorktreeRow.kt:@Composable fun WorktreeRow</ID>
+    <ID>LongParameterList:WorktreeRowModel.kt:fun executionCell: ExecutionCell</ID>
+    <ID>LongParameterList:WorktreeRowModel.kt:fun worktreeRowModel: WorktreeRowModel</ID>
+    <ID>LongParameterList:WorktreeScreen.kt:@Composable fun WorktreeScreen</ID>
+    <ID>LongParameterList:WorktreeScreen.kt:@Composable private fun WorktreeContent</ID>
+    <ID>LongParameterList:main.kt:private fun runTrayAction</ID>
+    <ID>LoopWithTooManyJumpStatements:PaletteMatcher.kt:for</ID>
+    <ID>MagicNumber:Contrast.kt:0.05</ID>
+    <ID>MagicNumber:PaletteMatcher.kt:3</ID>
+    <ID>MagicNumber:PreferencesWindow.kt:3</ID>
+    <ID>MagicNumber:SystemDarkTheme.kt:1000</ID>
+    <ID>MagicNumber:TaxilaneMark.kt:0.5</ID>
+    <ID>MagicNumber:TaxilaneMark.kt:0.6</ID>
+    <ID>MatchingDeclarationName:AgentIndicatorModel.kt:AgentFocusTarget</ID>
+    <ID>MatchingDeclarationName:ErrorNotice.kt:ErrorFixActions</ID>
+    <ID>MatchingDeclarationName:InlineProgress.kt:ProgressSize</ID>
+    <ID>MatchingDeclarationName:InspectorModels.kt:InspectorSectionId</ID>
+    <ID>MatchingDeclarationName:InspectorSection.kt:SectionState</ID>
+    <ID>MatchingDeclarationName:Layout.kt:TaxilaneLayout</ID>
+    <ID>MatchingDeclarationName:MachineLabels.kt:DeviceLabel</ID>
+    <ID>MatchingDeclarationName:MachineListActions.kt:ListActionBlock</ID>
+    <ID>MatchingDeclarationName:MachineStatusItems.kt:MachineStatusItem</ID>
+    <ID>MatchingDeclarationName:Notice.kt:NoticeKind</ID>
+    <ID>MatchingDeclarationName:NoticeGroups.kt:NoticeGroup&lt;K, T&gt;</ID>
+    <ID>MatchingDeclarationName:PoolOverLimit.kt:BuildsHoldingPool</ID>
+    <ID>MatchingDeclarationName:PropertyList.kt:Property</ID>
+    <ID>MatchingDeclarationName:SidebarOrdering.kt:SidebarLevel</ID>
+    <ID>MatchingDeclarationName:SidebarReorder.kt:SidebarDragState</ID>
+    <ID>MatchingDeclarationName:SurfaceStates.kt:StateAction</ID>
+    <ID>MatchingDeclarationName:TaxilaneDialog.kt:DialogSize</ID>
+    <ID>MatchingDeclarationName:ViewHeaderRow.kt:HeaderFilterState</ID>
+    <ID>MatchingDeclarationName:WindowShortcuts.kt:KeyPress</ID>
+    <ID>MayBeConstant:Color.kt:val ScrimAlpha = 0.4f</ID>
+    <ID>NoNameShadowing:ActiveChangeRow.kt:compact</ID>
+    <ID>NoNameShadowing:EnglishErrors.kt:{ it is UnavailableReason.BrokenLink }</ID>
+    <ID>NoNameShadowing:EnglishErrors.kt:{ it is UnavailableReason.Missing }</ID>
+    <ID>NoNameShadowing:EnglishErrors.kt:{ it is UnavailableReason.Unreadable }</ID>
+    <ID>NoNameShadowing:EnglishErrors.kt:{ it.origin == LocalFileOrigin.PROJECT }</ID>
+    <ID>NoNameShadowing:EnglishErrors.kt:{ it.origin == LocalFileOrigin.REPOSITORY }</ID>
+    <ID>NoNameShadowing:MultirepoSettingsView.kt:{ alias = it.trim().lowercase() }</ID>
+    <ID>NoNameShadowing:SpanishErrors.kt:{ it is UnavailableReason.BrokenLink }</ID>
+    <ID>NoNameShadowing:SpanishErrors.kt:{ it is UnavailableReason.Missing }</ID>
+    <ID>NoNameShadowing:SpanishErrors.kt:{ it is UnavailableReason.Unreadable }</ID>
+    <ID>NoNameShadowing:SpanishErrors.kt:{ it.origin == LocalFileOrigin.PROJECT }</ID>
+    <ID>NoNameShadowing:SpanishErrors.kt:{ it.origin == LocalFileOrigin.REPOSITORY }</ID>
+    <ID>NoNameShadowing:ViewActionCatalog.kt:specs</ID>
+    <ID>NoNameShadowing:WorktreeListPane.kt:{ it.index == index }</ID>
+    <ID>NoNameShadowing:WorktreeListPane.kt:{ it.key.isHeaderKey() }</ID>
+    <ID>NoNameShadowing:WorktreeRow.kt:compact</ID>
+    <ID>ObjectLiteralToLambda:MacAppMenu.kt:object : AppReopenedListener { override fun appReopened(event: AppReopenedEvent) = onReopen() }</ID>
+    <ID>ReturnCount:AddMultirepoDialog.kt:@Composable private fun AddMultirepoContent</ID>
+    <ID>ReturnCount:ChangeGrouping.kt:fun combinedActivity: Activity</ID>
+    <ID>ReturnCount:InspectorPath.kt:fun displayPath: String</ID>
+    <ID>ReturnCount:MachineResources.kt:MachineResources$private fun ownerOf: ProjectOwner?</ID>
+    <ID>ReturnCount:MachineResources.kt:MachineResources$private suspend fun applyDerivedDataQuota</ID>
+    <ID>ReturnCount:PaletteMatcher.kt:fun matchedIndices: Set&lt;Int&gt;</ID>
+    <ID>ReturnCount:PaletteMatcher.kt:private fun match: Match?</ID>
+    <ID>ReturnCount:PoolOverLimit.kt:fun buildsHoldingPool: BuildsHoldingPool?</ID>
+    <ID>ReturnCount:ProjectConfigViewModel.kt:ProjectConfigViewModel$fun submit: SaveOutcome</ID>
+    <ID>ReturnCount:ProjectConfigViewModel.kt:ProjectConfigViewModel$suspend fun settleBaseRepositoryPath</ID>
+    <ID>ReturnCount:ProjectWorktrees.kt:ProjectWorktrees$private fun terminalLabel: String?</ID>
+    <ID>ReturnCount:ProjectWorktrees.kt:ProjectWorktrees$suspend fun checkFingerprint: FingerprintCheck</ID>
+    <ID>ReturnCount:RailInitials.kt:private fun distinguishingTile: String?</ID>
+    <ID>ReturnCount:Sidebar.kt:fun multirepoChildLabels: Map&lt;String, String&gt;</ID>
+    <ID>ReturnCount:SidebarReorder.kt:SidebarDragState$fun shiftOf: Float</ID>
+    <ID>ReturnCount:SidebarReorder.kt:SidebarDragState$fun targetIndex: Int</ID>
+    <ID>ReturnCount:SmokeTestScenario.kt:SmokeTestScenario$private fun installHooks</ID>
+    <ID>ReturnCount:SmokeTestScenario.kt:SmokeTestScenario$private suspend fun addProject: Project?</ID>
+    <ID>ReturnCount:SmokeTestScenario.kt:SmokeTestScenario$private suspend fun walkTour</ID>
+    <ID>ReturnCount:TaxilaneMenu.kt:OpenMenus$fun handleEscape: Boolean</ID>
+    <ID>ReturnCount:WorktreeBoard.kt:WorktreeBoard$fun addRepositoryToGroup</ID>
+    <ID>ReturnCount:WorktreeBoard.kt:WorktreeBoard$fun confirmCreate</ID>
+    <ID>ReturnCount:WorktreeBoard.kt:WorktreeBoard$private fun shownEntries: List&lt;Entry&gt;</ID>
+    <ID>ReturnCount:WorktreeRowModel.kt:private fun deviceLine: DeviceLine?</ID>
+    <ID>ReturnCount:WorktreeRowModel.kt:private fun gitCell: GitCell</ID>
+    <ID>ReturnCount:main.kt:private fun setDockIcon</ID>
+    <ID>SpreadOperator:GradleDaemonsView.kt:( *listOfNotNull( machineCell(MachineMainColumn) { MachineDataText(daemonTitle(daemon, strings)) }, machineCell(MachineSizeColumn) { MachineDataText(formatSize(daemon.process.residentMemoryBytes)) }, machineCell(MachineDaemonStateColumn) { MachineStateText(daemonStateText(daemon, strings)) }.takeIf { showsState }, machineCell(MachineOwnerColumn) { OwnerCell(daemon.owner, machine::projectName, onOpenWorktree) }, machineActionCell { val stopBlock = daemon.stopBlock(daemons, machine.isStoppingDaemons) DisabledReason(stopBlock?.describe(strings)) { GhostButton( onClick = { machine.stopGradleDaemon(daemon.process.pid) }, enabled = stopBlock == null, ) { Text(strings.stopDaemon) } } }, ).toTypedArray(), )</ID>
+    <ID>SwallowedException:FilePicker.kt:NativeFolderPicker$e: Exception</ID>
+    <ID>SwallowedException:FilePicker.kt:e: IllegalArgumentException</ID>
+    <ID>SwallowedException:RepositoryRelocation.kt:e: IllegalArgumentException</ID>
+    <ID>TooGenericExceptionCaught:AddMultirepoState.kt:AddMultirepoState$failure: Exception</ID>
+    <ID>TooGenericExceptionCaught:FilePicker.kt:NativeFolderPicker$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:InstallationCheckState.kt:InstallationCheckState$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:MultirepoSettingsState.kt:MultirepoSettingsState$failure: Exception</ID>
+    <ID>TooGenericExceptionCaught:UpdateState.kt:UpdateState$error: Exception</ID>
+    <ID>TooManyFunctions:AppContainer.kt:AppContainer</ID>
+    <ID>TooManyFunctions:AppContainer.kt:AppContainer$&lt;no name provided&gt; : MultirepoSetup</ID>
+    <ID>TooManyFunctions:Buttons.kt:dev.taxilane.ui.components.Buttons.kt</ID>
+    <ID>TooManyFunctions:CreateWorktreeDialog.kt:dev.taxilane.ui.worktree.CreateWorktreeDialog.kt</ID>
+    <ID>TooManyFunctions:EnglishInstallationTexts.kt:dev.taxilane.ui.i18n.EnglishInstallationTexts.kt</ID>
+    <ID>TooManyFunctions:EnglishStrings.kt:EnglishStrings : StringsXcodeStringsLegacyMigrationStringsUninstallStrings</ID>
+    <ID>TooManyFunctions:EnglishXcodeStrings.kt:EnglishXcodeStrings : XcodeStrings</ID>
+    <ID>TooManyFunctions:GradleDaemonsView.kt:dev.taxilane.ui.machine.GradleDaemonsView.kt</ID>
+    <ID>TooManyFunctions:InspectorModels.kt:dev.taxilane.ui.worktree.inspector.InspectorModels.kt</ID>
+    <ID>TooManyFunctions:MachineResources.kt:MachineResources</ID>
+    <ID>TooManyFunctions:MachineViewParts.kt:dev.taxilane.ui.machine.MachineViewParts.kt</ID>
+    <ID>TooManyFunctions:MultirepoSettingsState.kt:MultirepoSettingsState</ID>
+    <ID>TooManyFunctions:MultirepoSetup.kt:MultirepoSetup</ID>
+    <ID>TooManyFunctions:PaletteMatcher.kt:dev.taxilane.ui.palette.PaletteMatcher.kt</ID>
+    <ID>TooManyFunctions:PhysicalDevicesWatch.kt:PhysicalDevicesWatch</ID>
+    <ID>TooManyFunctions:ProjectConfigViewModel.kt:ProjectConfigViewModel : ViewModelLeaveGuard</ID>
+    <ID>TooManyFunctions:ProjectSettingsView.kt:dev.taxilane.ui.projectconfig.ProjectSettingsView.kt</ID>
+    <ID>TooManyFunctions:ProjectWorktrees.kt:ProjectWorktrees</ID>
+    <ID>TooManyFunctions:ResourcePreferences.kt:ResourcePreferences</ID>
+    <ID>TooManyFunctions:ResourcesSection.kt:dev.taxilane.ui.worktree.inspector.ResourcesSection.kt</ID>
+    <ID>TooManyFunctions:ShellViewModel.kt:ShellViewModel : ViewModel</ID>
+    <ID>TooManyFunctions:Sidebar.kt:dev.taxilane.ui.shell.Sidebar.kt</ID>
+    <ID>TooManyFunctions:SmokeTestScenario.kt:SmokeTestScenario</ID>
+    <ID>TooManyFunctions:SpanishInstallationTexts.kt:dev.taxilane.ui.i18n.SpanishInstallationTexts.kt</ID>
+    <ID>TooManyFunctions:SpanishStrings.kt:SpanishStrings : StringsXcodeStringsLegacyMigrationStringsUninstallStrings</ID>
+    <ID>TooManyFunctions:SpanishXcodeStrings.kt:SpanishXcodeStrings : XcodeStrings</ID>
+    <ID>TooManyFunctions:Strings.kt:Strings : XcodeStringsLegacyMigrationStringsUninstallStrings</ID>
+    <ID>TooManyFunctions:TourState.kt:TourState</ID>
+    <ID>TooManyFunctions:WorktreeBoard.kt:WorktreeBoard : ViewModelWorktreeReveal</ID>
+    <ID>TooManyFunctions:WorktreeListPane.kt:dev.taxilane.ui.worktree.WorktreeListPane.kt</ID>
+    <ID>TooManyFunctions:WorktreeRow.kt:dev.taxilane.ui.worktree.WorktreeRow.kt</ID>
+    <ID>TooManyFunctions:WorktreeRowModel.kt:dev.taxilane.ui.worktree.WorktreeRowModel.kt</ID>
+    <ID>TooManyFunctions:XcodeStrings.kt:XcodeStrings</ID>
+    <ID>TopLevelPropertyNaming:AboutWindow.kt:internal const val RepositoryUrl = "https://github.com/CiroFeliu/Taxilane"</ID>
+    <ID>TopLevelPropertyNaming:ActionBar.kt:const val MaxActionBarIcons = 3</ID>
+    <ID>TopLevelPropertyNaming:ActiveChangeRow.kt:internal const val ActiveChangeDetailTag = "active-change-detail"</ID>
+    <ID>TopLevelPropertyNaming:ActiveChangeRow.kt:internal const val ActiveChangeTag = "active-change-row"</ID>
+    <ID>TopLevelPropertyNaming:AndroidCliViews.kt:internal const val AndroidCliMetricsTag = "android-cli-metrics"</ID>
+    <ID>TopLevelPropertyNaming:CommandPalette.kt:private const val VisibleResults = 8</ID>
+    <ID>TopLevelPropertyNaming:IconAction.kt:private const val TooltipDelayMillis = 500</ID>
+    <ID>TopLevelPropertyNaming:InlineConfirm.kt:const val InlineConfirmMillis = 1500L</ID>
+    <ID>TopLevelPropertyNaming:InspectorHeader.kt:internal const val InspectorPathTag = "inspector-path"</ID>
+    <ID>TopLevelPropertyNaming:Interactive.kt:private const val PointerFocusWindowMillis = 500L</ID>
+    <ID>TopLevelPropertyNaming:MachineOverviewView.kt:const val NotMeasuredFigure = "–"</ID>
+    <ID>TopLevelPropertyNaming:NotificationsSection.kt:internal const val NotifyBlockedTag = "notify-blocked"</ID>
+    <ID>TopLevelPropertyNaming:NotificationsSection.kt:internal const val NotifyDoneTag = "notify-done"</ID>
+    <ID>TopLevelPropertyNaming:PaletteMatcher.kt:const val MaxRecentItems = 20</ID>
+    <ID>TopLevelPropertyNaming:PaletteMatcher.kt:private const val ContextScoreDivisor = 1000</ID>
+    <ID>TopLevelPropertyNaming:PaletteMatcher.kt:private const val NoMatch = Int.MIN_VALUE</ID>
+    <ID>TopLevelPropertyNaming:PreferencesWindow.kt:internal const val InactivityFieldTag = "inactivity-days"</ID>
+    <ID>TopLevelPropertyNaming:ProjectSettingsView.kt:private const val BasePathSettleDelayMillis = 400L</ID>
+    <ID>TopLevelPropertyNaming:ProjectSettingsView.kt:private const val SaveBarAnimationMillis = 150</ID>
+    <ID>TopLevelPropertyNaming:ProjectSettingsView.kt:private const val SectionActivationOffsetPx = 48</ID>
+    <ID>TopLevelPropertyNaming:SidebarReorder.kt:private const val DraggedAlpha = 0.85f</ID>
+    <ID>TopLevelPropertyNaming:SurfaceStates.kt:private const val SkeletonPrimaryFraction = 0.55f</ID>
+    <ID>TopLevelPropertyNaming:SurfaceStates.kt:private const val SkeletonSecondaryFraction = 0.35f</ID>
+    <ID>TopLevelPropertyNaming:TaxilaneMark.kt:private const val CornerArcRatio = 0.45</ID>
+    <ID>TopLevelPropertyNaming:TaxilaneMark.kt:private const val MacTileInset = 100.0 / 1024</ID>
+    <ID>TopLevelPropertyNaming:TaxilaneMark.kt:private const val MarkScaleInTile = 0.8</ID>
+    <ID>TopLevelPropertyNaming:TaxilaneMark.kt:private const val TileMargin = 0.03</ID>
+    <ID>TopLevelPropertyNaming:TaxilaneMenu.kt:private const val EscapeEchoMillis = 500L</ID>
+    <ID>TopLevelPropertyNaming:TrayIcons.kt:private const val ColoredIconSize = 64</ID>
+    <ID>TopLevelPropertyNaming:TrayIcons.kt:private const val MacMenuBarIconSize = 44</ID>
+    <ID>TopLevelPropertyNaming:UninstallViews.kt:internal const val UninstallButtonTag = "uninstall-taxilane"</ID>
+    <ID>TopLevelPropertyNaming:WorktreeListPane.kt:internal const val WaitingHeaderIconTag = "waiting-header-icon"</ID>
+    <ID>TopLevelPropertyNaming:WorktreeRow.kt:internal const val AliasTag = "row-alias"</ID>
+    <ID>TopLevelPropertyNaming:WorktreeRow.kt:internal const val BranchTag = "row-branch"</ID>
+    <ID>TopLevelPropertyNaming:WorktreeRow.kt:internal const val ExecutionTag = "row-execution"</ID>
+    <ID>TopLevelPropertyNaming:WorktreeRow.kt:internal const val GitTag = "row-git"</ID>
+    <ID>TopLevelPropertyNaming:WorktreeRow.kt:internal const val GroupTagTag = "row-group-tag"</ID>
+    <ID>TopLevelPropertyNaming:WorktreeRow.kt:internal const val LockedTag = "row-locked"</ID>
+    <ID>TopLevelPropertyNaming:WorktreeRow.kt:internal const val NotPushedTag = "row-git-not-pushed"</ID>
+    <ID>TopLevelPropertyNaming:WorktreeRow.kt:internal const val SecondLineTag = "row-second-line"</ID>
+    <ID>TopLevelPropertyNaming:WorktreeRow.kt:internal const val TimeTag = "row-time"</ID>
+    <ID>TopLevelPropertyNaming:WorktreeRow.kt:private const val SecondLineSeparator = "· "</ID>
+    <ID>TopLevelPropertyNaming:WorktreeScreen.kt:internal const val NothingNeedsYouTag = "nothing-needs-you"</ID>
+    <ID>TopLevelPropertyNaming:main.kt:private const val AppRequestPollInterval = 500L</ID>
+    <ID>UnsafeCallOnNullableType:CreateWorktreeDialog.kt:holder.branchesError!!</ID>
+    <ID>UnsafeCallOnNullableType:ShellViewModel.kt:ShellViewModel$destination.referencedMultirepo!!</ID>
+    <ID>UnusedImport:AndroidEmulatorsView.kt:import androidx.compose.foundation.layout.Arrangement</ID>
+    <ID>UnusedImport:AndroidEmulatorsView.kt:import androidx.compose.foundation.layout.Box</ID>
+    <ID>UnusedImport:AndroidEmulatorsView.kt:import androidx.compose.foundation.layout.Row</ID>
+    <ID>UnusedImport:AndroidEmulatorsView.kt:import androidx.compose.foundation.layout.width</ID>
+    <ID>UnusedImport:AndroidEmulatorsView.kt:import androidx.compose.ui.Modifier</ID>
+    <ID>UnusedImport:AppContainer.kt:import dev.taxilane.BuildInfo</ID>
+    <ID>UnusedImport:AppShell.kt:import androidx.compose.foundation.layout.Arrangement</ID>
+    <ID>UnusedImport:AppShell.kt:import dev.taxilane.ui.palette.PaletteAction</ID>
+    <ID>UnusedImport:DesktopTurnView.kt:import androidx.compose.foundation.layout.Arrangement</ID>
+    <ID>UnusedImport:DesktopTurnView.kt:import androidx.compose.foundation.layout.Row</ID>
+    <ID>UnusedImport:DesktopTurnView.kt:import androidx.compose.ui.Modifier</ID>
+    <ID>UnusedImport:IosSimulatorsView.kt:import androidx.compose.foundation.layout.Box</ID>
+    <ID>UnusedImport:IosSimulatorsView.kt:import androidx.compose.foundation.layout.width</ID>
+    <ID>UnusedImport:MavenDaemonsView.kt:import androidx.compose.foundation.layout.width</ID>
+    <ID>UnusedImport:MavenDaemonsView.kt:import androidx.compose.ui.unit.dp</ID>
+    <ID>UnusedImport:Strings.kt:import dev.taxilane.domain.model.CommandLineToolState</ID>
+    <ID>UnusedImport:WorktreeDetailPane.kt:import androidx.compose.foundation.layout.ColumnScope</ID>
+    <ID>UnusedImport:WorktreeDetailPane.kt:import androidx.compose.foundation.layout.FlowRow</ID>
+    <ID>UnusedImport:WorktreeDetailPane.kt:import androidx.compose.foundation.layout.Row</ID>
+    <ID>UnusedImport:WorktreeDetailPane.kt:import androidx.compose.foundation.layout.fillMaxWidth</ID>
+    <ID>UnusedImport:WorktreeDetailPane.kt:import androidx.compose.material3.Text</ID>
+    <ID>UnusedImport:WorktreeDetailPane.kt:import androidx.compose.ui.Alignment</ID>
+    <ID>UnusedImport:WorktreeDetailPane.kt:import dev.taxilane.domain.usecase.formatEnvironment</ID>
+    <ID>UnusedImport:WorktreeDetailPane.kt:import dev.taxilane.ui.components.DangerTextButton</ID>
+    <ID>UnusedImport:WorktreeDetailPane.kt:import dev.taxilane.ui.components.DropdownSelector</ID>
+    <ID>UnusedImport:WorktreeDetailPane.kt:import dev.taxilane.ui.components.IconAction</ID>
+    <ID>UnusedImport:WorktreeDetailPane.kt:import dev.taxilane.ui.components.InlineProgress</ID>
+    <ID>UnusedImport:WorktreeDetailPane.kt:import dev.taxilane.ui.components.NeutralTextButton</ID>
+    <ID>UnusedImport:WorktreeDetailPane.kt:import dev.taxilane.ui.components.PrimaryButton</ID>
+    <ID>UnusedImport:WorktreeDetailPane.kt:import dev.taxilane.ui.components.ProgressSize</ID>
+    <ID>UnusedImport:WorktreeDetailPane.kt:import dev.taxilane.ui.components.SecondaryButton</ID>
+    <ID>UnusedImport:WorktreeListPane.kt:import dev.taxilane.ui.actions.ActionId</ID>
+    <ID>UnusedImport:WorktreeListPane.kt:import dev.taxilane.ui.actions.OpenTarget</ID>
+    <ID>UnusedImport:WorktreeRow.kt:import dev.taxilane.ui.i18n.Strings</ID>
+    <ID>UnusedParameter:CreateWorktreeDialog.kt:approval: DialogRepositoryApproval</ID>
+    <ID>UnusedParameter:SimulatorSettingsSection.kt:modifier: Modifier = Modifier</ID>
+    <ID>UnusedPrivateProperty:AppContainer.kt:AppContainer$private val gradleUserHome = ports.gradleUserHome</ID>
+    <ID>UnusedPrivateProperty:WorktreeBoard.kt:WorktreeBoard$val</ID>
+    <ID>UseOrEmpty:ActionSurfaces.kt:PaletteEntry$agent?.let { ":$it" } ?: ""</ID>
+    <ID>UseOrEmpty:ProjectSettingsView.kt:state.detail?.let { "\n$it" } ?: ""</ID>
+    <ID>UseOrEmpty:RepositoryConfigSection.kt:state.detail?.let { "\n$it" } ?: ""</ID>
+    <ID>UseOrEmpty:Selector.kt:selected?.let(label) ?: ""</ID>
+    <ID>UselessCallOnNotNull:CleanupDialog.kt:it.error.message.orEmpty()</ID>
+    <ID>VarCouldBeVal:ProjectConfigViewModel.kt:ProjectConfigViewModel$private var initialAgents = agents</ID>
+    <ID>VarCouldBeVal:ProjectConfigViewModel.kt:ProjectConfigViewModel$private var initialEditorOverride = editorOverride</ID>
+    <ID>VarCouldBeVal:ProjectConfigViewModel.kt:ProjectConfigViewModel$private var initialEmulatorAvd = emulatorAvd</ID>
+    <ID>VarCouldBeVal:ProjectConfigViewModel.kt:ProjectConfigViewModel$private var initialEmulatorNoWindow = emulatorNoWindow</ID>
+    <ID>VarCouldBeVal:ProjectConfigViewModel.kt:ProjectConfigViewModel$private var initialMainBranch = mainBranch</ID>
+    <ID>VarCouldBeVal:ProjectConfigViewModel.kt:ProjectConfigViewModel$private var initialSimulatorDevice = simulatorDevice</ID>
+    <ID>VarCouldBeVal:ProjectConfigViewModel.kt:ProjectConfigViewModel$private var initialSimulatorRuntime = simulatorRuntime</ID>
+  </CurrentIssues>
+</SmellBaseline>

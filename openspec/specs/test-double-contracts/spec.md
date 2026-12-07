@@ -1,0 +1,48 @@
+# test-double-contracts Specification
+
+## Purpose
+
+Keeps the fakes the tests rely on faithful to the adapters they stand for, by running the same behaviour batteries against both, so a test can't pass on behaviour the real system doesn't have.
+
+## Requirements
+
+### Requirement: The file system fake follows the file manager contract
+A battery of file manager behaviour SHALL run against the real file manager on a temporary folder and against a coherent in-memory fake, with the same scenarios and the same expected results.
+
+#### Scenario: Copy keeps content
+- **WHEN** the battery writes a file, copies it and reads the copy, against either implementation
+- **THEN** the copy has the original's content and both report it exists
+
+#### Scenario: Path outside a root
+- **WHEN** the battery asks whether `root/../other/file` or a link pointing outside `root` is inside `root`
+- **THEN** both implementations answer no
+
+#### Scenario: Listing a folder
+- **WHEN** the battery lists the tree of a folder holding files, a link and a subfolder
+- **THEN** both implementations return the same files and the same skipped links
+
+### Requirement: The in-memory fake can't hold an impossible state
+The in-memory file system fake SHALL derive every answer from one tree of folders, files with content and links, so a listing, an existence check and a content read can never disagree.
+
+#### Scenario: Deleted folder
+- **WHEN** a test deletes a folder recursively in the in-memory fake
+- **THEN** the folder's files no longer exist, can't be read and are not listed
+
+#### Scenario: File inside a missing folder
+- **WHEN** a test writes a file whose parent folders don't exist yet
+- **THEN** the fake behaves as the real file manager does in the battery for the same case
+
+### Requirement: The git fake follows real git
+A battery of the git commands the git repositories fake models SHALL run against that fake and against real git in a temporary repository, comparing exit codes and the output the domain parses. The battery SHALL run on every operating system of the test suite.
+
+#### Scenario: Worktree list
+- **WHEN** the battery creates a repository with two worktrees, one of them locked, and lists them in porcelain format
+- **THEN** the fake and real git report the same worktrees, branches and lock state
+
+#### Scenario: Branch already checked out
+- **WHEN** the battery adds a worktree for a branch another worktree has checked out
+- **THEN** the fake and real git both fail, and the failure is classified the same way by the domain
+
+#### Scenario: Command the fake doesn't model
+- **WHEN** a test sends the git repositories fake a git command it doesn't model
+- **THEN** the fake fails the test naming the command instead of answering success

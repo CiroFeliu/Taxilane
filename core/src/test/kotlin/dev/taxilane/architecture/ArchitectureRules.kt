@@ -144,6 +144,7 @@ object ArgvCommands {
 object FileLength {
 
     const val MAX_LINES = 400
+    const val CAP_MARGIN = 10
 
     fun violations(tree: SourceTree, caps: Map<String, Int>, exemptFolders: Map<String, String> = emptyMap()): List<String> {
         val production = tree.kotlinSources.filter { it.isProduction }
@@ -161,7 +162,7 @@ object FileLength {
             when (val length = lengths[path]) {
                 null -> staleCap(path, exemptFolders)
                 in 0..MAX_LINES -> staleEntry(path, "has $length lines, remove it from the file length caps")
-                else -> null
+                else -> looseCap(path, length, caps.getValue(path))
             }
         }
         val longFolders = production.filter { it.lineCount > MAX_LINES }.map { it.folder }.toSet()
@@ -169,6 +170,13 @@ object FileLength {
             .map { staleEntry(it, "has no file over $MAX_LINES lines, remove it from the file length exemptions") }
         return tooLong + stale + staleFolders
     }
+
+    private fun looseCap(path: String, length: Int, cap: Int): String? =
+        if (length < cap - CAP_MARGIN) {
+            staleEntry(path, "has $length lines, more than $CAP_MARGIN under its cap of $cap; lower the cap to $length")
+        } else {
+            null
+        }
 
     private val KotlinSource.folder: String get() = path.substringBeforeLast('/')
 

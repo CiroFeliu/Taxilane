@@ -13,7 +13,7 @@ class FakeProvisioningRecordStore(
     override fun read(worktreePath: String): Map<String, List<String>> = records[worktreePath].orEmpty()
 
     override fun write(worktreePath: String, localFolders: Map<String, List<String>>) {
-        if (failWrites) throw IOException("escritura fallida del registro de $worktreePath")
+        if (failWrites) throw IOException("failed to write the record of $worktreePath")
         records[worktreePath] = localFolders
     }
 }
