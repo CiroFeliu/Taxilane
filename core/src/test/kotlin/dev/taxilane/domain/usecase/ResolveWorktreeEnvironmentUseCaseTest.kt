@@ -92,12 +92,12 @@ class ResolveWorktreeEnvironmentUseCaseTest {
         val cache = WorktreeEnvironmentCache(gitEntryOf = { "gitdir: /home/dev/projects/main-repo/.git/worktrees/TASK-1" })
         val resolve = cachedResolver(executor, cache)
 
-        resolve(repository, task, reserve = false).getOrThrow()
-        resolve(repository, task, reserve = false).getOrThrow()
+        val _ = resolve(repository, task, reserve = false).getOrThrow()
+        val _ = resolve(repository, task, reserve = false).getOrThrow()
         assertEquals(1, executor.gitReads)
 
         cache.invalidate()
-        resolve(repository, task, reserve = false).getOrThrow()
+        val _ = resolve(repository, task, reserve = false).getOrThrow()
         assertEquals(2, executor.gitReads)
     }
 
@@ -178,7 +178,7 @@ class ResolveWorktreeEnvironmentUseCaseTest {
     fun `keys no longer declared are released`() = runTest {
         val store = FakeEnvironmentStateStore(mapOf("$common/worktrees/TASK-123" to mapOf("PORT" to 20000, "DEBUG_PORT" to 20001)))
 
-        useCase(declaring("PORT" to "\${port}"), store)(repository, task).getOrThrow()
+        val _ = useCase(declaring("PORT" to "\${port}"), store)(repository, task).getOrThrow()
 
         assertEquals(mapOf("PORT" to 20000), store.readPorts("$common/worktrees/TASK-123"))
     }
@@ -187,7 +187,7 @@ class ResolveWorktreeEnvironmentUseCaseTest {
     fun `the main worktree keeps its reservations in the common directory`() = runTest {
         val store = FakeEnvironmentStateStore()
 
-        useCase(declaring("PORT" to "\${port}"), store)(repository, repository).getOrThrow()
+        val _ = useCase(declaring("PORT" to "\${port}"), store)(repository, repository).getOrThrow()
 
         assertEquals(mapOf("PORT" to 20000), store.readPorts(common))
     }
@@ -485,13 +485,13 @@ class ResolveWorktreeEnvironmentUseCaseTest {
         val resolve = withXcodeContributions(withXcode(compilationCache = true), store = store, fileManager = fileManager)
         val expectedPath = "/home/dev/.taxilane/xcode/compilation-cache.xcconfig"
 
-        resolve(repository, task).getOrThrow()
+        val _ = resolve(repository, task).getOrThrow()
         assertEquals(XCODE_COMPILATION_CACHE_CONTENT, fileManager.writtenTexts[expectedPath])
 
         fileManager.delete(expectedPath)
         assertFalse(fileManager.exists(expectedPath))
 
-        resolve(repository, task).getOrThrow()
+        val _ = resolve(repository, task).getOrThrow()
         assertTrue(fileManager.exists(expectedPath))
         assertEquals(XCODE_COMPILATION_CACHE_CONTENT, fileManager.writtenTexts[expectedPath])
     }
@@ -564,7 +564,7 @@ class ResolveWorktreeEnvironmentUseCaseTest {
     fun `a resource that no longer exists is created again`() = runTest {
         val simulators = RecordingSimulators()
         val store = FakeEnvironmentStateStore()
-        withSimulators(simulators, store)(repository, task).getOrThrow()
+        val _ = withSimulators(simulators, store)(repository, task).getOrThrow()
         simulators.existing.clear()
 
         val environment = withSimulators(simulators, store)(repository, task).getOrThrow()

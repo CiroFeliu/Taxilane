@@ -81,8 +81,8 @@ class TaxilaneEngineTest {
             EngineOptions(environmentCache = cache),
         )
 
-        engine.resolveEnvironment(repository, task, reserve = false).getOrThrow()
-        engine.resolveEnvironment(repository, task, reserve = false).getOrThrow()
+        val _ = engine.resolveEnvironment(repository, task, reserve = false).getOrThrow()
+        val _ = engine.resolveEnvironment(repository, task, reserve = false).getOrThrow()
 
         assertEquals(1, gitExecutor.commands.count { it.take(2) == listOf("git", "rev-parse") })
     }

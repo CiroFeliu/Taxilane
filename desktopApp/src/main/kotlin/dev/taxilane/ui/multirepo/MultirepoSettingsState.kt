@@ -138,9 +138,9 @@ class MultirepoSettingsState(
         defaults = if (alias in defaults) defaults - alias else defaults + alias
     }
 
-    fun turnOffWorkspace() = run { multirepo?.let { setup.clearWorkspace(it).getOrThrow() } }
+    fun turnOffWorkspace() = run { multirepo?.let { val _ = setup.clearWorkspace(it).getOrThrow() } }
 
-    fun returnWorkspaceToDetection() = run { multirepo?.let { setup.detectWorkspace(it).getOrThrow() } }
+    fun returnWorkspaceToDetection() = run { multirepo?.let { val _ = setup.detectWorkspace(it).getOrThrow() } }
 
     private fun Multirepo.shownWorkspaceAlias(): String? {
         val repository = workspaceRepository ?: return declaration.workspace?.alias
@@ -169,7 +169,7 @@ class MultirepoSettingsState(
                 updated = setup.setDefaults(updated, updated.aliases.filter { it in defaults }).getOrThrow()
             }
             if (worktreesRoot.trim() != current.worktreesRoot) updated = setup.setWorktreesRoot(updated, worktreesRoot.trim()).getOrThrow()
-            if (agent.toConfig() != current.agent) setup.setAgent(updated, agent.toConfig()).getOrThrow()
+            if (agent.toConfig() != current.agent) { val _ = setup.setAgent(updated, agent.toConfig()).getOrThrow() }
         }
     }
 
@@ -182,7 +182,7 @@ class MultirepoSettingsState(
         error = null
         scope.launch {
             try {
-                setup.addRepository(current, alias, path, newUsesProposedFolder).getOrThrow()
+                val _ = setup.addRepository(current, alias, path, newUsesProposedFolder).getOrThrow()
                 newAlias = ""
                 newPath = ""
                 refreshAfterChange()
@@ -199,10 +199,10 @@ class MultirepoSettingsState(
         if (newAlias.isBlank()) newAlias = proposedAlias(File(path).name, multirepo?.folderName.orEmpty())
     }
 
-    fun removeRepository(alias: String) = run { multirepo?.let { setup.removeRepository(it, alias).getOrThrow() } }
+    fun removeRepository(alias: String) = run { multirepo?.let { val _ = setup.removeRepository(it, alias).getOrThrow() } }
 
     fun renameRepository(alias: String, newAlias: String) = run {
-        multirepo?.let { setup.renameRepository(it, alias, newAlias.trim().lowercase()).getOrThrow() }
+        multirepo?.let { val _ = setup.renameRepository(it, alias, newAlias.trim().lowercase()).getOrThrow() }
     }
 
     fun requestDelete() {

@@ -73,14 +73,14 @@ class CommandLineTool(
 
     suspend fun replaceLegacyLauncher(): Result<Unit> = runSuspendCatching {
         if (os == HostOs.WINDOWS) {
-            install().getOrThrow()
+            val _ = install().getOrThrow()
             val shim = "$windowsFolder\\${LegacyNames.COMMAND}.cmd"
             val transition = transitionCommand?.let(files::readText)
             if (transition != null) files.writeText(shim, transition) else if (legacyWindowsLauncher() == shim) files.delete(shim)
             userPath.remove(legacyWindowsFolder)
             legacyPathEntryRemoved = true
         } else {
-            install().getOrThrow()
+            val _ = install().getOrThrow()
             legacyLinks().forEach { link ->
                 files.delete(link)
                 transitionCommand?.let {

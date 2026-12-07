@@ -109,7 +109,7 @@ class HungEmulatorUseCasesTest {
 
     @Test
     fun `a start succeeds while another worktree's emulator doesn't answer`() = runTest {
-        start()(config, other).getOrThrow()
+        val _ = start()(config, other).getOrThrow()
         hangAsInANewProcess("emulator-5554")
 
         val started = start()(config, task).getOrThrow()
@@ -120,8 +120,8 @@ class HungEmulatorUseCasesTest {
 
     @Test
     fun `a worktree's status doesn't ask another worktree's emulator`() = runTest {
-        start()(config, other).getOrThrow()
-        start()(config, task).getOrThrow()
+        val _ = start()(config, other).getOrThrow()
+        val _ = start()(config, task).getOrThrow()
         hangAsInANewProcess("emulator-5554")
 
         val status = states(config, listOf(Worktree(task, "feature/TASK-123"))).getOrThrow()
@@ -133,7 +133,7 @@ class HungEmulatorUseCasesTest {
 
     @Test
     fun `the worktree's own emulator that doesn't answer is reported as unresponsive`() = runTest {
-        start()(config, task).getOrThrow()
+        val _ = start()(config, task).getOrThrow()
         hangAsInANewProcess("emulator-5554")
 
         val status = states(config, listOf(Worktree(task, "feature/TASK-123"))).getOrThrow()
@@ -168,8 +168,8 @@ class HungEmulatorUseCasesTest {
 
     @Test
     fun `the pool reading lists a hung holder as unresponsive next to a running one`() = runTest {
-        start()(config, other).getOrThrow()
-        start()(config, task).getOrThrow()
+        val _ = start()(config, other).getOrThrow()
+        val _ = start()(config, task).getOrThrow()
         hangAsInANewProcess("emulator-5554")
 
         val usage = harness.readPool.emulators(repository)
@@ -184,7 +184,7 @@ class HungEmulatorUseCasesTest {
     @Test
     fun `an unresponsive holder isn't released to make room`() = runTest {
         harness.limit(emulators = 1)
-        start()(config, other).getOrThrow()
+        val _ = start()(config, other).getOrThrow()
         hangAsInANewProcess("emulator-5554")
         harness.now = harness.now.plus(Duration.ofMinutes(21))
         adb.executedCommands.clear()

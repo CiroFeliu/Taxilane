@@ -212,7 +212,7 @@ class ResourceLeasesTest {
         pool.limit(emulators = 1)
         hold(admin1, 5554, EmulatorState.STOPPED)
 
-        pool.acquire.emulator(repository, task2).getOrThrow()
+        val _ = pool.acquire.emulator(repository, task2).getOrThrow()
 
         val record = store.readReleases(admin1).getValue("emulator")
         assertEquals(ReleaseRecord(pool.now.toEpochMilli(), "main-repo · TASK-2", "emulator-5554"), record)
@@ -220,7 +220,7 @@ class ResourceLeasesTest {
 
         pool.now = pool.now.plus(Duration.ofMinutes(30))
         sdk.states.clear()
-        pool.acquire.emulator(repository, task1).getOrThrow()
+        val _ = pool.acquire.emulator(repository, task1).getOrThrow()
 
         assertTrue(store.readReleases(admin1).isEmpty())
         assertNull(ReadReleaseRecordUseCase(pool.resolve, store)(task1, ResourceKind.EMULATOR))
@@ -237,7 +237,7 @@ class ResourceLeasesTest {
 
     @Test
     fun `acquiring writes the lease at the current time`() = runTest {
-        pool.acquire.emulator(repository, task1).getOrThrow()
+        val _ = pool.acquire.emulator(repository, task1).getOrThrow()
 
         assertEquals(pool.now.toEpochMilli(), store.readLeases(admin1)["emulator"])
     }
@@ -247,7 +247,7 @@ class ResourceLeasesTest {
         pool.limit(emulators = 1)
         hold(admin1, 5554, EmulatorState.STOPPED)
 
-        pool.acquire.emulator(repository, task2).getOrThrow()
+        val _ = pool.acquire.emulator(repository, task2).getOrThrow()
 
         assertEquals(mapOf("emulator" to 5556), store.readPorts(admin2))
     }
@@ -258,7 +258,7 @@ class ResourceLeasesTest {
         busy.limit(emulators = 1)
         hold(admin1, 5554, EmulatorState.STOPPED)
 
-        busy.acquire.emulator(repository, task2).getOrThrow()
+        val _ = busy.acquire.emulator(repository, task2).getOrThrow()
 
         assertEquals(mapOf("emulator" to 5554), store.readPorts(admin2))
     }
@@ -267,11 +267,11 @@ class ResourceLeasesTest {
     fun `a worktree gets its previous port back when it is free`() = runTest {
         pool.limit(emulators = 1)
         hold(admin1, 5554, EmulatorState.STOPPED)
-        pool.acquire.emulator(repository, task2).getOrThrow()
+        val _ = pool.acquire.emulator(repository, task2).getOrThrow()
         pool.now = pool.now.plus(Duration.ofMinutes(30))
         sdk.states.clear()
 
-        pool.acquire.emulator(repository, task1).getOrThrow()
+        val _ = pool.acquire.emulator(repository, task1).getOrThrow()
 
         assertEquals(mapOf("emulator" to 5554), store.readPorts(admin1))
     }
@@ -280,11 +280,11 @@ class ResourceLeasesTest {
     fun `a port released longer ago than the lease is no longer avoided`() = runTest {
         pool.limit(emulators = 1)
         hold(admin1, 5554, EmulatorState.STOPPED)
-        pool.acquire.emulator(repository, task2).getOrThrow()
+        val _ = pool.acquire.emulator(repository, task2).getOrThrow()
         pool.now = pool.now.plus(Duration.ofMinutes(30))
         sdk.states.clear()
 
-        pool.acquire.emulator(repository, task3).getOrThrow()
+        val _ = pool.acquire.emulator(repository, task3).getOrThrow()
 
         assertEquals(mapOf("emulator" to 5554), store.readPorts(admin3))
     }
@@ -354,7 +354,7 @@ class ResourceLeasesTest {
         store.writeReleases(admin3, mapOf("emulator" to ReleaseRecord(pool.now.toEpochMilli(), "main-repo · TASK-1", null)))
         store.writePorts(admin3, emptyMap())
 
-        pool.acquire.emulator(repository, task2).getOrThrow()
+        val _ = pool.acquire.emulator(repository, task2).getOrThrow()
 
         assertEquals(mapOf("emulator" to 5554), store.readPorts(admin2))
     }
@@ -416,7 +416,7 @@ class ResourceLeasesTest {
         val narrow = PoolHarness(git, source, store, sdk, files = files, portProbe = FakePortProbe(busy = (5556..5585).toSet()))
         store.writeReleases(admin3, mapOf("emulator" to ReleaseRecord(narrow.now.toEpochMilli(), "main-repo · TASK-1", "emulator-5554")))
 
-        narrow.acquire.emulator(repository, task2).getOrThrow()
+        val _ = narrow.acquire.emulator(repository, task2).getOrThrow()
 
         assertEquals(mapOf("emulator" to 5554), store.readPorts(admin2))
     }
@@ -426,7 +426,7 @@ class ResourceLeasesTest {
         val narrow = PoolHarness(git, source, store, sdk, files = files, portProbe = FakePortProbe(busy = setOf(5554)))
         store.writeReleases(admin2, mapOf("emulator" to ReleaseRecord(narrow.now.toEpochMilli(), "main-repo · TASK-1", "emulator-5554")))
 
-        narrow.acquire.emulator(repository, task2).getOrThrow()
+        val _ = narrow.acquire.emulator(repository, task2).getOrThrow()
 
         assertEquals(mapOf("emulator" to 5556), store.readPorts(admin2))
     }

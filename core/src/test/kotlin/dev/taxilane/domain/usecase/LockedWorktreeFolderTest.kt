@@ -78,7 +78,7 @@ class LockedWorktreeFolderTest {
             ),
         )
 
-        removal(executor(fails(locked), ok), herdr)(path).getOrThrow()
+        val _ = removal(executor(fails(locked), ok), herdr)(path).getOrThrow()
 
         assertEquals(listOf("w1:p3"), herdr.closed)
     }
@@ -119,7 +119,7 @@ class LockedWorktreeFolderTest {
         val files = FakeFileManager(existing = listOf(path))
         val executor = executor(fails(locked), fails(notAWorkingTree))
 
-        removal(executor, FakeHerdrClient(openWorkspaces = mapOf(path to "w2")), files)(path).getOrThrow()
+        val _ = removal(executor, FakeHerdrClient(openWorkspaces = mapOf(path to "w2")), files)(path).getOrThrow()
 
         assertEquals(listOf(path), files.deletedRecursively)
         assertTrue(executor.executed("git", "worktree", "prune"))
@@ -130,7 +130,7 @@ class LockedWorktreeFolderTest {
         val files = FakeFileManager(existing = listOf(path))
         val executor = executor(fails(notAWorkingTree))
 
-        removal(executor, null, files)(path).getOrThrow()
+        val _ = removal(executor, null, files)(path).getOrThrow()
 
         assertEquals(listOf(path), files.deletedRecursively)
     }
@@ -139,7 +139,7 @@ class LockedWorktreeFolderTest {
     fun `an unregistered worktree whose folder is gone succeeds`() = runTest {
         val files = FakeFileManager()
 
-        removal(executor(fails(notAWorkingTree)), null, files)(path).getOrThrow()
+        val _ = removal(executor(fails(notAWorkingTree)), null, files)(path).getOrThrow()
 
         assertTrue(files.deletedRecursively.isEmpty())
     }
@@ -208,7 +208,7 @@ class LockedWorktreeFolderTest {
         val files = FakeFileManager(existing = listOf(path))
         val executor = executor(fails(tooLong))
 
-        removal(executor, null, files)(path).getOrThrow()
+        val _ = removal(executor, null, files)(path).getOrThrow()
 
         assertEquals(listOf(path), files.deletedRecursively)
         assertTrue(executor.executed("git", "worktree", "prune"))
@@ -220,7 +220,7 @@ class LockedWorktreeFolderTest {
         val files = FakeFileManager(existing = listOf(path))
         val executor = executor(fails(locked), fails(tooLong))
 
-        removal(executor, FakeHerdrClient(openWorkspaces = mapOf(path to "w2")), files)(path).getOrThrow()
+        val _ = removal(executor, FakeHerdrClient(openWorkspaces = mapOf(path to "w2")), files)(path).getOrThrow()
 
         assertEquals(listOf(path), files.deletedRecursively)
     }

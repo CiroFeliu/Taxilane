@@ -662,7 +662,7 @@ class TaxilaneCli(
         resolveMultirepo.validate(multirepo)
         if (json) {
             val changed = action.yes && !multirepo.approved
-            if (changed) configure.trust(multirepo).getOrThrow()
+            if (changed) { val _ = configure.trust(multirepo).getOrThrow() }
             printJson(multirepoTrustJson(multirepo, approved = multirepo.approved || changed, changed = changed))
             return EXIT_OK
         }
@@ -678,7 +678,7 @@ class TaxilaneCli(
             }
             if (answer.trim().lowercase() !in setOf("y", "yes")) return EXIT_OK
         }
-        configure.trust(multirepo).getOrThrow()
+        val _ = configure.trust(multirepo).getOrThrow()
         out.line("approved")
         return EXIT_OK
     }
@@ -2974,7 +2974,7 @@ class TaxilaneCli(
         }
         if (!command.json) printHooksPreview(path, preview)
         val confirmed = command.yes || (!command.json && confirm(if (install) "Install them? [y/N] " else "Remove them? [y/N] "))
-        if (confirmed) (if (install) claudeHooks.install(path) else claudeHooks.uninstall(path)).getOrThrow()
+        if (confirmed) { val _ = (if (install) claudeHooks.install(path) else claudeHooks.uninstall(path)).getOrThrow() }
         when {
             command.json -> printJson(hooksResultJson(path, preview, applied = confirmed))
             confirmed -> out.line(if (install) "Installed in $path" else "Removed from $path")

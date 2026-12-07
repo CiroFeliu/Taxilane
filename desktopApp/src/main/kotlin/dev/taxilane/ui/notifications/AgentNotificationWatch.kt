@@ -50,7 +50,7 @@ class AgentNotificationWatch(
 ) : AgentObserver {
     constructor(services: NotificationServices, language: () -> AppLanguage, scope: CoroutineScope) :
         this(services.preferences, services.runners, services.notifier, language, scope, images = services.images) {
-        onClick = { request -> runCatching { services.requests.send(request) } }
+        onClick = { request -> val _ = runCatching { services.requests.send(request) } }
     }
 
     private val mutex = Mutex()

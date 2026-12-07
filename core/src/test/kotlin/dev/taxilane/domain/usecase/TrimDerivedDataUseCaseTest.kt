@@ -308,7 +308,7 @@ class TrimDerivedDataUseCaseTest {
             null,
         )
 
-        useCase(source)(1L, worktrees, emptySet(), measured = listing).getOrThrow()
+        val _ = useCase(source)(1L, worktrees, emptySet(), measured = listing).getOrThrow()
 
         assertEquals(listOf("Unknown", "Big"), names(source))
     }

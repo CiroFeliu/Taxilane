@@ -96,7 +96,7 @@ class CloseOrcaTerminalsUseCaseTest {
     fun `a worktree without Orca terminals closes nothing`() = runTest {
         val orca = openIn(other)
 
-        removal(FakeShellCommandExecutor { success(it) }, orca)(path).getOrThrow()
+        val _ = removal(FakeShellCommandExecutor { success(it) }, orca)(path).getOrThrow()
 
         assertTrue(orca.closedWorktrees.isEmpty())
     }

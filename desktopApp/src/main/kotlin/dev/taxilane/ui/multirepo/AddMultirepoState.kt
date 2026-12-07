@@ -137,10 +137,10 @@ class AddMultirepoState(private val setup: MultirepoSetup, private val scope: Co
                     else -> setup.register(reviewed).getOrThrow().multirepo
                 }
                 chosen.filter { it.alias !in multirepo.declaration.repos }.forEach { candidate ->
-                    setup.addRepository(multirepo, candidate.alias, candidate.path, candidate.useProposedFolder).getOrThrow()
+                    val _ = setup.addRepository(multirepo, candidate.alias, candidate.path, candidate.useProposedFolder).getOrThrow()
                     multirepo = setup.read(folder) ?: multirepo
                 }
-                if (multirepo.declaration.defaultRepos.isEmpty() && chosen.isNotEmpty()) setup.setDefaults(multirepo, chosen.map { it.alias }).getOrThrow()
+                if (multirepo.declaration.defaultRepos.isEmpty() && chosen.isNotEmpty()) { val _ = setup.setDefaults(multirepo, chosen.map { it.alias }).getOrThrow() }
                 onAdded(multirepo.folder)
             } catch (failure: Exception) {
                 error = failure

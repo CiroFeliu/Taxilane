@@ -128,7 +128,7 @@ class ProvisionWorktreeUseCaseTest {
     fun `prepares the environment of an existing worktree and keeps it on failure`() = runTest {
         val prepared = mutableListOf<String>()
         val fileManager = FakeFileManager(existing = listOf("$base/local.properties"))
-        ProvisionWorktreeUseCase(config, executor(), fileManager, provisioning, environment = { _, worktree -> prepared += worktree; PreparedWorktree() })(linked)
+        val _ = ProvisionWorktreeUseCase(config, executor(), fileManager, provisioning, environment = { _, worktree -> prepared += worktree; PreparedWorktree() })(linked)
             .getOrThrow()
 
         assertEquals(listOf(linked), prepared)
@@ -300,7 +300,7 @@ class ProvisionWorktreeUseCaseTest {
         val approval = FakeRepositoryApproval(ApprovalDecision.SKIP)
         val fileManager = FakeFileManager(existing = listOf("$base/local.properties"))
 
-        ProvisionWorktreeUseCase(
+        val _ = ProvisionWorktreeUseCase(
             config, linkingExecutor(), fileManager, linkingProvisioning,
             trust = approvedTrust,
             approval = approval,
@@ -396,7 +396,7 @@ class ProvisionWorktreeUseCaseTest {
         val fileManager = keysFileManager(baseFiles = listOf("a.pem"), worktreeFiles = listOf("a.pem"))
         val records = FakeProvisioningRecordStore(mapOf(linked to mapOf("keys" to listOf("a.pem"))))
 
-        provision(linkedKeysConfig, fileManager, records)(linked).getOrThrow()
+        val _ = provision(linkedKeysConfig, fileManager, records)(linked).getOrThrow()
 
         assertEquals(listOf(worktreeKeys), fileManager.deletedRecursively)
         assertEquals(baseKeys, fileManager.symbolicLinks[worktreeKeys])
@@ -421,7 +421,7 @@ class ProvisionWorktreeUseCaseTest {
         val fileManager = keysFileManager(baseFiles = listOf("a.pem"))
         fileManager.createSymbolicLink(target = baseKeys, link = worktreeKeys)
 
-        provision(keysConfig, fileManager)(linked).getOrThrow()
+        val _ = provision(keysConfig, fileManager)(linked).getOrThrow()
 
         assertEquals(listOf(worktreeKeys), fileManager.deletedFiles)
         assertEquals(listOf("$baseKeys/a.pem" to "$worktreeKeys/a.pem"), fileManager.copied)
@@ -468,7 +468,7 @@ class ProvisionWorktreeUseCaseTest {
         val fileManager = FakeFileManager(existing = listOf(base, linked, "$base/local.properties", "$worktreeKeys/a.pem"))
         val records = FakeProvisioningRecordStore(mapOf(linked to mapOf("keys" to listOf("a.pem"))))
 
-        provision(config, fileManager, records)(linked).getOrThrow()
+        val _ = provision(config, fileManager, records)(linked).getOrThrow()
 
         assertEquals(emptyMap(), records.records[linked])
         assertTrue(fileManager.exists("$worktreeKeys/a.pem"))
@@ -491,7 +491,7 @@ class ProvisionWorktreeUseCaseTest {
         fileManager.outsidePaths = setOf("$linked/local.properties")
         val useCase = ProvisionWorktreeUseCase(linkedConfig, executor(), fileManager, FakeRepositoryProvisioningSource())
 
-        useCase(linked).getOrThrow()
+        val _ = useCase(linked).getOrThrow()
         val second = useCase(linked).getOrThrow()
 
         assertEquals(listOf(ProvisionedFile("local.properties", ProvisionMode.LINKED)), second.files)
@@ -570,7 +570,7 @@ class ProvisionWorktreeUseCaseTest {
         val fileManager = keysFileManager(baseFiles = listOf("a.pem"), worktreeFiles = listOf("other.pem"))
         fileManager.symbolicLinks[worktreeKeys] = "/home/dev/elsewhere"
 
-        provision(linkedKeysConfig, fileManager)(linked).getOrThrow()
+        val _ = provision(linkedKeysConfig, fileManager)(linked).getOrThrow()
 
         assertEquals(baseKeys, fileManager.symbolicLinks[worktreeKeys])
     }

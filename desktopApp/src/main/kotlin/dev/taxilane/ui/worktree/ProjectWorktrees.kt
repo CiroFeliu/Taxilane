@@ -799,7 +799,7 @@ class ProjectWorktrees(
                 val resources = useCases.releaseResources.plan(worktree, worktrees)
                 useCases.remove(worktree.path, branchToDelete, force, downComposeProject = useCases.compose.provider() != null)
                     .onSuccess { removal ->
-                        launch { useCases.releaseResources.release(resources) }
+                        launch { val _ = useCases.releaseResources.release(resources) }
                         removal.herdrFailure?.let { herdrCloseFailures = listOf(CleanupFailure(worktree.path, it)) }
                         removal.orcaFailure?.let { orcaCloseFailures = listOf(CleanupFailure(worktree.path, it)) }
                         removal.herdrAppFailure?.let { herdrApp.failed(listOf(CleanupFailure(worktree.path, it))) }

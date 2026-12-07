@@ -303,7 +303,7 @@ class ShellViewModel(
 
     fun rememberFetchBeforeCreate(projectId: String, fetch: Boolean) {
         val project = projects.firstOrNull { it.id == projectId } ?: return
-        runCatching { projectRepository.save(project.copy(config = project.config.copy(fetchBeforeCreate = fetch))) }
+        val _ = runCatching { projectRepository.save(project.copy(config = project.config.copy(fetchBeforeCreate = fetch))) }
         projects = loadProjects()
     }
 

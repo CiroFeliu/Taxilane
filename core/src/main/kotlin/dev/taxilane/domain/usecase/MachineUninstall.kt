@@ -64,7 +64,7 @@ class MachineUninstall(
 
     private suspend fun remove(item: UninstallItem) {
         when (item.kind) {
-            UninstallItemKind.CLAUDE_HOOKS -> hooks.uninstall(item.path).getOrThrow()
+            UninstallItemKind.CLAUDE_HOOKS -> { val _ = hooks.uninstall(item.path).getOrThrow() }
             UninstallItemKind.CODEX_GUIDE, UninstallItemKind.GEMINI_GUIDE -> instructions.uninstall(item.path)
             UninstallItemKind.GRADLE_INIT_SCRIPT -> kmpTestWiring.uninstallInitScript()
             UninstallItemKind.COMMAND_LINE_TOOL -> commandLineTool.remove().getOrThrow()

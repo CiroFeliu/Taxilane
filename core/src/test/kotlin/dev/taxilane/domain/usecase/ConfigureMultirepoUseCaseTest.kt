@@ -73,7 +73,7 @@ class ConfigureMultirepoUseCaseTest {
     fun `accepting the proposal only changes the project's worktrees folder`() = runTest {
         world.projects.save(world.appProject.copy(config = world.appProject.config.copy(worktreesRoot = "/home/dev/old")))
 
-        configure.addRepository(empty, "app", world.appBase, answering(true)).getOrThrow()
+        val _ = configure.addRepository(empty, "app", world.appBase, answering(true)).getOrThrow()
 
         assertEquals(world.appProject.config.copy(worktreesRoot = "${world.worktreesRoot}/app"), world.projects.list().first { it.id == "app" }.config)
     }
@@ -106,7 +106,7 @@ class ConfigureMultirepoUseCaseTest {
     fun `an outside repository is stored with an absolute path`() = runTest {
         world.git.repository("/src/backend")
 
-        configure.addRepository(empty, "backend", "/src/backend", answering(false)).getOrThrow()
+        val _ = configure.addRepository(empty, "backend", "/src/backend", answering(false)).getOrThrow()
 
         assertEquals("/src/backend", world.source.declarations[world.folder]?.repos?.get("backend"))
     }
@@ -160,7 +160,7 @@ class ConfigureMultirepoUseCaseTest {
     fun `defaults and agent are validated and saved`() = runTest {
         assertIs<UnknownMultirepoAlias>(configure.setDefaults(world.multirepo, listOf("app", "web")).exceptionOrNull())
 
-        configure.setDefaults(world.multirepo, listOf("docs")).getOrThrow()
+        val _ = configure.setDefaults(world.multirepo, listOf("docs")).getOrThrow()
         val withAgent = configure.setAgent(Multirepo(world.folder, world.source.declarations.getValue(world.folder)), AgentLaunchConfig("Codex", "codex --full-auto")).getOrThrow()
 
         assertEquals(listOf("docs"), withAgent.declaration.defaultRepos)
@@ -438,10 +438,10 @@ class ConfigureMultirepoUseCaseTest {
     fun `setting every shared variable replaces the block`() = runTest {
         val declared = withEnv(mapOf("app" to mapOf("API_URL" to apiUrl)))
 
-        configure.setSharedVariables(declared, mapOf("docs" to mapOf("SITE" to "${'$'}{worktree}"), "app" to emptyMap())).getOrThrow()
+        val _ = configure.setSharedVariables(declared, mapOf("docs" to mapOf("SITE" to "${'$'}{worktree}"), "app" to emptyMap())).getOrThrow()
         assertEquals(mapOf("docs" to mapOf("SITE" to "${'$'}{worktree}")), stored().env?.byAlias)
 
-        configure.setSharedVariables(world.resolver.build(world.folder, stored()), emptyMap()).getOrThrow()
+        val _ = configure.setSharedVariables(world.resolver.build(world.folder, stored()), emptyMap()).getOrThrow()
         assertNull(stored().env)
     }
 
@@ -498,7 +498,7 @@ class ConfigureMultirepoUseCaseTest {
         assertTrue(refused.detail.contains("app.API_URL"))
         assertEquals(listOf("app", "api", "docs"), stored().repos.keys.toList())
 
-        configure.removeRepository(declared, "docs").getOrThrow()
+        val _ = configure.removeRepository(declared, "docs").getOrThrow()
         assertEquals(mapOf("app" to mapOf("API_URL" to apiUrl)), stored().env?.byAlias)
     }
     @Test
@@ -543,7 +543,7 @@ class ConfigureMultirepoUseCaseTest {
     fun `a project without a worktrees folder is asked about the proposal with no current folder`() = runTest {
         world.projects.save(world.appProject.copy(config = world.appProject.config.copy(worktreesRoot = "")))
 
-        configure.addRepository(empty, "app", world.appBase, answering(false)).getOrThrow()
+        val _ = configure.addRepository(empty, "app", world.appBase, answering(false)).getOrThrow()
 
         assertEquals(listOf(Triple<String, String?, String>("product-app", null, "${world.worktreesRoot}/app")), asked.toList())
     }
@@ -552,7 +552,7 @@ class ConfigureMultirepoUseCaseTest {
     fun `a declined repository at the root gets its worktrees folder at the root`() = runTest {
         world.git.repository("/repo")
 
-        configure.addRepository(empty, "root", "/repo", answering(false)).getOrThrow()
+        val _ = configure.addRepository(empty, "root", "/repo", answering(false)).getOrThrow()
 
         assertEquals("/repo-worktrees", world.projects.list().first { it.config.baseRepositoryPath == "/repo" }.config.worktreesRoot)
     }

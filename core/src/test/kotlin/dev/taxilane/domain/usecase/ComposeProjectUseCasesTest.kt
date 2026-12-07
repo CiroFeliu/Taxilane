@@ -210,7 +210,7 @@ class ComposeProjectUseCasesTest {
     fun `a recorded project with nothing left is dropped from the registry`() = runTest {
         val registry = registryWith(ComposeRegistryEntry("main-repo-task-9", task9))
 
-        ListComposeLeftoversUseCase(FakeComposeProjectSource(), registry)(repository, worktrees).getOrThrow()
+        val _ = ListComposeLeftoversUseCase(FakeComposeProjectSource(), registry)(repository, worktrees).getOrThrow()
 
         assertEquals(emptyList(), registry.entries(repository))
     }
@@ -220,7 +220,7 @@ class ComposeProjectUseCasesTest {
         val registry = registryWith(ComposeRegistryEntry("main-repo-task-9", task9))
         val source = FakeComposeProjectSource(projects = listOf(project("main-repo-task-9", "/elsewhere/compose.yaml")))
 
-        ListComposeLeftoversUseCase(source, registry)(repository, worktrees).getOrThrow()
+        val _ = ListComposeLeftoversUseCase(source, registry)(repository, worktrees).getOrThrow()
 
         assertEquals(1, registry.entries(repository).size)
     }
@@ -338,7 +338,7 @@ class ComposeProjectUseCasesTest {
     fun `build runs with the worktree's environment`() = runTest {
         val source = FakeComposeProjectSource()
 
-        runUseCase(source)(composeRepository, taskPath, ComposeAction.Build()).getOrThrow()
+        val _ = runUseCase(source)(composeRepository, taskPath, ComposeAction.Build()).getOrThrow()
 
         assertEquals(ComposeAction.Build(), source.runs.single().action)
         assertEquals("main-repo-task-123", source.runs.single().environment["COMPOSE_PROJECT_NAME"])
@@ -355,7 +355,7 @@ class ComposeProjectUseCasesTest {
     fun `a failing registry doesn't stop the services from starting`() = runTest {
         val source = FakeComposeProjectSource()
 
-        runUseCase(source, FakeComposeProjectRegistry(failing = true))(composeRepository, taskPath, ComposeAction.Up()).getOrThrow()
+        val _ = runUseCase(source, FakeComposeProjectRegistry(failing = true))(composeRepository, taskPath, ComposeAction.Up()).getOrThrow()
 
         assertEquals(1, source.runs.size)
     }

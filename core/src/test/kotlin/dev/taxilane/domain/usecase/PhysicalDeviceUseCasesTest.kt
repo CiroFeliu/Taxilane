@@ -183,7 +183,7 @@ class PhysicalDeviceUseCasesTest {
     fun `a withdrawn device can't be acquired and lending it again makes it acquirable`() = runTest {
         connect(a55)
         read()
-        manage.rename("R5CT10ABCDE", "a55").getOrThrow()
+        val _ = manage.rename("R5CT10ABCDE", "a55").getOrThrow()
         val withdrawn = manage.withdraw("a55").getOrThrow()
         assertFalse(withdrawn.lent)
 
@@ -201,7 +201,7 @@ class PhysicalDeviceUseCasesTest {
         inventory.devices = listOf(recorded(a55, alias = "a55"))
         holding("TASK-1", a55, Duration.ofMinutes(1))
 
-        manage.withdraw("a55").getOrThrow()
+        val _ = manage.withdraw("a55").getOrThrow()
 
         assertEquals(emptyList(), leases.leases.leases)
         val loss = leases.leases.losses.single()
@@ -214,12 +214,12 @@ class PhysicalDeviceUseCasesTest {
     @Test
     fun `withdrawing a free device records no loss and lending a lent device writes nothing`() = runTest {
         inventory.devices = listOf(recorded(a55))
-        manage.withdraw("R5CT10ABCDE").getOrThrow()
+        val _ = manage.withdraw("R5CT10ABCDE").getOrThrow()
         assertEquals(DeviceLeases(), leases.leases)
         manage.lend("R5CT10ABCDE")
         val writes = inventory.writes
 
-        manage.lend("R5CT10ABCDE").getOrThrow()
+        val _ = manage.lend("R5CT10ABCDE").getOrThrow()
 
         assertEquals(writes, inventory.writes)
     }
@@ -250,7 +250,7 @@ class PhysicalDeviceUseCasesTest {
         inventory.devices = listOf(recorded(a55, alias = "a55", lent = false))
         holding("TASK-1", a55, Duration.ofMinutes(1))
 
-        manage.forget("a55").getOrThrow()
+        val _ = manage.forget("a55").getOrThrow()
 
         assertEquals(emptyList(), inventory.devices)
         assertEquals(emptyList(), leases.leases.leases)
@@ -264,7 +264,7 @@ class PhysicalDeviceUseCasesTest {
         inventory.devices = listOf(recorded(a55), recorded(pixel))
         holding("TASK-1", pixel, Duration.ofMinutes(1))
 
-        manage.forget("Galaxy A55 5G").getOrThrow()
+        val _ = manage.forget("Galaxy A55 5G").getOrThrow()
 
         assertEquals(1, leases.leases.leases.size)
     }
@@ -324,7 +324,7 @@ class PhysicalDeviceUseCasesTest {
     @Test
     fun `acquiring again renews the lease and says it was already held`() = runTest {
         connect(pixel)
-        acquire(worktree("TASK-1"), android).getOrThrow()
+        val _ = acquire(worktree("TASK-1"), android).getOrThrow()
         now += Duration.ofMinutes(5)
 
         val again = acquire(worktree("TASK-1"), android).getOrThrow()
@@ -337,7 +337,7 @@ class PhysicalDeviceUseCasesTest {
     @Test
     fun `another device of the same platform must be released first`() = runTest {
         connect(pixel, a55)
-        acquire(worktree("TASK-1"), android).getOrThrow()
+        val _ = acquire(worktree("TASK-1"), android).getOrThrow()
 
         val error = assertFailsWith<WorktreeError.PhysicalDeviceAlreadyHeld> { acquire(worktree("TASK-1"), DeviceRequest(model = "a55")).getOrThrow() }
 
@@ -350,8 +350,8 @@ class PhysicalDeviceUseCasesTest {
     fun `a worktree holds one device of each platform`() = runTest {
         connect(pixel, iphone)
 
-        acquire(worktree("TASK-1"), android).getOrThrow()
-        acquire(worktree("TASK-1"), DeviceRequest(DevicePlatform.IOS)).getOrThrow()
+        val _ = acquire(worktree("TASK-1"), android).getOrThrow()
+        val _ = acquire(worktree("TASK-1"), DeviceRequest(DevicePlatform.IOS)).getOrThrow()
 
         assertEquals(setOf(pixel.id, iphone.id), leases.leases.leases.map { it.deviceId }.toSet())
     }
@@ -378,7 +378,7 @@ class PhysicalDeviceUseCasesTest {
         inventory.devices = listOf(recorded(pixel))
         holding("TASK-1", pixel, Duration.ofMinutes(25))
 
-        acquire(worktree("TASK-2"), android).getOrThrow()
+        val _ = acquire(worktree("TASK-2"), android).getOrThrow()
 
         val state = read().getOrThrow()
         assertEquals(admin("TASK-2"), state.heldBy(admin("TASK-2"), DevicePlatform.ANDROID)?.lease?.adminDirectory)
@@ -483,7 +483,7 @@ class PhysicalDeviceUseCasesTest {
             connect(a55)
         }
 
-        acquire(worktree("TASK-2"), DeviceRequest(name = "a55"), PhysicalDeviceWait()).getOrThrow()
+        val _ = acquire(worktree("TASK-2"), DeviceRequest(name = "a55"), PhysicalDeviceWait()).getOrThrow()
     }
 
     @Test
@@ -683,7 +683,7 @@ class PhysicalDeviceUseCasesTest {
     @Test
     fun `a wait that can't succeed fails at once with its reason`() = runTest {
         connect(pixel, a55)
-        acquire(worktree("TASK-1"), android).getOrThrow()
+        val _ = acquire(worktree("TASK-1"), android).getOrThrow()
 
         assertFailsWith<WorktreeError.PhysicalDeviceAlreadyHeld> { acquire(worktree("TASK-1"), DeviceRequest(model = "a55"), PhysicalDeviceWait()).getOrThrow() }
         assertTrue(pauses.isEmpty())
@@ -723,8 +723,8 @@ class PhysicalDeviceUseCasesTest {
             ),
         )
 
-        acquire(worktree("TASK-1"), android).getOrThrow()
-        acquire(worktree("TASK-1"), android).getOrThrow()
+        val _ = acquire(worktree("TASK-1"), android).getOrThrow()
+        val _ = acquire(worktree("TASK-1"), android).getOrThrow()
 
         assertEquals(2, leases.leases.losses.size)
         assertEquals(2, leases.leases.leases.size)

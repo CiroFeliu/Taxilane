@@ -65,7 +65,7 @@ class DetectRunningAgentsUseCase(
             .let { merged -> mergeHerdrApp(merged, runnerRows.second, worktrees, exact) }
             .let { merged -> withClaudeSessions(merged, scan.claudePids, worktrees, exact) }
             .let { merged -> withBackgroundShells(merged, scan.claudePidsByPath) }
-            .also { merged -> if (merged.isEmpty()) processes.getOrThrow() }
+            .also { merged -> if (merged.isEmpty()) { val _ = processes.getOrThrow() } }
     }
 
     private suspend fun scanProcesses(searches: List<AgentSearch>, worktrees: List<Worktree>, exact: Set<String>): ProcessScan {

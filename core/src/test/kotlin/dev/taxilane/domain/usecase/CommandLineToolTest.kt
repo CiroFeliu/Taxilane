@@ -151,8 +151,8 @@ class CommandLineToolTest {
         files.others += "/Applications/Taxilane.app/Contents/MacOS/Taxilane"
         val tool = unix()
 
-        tool.install().getOrThrow()
-        tool.install().getOrThrow()
+        val _ = tool.install().getOrThrow()
+        val _ = tool.install().getOrThrow()
 
         assertEquals(listOf("/usr/local/bin/taxilane"), files.links.keys.toList())
     }
@@ -203,15 +203,15 @@ class CommandLineToolTest {
     fun `installing on Windows twice adds the folder to PATH once`() = runTest {
         val tool = windows()
 
-        tool.install().getOrThrow()
-        tool.install().getOrThrow()
+        val _ = tool.install().getOrThrow()
+        val _ = tool.install().getOrThrow()
 
         assertEquals(1, userPath.entries.size)
     }
 
     @Test
     fun `Windows script is usable by the hooks once its folder is in the user PATH`() = runTest {
-        windows().install().getOrThrow()
+        val _ = windows().install().getOrThrow()
         files.others += "C:\\Users\\dev\\AppData\\Local\\Taxilane\\runtime\\bin\\java.exe"
 
         val status = windows().status()
@@ -223,7 +223,7 @@ class CommandLineToolTest {
 
     @Test
     fun `Windows script is available once the running PATH has its folder`() = runTest {
-        windows().install().getOrThrow()
+        val _ = windows().install().getOrThrow()
         files.others += "C:\\Users\\dev\\AppData\\Local\\Taxilane\\runtime\\bin\\java.exe"
 
         val status = windows(path = listOf("C:\\Windows", "c:\\users\\dev\\.taxilane\\bin\\")).status()
@@ -233,7 +233,7 @@ class CommandLineToolTest {
 
     @Test
     fun `Windows script is broken when the runtime it points at is gone`() = runTest {
-        windows().install().getOrThrow()
+        val _ = windows().install().getOrThrow()
 
         assertEquals(CommandLineToolState.BROKEN, windows().status().state)
     }
@@ -248,7 +248,7 @@ class CommandLineToolTest {
     @Test
     fun `removes the Windows script and its PATH entry`() = runTest {
         val tool = windows()
-        tool.install().getOrThrow()
+        val _ = tool.install().getOrThrow()
 
         tool.remove().getOrThrow()
 

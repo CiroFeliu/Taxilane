@@ -19,7 +19,7 @@ class DeviceLabelTextUiTest {
 
     private fun SemanticsNodeInteraction.fontFamily(): FontFamily? {
         val layouts = mutableListOf<TextLayoutResult>()
-        performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        performSemanticsAction(SemanticsActions.GetTextLayoutResult) { val _ = it(layouts) }
         return layouts.single().layoutInput.style.fontFamily
     }
 

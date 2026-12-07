@@ -52,7 +52,7 @@ class ClaudeCodeHooksFormattingTest {
 
     private fun installedSettings(): JsonObject {
         val scratch = "/home/dev/scratch.json"
-        hooks.install(scratch).getOrThrow()
+        val _ = hooks.install(scratch).getOrThrow()
         return Json.parseToJsonElement(files.readText(scratch)!!).jsonObject
     }
 
@@ -65,7 +65,7 @@ class ClaudeCodeHooksFormattingTest {
     fun `replacing legacy hooks changes only their command lines`() {
         files.writeText(path, legacySettings)
 
-        hooks.replaceLegacy(path).getOrThrow()
+        val _ = hooks.replaceLegacy(path).getOrThrow()
 
         assertEquals(legacySettings.replace("shogun hook ", "taxilane hook "), files.readText(path))
     }
@@ -76,7 +76,7 @@ class ClaudeCodeHooksFormattingTest {
         val withoutNotification = withHooks(installed, hooksOf(installed).filterKeys { it != "Notification" })
         files.writeText(path, withPermissions(withoutNotification))
 
-        hooks.install(path).getOrThrow()
+        val _ = hooks.install(path).getOrThrow()
 
         val expected = withHooks(withoutNotification, hooksOf(withoutNotification) + ("Notification" to hooksOf(installed).getValue("Notification")))
         assertEquals(withPermissions(expected), files.readText(path))
@@ -87,7 +87,7 @@ class ClaudeCodeHooksFormattingTest {
     fun `uninstalling removes only the hooks member`() {
         files.writeText(path, withPermissions(installedSettings()))
 
-        hooks.uninstall(path).getOrThrow()
+        val _ = hooks.uninstall(path).getOrThrow()
 
         assertEquals("{\n    \"permissions\": {\"allow\": [\"Bash(ls)\"]}\n}", files.readText(path))
     }

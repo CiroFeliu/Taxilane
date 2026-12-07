@@ -65,7 +65,7 @@ class CloseHerdrAppSpacesUseCaseTest {
     fun `without the window the worktree's terminals are killed in the core`() = runTest {
         val app = appWith(windowRunning = false)
 
-        removal(FakeShellCommandExecutor { success(it) }, app)(path).getOrThrow()
+        val _ = removal(FakeShellCommandExecutor { success(it) }, app)(path).getOrThrow()
 
         assertTrue(app.closedSpaces.isEmpty())
         assertEquals(listOf("t1", "t2"), app.killed)
@@ -79,7 +79,7 @@ class CloseHerdrAppSpacesUseCaseTest {
             spaces = listOf(HerdrAppSpace("sp9", "scratch", "/home/dev/scratch", listOf("t1"))),
         )
 
-        removal(FakeShellCommandExecutor { success(it) }, app)(path).getOrThrow()
+        val _ = removal(FakeShellCommandExecutor { success(it) }, app)(path).getOrThrow()
 
         assertEquals(listOf("sp9"), app.closedSpaces)
     }
@@ -91,7 +91,7 @@ class CloseHerdrAppSpacesUseCaseTest {
             spaces = listOf(HerdrAppSpace("sp9", "scratch", "/home/dev/scratch", listOf("t1", "t9")), HerdrAppSpace("sp8", "empty", "/home/dev/empty", emptyList())),
         )
 
-        removal(FakeShellCommandExecutor { success(it) }, app)(path).getOrThrow()
+        val _ = removal(FakeShellCommandExecutor { success(it) }, app)(path).getOrThrow()
 
         assertTrue(app.closedSpaces.isEmpty())
         assertEquals(listOf("t1"), app.killed)
@@ -286,7 +286,7 @@ class CloseHerdrAppSpacesUseCaseTest {
             spaces = listOf(HerdrAppSpace("sp1", "TASK-123", path, listOf("t1", "t3"))),
         )
 
-        removal(FakeShellCommandExecutor { success(it) }, app)(path).getOrThrow()
+        val _ = removal(FakeShellCommandExecutor { success(it) }, app)(path).getOrThrow()
 
         assertTrue(app.closedSpaces.isEmpty())
         assertEquals(listOf("t1"), app.killed)

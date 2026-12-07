@@ -116,7 +116,7 @@ class WorktreeSimulatorUseCasesTest {
         machineSettings = SimulatorSettings(runtime = "iOS 18.5")
 
         val source = provisioning(IosSimulatorProvider(device = "iPhone 16"))
-        harness(source).acquire.simulator(repository, task).getOrThrow()
+        val _ = harness(source).acquire.simulator(repository, task).getOrThrow()
 
         assertEquals(
             FakeAppleSimulators.Created("Taxilane · main-repo · TASK-123", FakeAppleSimulators.IPHONE_16.identifier, FakeAppleSimulators.IOS_18_5.identifier),
@@ -186,8 +186,8 @@ class WorktreeSimulatorUseCasesTest {
 
     @Test
     fun `starting a booted simulator shows it again`() = runTest {
-        start()(config, task).getOrThrow()
-        start()(config, task).getOrThrow()
+        val _ = start()(config, task).getOrThrow()
+        val _ = start()(config, task).getOrThrow()
 
         assertEquals(listOf("UDID-1"), simulators.booted)
         assertEquals(listOf("UDID-1", "UDID-1"), simulators.shown)
@@ -205,8 +205,8 @@ class WorktreeSimulatorUseCasesTest {
 
     @Test
     fun `starting a booted simulator boots nothing and a slow boot times out`() = runTest {
-        start()(config, task).getOrThrow()
-        start()(config, task).getOrThrow()
+        val _ = start()(config, task).getOrThrow()
+        val _ = start()(config, task).getOrThrow()
         assertEquals(listOf("UDID-1"), simulators.booted)
 
         val slow = FakeAppleSimulators(bootAfterPolls = 100)
@@ -227,7 +227,7 @@ class WorktreeSimulatorUseCasesTest {
         val stop = StopWorktreeSimulatorUseCase(provisioning(), simulators, resolve())
 
         assertNull(stop(config, task).getOrThrow())
-        start()(config, task).getOrThrow()
+        val _ = start()(config, task).getOrThrow()
         assertEquals(SimulatorState.SHUTDOWN, stop(config, task).getOrThrow()?.state)
         assertEquals(listOf("UDID-1"), simulators.shutDown)
     }
@@ -235,7 +235,7 @@ class WorktreeSimulatorUseCasesTest {
     @Test
     fun `shutting down by UDID skips a simulator that is already shut down`() = runTest {
         val stop = StopWorktreeSimulatorUseCase(provisioning(), simulators, resolve())
-        start()(config, task).getOrThrow()
+        val _ = start()(config, task).getOrThrow()
 
         stop.shutDown("UDID-1")
         stop.shutDown("UDID-1")
@@ -262,11 +262,11 @@ class WorktreeSimulatorUseCasesTest {
         val read = ReadSimulatorStatesUseCase(provisioning(), simulators, resolve())
 
         assertNull(read.runningUdid(config, task), "not acquired yet")
-        start()(config, task).getOrThrow()
+        val _ = start()(config, task).getOrThrow()
         assertEquals("UDID-1", read.runningUdid(config, task))
         simulators.devicesByUdid["UDID-1"] = simulators.devicesByUdid.getValue("UDID-1").copy(state = SimulatorState.BOOTING)
         assertEquals("UDID-1", read.runningUdid(config, task), "booting")
-        StopWorktreeSimulatorUseCase(provisioning(), simulators, resolve())(config, task).getOrThrow()
+        val _ = StopWorktreeSimulatorUseCase(provisioning(), simulators, resolve())(config, task).getOrThrow()
         assertNull(read.runningUdid(config, task), "shut down")
         assertNull(ReadSimulatorStatesUseCase(provisioning(null), simulators, resolve(provisioning(null))).runningUdid(config, task))
     }
@@ -292,7 +292,7 @@ class WorktreeSimulatorUseCasesTest {
         val source = provisioning()
         val pool = harness(source).also { it.limit(simulators = 1) }
         val useCase = StartWorktreeSimulatorUseCase(source, simulators, pool.acquire, pool.resolve, pause = {})
-        useCase(config, task).getOrThrow()
+        val _ = useCase(config, task).getOrThrow()
         simulators.shutdown("UDID-1")
         pool.now = pool.now.plus(Duration.ofMinutes(21))
 
@@ -310,7 +310,7 @@ class WorktreeSimulatorUseCasesTest {
         val source = provisioning()
         val pool = harness(source).also { it.limit(simulators = 1) }
         val useCase = StartWorktreeSimulatorUseCase(source, simulators, pool.acquire, pool.resolve, pause = {})
-        useCase(config, task).getOrThrow()
+        val _ = useCase(config, task).getOrThrow()
 
         val error = useCase(config, other).exceptionOrNull()
 
@@ -324,7 +324,7 @@ class WorktreeSimulatorUseCasesTest {
         val source = provisioning()
         val pool = harness(source).also { it.limit(simulators = 1) }
         val useCase = StartWorktreeSimulatorUseCase(source, simulators, pool.acquire, pool.resolve, pause = {})
-        useCase(config, task).getOrThrow()
+        val _ = useCase(config, task).getOrThrow()
 
         val started = useCase(config, other, wait = DeviceWait()).getOrThrow()
 
@@ -385,7 +385,7 @@ class WorktreeSimulatorUseCasesTest {
 
     @Test
     fun `shutting down an unknown UDID shuts nothing down`() = runTest {
-        start()(config, task).getOrThrow()
+        val _ = start()(config, task).getOrThrow()
 
         StopWorktreeSimulatorUseCase(provisioning(), simulators, resolve()).shutDown("UNKNOWN")
 
