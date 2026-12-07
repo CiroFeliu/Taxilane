@@ -1,0 +1,188 @@
+package dev.taxilane.architecture
+
+import dev.taxilane.domain.model.RunnerId
+import dev.taxilane.domain.model.Stack
+import dev.taxilane.domain.model.SuggestedProvider
+
+private const val USECASE_SOURCES = "$DOMAIN_SOURCES/usecase/"
+private const val ENGINE_PACKAGE = "$PROJECT_PACKAGE.engine"
+
+private fun stale(path: String, message: String): String = "$path: $message"
+
+private fun words(name: String): List<String> =
+    name.split(Regex("(?<=[a-z0-9])(?=[A-Z])|[^A-Za-z0-9]+")).filter { it.isNotEmpty() }.map { it.lowercase() }
+
+object ModelVocabulary {
+
+    val models = setOf("Worktree", "WorktreeRemoval", "ProvisionedFiles", "CleanupReport")
+    private val platformsWithoutEnum = setOf("pods", "cocoapods", "avd")
+    private val genericWords = setOf("app")
+
+    val vocabulary: Set<String> by lazy {
+        val declared = RunnerId.entries.map { it.name } + SuggestedProvider.entries.map { it.name } + Stack.entries.map { it.name }
+        declared.flatMap { words(it) }.toSet() - genericWords + platformsWithoutEnum
+    }
+
+    private fun platformIn(text: String, vocabulary: Set<String>): String? =
+        words(text).firstNotNullOfOrNull { word -> word.takeIf { it in vocabulary } ?: word.removeSuffix("s").takeIf { it in vocabulary } }
+
+    fun violations(tree: SourceTree, exceptions: Set<String>, vocabulary: Set<String> = this.vocabulary): List<String> {
+        val found = tree.production("core").filter { it.path.startsWith("$DOMAIN_SOURCES/") }
+            .flatMap { Declarations.classes(it) }
+            .filter { it.isTopLevel && it.name in models }
+            .flatMap { model ->
+                model.parameters.mapNotNull { parameter ->
+                    (platformIn(parameter.name, vocabulary) ?: platformIn(parameter.type, vocabulary))
+                        ?.let { Triple(model, parameter, it) }
+                }
+            }
+        val unlisted = found.filterNot { (model, parameter, _) -> "${model.name}.${parameter.name}" in exceptions }
+            .map { (model, parameter, platform) ->
+                "${model.source.location(parameter.line)}: ${model.name}.${parameter.name} names the runner or platform \"$platform\"; attach it to the worktree from outside the model"
+            }
+        val foundKeys = found.map { (model, parameter, _) -> "${model.name}.${parameter.name}" }.toSet()
+        val staleEntries = exceptions.filterNot { it in foundKeys }
+            .map { stale(it, "no longer names a runner or platform, remove it from the model vocabulary exceptions") }
+        return unlisted + staleEntries
+    }
+}
+
+object RunnerConstruction {
+
+    fun runners(tree: SourceTree): Set<String> = tree.kotlinSources.filter { it.isProduction }
+        .flatMap { Declarations.classes(it) }
+        .filter { declaration -> declaration.supertypes.any { it.substringAfterLast('.') == "AgentRunner" } }
+        .map { it.name }
+        .toSet()
+
+    fun violations(tree: SourceTree, exceptions: Set<String>): List<String> {
+        val runners = runners(tree)
+        if (runners.isEmpty()) return exceptions.map { stale(it, "no longer constructs a runner, remove it from the runner construction exceptions") }
+        val names = runners.joinToString("|")
+        val construction = Regex("""(?<!\w)(?<!class )($names)\s*\(|::($names)\b""")
+        val found = tree.kotlinSources.filter { it.isProduction && !it.packageName.isInPackage(ENGINE_PACKAGE) }.flatMap { source ->
+            source.scanned.code.withIndex().flatMap { (index, code) ->
+                construction.findAll(code).map { Triple(source, index + 1, it.groupValues[1].ifEmpty { it.groupValues[2] }) }
+            }
+        }
+        val unlisted = found.filterNot { (source, _, _) -> source.path in exceptions }
+            .map { (source, line, runner) -> "${source.location(line)}: constructs $runner; runners are constructed only in the engine" }
+        val paths = found.map { it.first.path }.toSet()
+        val staleEntries = exceptions.filterNot { it in paths }
+            .map { stale(it, "no longer constructs a runner, remove it from the runner construction exceptions") }
+        return unlisted + staleEntries
+    }
+
+    private fun String.isInPackage(packageName: String): Boolean = this == packageName || startsWith("$packageName.")
+}
+
+object UseCaseDefaults {
+
+    fun defaults(tree: SourceTree): Map<ClassDeclaration, List<Parameter>> =
+        tree.production("core").filter { it.path.startsWith(USECASE_SOURCES) }
+            .flatMap { Declarations.classes(it) }
+            .filter { it.name.endsWith("UseCase") }
+            .associateWith { useCase -> useCase.parameters.filter { it.hasDefault } }
+
+    fun violations(tree: SourceTree, exceptions: Map<String, Int>): List<String> {
+        val defaults = defaults(tree)
+        val counts = defaults.entries.associate { (useCase, parameters) -> useCase.name to parameters.size }
+        val unlisted = defaults.filterKeys { it.name !in exceptions }.flatMap { (useCase, parameters) ->
+            parameters.map { "${useCase.source.location(it.line)}: ${useCase.name}'s parameter ${it.name} has a default value; pass it from the engine" }
+        }
+        val listed = exceptions.mapNotNull { (name, listed) ->
+            val count = counts[name]
+            when {
+                count == null -> stale(name, "no longer exists, remove it from the use case default exceptions")
+                count > listed -> stale(name, "has $count parameters with a default value, over its listed $listed")
+                count == 0 -> stale(name, "has no parameter with a default value, remove it from the use case default exceptions")
+                count < listed -> stale(name, "has $count parameters with a default value, lower its entry from $listed to $count")
+                else -> null
+            }
+        }
+        return unlisted + listed
+    }
+}
+
+object TypedThrows {
+
+    private val exceptionBases = setOf("Exception", "Throwable", "RuntimeException")
+    private val constructedThrow = Regex("""\bthrow\s+([A-Z]\w*)(?:\.\w+)*\s*\(""")
+    private val preconditions = listOf("error", "check", "require", "checkNotNull", "requireNotNull")
+
+    fun typedErrors(tree: SourceTree): Set<String> {
+        val declarations = tree.production("core").flatMap { Declarations.classes(it) }
+        val parents = declarations.associate { it.name to it.supertypes.map { type -> type.substringAfterLast('.') } }
+        val sealed = declarations.filter { it.isSealed }.map { it.name }.toSet()
+        fun isException(name: String, seen: Set<String>): Boolean =
+            name in exceptionBases || (name !in seen && parents[name].orEmpty().any { isException(it, seen + name) })
+        fun isTyped(name: String, seen: Set<String>): Boolean =
+            name !in seen && ((name in sealed && isException(name, emptySet())) || parents[name].orEmpty().any { isTyped(it, seen + name) })
+        return parents.keys.filter { isTyped(it, emptySet()) }.toSet()
+    }
+
+    fun violations(tree: SourceTree, exceptions: Set<String>): List<String> {
+        val typed = typedErrors(tree)
+        val found = tree.production("core").filter { it.path.startsWith(USECASE_SOURCES) }.flatMap { source ->
+            val ownFunctions = preconditions.filter { name -> source.scanned.code.any { Regex("""\bfun\s+$name\s*\(""").containsMatchIn(it) } }
+            val calls = Regex("""(?<![\w.])(${(preconditions - ownFunctions.toSet()).joinToString("|")})\s*\(""")
+            val raw = source.text.split('\n')
+            source.scanned.code.withIndex().flatMap { (index, code) ->
+                val thrown = constructedThrow.findAll(code).map { it.groupValues[1] }.filterNot { it in typed }
+                    .map { "throws $it, which is not a typed domain error" }
+                val called = calls.findAll(code)
+                    .filterNot { code.substring(0, it.range.first).trimEnd().endsWith("fun") }
+                    .filterNot { raw[index].substring(it.range.last + 1).trimStart().startsWith(")") }
+                    .map { "calls ${it.groupValues[1]}, which throws an untyped exception" }
+                (thrown + called).map { Triple(source, index + 1, it) }.toList()
+            }
+        }
+        val unlisted = found.filterNot { (source, _, _) -> source.path in exceptions }
+            .map { (source, line, message) -> "${source.location(line)}: $message" }
+        val paths = found.map { it.first.path }.toSet()
+        val staleEntries = exceptions.filterNot { it in paths }
+            .map { stale(it, "throws only typed errors now, remove it from the typed throw exceptions") }
+        return unlisted + staleEntries
+    }
+}
+
+object EnglishText {
+
+    private val spanishLetters = Regex("[ñÑ¿¡áéíóúÁÉÍÓÚ]")
+    private val spanishWords = Regex("""(?<![\w-])(del|los|las|una|para|con|que|fallida|fallido|está|fichero|ficheros|carpeta|rama|de la|en el)(?![\w-])""")
+
+    fun isSpanish(text: String): Boolean = spanishLetters.containsMatchIn(text) || spanishWords.containsMatchIn(text)
+
+    fun violations(tree: SourceTree, exemptFolders: Set<String>, exceptions: Map<String, Map<String, String>>): List<String> {
+        val checked = tree.kotlinSources.filter { it.isProduction || it.sourceSet == "testFixtures" }
+            .filterNot { source -> exemptFolders.any { source.path.startsWith("$it/") } }
+        val found = checked.flatMap { source -> source.scanned.literals.filter { isSpanish(it.text) }.map { source to it } }
+        val unlisted = found.filterNot { (source, literal) -> literal.text in exceptions[source.path].orEmpty() }
+            .map { (source, literal) -> "${source.location(literal.line)}: Spanish text in \"${literal.text}\"; code text is written in English" }
+        val foundPairs = found.map { (source, literal) -> source.path to literal.text }.toSet()
+        val staleEntries = exceptions.flatMap { (path, literals) -> literals.keys.map { path to it } }
+            .filterNot { it in foundPairs }
+            .map { (path, literal) -> stale(path, "no longer has \"$literal\", remove it from the English text exceptions") }
+        return unlisted + staleEntries
+    }
+}
+
+object LegacyFileManagerFake {
+
+    private const val FAKE = "FakeFileManager"
+    private val reference = Regex("""\b$FAKE\b""")
+
+    fun users(tree: SourceTree): List<String> = tree.kotlinSources
+        .filter { !it.isProduction && it.fileName != "$FAKE.kt" }
+        .filter { source -> source.scanned.code.any { reference.containsMatchIn(it) } }
+        .map { it.path }
+
+    fun violations(tree: SourceTree, cap: Int): List<String> {
+        val count = users(tree).size
+        return when {
+            count > cap -> listOf("$count test files use $FAKE, over its cap of $cap; new tests use InMemoryFileManager")
+            count < cap -> listOf("$count test files use $FAKE, lower its cap from $cap to $count")
+            else -> emptyList()
+        }
+    }
+}

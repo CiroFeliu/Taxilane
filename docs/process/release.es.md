@@ -6,12 +6,15 @@ Cómo se corta y publica una nueva versión del instalador de escritorio (`.dmg`
 
 ```mermaid
 graph LR
+    R["Revisión de diseño"] --> A
     A["Crear rama release/X.X.X"] --> B["Push a release/X.X.X"]
     B --> C["Tests + Release candidate"]
     C --> D["PR release/X.X.X → main + ensayo"]
     D --> E["Merge"]
     E --> F["Release: tests + build + smoke test + tag + publish"]
 ```
+
+Antes de crear la rama, se revisa el diseño de todo lo que entra en la release desde la etiqueta anterior: estructura, composición, valores por defecto silenciosos, errores, tests y fakes, nombres. Sus hallazgos se convierten en issues, primero los posibles bugs, y cada arreglo deja después una barrera que impide que vuelva (ver la regla en `AGENTS.md`). Un hallazgo no bloquea la release salvo que sea un bug que no debe publicarse.
 
 1. **Crear la rama** `release/X.X.X` (donde `X.X.X` es la versión a publicar) desde `develop`. Primero, abrir un pull request a `develop` que ponga `version` en `integrations/herdr/herdr-plugin.toml` a `X.X.X`, y crear la rama cuando esté mergeado: Herdr instala y actualiza el plugin, y construye su tarjeta, desde la rama por defecto (`develop`), y las ramas de release nunca vuelven a `develop`, así que una subida hecha solo en la rama de release nunca llegaría a los usuarios de Herdr. Después, en la rama, escribir la feature principal de la release en `.github/release-title` (ver [Título de la release](#titulo-de-la-release)) y sus notas en `.github/release-notes/X.X.X.md` y `X.X.X.es.md` (ver [Notas de la release](#notas-de-la-release)).
 2. **Validar** — cada push a `release/**` dispara dos workflows, que sirven para iterar y corregir antes de abrir la PR:

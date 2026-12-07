@@ -287,6 +287,9 @@ Follow-ups of the pools a repository declares in `.taxilane.json`:
 - Removing Cmd/Ctrl+E, kept for one release as an alias of Cmd/Ctrl+O when the shortcut moved to the default runner.
 - Writing the remaining state texts of the Machine views in the interface font: the Compose view still writes its leftovers title and a removed worktree as its owner in the data font.
 - Taking the system out of the domain: the 13 domain files on the architecture tests' exception list still use `java.io.File`, `java.nio.file` or `System.getProperty` directly, instead of a port or an `osName` parameter.
+- Emptying the exception lists of the design rules: runners wired once in the engine, worktree results that don't grow a field per runner or platform, use case constructors without defaults, and use cases that throw only typed errors.
+- Teaching `FakeGitRepositories` the ignore patterns of `git ls-files`, with their scenarios in the git contract battery, and moving the tests that use `FakeFileManager` to `InMemoryFileManager`.
+- Paying down the detekt baselines module by module.
 - A machine-wide state lock that can be awaited without pinning a thread, so cancelling a device acquisition reaches the work done under the lock.
 - Letting cancellations through in the command-line tool and the desktop app as `core` now does, where `runCatching` still turns one into an ordinary failure.
 - Reserving a Claude session's name while `taxilane open` starts it, so two opens of the same checkout at the same moment (two `--new`, for example) can't both pick the same `-2` name.

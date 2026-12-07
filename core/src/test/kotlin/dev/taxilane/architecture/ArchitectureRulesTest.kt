@@ -141,6 +141,18 @@ class ArchitectureRulesTest {
     }
 
     @Test
+    fun `a cap more than the margin over its file fails asking to lower it`() {
+        fun lines(count: Int) = "val a = 1\n".repeat(count)
+        val loose = main("core/src/main/kotlin/Loose.kt", lines(489))
+        val close = main("core/src/main/kotlin/Close.kt", lines(490))
+        val caps = mapOf(loose.path to 500, close.path to 500)
+        assertEquals(
+            listOf("core/src/main/kotlin/Loose.kt: has 489 lines, more than 10 under its cap of 500; lower the cap to 489"),
+            FileLength.violations(tree(loose, close), caps),
+        )
+    }
+
+    @Test
     fun `files directly in an exempt folder have no length limit, and exemptions fail once stale`() {
         fun lines(count: Int) = "val a = 1\n".repeat(count)
         val i18n = "desktopApp/src/main/kotlin/dev/taxilane/ui/i18n"

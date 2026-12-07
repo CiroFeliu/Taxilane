@@ -71,10 +71,15 @@ tasks.named<Test>("test") {
         fileTree(rootDir) {
             include("core/src/**/*.kt", "cli/src/**/*.kt", "desktopApp/src/**/*.kt")
             include("*.gradle.kts", "core/*.gradle.kts", "cli/*.gradle.kts", "desktopApp/*.gradle.kts")
+            include("core/detekt-baseline-*.xml", "cli/detekt-baseline-*.xml", "desktopApp/detekt-baseline-*.xml")
         },
     )
         .withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("checkedSources")
+    val ratchetBaseRef = providers.environmentVariable("RATCHET_BASE_REF")
+    inputs.property("ratchetBaseRef", ratchetBaseRef.orElse(""))
+    outputs.upToDateWhen { !ratchetBaseRef.isPresent }
+    outputs.cacheIf { !ratchetBaseRef.isPresent }
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
