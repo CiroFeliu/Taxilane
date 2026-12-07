@@ -281,7 +281,7 @@ class ConfigureMultirepoUseCaseTest {
         assertFalse(reviewed().approved)
 
         world.source.declarations[world.folder] = named.declaration
-        assertIs<WorktreeError.InvalidMultirepo>(configure.setName(named, "Product‮evil").exceptionOrNull())
+        assertIs<WorktreeError.InvalidMultirepo>(configure.setName(named, "Product\u202Eevil").exceptionOrNull())
         assertIs<WorktreeError.InvalidMultirepo>(configure.setName(named, "x".repeat(81)).exceptionOrNull())
         assertEquals("Product", world.source.declarations.getValue(world.folder).name)
     }
