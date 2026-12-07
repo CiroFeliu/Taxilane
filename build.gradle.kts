@@ -20,6 +20,50 @@ sonar {
         property("sonar.projectKey", "CiroFeliu_Taxilane")
         property("sonar.organization", "cirofeliu")
         property("sonar.exclusions", "**/build/generated/**")
+        property("sonar.cpd.exclusions", "**/dev/taxilane/ui/i18n/**,**/dev/taxilane/cli/CliHelp.kt")
+    }
+}
+
+val sonarDumpProperty = providers.systemProperty("sonar.scanner.internal.dumpToFile")
+
+tasks.named("sonar") {
+    val dumpPath = sonarDumpProperty
+    doFirst {
+        dumpPath.orNull?.let { File(it).delete() }
+    }
+}
+
+tasks.register("sonarConfigCheck") {
+    group = "verification"
+    description = "Fails when a source or test path in SonarQube's configuration dump doesn't exist."
+    mustRunAfter("sonar")
+    val dumpPath = sonarDumpProperty
+    doLast {
+        val path = dumpPath.orNull
+            ?: throw GradleException("Run it after sonar with -Dsonar.scanner.internal.dumpToFile=<file>.")
+        val dump = File(path)
+        if (!dump.isFile) {
+            throw GradleException("SonarQube's scanner wrote no configuration to $path.")
+        }
+        val properties = java.util.Properties().apply { dump.inputStream().use { load(it) } }
+        fun values(key: String): List<String> =
+            properties.getProperty(key).orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val prefixes = listOf("") + values("sonar.modules").map { "$it." }
+        val unchecked = prefixes.filter { properties.getProperty("${it}sonar.sources") == null }
+        if (unchecked.isNotEmpty()) {
+            throw GradleException("SonarQube's configuration has no sonar.sources for: " + unchecked.joinToString { it.ifEmpty { "the root project" } })
+        }
+        val missing = prefixes.flatMap { prefix ->
+            val baseDir = File(properties.getProperty("${prefix}sonar.projectBaseDir") ?: ".")
+            listOf("sonar.sources", "sonar.tests").flatMap { name ->
+                values("$prefix$name")
+                    .filter { !File(it).let { file -> if (file.isAbsolute) file else baseDir.resolve(it) }.exists() }
+                    .map { "$prefix$name: $it" }
+            }
+        }
+        if (missing.isNotEmpty()) {
+            throw GradleException("SonarQube's configuration names paths that don't exist:\n" + missing.joinToString("\n"))
+        }
     }
 }
 

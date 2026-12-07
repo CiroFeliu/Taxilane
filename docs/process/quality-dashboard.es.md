@@ -16,6 +16,10 @@ Las cifras de calidad del código de Taxilane (cobertura, duplicación, compleji
 
 El código de test (`src/test`, `src/testFixtures` de `core`, `src/e2eTest` de `cli`) se analiza como código de test, no como código de producción sin cubrir. El código generado (`build/generated/**`, como el `BuildInfo` de `core`) queda fuera.
 
+Las tablas de traducción de la app de escritorio (`desktopApp/src/main/kotlin/dev/taxilane/ui/i18n/`) y la ayuda de la CLI (`cli/src/main/kotlin/dev/taxilane/cli/CliHelp.kt`) quedan fuera solo de la medida de duplicación (`sonar.cpd.exclusions` en el `build.gradle.kts` raíz).
+Son datos puros, el mismo motivo por el que están exentas del límite de longitud de fichero: el detector de duplicados ignora el texto de los literales, así que las tablas en inglés y en español y las entradas de la ayuda parecen copias unas de otras.
+Siguen contando para el tamaño, los issues y la cobertura.
+
 ## Cómo se ejecuta el análisis
 
 El workflow `Quality` (`.github/workflows/quality.yml`) se ejecuta en cada push a `develop` (incluidos los merges de pull requests) y se puede lanzar a mano desde la pestaña Actions (**Quality** → **Run workflow**, sobre `develop`).
@@ -25,6 +29,22 @@ El workflow `Quality` (`.github/workflows/quality.yml`) se ejecuta en cada push 
 - Si llega otro push mientras un análisis está en marcha, el que está en marcha se cancela y solo se analiza el último commit.
 - Nunca se ejecuta para pull requests, vengan de donde vengan, ni para otras ramas, así que ningún secreto del análisis queda al alcance de código de una pull request. Una ejecución lanzada a mano en otra rama se salta el job.
 - En un fork, el job se salta. Cuando el secreto `SONAR_TOKEN` no está configurado, el job registra que falta el token y se salta el análisis sin fallar.
+
+## Comprobación de la configuración en las pull requests
+
+Si no, una propiedad del análisis rota solo aparecería después del merge, cuando falla la ejecución de `Quality` en `develop`.
+El workflow `Sonar configuration` (`.github/workflows/sonar-config.yml`) la detecta en la propia pull request.
+
+- Se ejecuta en las pull requests a `develop` o a una rama `epic/**` que cambian un `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`, `gradle/libs.versions.toml`, `gradle/wrapper/`, `buildSrc/`, `quality.yml` o el propio workflow.
+- Ejecuta el plugin de Gradle de SonarQube con `sonar.scanner.internal.dumpToFile`, que escribe la configuración que recibiría el scanner y se detiene antes de contactar con SonarQube Cloud, y después `sonarConfigCheck`, que falla listando cada ruta de `sonar.sources` o `sonar.tests` que no existe.
+- No necesita ningún secreto ni ve nunca `SONAR_TOKEN`; las URL del servidor y de la API apuntan a una dirección local inalcanzable, así que no puede llegar a SonarQube Cloud haga lo que haga el plugin.
+- No es un check obligatorio, porque solo se ejecuta en las pull requests que tocan esos ficheros.
+
+Para ejecutarlo en local:
+
+```bash
+./gradlew sonar sonarConfigCheck -x test -x koverXmlReport "-Dsonar.scanner.internal.dumpToFile=$PWD/build/sonar/scanner.properties" -Dsonar.host.url=http://127.0.0.1:9 -Dsonar.scanner.apiBaseUrl=http://127.0.0.1:9
+```
 
 ## Configuración inicial
 

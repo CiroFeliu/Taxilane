@@ -32,15 +32,17 @@ Alternative discarded: a build-side check that every folder our build passes in 
 
 ### A root verification task reads the dump
 
-A `sonarConfigCheck` task in the root `build.gradle.kts` reads the dump file named by the same system property, collects every `sonar.sources` and `sonar.tests` entry (root and `:<module>.` prefixed), and fails listing each `property: path` that doesn't exist.
+A `sonarConfigCheck` task in the root `build.gradle.kts` reads the dump file named by the same system property, takes the root project and every module listed in `sonar.modules`, and fails listing each `sonar.sources` or `sonar.tests` path that doesn't exist, resolving relative paths against that module's `sonar.projectBaseDir` as the scanner does.
+It also fails when the root or a listed module has no `sonar.sources` key, so a plugin that changes how it prefixes module keys can't make the check pass while checking nothing.
+The `sonar` task deletes the dump before it runs, so the check never reads a file left by an earlier run.
 It also fails when the property isn't given or the dump file wasn't written, so a plugin upgrade that renames or drops the internal property makes the check fail loudly instead of passing on an empty configuration.
-The workflow runs `./gradlew sonar sonarConfigCheck -x test -x koverXmlReport -Dsonar.scanner.internal.dumpToFile=… -Dsonar.host.url=http://127.0.0.1:9`, so neither tests nor coverage run and, whatever the plugin does, the scanner can't reach SonarQube Cloud. `sonarConfigCheck` must run after `sonar` (`mustRunAfter`).
+The workflow runs `./gradlew sonar sonarConfigCheck -x test -x koverXmlReport -Dsonar.scanner.internal.dumpToFile=… -Dsonar.host.url=http://127.0.0.1:9 -Dsonar.scanner.apiBaseUrl=http://127.0.0.1:9`, so neither tests nor coverage run and, whatever the plugin does, the scanner can't reach SonarQube Cloud. `sonarConfigCheck` must run after `sonar` (`mustRunAfter`).
 
 Alternative discarded: a shell loop in the workflow. It keeps the logic out of the build, where it can't be run locally with the same command.
 
 ### A separate pull request workflow with no secrets
 
-A new `Sonar configuration` workflow (`.github/workflows/sonar-config.yml`) runs on `pull_request` to `develop` and `epic/**` when one of these changes: `build.gradle.kts`, `*/build.gradle.kts`, `settings.gradle.kts`, `gradle/libs.versions.toml`, `.github/workflows/quality.yml`, or the workflow itself.
+A new `Sonar configuration` workflow (`.github/workflows/sonar-config.yml`) runs on `pull_request` to `develop` and `epic/**` when one of these changes: `build.gradle.kts`, `*/build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`, `gradle/libs.versions.toml`, `gradle/wrapper/**`, `buildSrc/**`, `.github/workflows/quality.yml`, or the workflow itself.
 It never references `secrets`, uses `permissions: contents: read` and `persist-credentials: false`, and runs on `ubuntu-latest`: the source set layout doesn't depend on the operating system, and it is the cheapest runner.
 
 Alternative discarded: adding a `pull_request` trigger to `quality.yml`. Its job references `secrets.SONAR_TOKEN`, so the secret would be one condition away from pull request code.
