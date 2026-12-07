@@ -73,6 +73,7 @@ The tests in `core/src/test/kotlin/dev/taxilane/architecture/` read the sources 
 - **The domain doesn't touch the system**: no `java.io.File`, `java.nio.file`, `kotlin.io.path`, `System.getProperty`, `ProcessBuilder` or `Runtime` in `domain/`.
 - **Composition roots**: in the desktop app, only `main.kt` and `AppContainer.kt` use infrastructure, and `runTaxilane` is the only thing it uses from the CLI; in the CLI, only `Main.kt` and `TaxilaneCli.kt` use infrastructure.
 - **No comments** in any Kotlin source or Gradle script.
+- **No invisible characters**: no literal format character (Unicode category Cf: bidirectional controls such as U+202E, zero-width characters, the byte order mark, tag characters) or line or paragraph separator (U+2028, U+2029) in any Kotlin source or Gradle script; tests that need one write it as an escape (`\u202E`), so a diff shows what the code says.
 - **Commands as argv**: no `Runtime.exec`, and no shell interpreter named as a command.
 - **File length**: no production file over 400 lines, except the files directly in a folder exempt as a whole because it only holds data that grows with every feature (the desktop app's translation tables in `ui/i18n`).
 - **Worktree models name no runner or platform**: `Worktree`, `WorktreeRemoval`, `ProvisionedFiles` and `CleanupReport` have no property that names a runner, a provider or the platform behind one, in its name or its type. The words come from the domain's own runner, provider and stack enums, so a new runner is checked without touching the rule.

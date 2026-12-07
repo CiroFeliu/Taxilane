@@ -22,7 +22,7 @@ Don't load all of `docs/` into context by default: search for the specific page 
 
 ## Architecture rules
 
-- The tests in `core/src/test/kotlin/dev/taxilane/architecture/` enforce the layering, composition roots, no comments, argv commands, the file length cap and the design rules (worktree models, runner wiring, use case defaults, typed throws, English text) described in `docs/architecture/overview.md`.
+- The tests in `core/src/test/kotlin/dev/taxilane/architecture/` enforce the layering, composition roots, no comments, no invisible characters, argv commands, the file length cap and the design rules (worktree models, runner wiring, use case defaults, typed throws, English text) described in `docs/architecture/overview.md`.
 - When one fails, fix the code: move the declaration to the right package, take the system behind a port, or split the file.
 - Never add an entry to an exception list in `ArchitectureExceptions.kt` without its reason in your change's `design.md`. When your change fixes a listed case, remove its entry.
 - A code file's length cap is never raised, and no file is added to the caps. A capped file that ends up more than 10 lines under its cap fails until you lower the cap to its length. When your change doesn't fit, move code out of the file in the same change: new commands, parsers, readers and texts go in files of their own, with only a dispatch line in the shared file. "Splitting is out of scope" is not a reason.
