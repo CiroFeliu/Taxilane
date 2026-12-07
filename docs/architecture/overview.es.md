@@ -81,6 +81,7 @@ Los tests de `core/src/test/kotlin/dev/taxilane/architecture/` leen los fuentes 
 - **Los casos de uso solo lanzan errores tipados**: un `throw` que construye una excepción construye un miembro de una jerarquía de errores sellada de `core`, y ningún caso de uso llama a `error`, `check` ni `require`.
 - **El texto del código está en inglés**: nada de texto en español en los literales de cadena del código de producción y de los fixtures de test, fuera de las tablas de traducción.
 - **El fake antiguo del gestor de ficheros solo pierde usuarios**: el número de tests que usan `FakeFileManager` tiene un tope que solo baja; los tests nuevos usan `InMemoryFileManager`.
+- **Movimientos atómicos solo en el helper compartido**: ningún código de producción usa `ATOMIC_MOVE` fuera de `AtomicWrite.kt`, así que toda escritura atómica limpia su fichero temporal tras un fallo de la misma forma. La regla no tiene lista de excepciones.
 
 Parte del código existente aún no cumple las reglas del sistema, las shells, la longitud, los modelos de worktree, los runners, los valores por defecto de los casos de uso y los errores tipados. Cada caso está en una lista de excepciones en `ArchitectureExceptions.kt`, que debe coincidir exactamente con el código: un caso nuevo falla, y también una entrada que ya no corresponde a nada, así que las listas solo pueden encoger.
 Un fichero por encima del límite de longitud tiene un tope igual a su longitud, y ese tope nunca se sube: un cambio que necesita sitio en él mueve antes código a ficheros nuevos.

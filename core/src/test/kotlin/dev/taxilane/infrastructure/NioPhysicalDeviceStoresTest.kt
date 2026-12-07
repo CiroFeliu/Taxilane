@@ -10,6 +10,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.exists
 import kotlin.test.Test
+import kotlin.test.assertFails
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
@@ -73,5 +74,14 @@ class NioPhysicalDeviceStoresTest {
         assertEquals(DeviceLeases(), leases.read())
         Files.writeString(folder.resolve("device-leases.json"), """{"leases":7,"losses":[]}""")
         assertEquals(DeviceLeases(), leases.read())
+    }
+
+    @Test
+    fun `a failed write leaves no temporary file behind`() {
+        blockWithNonEmptyFolder(folder.resolve("devices.json"))
+
+        assertFails { inventory.write(listOf(a55)) }
+
+        assertEquals(emptyList(), temporaryFilesIn(folder))
     }
 }

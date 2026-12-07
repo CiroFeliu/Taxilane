@@ -77,4 +77,13 @@ class RenderedNotificationImagesTest {
         assertNull(noImage.imageFor(notification("Codex" to AgentState.DONE)))
         assertNull(NoNotificationImages.imageFor(notification("Claude" to AgentState.DONE)))
     }
+
+    @Test
+    fun `an image that can't be written leaves no temporary file behind`() {
+        blockWithNonEmptyFolder(images.resolve("needs-you-c.png"))
+
+        assertNull(RenderedNotificationImages(images).imageFor(notification("Claude" to AgentState.BLOCKED)))
+
+        assertEquals(emptyList(), temporaryFilesIn(images))
+    }
 }

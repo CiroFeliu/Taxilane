@@ -4,6 +4,7 @@ import dev.taxilane.domain.model.OrcaBoardMemory
 import java.nio.file.Files
 import kotlin.io.path.writeText
 import kotlin.test.Test
+import kotlin.test.assertFails
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
@@ -90,5 +91,14 @@ class JsonOrcaWorkspaceStoreTest {
         store.rememberBoard(OrcaBoardMemory(lookups = mapOf("/w1" to 3L)), keepOnly = setOf("/w1"))
 
         assertEquals(OrcaBoardMemory(mapOf("/w1" to "todo"), mapOf("/w1" to 3L)), store.boardMemory())
+    }
+
+    @Test
+    fun `a failed write leaves no temporary file behind`() {
+        blockWithNonEmptyFolder(file)
+
+        assertFails { JsonOrcaWorkspaceStore(file).remember("/home/dev/orca/workspaces") }
+
+        assertEquals(emptyList(), temporaryFilesIn(file.parent))
     }
 }

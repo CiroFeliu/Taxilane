@@ -5,9 +5,7 @@ import dev.taxilane.domain.model.OrcaBoardMemory
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import kotlin.io.path.exists
 import kotlin.io.path.readText
 
@@ -53,10 +51,7 @@ class JsonOrcaWorkspaceStore(
     }
 
     private fun write(store: Store) {
-        Files.createDirectories(storagePath.parent)
-        val tempFile = Files.createTempFile(storagePath.parent, "orca", ".json.tmp")
-        Files.writeString(tempFile, json.encodeToString(Store.serializer(), store))
-        Files.move(tempFile, storagePath, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        writeAtomically(storagePath, json.encodeToString(Store.serializer(), store))
     }
 
     @Serializable

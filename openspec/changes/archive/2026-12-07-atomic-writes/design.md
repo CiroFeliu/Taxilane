@@ -68,9 +68,17 @@ This keeps the rule without exceptions.
 It moves into `AtomicWrite.kt` as `moveAtomically(from: Path, to: Path)`, so the rule can name a single file and needs no exception list.
 Alternative discarded: an exception entry for `NioUserFolderStore`. It would be the list's only entry forever, and an exception list that the ratchet doesn't check could grow silently.
 
+### Creating the parent folder is optional
+
+The helper creates the target's folder by default, as the old copies of the machine stores did.
+`NioEnvironmentStateStore` (a worktree's Git admin folder) and `RepositoryProvisioningFiles` (the repository's folder) never created it: a write after the worktree or the repository was removed must fail, not bring back a folder holding a single file.
+Both pass `createParent = false`, and each has a regression test that removes the folder and checks the write fails without recreating it.
+
 ### The rule: `AtomicMoves` in `DesignRules`
 
 A new rule object scans the code lines (`scanned.code`, so strings and comments don't count) of every production source of every module for `ATOMIC_MOVE`, and reports each line outside `core/src/main/kotlin/dev/taxilane/infrastructure/AtomicWrite.kt` with "moves a file atomically by hand; use writeAtomically or moveAtomically from AtomicWrite.kt".
+It catches the atomic option, not every hand-written temporary file: a copy that moves without `ATOMIC_MOVE` would pass.
+Flagging `Files.createTempFile` as well would need an exception for `DevicectlPhysicalDevices`, whose temporary file is an output for `devicectl`, not a write, so the gap is left to review.
 It has no exception list, so the ratchet needs no change: adding an exception would mean editing the rule itself, which review sees.
 It goes in `DesignRules.kt` (188 lines, under the 400 cap) with its unit tests in `DesignRulesTest.kt`, and runs from `RepositoryArchitectureTest`.
 
@@ -79,6 +87,7 @@ It goes in `DesignRules.kt` (188 lines, under the 400 cap) with its unit tests i
 The bug is reproduced through each store's public API by putting a non-empty folder where its file goes: the move fails with `DirectoryNotEmptyException`, and the test asserts that the folder holds no `.tmp` file afterwards.
 Written before the migration, each test fails on the old code (the temporary file stays) and passes after it.
 `FileAppRequestChannel` is the exception: its target name is random, so a test can't block it. Its cleanup is covered by the helper's tests and the rule guarantees it uses the helper.
+`NioDeviceWaitQueue`, `NioEnvironmentStateStore` and `RepositoryProvisioningFiles` are exceptions too: they read the file they are about to replace (and the environment store its machine index) before writing, so a folder in its place makes the read fail before any temporary file exists, and no portable setup lets the read succeed while the move fails. Their tests written this way passed on the old code, so they were left out; like `FileAppRequestChannel`, their cleanup is covered by the helper's tests and the rule.
 The helper gets new tests for the function form, for a failure inside the writing step that isn't an `IOException`, and for `moveAtomically`.
 
 ## Risks / Trade-offs
@@ -86,3 +95,4 @@ The helper gets new tests for the function form, for a failure inside the writin
 - [The newline changes the bytes of five JSON files] → All readers parse JSON; no test compares their raw text without a newline, which the migration will confirm.
 - [`NioFileManager.writeText` received relative paths and resolved the parent with `toAbsolutePath()`] → It passes the absolute path to the helper, whose `target.parent` would otherwise be null.
 - [Deleting the temporary file in `finally` can itself throw and hide the original error] → `deleteIfExists` on a file the helper just created in the same folder only fails if the folder became unwritable; the helper deletes it with `runCatching` so the original error is the one reported.
+- [Two problems found in review are older than this change and stay out of it] → Writing over a symlink replaces the link with a regular owner-only file (`createTempFile` creates it `rw-------`), which the old copies did too; and `RenderedNotificationImages` ignores `ImageIO.write` returning false when no PNG writer exists, which no test can reach. Both are follow-ups.

@@ -10,7 +10,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 
 class NioProvisioningRecordStore : ProvisioningRecordStore {
 
@@ -39,9 +38,7 @@ class NioProvisioningRecordStore : ProvisioningRecordStore {
         val content = JsonObject(
             mapOf(LOCAL_FOLDERS_FIELD to JsonObject(localFolders.mapValues { (_, files) -> JsonArray(files.map(::JsonPrimitive)) })),
         )
-        val tempFile = Files.createTempFile(file.parent, ".${file.fileName}", ".tmp")
-        Files.writeString(tempFile, json.encodeToString(JsonElement.serializer(), content) + "\n")
-        Files.move(tempFile, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        writeAtomically(file, json.encodeToString(JsonElement.serializer(), content))
         deleteLegacyRecord(file.parent)
     }
 

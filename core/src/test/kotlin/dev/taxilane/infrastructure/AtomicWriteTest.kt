@@ -13,6 +13,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class AtomicWriteTest {
 
@@ -53,5 +54,50 @@ class AtomicWriteTest {
         assertFailsWith<IOException> { writeAtomically(target, "[]") }
 
         assertEquals(listOf("projects.json"), root.listDirectoryEntries().map { it.name })
+    }
+
+    @Test
+    fun `the function form writes exactly what it is given, in a hidden temporary file`() {
+        val target = root.resolve("badge.png")
+        var temporaryName = ""
+
+        writeAtomically(target) { temporary ->
+            temporaryName = temporary.name
+            temporary.writeText("verbatim")
+        }
+
+        assertEquals("verbatim", target.readText())
+        assertTrue(temporaryName.startsWith(".badge.png") && temporaryName.endsWith(".tmp"))
+        assertEquals(listOf("badge.png"), root.listDirectoryEntries().map { it.name })
+    }
+
+    @Test
+    fun `a failure in the writing step that isn't an IOException leaves no temporary file and keeps the previous file`() {
+        val target = root.resolve("badge.png").also { it.writeText("previous") }
+
+        assertFailsWith<IllegalArgumentException> { writeAtomically(target) { throw IllegalArgumentException("no writer") } }
+
+        assertEquals("previous", target.readText())
+        assertEquals(listOf("badge.png"), root.listDirectoryEntries().map { it.name })
+    }
+
+    @Test
+    fun `a folder moves in one step with its contents`() {
+        val from = root.resolve(".shogunai").also { it.createDirectories() }
+        from.resolve("projects.json").writeText("{}")
+
+        moveAtomically(from, root.resolve(".taxilane"))
+
+        assertEquals(listOf(".taxilane"), root.listDirectoryEntries().map { it.name })
+        assertEquals("{}", root.resolve(".taxilane/projects.json").readText())
+    }
+
+    @Test
+    fun `without creating the parent, a write into a missing folder fails and leaves it missing`() {
+        val target = root.resolve("removed").resolve("taxilane-env.json")
+
+        assertFailsWith<IOException> { writeAtomically(target, "{}", createParent = false) }
+
+        assertEquals(emptyList(), root.listDirectoryEntries().map { it.name })
     }
 }

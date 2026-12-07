@@ -10,6 +10,7 @@ import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
 import kotlin.io.path.writeText
 import kotlin.test.AfterTest
+import kotlin.test.assertFails
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -74,5 +75,14 @@ class NioCustomPoolLeaseStoreTest {
             file.writeText(content)
             assertEquals(CustomPoolLeases(), store.read(), content)
         }
+    }
+
+    @Test
+    fun `a failed write leaves no temporary file behind`() {
+        blockWithNonEmptyFolder(file)
+
+        assertFails { store.write(CustomPoolLeases(listOf(lease))) }
+
+        assertEquals(emptyList(), temporaryFilesIn(file.parent))
     }
 }

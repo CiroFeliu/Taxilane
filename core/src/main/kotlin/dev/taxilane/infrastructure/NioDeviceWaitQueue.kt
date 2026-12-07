@@ -10,7 +10,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import kotlin.io.path.exists
 import kotlin.io.path.readText
 
@@ -30,10 +29,7 @@ class NioDeviceWaitQueue(
             Files.deleteIfExists(file)
             return
         }
-        Files.createDirectories(machineDirectory)
-        val tempFile = Files.createTempFile(machineDirectory, ".$QUEUE_FILE_NAME", ".tmp")
-        Files.writeString(tempFile, json.encodeToString(QueueFile.serializer(), QueueFile(updated)) + "\n")
-        Files.move(tempFile, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        writeAtomically(file, json.encodeToString(QueueFile.serializer(), QueueFile(updated)))
     }
 
     private fun readAll(): Map<String, List<TicketEntry>> {

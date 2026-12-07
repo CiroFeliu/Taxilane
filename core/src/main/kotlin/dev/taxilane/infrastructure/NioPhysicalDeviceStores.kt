@@ -14,7 +14,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import kotlin.io.path.exists
 import kotlin.io.path.readText
 
@@ -134,8 +133,5 @@ private fun <T> readJson(file: Path, serializer: KSerializer<T>): T? {
 }
 
 private fun <T> writeJson(directory: Path, fileName: String, serializer: KSerializer<T>, value: T) {
-    Files.createDirectories(directory)
-    val tempFile = Files.createTempFile(directory, ".$fileName", ".tmp")
-    Files.writeString(tempFile, storeJson.encodeToString(serializer, value) + "\n")
-    Files.move(tempFile, directory.resolve(fileName), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+    writeAtomically(directory.resolve(fileName), storeJson.encodeToString(serializer, value))
 }
