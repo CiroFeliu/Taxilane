@@ -28,6 +28,11 @@ class RepositoryArchitectureTest {
     }
 
     @Test
+    fun `sources have no invisible or bidirectional characters`() {
+        assertEquals(emptyList(), InvisibleCharacters.violations(tree))
+    }
+
+    @Test
     fun `commands are run as argv`() {
         assertEquals(emptyList(), ArgvCommands.violations(tree, ARGV_EXCEPTIONS))
     }

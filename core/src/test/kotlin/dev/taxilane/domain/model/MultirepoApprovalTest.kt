@@ -82,8 +82,8 @@ class MultirepoApprovalTest {
     @Test
     fun `control and formatting characters are unsafe in a path`() {
         assertTrue(hasUnsafePathCharacters("product-api\u001b[2K\r"))
-        assertTrue(hasUnsafePathCharacters("product‮ipa"))
-        assertTrue(hasUnsafePathCharacters("product​api"))
+        assertTrue(hasUnsafePathCharacters("product\u202Eipa"))
+        assertTrue(hasUnsafePathCharacters("product\u200Bapi"))
         assertFalse(hasUnsafePathCharacters("../product api/ñ"))
     }
 }
