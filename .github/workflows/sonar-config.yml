@@ -1,0 +1,51 @@
+name: Sonar configuration
+
+on:
+  pull_request:
+    branches:
+      - develop
+      - "epic/**"
+    paths:
+      - "build.gradle.kts"
+      - "*/build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - "gradle/wrapper/**"
+      - "buildSrc/**"
+      - "gradle/libs.versions.toml"
+      - ".github/workflows/quality.yml"
+      - ".github/workflows/sonar-config.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Sonar configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: corretto
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: true
+
+      - name: Check the analysis configuration
+        shell: bash
+        run: >-
+          ./gradlew sonar sonarConfigCheck -x test -x koverXmlReport
+          "-Dsonar.scanner.internal.dumpToFile=$PWD/build/sonar/scanner.properties"
+          -Dsonar.host.url=http://127.0.0.1:9
+          -Dsonar.scanner.apiBaseUrl=http://127.0.0.1:9
