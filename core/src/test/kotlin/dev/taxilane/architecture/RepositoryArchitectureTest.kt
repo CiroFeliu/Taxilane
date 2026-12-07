@@ -71,4 +71,9 @@ class RepositoryArchitectureTest {
     fun `the legacy file manager fake only loses users`() {
         assertEquals(emptyList(), LegacyFileManagerFake.violations(tree, LEGACY_FILE_MANAGER_FAKE_USERS))
     }
+
+    @Test
+    fun `files are moved atomically only in the shared helper`() {
+        assertEquals(emptyList(), AtomicMoves.violations(tree))
+    }
 }

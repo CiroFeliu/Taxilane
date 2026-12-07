@@ -13,6 +13,7 @@ import kotlin.io.path.readText
 import kotlin.io.path.writeText
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertFails
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -273,5 +274,14 @@ class NioEnvironmentStateStoreTest {
         machine.resolve(NioEnvironmentStateStore.INDEX_FILE_NAME).writeText("""{ "worktrees": [${JsonPrimitive(otherLinked.toAbsolutePath().normalize().toString())}] }""")
 
         assertEquals(setOf(20007), store.reservedPortsOnMachine(common.toString()))
+    }
+
+    @Test
+    fun `writing to a worktree whose admin folder was removed fails without recreating it`() {
+        linked.toFile().deleteRecursively()
+
+        assertFails { store.writeReleases(linked.toString(), mapOf("emulator" to ReleaseRecord(1_000L, "main-repo · TASK-2"))) }
+
+        assertFalse(linked.exists())
     }
 }

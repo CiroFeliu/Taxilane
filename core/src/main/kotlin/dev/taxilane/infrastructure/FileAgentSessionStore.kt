@@ -13,7 +13,6 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import kotlin.io.path.exists
 import kotlin.io.path.isDirectory
@@ -28,10 +27,7 @@ class FileAgentSessionStore(
 
     override fun write(worktreePath: String, record: AgentSessionRecord) {
         val directory = sessionsDirectory(worktreePath) ?: return
-        Files.createDirectories(directory)
-        val temporary = Files.createTempFile(directory, ".${record.sessionId}", ".tmp")
-        Files.writeString(temporary, encode(record))
-        Files.move(temporary, directory.resolve(fileName(record.sessionId)), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        writeAtomically(directory.resolve(fileName(record.sessionId)), encode(record))
         legacySessionsDirectory(worktreePath)?.let { Files.deleteIfExists(it.resolve(fileName(record.sessionId))) }
     }
 

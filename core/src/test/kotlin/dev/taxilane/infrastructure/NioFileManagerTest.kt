@@ -18,6 +18,7 @@ import java.nio.file.FileSystemException
 import java.nio.file.attribute.PosixFilePermissions
 import org.junit.Assume.assumeTrue
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFails
 import kotlin.test.AfterTest
 import java.nio.file.Path
 import kotlin.test.Test
@@ -458,6 +459,40 @@ class NioFileManagerTest {
             assertNull(fileManager.readText(file.toString()))
         } finally {
             file.toFile().setReadable(true)
+        }
+    }
+
+    @Test
+    fun `a failed write leaves no temporary file behind`() {
+        val file = root.resolve(".env.taxilane")
+        blockWithNonEmptyFolder(file)
+
+        assertFails { fileManager.writeText(file.toString(), "PORT=20000\n") }
+
+        assertEquals(emptyList(), temporaryFilesIn(root))
+    }
+
+    @Test
+    fun `writes text without a trailing newline verbatim`() {
+        val file = root.resolve("notes.txt")
+
+        fileManager.writeText(file.toString(), "no newline")
+
+        assertEquals("no newline", Files.readString(file))
+    }
+
+    @Test
+    fun `writes text to a path relative to the working folder`() {
+        val folder = Files.createTempDirectory(Path.of("build").toAbsolutePath().also { it.createDirectories() }, "relative-write")
+        try {
+            val relative = Path.of("").toAbsolutePath().relativize(folder.resolve("relative.txt"))
+
+            fileManager.writeText(relative.toString(), "PORT=20000\n")
+
+            assertEquals("PORT=20000\n", Files.readString(folder.resolve("relative.txt")))
+            assertEquals(emptyList(), temporaryFilesIn(folder))
+        } finally {
+            folder.toFile().deleteRecursively()
         }
     }
 }

@@ -82,6 +82,7 @@ The tests in `core/src/test/kotlin/dev/taxilane/architecture/` read the sources 
 - **Use cases throw only typed errors**: a `throw` that constructs an exception constructs a member of a sealed error hierarchy of `core`, and no use case calls `error`, `check` or `require`.
 - **Code text is in English**: no Spanish text in the string literals of production code and test fixtures, outside the translation tables.
 - **The old file manager fake only loses users**: the number of tests that use `FakeFileManager` has a cap that only goes down; new tests use `InMemoryFileManager`.
+- **Atomic moves only in the shared helper**: no production code uses `ATOMIC_MOVE` outside `AtomicWrite.kt`, so every atomic write cleans up its temporary file after a failure in the same way. The rule has no exception list.
 
 Some existing code doesn't follow the rules about the system, shells, length, worktree models, runners, use case defaults and typed throws yet. Each case is on an exception list in `ArchitectureExceptions.kt`, which must match the code exactly: a new case fails, and so does an entry that no longer matches anything, so the lists can only shrink.
 A file over the length limit is capped at its length, and its cap is never raised: a change that needs room in it moves code to new files first.

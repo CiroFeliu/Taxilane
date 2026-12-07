@@ -7,6 +7,7 @@ import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
 import kotlin.io.path.writeText
 import kotlin.test.AfterTest
+import kotlin.test.assertFails
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -49,5 +50,14 @@ class NioDesktopTurnStoreTest {
         machine.createDirectories().resolve(NioDesktopTurnStore.TURN_FILE_NAME).writeText("not json")
 
         assertNull(store.read())
+    }
+
+    @Test
+    fun `a failed write leaves no temporary file behind`() {
+        blockWithNonEmptyFolder(machine.resolve(NioDesktopTurnStore.TURN_FILE_NAME))
+
+        assertFails { store.write(turn) }
+
+        assertEquals(emptyList(), temporaryFilesIn(machine))
     }
 }

@@ -6,6 +6,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.io.path.exists
 import kotlin.io.path.writeText
 import kotlin.test.AfterTest
+import kotlin.test.assertFails
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -116,5 +117,14 @@ class NioProvisioningRecordStoreTest {
 
         assertFalse(legacyRecord.exists())
         assertEquals(emptyMap(), store.read(worktree.toString()))
+    }
+
+    @Test
+    fun `a failed write leaves no temporary file behind`() {
+        blockWithNonEmptyFolder(adminDirectory.resolve("taxilane-provisioning.json"))
+
+        assertFails { store.write(worktree.toString(), mapOf("keys" to listOf("a.pem"))) }
+
+        assertEquals(emptyList(), temporaryFilesIn(adminDirectory))
     }
 }
