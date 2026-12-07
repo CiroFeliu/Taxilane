@@ -56,5 +56,7 @@ The workflow's inline shell isn't unit tested, like the other release steps. It'
 
 ## Risks / Trade-offs
 
-- [Someone cuts the release branch before bumping `develop`] → `Release candidate` fails and names both versions. The fix is a pull request to `develop`, and then the release branch merges `develop` again or bumps it too.
+- [Someone cuts the release branch before bumping `develop`] → `Release candidate` fails and names both versions. The fix is a pull request to `develop`, and then that one commit is cherry-picked onto the release branch. Merging `develop` into the release branch is not the fix: it would bring in work made after the cut.
 - [Herdr starts enforcing a format or length later] → `min_herdr_version` stays put. The plugin link check in `herdr-integration`'s "Manifest accepted by Herdr" scenario catches a rejection.
+- [The check doesn't block the merge: `main` has no required checks and `Release` doesn't repeat it] → Accepted. A red `Release candidate` is already a stop signal in the release process, and the worst outcome is a stale label on Herdr's card, fixed by a pull request to `develop`. Making checks required on `main` is a repository setting outside this change.
+- [A manifest whose `version` line the check can't read (missing, duplicated)] → The job fails saying it couldn't read a single version, instead of reporting an empty one.
