@@ -16,15 +16,25 @@ Don't load all of `docs/` into context by default: search for the specific page 
 ## Tests
 
 - Every bug fix comes with a regression test, written first and seen failing so it reproduces the bug before the fix makes it pass.
+- Every fix of a design problem leaves a barrier that stops it coming back: an architecture test, a detekt rule, a contract test, or a cap that only goes down. When it can't be automated, your change's `design.md` says why.
+- New tests use `InMemoryFileManager`, never `FakeFileManager`: its cap of users in `ArchitectureExceptions.kt` only goes down. When you touch a test that uses the old fake, consider moving it and lowering the cap.
+- A fake that stands for a real adapter runs the same contract battery as the adapter (`core/src/test/kotlin/dev/taxilane/contract/`). When you teach a fake something new, add the scenario to the battery so the real adapter checks it too.
 
 ## Architecture rules
 
-- The tests in `core/src/test/kotlin/dev/taxilane/architecture/` enforce the layering, composition roots, no comments, argv commands and the file length cap described in `docs/architecture/overview.md`.
+- The tests in `core/src/test/kotlin/dev/taxilane/architecture/` enforce the layering, composition roots, no comments, argv commands, the file length cap and the design rules (worktree models, runner wiring, use case defaults, typed throws, English text) described in `docs/architecture/overview.md`.
 - When one fails, fix the code: move the declaration to the right package, take the system behind a port, or split the file.
 - Never add an entry to an exception list in `ArchitectureExceptions.kt` without its reason in your change's `design.md`. When your change fixes a listed case, remove its entry.
-- A code file's length cap is never raised, and no file is added to the caps. When your change doesn't fit, move code out of the file in the same change: new commands, parsers, readers and texts go in files of their own, with only a dispatch line in the shared file. "Splitting is out of scope" is not a reason.
+- A code file's length cap is never raised, and no file is added to the caps. A capped file that ends up more than 10 lines under its cap fails until you lower the cap to its length. When your change doesn't fit, move code out of the file in the same change: new commands, parsers, readers and texts go in files of their own, with only a dispatch line in the shared file. "Splitting is out of scope" is not a reason.
 - When you resolve a conflict in `FILE_LENGTH_CAPS` after merging the base branch, keep the base's caps and move code out of any file that no longer fits.
 - Folders of pure data that grow with every feature (the desktop app's translation tables in `ui/i18n`) are exempt as a whole in `FILE_LENGTH_EXEMPT_FOLDERS`. A new exempt folder needs its reason in your change's `design.md`, and never holds logic.
+
+## Static analysis
+
+- detekt runs with type resolution on every module (`./gradlew detekt`), with the configuration in `config/detekt/detekt.yml` and one baseline per module and source set (`<module>/detekt-baseline-<sourceSet>.xml`).
+- A baseline is never regenerated over the committed one: a new finding is fixed, not added. When you fix a finding, remove its entry by hand; `./gradlew detektBaselineCheck` names the entries no finding matches any more.
+- Don't change `detekt.yml` to silence a finding without its reason in your change's `design.md`.
+- Before opening a pull request, run the ratchet against its base: `RATCHET_BASE_REF=origin/develop ./gradlew :core:test --tests 'dev.taxilane.architecture.RatchetTest'`. It fails when a length cap was raised or added, a use case's default count or the legacy fake's cap grew, or a baseline gained an entry.
 
 ## Testing integrations with real tools
 
@@ -74,6 +84,7 @@ Rules:
 ./gradlew test                       # run tests for all modules
 ./gradlew koverVerify                # check every module's coverage rules
 ./gradlew koverHtmlReport            # coverage report per module in <module>/build/reports/kover/html
+./gradlew detekt detektBaselineCheck # static analysis and stale baseline entries
 ./gradlew :cli:e2eTest               # run only the CLI's end-to-end tests
 mkdocs serve                         # serve the docs locally
 ```

@@ -6,12 +6,15 @@ How a new version of the desktop installer (`.dmg`/`.msi`/`.deb`) is cut and pub
 
 ```mermaid
 graph LR
+    R["Design review"] --> A
     A["Create branch release/X.X.X"] --> B["Push to release/X.X.X"]
     B --> C["Tests + Release candidate"]
     C --> D["PR release/X.X.X → main + rehearsal"]
     D --> E["Merge"]
     E --> F["Release: test + build + smoke test + tag + publish"]
 ```
+
+Before creating the branch, review the design of everything that goes into the release since the previous tag: structure, composition, silent defaults, errors, tests and fakes, naming. Its findings become issues, possible bugs first, and each fix later leaves a barrier that stops it coming back (see the rule in `AGENTS.md`). A finding doesn't block the release unless it is a bug that should not ship.
 
 1. **Create the branch** `release/X.X.X` (where `X.X.X` is the version to publish) from `develop`, write the headline feature of the release in `.github/release-title` (see [Release title](#release-title)) and its notes in `.github/release-notes/X.X.X.md` and `X.X.X.es.md` (see [Release notes](#release-notes)).
 2. **Validate** — every push to `release/**` triggers two workflows, used to iterate and fix issues before opening the PR:

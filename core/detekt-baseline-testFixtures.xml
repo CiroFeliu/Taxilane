@@ -1,0 +1,19 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:FakeGitRepositories.kt:FakeGitRepositories$override suspend fun respond: CommandResult</ID>
+    <ID>DoubleMutabilityForCollection:FakeAndroidSdk.kt:FakeAndroidSdk$var physical: MutableMap&lt;String, String&gt; = mutableMapOf()</ID>
+    <ID>DoubleMutabilityForCollection:FakeAndroidSdk.kt:FakeAndroidSdk$var properties: MutableMap&lt;String, Map&lt;String, String&gt;&gt; = mutableMapOf()</ID>
+    <ID>LongParameterList:FakeComposeProjectSource.kt:FakeComposeProjectSource</ID>
+    <ID>LongParameterList:FakeDerivedDataSource.kt:FakeDerivedDataSource</ID>
+    <ID>LongParameterList:FakeEnginePorts.kt:fun fakeEnginePorts: EnginePorts</ID>
+    <ID>LongParameterList:FakeHerdrAppClient.kt:FakeHerdrAppClient</ID>
+    <ID>LongParameterList:FakeHerdrClient.kt:FakeHerdrClient</ID>
+    <ID>LongParameterList:FakeOrcaClient.kt:FakeOrcaClient</ID>
+    <ID>LongParameterList:FakeShellPreferenceRepository.kt:FakeShellPreferenceRepository</ID>
+    <ID>ReturnCount:FakeFileManager.kt:FakeFileManager$override fun listNames: List&lt;String&gt;?</ID>
+    <ID>ReturnCount:FakeGitRepositories.kt:FakeGitRepositories$override suspend fun respond: CommandResult</ID>
+    <ID>UseCheckOrError:FakeComposeProjectRegistry.kt:FakeComposeProjectRegistry$throw IllegalStateException("registry not writable")</ID>
+  </CurrentIssues>
+</SmellBaseline>

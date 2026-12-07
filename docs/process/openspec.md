@@ -39,4 +39,6 @@ openspec/
 
 Since adopting OpenSpec, **each change's design decisions are documented in its corresponding `design.md`**, and are preserved when archived under `openspec/changes/archive/`. That historical file is the source of truth for "why it was done this way" for future changes.
 
+A change that fixes a design problem also leaves the barrier that stops it coming back (an architecture test, a detekt rule, a contract test or a cap that only goes down); when it can't be automated, its `design.md` says why.
+
 The log in [Design decisions](../decisions/index.md) captures what was decided **before** adopting OpenSpec (iteration 1). For later changes, check `openspec/changes/archive/` directly.

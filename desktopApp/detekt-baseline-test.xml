@@ -1,0 +1,86 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:ProjectWorktreesTest.kt:ProjectWorktreesTest$private fun startPointScenario: Pair&lt;WorktreeBoard, FakeShellCommandExecutor&gt;</ID>
+    <ID>EmptyFunctionBlock:ProjectWorktreesTest.kt:ProjectWorktreesTest.ThrowingDerivedDataSource${}</ID>
+    <ID>ImplicitDefaultLocale:CommandPaletteUiTest.kt:CommandPaletteUiTest$"item-%02d".format(it)</ID>
+    <ID>ImplicitDefaultLocale:ThemeContrastTest.kt:ThemeContrastTest$"$label has a contrast of %.2f:1, below %.1f:1".format(ratio, minimum)</ID>
+    <ID>InjectDispatcher:BuildSlotsViewUiTest.kt:BuildSlotsViewUiTest$Unconfined</ID>
+    <ID>InjectDispatcher:DesktopTurnViewUiTest.kt:DesktopTurnViewUiTest$Unconfined</ID>
+    <ID>InjectDispatcher:GradleDaemonsViewUiTest.kt:GradleDaemonsViewUiTest$Unconfined</ID>
+    <ID>InjectDispatcher:MachineViewUiFixtures.kt:Unconfined</ID>
+    <ID>InjectDispatcher:MachineViewsPolishUiTest.kt:MachineViewsPolishUiTest$Unconfined</ID>
+    <ID>InjectDispatcher:MachineWatchesTest.kt:MachineWatchesTest$Unconfined</ID>
+    <ID>InjectDispatcher:MultirepoSettingsViewUiTest.kt:MultirepoSettingsViewUiTest$Unconfined</ID>
+    <ID>InjectDispatcher:MultirepoSetupTest.kt:MultirepoSetupTest$Unconfined</ID>
+    <ID>InjectDispatcher:NewChangeDialogUiTest.kt:NewChangeDialogUiTest$Unconfined</ID>
+    <ID>InjectDispatcher:PhysicalDeviceRowsUiTest.kt:PhysicalDeviceRowsUiTest$Unconfined</ID>
+    <ID>InjectDispatcher:PhysicalDevicesViewUiTest.kt:PhysicalDevicesViewUiTest$Unconfined</ID>
+    <ID>InjectDispatcher:PreferencesContentUiTest.kt:PreferencesContentUiTest$Unconfined</ID>
+    <ID>InjectDispatcher:ProjectWorktreesTest.kt:ProjectWorktreesTest$Unconfined</ID>
+    <ID>InjectDispatcher:SimulatorStorageViewUiTest.kt:SimulatorStorageViewUiTest$Unconfined</ID>
+    <ID>InjectDispatcher:SwiftBuildsViewUiTest.kt:SwiftBuildsViewUiTest$Unconfined</ID>
+    <ID>InjectDispatcher:WorktreeTestFixtures.kt:Unconfined</ID>
+    <ID>InjectDispatcher:XcodeDerivedDataViewUiTest.kt:XcodeDerivedDataViewUiTest$Unconfined</ID>
+    <ID>LargeClass:MachineResourcesTest.kt:MachineResourcesTest</ID>
+    <ID>LargeClass:ProjectConfigViewModelTest.kt:ProjectConfigViewModelTest</ID>
+    <ID>LargeClass:ProjectWorktreesStatesTest.kt:ProjectWorktreesStatesTest</ID>
+    <ID>LargeClass:ProjectWorktreesTest.kt:ProjectWorktreesTest</ID>
+    <ID>LargeClass:StringsTest.kt:StringsTest</ID>
+    <ID>LargeClass:WorktreeBoardTest.kt:WorktreeBoardTest</ID>
+    <ID>LongParameterList:AppMenuBarTest.kt:AppMenuBarTest$@Composable private fun FrameWindowScope.MenuBar</ID>
+    <ID>LongParameterList:CatalogFixtures.kt:fun catalogFor: WorktreeCatalog</ID>
+    <ID>LongParameterList:InstallationCheckUiTest.kt:InstallationCheckUiTest$fun tool</ID>
+    <ID>LongParameterList:MachineResourcesTest.kt:MachineResourcesTest$private fun machine</ID>
+    <ID>LongParameterList:MachineResourcesTest.kt:MachineResourcesTest$private fun useCases</ID>
+    <ID>LongParameterList:MachineViewUiFixtures.kt:fun viewUseCases</ID>
+    <ID>LongParameterList:ProjectConfigEdgeCasesTest.kt:ProjectConfigEdgeCasesTest$private fun viewModel</ID>
+    <ID>LongParameterList:ProjectSettingsViewUiTest.kt:ProjectSettingsViewUiTest$private fun ComposeUiTest.show: Callbacks</ID>
+    <ID>LongParameterList:ProjectSettingsViewUiTest.kt:ProjectSettingsViewUiTest$private fun viewModel</ID>
+    <ID>LongParameterList:ProjectWorktreesTest.kt:ProjectWorktreesTest$private fun startPointScenario: Pair&lt;WorktreeBoard, FakeShellCommandExecutor&gt;</ID>
+    <ID>LongParameterList:ProjectWorktreesTest.kt:ProjectWorktreesTest$private fun useCasesWith: WorktreeUseCases</ID>
+    <ID>LongParameterList:WorktreeBoardTest.kt:WorktreeBoardTest$private fun board: WorktreeBoard</ID>
+    <ID>LongParameterList:WorktreeBoardTest.kt:WorktreeBoardTest$private fun orcaActions</ID>
+    <ID>LongParameterList:WorktreeHeaderUiTest.kt:WorktreeHeaderUiTest$@Composable private fun Header</ID>
+    <ID>LongParameterList:WorktreeRowModelTest.kt:WorktreeRowModelTest$private fun model</ID>
+    <ID>LongParameterList:WorktreeRowUiTest.kt:WorktreeRowUiTest$private fun model</ID>
+    <ID>LongParameterList:XcodeDerivedDataViewUiTest.kt:XcodeDerivedDataViewUiTest$private fun useCases</ID>
+    <ID>MatchingDeclarationName:PhysicalDevicesTestData.kt:PhysicalDevicesFixture</ID>
+    <ID>MatchingDeclarationName:WorktreeTestFixtures.kt:FakeWorktreeRepository</ID>
+    <ID>NoNameShadowing:DataRowUiTest.kt:DataRowUiTest${ Text(it) }</ID>
+    <ID>NoNameShadowing:EveryTextTest.kt:EveryTextTest${ it !in text }</ID>
+    <ID>NoNameShadowing:IosSimulatorsViewUiTest.kt:IosSimulatorsViewUiTest${ deletions += it }</ID>
+    <ID>NoNameShadowing:MachineResourcesTest.kt:MachineResourcesTest${ Result.failure(it) }</ID>
+    <ID>NoNameShadowing:ProjectWorktreesTest.kt:ProjectWorktreesTest${ Result.success(it) }</ID>
+    <ID>RedundantSuspendModifier:MachineResourcesTest.kt:MachineResourcesTest$suspend</ID>
+    <ID>ReturnCount:EveryErrorTest.kt:EveryErrorTest$private fun samplesOf: List&lt;Pair&lt;WorktreeError, List&lt;Any?&gt;&gt;&gt;</ID>
+    <ID>ReturnCount:TextSamples.kt:TextSamples$private fun instancesOf: List&lt;Any&gt;?</ID>
+    <ID>ReturnCount:TextSamples.kt:TextSamples$private fun listsOf: List&lt;List&lt;Any?&gt;&gt;?</ID>
+    <ID>SleepInsteadOfDelay:ErrorNoticeDiagnosticsUiTest.kt:ErrorNoticeDiagnosticsUiTest$sleep(200)</ID>
+    <ID>TopLevelPropertyNaming:BrandAssetExport.kt:private const val AppIconSize = 512</ID>
+    <ID>TopLevelPropertyNaming:BrandAssetExport.kt:private const val DockIconSize = 1024</ID>
+    <ID>TopLevelPropertyNaming:BrandAssetExport.kt:private const val FaviconSize = 64</ID>
+    <ID>TopLevelPropertyNaming:BrandAssetExport.kt:private const val LogoSize = 256</ID>
+    <ID>TopLevelPropertyNaming:IcoWriter.kt:private const val EntryBytes = 16</ID>
+    <ID>TopLevelPropertyNaming:IcoWriter.kt:private const val HeaderBytes = 6</ID>
+    <ID>TopLevelPropertyNaming:IcoWriter.kt:private const val LargestByteSize = 256</ID>
+    <ID>UnusedImport:CleanupDialogUiTest.kt:import androidx.compose.ui.test.performClick</ID>
+    <ID>UnusedImport:ProjectWorktreesTest.kt:import dev.taxilane.domain.model.DaemonOwner</ID>
+    <ID>UnusedImport:ProjectWorktreesTest.kt:import dev.taxilane.domain.model.DerivedDataOwner</ID>
+    <ID>UnusedImport:WorktreeBoardTest.kt:import dev.taxilane.domain.executor.ShellCommandExecutor</ID>
+    <ID>UnusedImport:WorktreeBoardTest.kt:import dev.taxilane.domain.model.Worktree</ID>
+    <ID>UnusedImport:WorktreeBoardTest.kt:import kotlinx.coroutines.launch</ID>
+    <ID>UnusedImport:WorktreeListPaneUiTest.kt:import androidx.compose.ui.test.onRoot</ID>
+    <ID>UnusedImport:WorktreeScreenUiTest.kt:import kotlin.test.assertNull</ID>
+    <ID>UnusedParameter:MachineResourcesTest.kt:MachineResourcesTest$usage: Long</ID>
+    <ID>UnusedVariable:CreateWorktreeDialogUiTest.kt:CreateWorktreeDialogUiTest$val subject = RepositoryApprovalSubject(listOf(listOf("npm", "install")))</ID>
+    <ID>UnusedVariable:ProjectWorktreesTest.kt:ProjectWorktreesTest$executor</ID>
+    <ID>UseCheckOrError:InstallationCheckUiTest.kt:InstallationCheckUiTest$throw IllegalStateException("projects.json is unreadable")</ID>
+    <ID>UseEmptyCounterpart:MultirepoModelsTest.kt:MultirepoModelsTest$listOf&lt;GroupRepositoryResult&gt;()</ID>
+    <ID>UselessCallOnNotNull:StringsTest.kt:StringsTest$error.message.orEmpty()</ID>
+    <ID>VarCouldBeVal:ClaudeHooksUiTest.kt:ClaudeHooksUiTest$var claudeWithoutState = true</ID>
+    <ID>VarCouldBeVal:MultirepoShellTest.kt:MultirepoShellTest$var collapsed = false</ID>
+    <ID>VarCouldBeVal:ProjectWorktreesStatesTest.kt:ProjectWorktreesStatesTest$var deleteWorks = false</ID>
+  </CurrentIssues>
+</SmellBaseline>
