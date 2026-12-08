@@ -10,6 +10,7 @@ object ShellCommandSplitter {
 private val SEPARATORS = setOf(';', '&', '|', '(', ')', '`')
 private val DOUBLE_QUOTE_ESCAPES = setOf('"', '\\', '$', '`')
 private val ESCAPABLE = SEPARATORS + DOUBLE_QUOTE_ESCAPES + setOf('\'', '<', '>')
+private val REDIRECTIONS = listOf("&>>", "&>", ">>", ">|", ">&", "<>", "<&", ">", "<")
 
 private data class Heredoc(val delimiter: String, val stripsTabs: Boolean)
 
@@ -19,6 +20,8 @@ private class ShellLexer(private val input: String, start: Int = 0, private val 
     private val heredocs = mutableListOf<Heredoc>()
     private var word: StringBuilder? = null
     private var pendingHeredoc: Boolean? = null
+    private var pendingRedirection = false
+    private var wordQuoted = false
     private var segmentStart = start
     private var depth = 0
     private var closed = false
@@ -41,9 +44,10 @@ private class ShellLexer(private val input: String, start: Int = 0, private val 
             char == '#' && word == null -> skipComment()
             input.startsWith("((", index) || input.startsWith("$((", index) -> arithmetic()
             input.startsWith("$(", index) -> endSegment(index, index + 2).also { depth++ }
-            char in SEPARATORS -> separator(char)
             input.startsWith("<<<", index) -> currentWord().append("<<<").also { index += 3 }
             input.startsWith("<<", index) -> heredocOperator()
+            redirectionAt(index) != null -> redirection()
+            char in SEPARATORS -> separator(char)
             char.isWhitespace() -> endWord().also { index++ }
             else -> currentWord().append(char).also { index++ }
         }
@@ -61,14 +65,26 @@ private class ShellLexer(private val input: String, start: Int = 0, private val 
         endSegment(index, index + 1)
     }
 
+    private fun redirectionAt(position: Int): String? = REDIRECTIONS.firstOrNull { input.startsWith(it, position) }
+
+    private fun redirection() {
+        val operator = REDIRECTIONS.first { input.startsWith(it, index) }
+        val descriptor = word?.takeIf { !wordQuoted && it.all(Char::isDigit) }
+        if (descriptor != null) word = null else endWord()
+        index += operator.length
+        pendingRedirection = true
+    }
+
     private fun singleQuoted() {
         val end = input.indexOf('\'', index + 1).takeIf { it >= 0 } ?: input.length
         currentWord().append(input, index + 1, end)
+        wordQuoted = true
         index = end + 1
     }
 
     private fun doubleQuoted() {
         val target = currentWord()
+        wordQuoted = true
         index++
         while (index < input.length && input[index] != '"') {
             when {
@@ -143,8 +159,11 @@ private class ShellLexer(private val input: String, start: Int = 0, private val 
     private fun endWord() {
         val finished = word ?: return
         word = null
+        wordQuoted = false
         val stripsTabs = pendingHeredoc
-        if (stripsTabs == null) {
+        if (pendingRedirection) {
+            pendingRedirection = false
+        } else if (stripsTabs == null) {
             words += finished.toString()
         } else {
             heredocs += Heredoc(finished.toString(), stripsTabs)
@@ -155,6 +174,7 @@ private class ShellLexer(private val input: String, start: Int = 0, private val 
     private fun endSegment(end: Int, next: Int) {
         endWord()
         pendingHeredoc = null
+        pendingRedirection = false
         if (words.isNotEmpty()) segments += ShellSegment(input.substring(segmentStart, end).trim(), words.toList())
         words.clear()
         index = next

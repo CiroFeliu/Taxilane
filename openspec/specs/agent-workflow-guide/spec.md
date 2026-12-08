@@ -265,7 +265,7 @@ The `worktrees` topic SHALL tell agents to run `taxilane overlap` before opening
 - **THEN** the context doesn't include the rule about `taxilane overlap`
 
 ### Requirement: Rules for the build turn
-The `resources` topic SHALL tell agents, in every repository and on every platform, to run heavy builds and tests (Gradle, Maven, `xcodebuild`, `swift build` and `swift test`) through `taxilane build run -- <command>`, in the background or with a long enough shell timeout since it can wait up to 30 minutes for a slot. The rule SHALL NOT be in the session-start context, since the build-turn hook tells the agent when it applies.
+The `resources` topic SHALL tell agents, in every repository and on every platform, to run heavy builds and tests (Gradle, Maven, `xcodebuild`, `swift build` and `swift test`) through `taxilane build run -- <command>`, in the background or with a long enough shell timeout since it can wait up to 30 minutes for a slot. The session-start context SHALL carry the rule as one short line, so the agent runs its first build through the build turn instead of learning about it from the hook's denial.
 
 #### Scenario: Guide
 - **WHEN** the user runs `taxilane guide resources` in any repository
@@ -273,7 +273,8 @@ The `resources` topic SHALL tell agents, in every repository and on every platfo
 
 #### Scenario: Session context
 - **WHEN** a Claude Code session starts in a worktree of a Gradle repository
-- **THEN** the context doesn't include the build-turn rule
+- **THEN** the context has one line that says to run heavy builds and tests through `taxilane build run -- <command>`
+- **THEN** the session-start context of a worktree that declares the emulator, simulator, docker-compose, desktop-app and flutter providers still fits twelve lines
 
 ### Requirement: Rule for another session in the same checkout
 The `parallel` topic SHALL tell agents, when the runner in use is available, that another session in a checkout that already has one (for example the main checkout, when a worktree doesn't fit) is opened with `taxilane open <id | path> --<runner> --new`, naming the runner in use, and that it reports the new session's name to message it. The context injected at session start SHALL NOT carry this rule.

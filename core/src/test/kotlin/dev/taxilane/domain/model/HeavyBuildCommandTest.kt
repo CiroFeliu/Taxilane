@@ -114,4 +114,74 @@ class HeavyBuildCommandTest {
         assertEquals(listOf("./gradlew test"), flagged("cat <<EOF\r\nnotes\r\nEOF\r\n./gradlew test"))
         assertEquals(listOf("FOO=\"a b\" ./gradlew test"), flagged("FOO=\"a b\" ./gradlew test"))
     }
+
+    @Test
+    fun `redirections stay in the build segment`() {
+        assertEquals(listOf("./mvnw -q test 2>&1"), flagged("./mvnw -q test 2>&1 | tail -30"))
+        assertEquals(
+            listOf("./gradlew test --console=plain > test.log 2>&1"),
+            flagged("./gradlew test --console=plain > test.log 2>&1; echo done"),
+        )
+        assertEquals(listOf("./gradlew test >&2"), flagged("./gradlew test >&2"))
+        assertEquals(listOf("./gradlew test 2>>err.log"), flagged("./gradlew test 2>>err.log"))
+        assertEquals(listOf("./gradlew test < /dev/null"), flagged("./gradlew test < /dev/null"))
+        assertEquals(listOf("./gradlew test &>> all.log"), flagged("./gradlew test &>> all.log"))
+        assertEquals(listOf("./gradlew test >| out.log 2>&-"), flagged("./gradlew test >| out.log 2>&-"))
+    }
+
+    @Test
+    fun `redirections aren't build arguments`() {
+        listOf(
+            "./gradlew tasks --all -q 2>&1 | grep sonar",
+            "./gradlew tasks > tasks.txt",
+            "./gradlew --stop 2>&1",
+            "./gradlew help &> out.txt",
+            "./gradlew help 2> err.txt",
+            "./gradlew tasks <> io.txt",
+            "./gradlew tasks <&0",
+        ).forEach { assertEquals(emptyList(), flagged(it), it) }
+    }
+
+    @Test
+    fun `background jobs and redirected commands still separate commands`() {
+        assertEquals(listOf("./gradlew test"), flagged("docker image rm alpine >/dev/null 2>&1; ./gradlew test"))
+        assertEquals(listOf("./gradlew test"), flagged("sleep 1 & ./gradlew test"))
+        assertEquals(listOf("./gradlew test"), flagged("sleep 1&./gradlew test"))
+        assertEquals(listOf("./gradlew build"), flagged("cat > \"\$(./gradlew build)\""))
+    }
+
+    @Test
+    fun `a file descriptor is only a whole word`() {
+        assertEquals(listOf("./gradlew a2>x"), flagged("./gradlew a2>x"))
+        assertEquals(emptyList(), flagged("./gradlew tasks 12>x"))
+        assertEquals(listOf("./gradlew tasks ''>x"), flagged("./gradlew tasks ''>x"))
+        assertEquals(listOf("./gradlew tasks \"1\">x"), flagged("./gradlew tasks \"1\">x"))
+        assertEquals(listOf("./gradlew tasks '1'>x"), flagged("./gradlew tasks '1'>x"))
+        assertEquals(emptyList(), flagged("./gradlew tasks 1>x 2>y"))
+    }
+
+    @Test
+    fun `long-running Gradle tasks aren't flagged`() {
+        listOf(
+            "./gradlew :webApp:wasmJsBrowserDevelopmentRun --continuous=false > dev.log 2>&1",
+            "./gradlew :desktopApp:hotRun --auto",
+            "./gradlew :desktopApp:run",
+            "./gradlew bootRun",
+            "./gradlew -t :core:test",
+            "./gradlew --continuous test",
+            "./gradlew -p webApp wasmJsBrowserDevelopmentRun",
+            "./gradlew :desktopApp:run --args \"--debug\"",
+            "./gradlew --console plain bootRun",
+            "./gradlew help --task test",
+        ).forEach { assertEquals(emptyList(), flagged(it), it) }
+    }
+
+    @Test
+    fun `long-running tasks next to a build are flagged`() {
+        assertEquals(listOf("./gradlew test :desktopApp:run"), flagged("./gradlew test :desktopApp:run"))
+        assertEquals(listOf("./gradlew :app:runTests"), flagged("./gradlew :app:runTests"))
+        assertEquals(listOf("./gradlew -q"), flagged("./gradlew -q"))
+        assertEquals(listOf("./gradlew -p webApp build"), flagged("./gradlew -p webApp build"))
+        assertEquals(listOf("./gradlew -x test build"), flagged("./gradlew -x test build"))
+    }
 }

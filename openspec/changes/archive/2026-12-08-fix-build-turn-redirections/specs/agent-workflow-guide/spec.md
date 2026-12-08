@@ -10,4 +10,4 @@ The `resources` topic SHALL tell agents, in every repository and on every platfo
 #### Scenario: Session context
 - **WHEN** a Claude Code session starts in a worktree of a Gradle repository
 - **THEN** the context has one line that says to run heavy builds and tests through `taxilane build run -- <command>`
-- **THEN** the session-start context still fits twelve lines in the richest context
+- **THEN** the session-start context of a worktree that declares the emulator, simulator, docker-compose, desktop-app and flutter providers still fits twelve lines

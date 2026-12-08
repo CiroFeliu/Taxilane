@@ -237,4 +237,13 @@ class WorkflowRulesTest {
         val generic = WorkflowRules.all.single { it.id == "resources.custom-pools" }
         assertTrue(generic.text.startsWith("The repository declares pools") && "<name>" in generic.sessionStartText.orEmpty())
     }
+
+    @Test
+    fun `the build turn rule is in every session start as one short line`() {
+        listOf(worktree, bare, backendWorktree).forEach { context ->
+            assertTrue("resources.build-turn" in ids(WorkflowRules.sessionStartRules(context)), context.toString())
+            val lines = WorkflowRules.sessionStartLines(context).filter { "taxilane build run -- <command>" in it }
+            assertEquals(1, lines.size, lines.toString())
+        }
+    }
 }
