@@ -1,0 +1,31 @@
+# Design
+
+## Context
+
+`ShellCommandSplitter` lexes a command into `ShellSegment(text, words)`. `HeavyBuildCommand` reads `words` to decide whether a segment starts a heavy build and whether its Gradle arguments are only light tasks; the hook quotes `text` in its denial. Today `&` is always in `SEPARATORS`, and `>`/`<` are ordinary word characters, so `2>&1` ends a segment after the word `2>` and the redirection's tokens reach `words`.
+
+Data behind the change: of 32 denials between 2026-12-05 and 2026-12-07, 25 were real builds, 6 were heredoc or quote false positives fixed in 1.0.1 (commit `8886809f`), and 1 (`./gradlew tasks --all -q 2>&1`) is caused by the redirection split. The installed `taxilane` is 1.2.0.
+
+## Goals / Non-Goals
+
+**Goals:**
+- Redirections never split a segment and never reach `words`.
+- The denial quotes a command that runs as written.
+- The agent knows about `taxilane build run` from the session start.
+
+**Non-Goals:**
+- Long-running Gradle tasks (a dev server such as `wasmJsBrowserDevelopmentRun`) keep going through the build turn and hold a slot while they run; whether they should is a separate decision.
+- No new light Gradle tasks: `compileKotlin`, `sonar` and `properties` are real work and stay heavy.
+- No change to the hook's `if` matchers in the user's Claude Code settings.
+
+## Decisions
+
+- **Lex redirections in the splitter, not in `HeavyBuildCommand`.** The lexer recognises a redirection operator at a word boundary (optionally prefixed by digits): `&>>`, `&>`, `>>`, `>|`, `>&`, `<>`, `<&`, `>`, `<`. It appends the operator and its target word to the segment's text but not to `words`; `>&N`/`<&N`/`>&-` consume their descriptor as the target. `&` is a separator only when it doesn't start `&>` and doesn't follow `>` or `<`. Alternative discarded: stripping `2>`-like words in `HeavyBuildCommand`, which would still truncate the segment text and leave `&` splitting.
+- **Heredoc and here-string operators keep their current handling.** `<<` and `<<<` are matched before the new redirection rule.
+- **File descriptors only as a whole word.** As in a shell, digits are a file descriptor only when they are the whole word right before the operator (`2>err.log`); in `a2>x` the word `a2` ends at `>` and stays an argument, and `>x` is the redirection.
+- **The build-turn rule goes in the session start (reversal).** The earlier decision left it out because the hook explains it when it applies. The data shows that costs one denied call per session that builds (20 sessions in three days). The line is short: "Run heavy builds and tests through the build turn: `taxilane build run -- <command>`, in the background or with a long shell timeout." It must fit the twelve-line cap of the richest context; if it doesn't, the implementation records here which other rule moves back to the guide and why.
+
+## Risks / Trade-offs
+
+- A redirection target that is itself a substitution (`> "$(mktemp)"`) must still yield the substitution's segments; the target is lexed with the same word rules, so `$(` inside it opens a nested lexer as today.
+- Adding a session-start line spends context in every session in every repository, including ones that never build. One line is the accepted cost.
