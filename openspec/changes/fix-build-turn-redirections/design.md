@@ -14,7 +14,7 @@ Data behind the change: of 32 denials between 2026-12-05 and 2026-12-07, 25 were
 - The agent knows about `taxilane build run` from the session start.
 
 **Non-Goals:**
-- Long-running Gradle tasks (a dev server such as `wasmJsBrowserDevelopmentRun`) keep going through the build turn and hold a slot while they run; whether they should is a separate decision.
+- Long-running Maven goals (`spring-boot:run`, `quarkus:dev`) and `swift run`: not seen in the review; Maven keeps its current rule.
 - No new light Gradle tasks: `compileKotlin`, `sonar` and `properties` are real work and stay heavy.
 - No change to the hook's `if` matchers in the user's Claude Code settings.
 
@@ -25,7 +25,10 @@ Data behind the change: of 32 denials between 2026-12-05 and 2026-12-07, 25 were
 - **File descriptors only as a whole word.** As in a shell, digits are a file descriptor only when they are the whole word right before the operator (`2>err.log`); in `a2>x` the word `a2` ends at `>` and stays an argument, and `>x` is the redirection.
 - **The build-turn rule goes in the session start (reversal).** The earlier decision left it out because the hook explains it when it applies. The data shows that costs one denied call per session that builds (20 sessions in three days). The line is short: "Run heavy builds and tests through the build turn: `taxilane build run -- <command>`, in the background or with a long shell timeout." It must fit the twelve-line cap of the richest context; if it doesn't, the implementation records here which other rule moves back to the guide and why.
 
+- **Long-running Gradle tasks are left out of the hook (decided by the user).** A dev server or an app started through `taxilane build run` holds its slot until it is stopped, which is often never during a session. Leaving them out means their compile runs outside the turn, once. Discarded: compiling first in the turn and starting outside it, which needs a matching compile task for each case; and limiting the exemption to `*Browser*Run`, which would keep `run` and `hotRun` holding slots. A task counts as long-running by the last segment of its path: `run`, `hotRun`, `bootRun` or ending in `Run`; `--continuous`/`-t` count too. Mixed with any other task, the invocation stays heavy.
+
 ## Risks / Trade-offs
 
 - A redirection target that is itself a substitution (`> "$(mktemp)"`) must still yield the substitution's segments; the target is lexed with the same word rules, so `$(` inside it opens a nested lexer as today.
+- A task named like `fooRun` that only builds would escape the turn. None exists in the repositories reviewed; the cost is one unturned build.
 - Adding a session-start line spends context in every session in every repository, including ones that never build. One line is the accepted cost.

@@ -15,6 +15,7 @@ The 25 real builds came from 20 sessions, and in each the agent learned about `t
 - The hook's shell splitter reads redirections (`>`, `>>`, `<`, `>|`, `<>`, `N>`, `N>&M`, `>&N`, `&>`, `&>>`) as part of the simple command, not as separators. Their operators and targets stay in the segment's text and are left out of the words that build detection reads.
 - Light invocations with a redirection (`./gradlew tasks > tasks.txt`, `./gradlew --stop 2>&1`) are allowed.
 - The denial quotes the whole build segment with its redirections, e.g. `taxilane build run -- ./mvnw -q test 2>&1`.
+- Gradle invocations that keep running after compiling (dev servers and apps: `run`, `hotRun`, `bootRun`, tasks ending in `Run`, `--continuous`/`-t`) are left out of the hook. Through the build turn they held a slot until stopped, so other agents' builds waited up to 30 minutes; the review found the web dev server denied twice.
 - The build-turn rule joins the session-start context as one short line pointing to `taxilane build run -- <command>`. This reverses the earlier decision to leave it out.
 
 ## Capabilities
@@ -25,7 +26,7 @@ None.
 
 ### Modified Capabilities
 
-- `build-turn`: new requirement on redirections: they don't split the command, don't count as build arguments, and the denial quotes them.
+- `build-turn`: new requirement on redirections: they don't split the command, don't count as build arguments, and the denial quotes them. New requirement: long-running Gradle tasks stay out of the build turn.
 - `agent-workflow-guide`: the build-turn rule is in the session-start context.
 
 ## Impact

@@ -22,3 +22,22 @@
 #### Scenario: Background job
 - **WHEN** the agent runs `sleep 1 & ./gradlew test`
 - **THEN** the command doesn't run and the agent is told to prefix `./gradlew test` with `taxilane build run --`
+
+### Requirement: Long-running Gradle tasks stay out of the build turn
+`taxilane hook build-turn` SHALL let a Gradle invocation run without the build turn when it starts something that keeps running after it compiles: every task it names is `run`, `hotRun`, `bootRun` or ends in `Run` (by the last segment of its path, such as `:webApp:wasmJsBrowserDevelopmentRun`), or it passes `--continuous` or `-t`. A Gradle invocation that also names another task SHALL still go through the build turn.
+
+#### Scenario: Web dev server
+- **WHEN** the agent runs `./gradlew :webApp:wasmJsBrowserDevelopmentRun --continuous=false > dev.log 2>&1`
+- **THEN** the command runs and the hook prints nothing
+
+#### Scenario: Desktop app with hot reload
+- **WHEN** the agent runs `./gradlew :desktopApp:hotRun --auto`
+- **THEN** the command runs and the hook prints nothing
+
+#### Scenario: Continuous build
+- **WHEN** the agent runs `./gradlew -t :core:test`
+- **THEN** the command runs and the hook prints nothing
+
+#### Scenario: Run task next to a build task
+- **WHEN** the agent runs `./gradlew test :desktopApp:run`
+- **THEN** the command doesn't run and the agent is told to prefix `./gradlew test :desktopApp:run` with `taxilane build run --`
