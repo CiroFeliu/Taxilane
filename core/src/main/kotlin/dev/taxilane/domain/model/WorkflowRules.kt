@@ -254,6 +254,9 @@ object WorkflowRules {
             "Run heavy builds and tests (Gradle, Maven, xcodebuild, `swift build` and `swift test`) through the machine's build turn " +
                 "with `taxilane build run -- <command>`, e.g. `taxilane build run -- ./gradlew test`; " +
                 "run it in the background or with a long enough shell timeout, since it can wait up to 30 minutes for a build slot.",
+            inSessionStart = true,
+            sessionStartText = "Run heavy builds and tests through the build turn with `taxilane build run -- <command>`, " +
+                "in the background or with a long enough shell timeout.",
         ),
         WorkflowRule(
             "resources.caches",

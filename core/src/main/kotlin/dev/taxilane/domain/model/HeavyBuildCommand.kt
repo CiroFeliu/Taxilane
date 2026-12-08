@@ -10,6 +10,11 @@ object HeavyBuildCommand {
     private val mavenExecutables = setOf("mvn", "mvnw")
     private val gradleLightOptions = setOf("--stop", "--status", "--version", "-v")
     private val gradleLightTasks = setOf("help", "tasks")
+    private val gradleContinuousOptions = setOf("--continuous", "-t")
+    private val gradleValueOptions = setOf(
+        "-p", "--project-dir", "--args", "--console", "-x", "--exclude-task", "-c", "--settings-file",
+        "-b", "--build-file", "-g", "--gradle-user-home", "-I", "--init-script", "--tests", "--task",
+    )
     private val mavenLightOptions = setOf("--version", "-v")
     private val xcodebuildLightOptions = setOf("-version", "-list", "-showsdks", "-showdestinations", "-showBuildSettings")
     private val swiftBuildCommands = setOf("build", "test")
@@ -31,9 +36,19 @@ object HeavyBuildCommand {
     }
 
     private fun isLightGradle(arguments: List<String>): Boolean {
-        if (arguments.any { it in gradleLightOptions }) return true
-        val tasks = arguments.filterNot { it.startsWith("-") }
-        return tasks.isNotEmpty() && tasks.all { it in gradleLightTasks }
+        if (arguments.any { it in gradleLightOptions || it in gradleContinuousOptions }) return true
+        val tasks = gradleTasks(arguments)
+        return tasks.isNotEmpty() && (tasks.all { it in gradleLightTasks } || tasks.all(::isLongRunningTask))
+    }
+
+    private fun gradleTasks(arguments: List<String>): List<String> =
+        arguments.filterIndexed { index, argument ->
+            !argument.startsWith("-") && arguments.getOrNull(index - 1) !in gradleValueOptions
+        }
+
+    private fun isLongRunningTask(task: String): Boolean {
+        val name = task.substringAfterLast(':')
+        return name == "run" || name.endsWith("Run")
     }
 
     private fun executableName(word: String): String {
