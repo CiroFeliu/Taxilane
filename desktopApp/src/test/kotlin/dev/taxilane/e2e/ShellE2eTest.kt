@@ -128,7 +128,7 @@ class ShellE2eTest {
         awaitCondition("the unreadable file notice") { onAllNodesWithContentDescription(strings.closeError).fetchSemanticsNodes().isNotEmpty() }
         onAllNodesWithContentDescription(strings.closeError).onFirst().performClick()
 
-        awaitCondition("the notice to go") { shell?.unreadableFiles?.isEmpty() == true }
+        awaitCondition("the notice to go") { shell?.fileProblems?.isEmpty() == true }
     }
 
     @Test
