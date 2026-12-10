@@ -3,6 +3,7 @@ package dev.taxilane.ui.shell
 import dev.taxilane.domain.FakeProjectRepository
 import dev.taxilane.domain.FakeShellPreferenceRepository
 import dev.taxilane.domain.io.ProjectRepository
+import dev.taxilane.domain.model.FetchChoiceNotSaved
 import dev.taxilane.domain.model.KnownMultirepos
 import dev.taxilane.domain.model.Multirepo
 import dev.taxilane.domain.model.MultirepoDeclaration
@@ -14,8 +15,11 @@ import dev.taxilane.domain.model.UnavailableMultirepo
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.ui.machine.MachineResource
 import dev.taxilane.ui.multirepo.MultirepoCatalog
+import java.nio.file.AccessDeniedException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -248,6 +252,23 @@ class ShellViewModelStatesTest {
     }
 
     @Test
+    fun `a fetch option that can't be saved is reported and the project keeps its value`() {
+        val failure = AccessDeniedException("~/.taxilane/projects.json")
+        val readOnly = object : ProjectRepository by repository {
+            override fun save(project: Project) = throw failure
+        }
+        val viewModel = viewModel(readOnly)
+
+        viewModel.rememberFetchBeforeCreate("mobile", fetch = true)
+        viewModel.rememberFetchBeforeCreate("mobile", fetch = true)
+
+        val reported = assertIs<FetchChoiceNotSaved>(viewModel.fileProblems.single())
+        assertEquals("mobile", reported.projectName)
+        assertEquals(failure, reported.cause)
+        assertFalse(viewModel.projects.single { it.id == "mobile" }.config.fetchBeforeCreate)
+    }
+
+    @Test
     fun `the project of a destination is the one it references`() {
         val viewModel = viewModel()
 
@@ -276,6 +297,6 @@ class ShellViewModelStatesTest {
 
         val viewModel = viewModel(unreadable, settingsProblem = problem)
 
-        assertEquals(listOf(problem), viewModel.unreadableFiles)
+        assertEquals(listOf(problem), viewModel.fileProblems)
     }
 }

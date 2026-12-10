@@ -2,9 +2,6 @@ package dev.taxilane.ui.shell
 
 import kotlinx.coroutines.delay
 import kotlin.time.Duration
-import dev.taxilane.ui.actions.ActionId
-import dev.taxilane.ui.actions.ActionSpec
-import dev.taxilane.ui.i18n.Strings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -12,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import dev.taxilane.domain.io.ProjectRepository
 import dev.taxilane.domain.io.ShellPreferenceRepository
+import dev.taxilane.domain.model.FetchChoiceNotSaved
 import dev.taxilane.domain.model.KnownMultirepos
 import dev.taxilane.domain.model.Multirepo
 import dev.taxilane.domain.model.Project
@@ -35,7 +33,7 @@ class ShellViewModel(
     private val forgetMultirepo: (String) -> Unit = {},
     private val catalogModifiedAt: () -> Long? = { null },
 ) : ViewModel() {
-    var unreadableFiles by mutableStateOf<List<WorktreeError.LocalFileUnreadable>>(emptyList())
+    var fileProblems by mutableStateOf<List<Throwable>>(emptyList())
         private set
     var projects by mutableStateOf<List<Project>>(emptyList())
         private set
@@ -303,7 +301,9 @@ class ShellViewModel(
 
     fun rememberFetchBeforeCreate(projectId: String, fetch: Boolean) {
         val project = projects.firstOrNull { it.id == projectId } ?: return
-        runCatching { projectRepository.save(project.copy(config = project.config.copy(fetchBeforeCreate = fetch))) }
+        runCatching { projectRepository.save(project.copy(config = project.config.copy(fetchBeforeCreate = fetch))) }.onFailure { cause ->
+            fileProblems = fileProblems.filterNot { it is FetchChoiceNotSaved } + FetchChoiceNotSaved(project.name, cause)
+        }
         projects = loadProjects()
     }
 
@@ -348,7 +348,7 @@ class ShellViewModel(
     }
 
     private fun pruneRecentProjects() {
-        if (unreadableFiles.any { it.path.endsWith(PROJECTS_FILE_NAME) }) return
+        if (fileProblems.any(::isProjectsFileUnreadable)) return
         val knownIds = projects.mapTo(mutableSetOf()) { it.id }
         val keptProjects = recentProjects.filter { it in knownIds }
         if (keptProjects != recentProjects) {
@@ -373,14 +373,14 @@ class ShellViewModel(
     private fun fallbackDestination(): ShellDestination? =
         if (projects.isEmpty()) null else ShellDestination.Active
 
-    fun dismissUnreadableFiles() {
-        unreadableFiles = emptyList()
+    fun dismissFileProblems() {
+        fileProblems = emptyList()
         acknowledgeSettingsProblem()
     }
 
     private fun noteSettingsProblem() {
         val problem = readSettingsProblem() ?: return
-        if (unreadableFiles.none { it.path == problem.path }) unreadableFiles += problem
+        if (fileProblems.none { it is WorktreeError.LocalFileUnreadable && it.path == problem.path }) fileProblems += problem
     }
 
     private fun loadMultirepos() {
@@ -390,24 +390,18 @@ class ShellViewModel(
     }
 
     private fun loadProjects(): List<Project> = try {
-        unreadableFiles = unreadableFiles.filterNot { it.path.endsWith(PROJECTS_FILE_NAME) }
+        fileProblems = fileProblems.filterNot(::isProjectsFileUnreadable)
         projectRepository.list().sortedBy { it.name.lowercase() }
     } catch (problem: WorktreeError.LocalFileUnreadable) {
-        unreadableFiles += problem
+        fileProblems += problem
         emptyList()
     }
 }
 
-data class AddMultirepoRequest(val folder: String?)
+private fun isProjectsFileUnreadable(problem: Throwable) =
+    problem is WorktreeError.LocalFileUnreadable && problem.path.endsWith(PROJECTS_FILE_NAME)
 
-data class WorktreeActions(
-    val onFind: () -> Unit,
-    val menuBar: (Strings) -> List<ActionSpec>,
-    val onRun: (ActionId) -> Unit,
-    val onClearSelection: () -> Unit,
-    val onEscape: () -> Unit,
-    val hasSelection: () -> Boolean,
-)
+data class AddMultirepoRequest(val folder: String?)
 
 private const val PROJECTS_FILE_NAME = "projects.json"
 const val MAX_RECENT_PROJECTS = 5

@@ -3,6 +3,7 @@ package dev.taxilane.ui.i18n
 import dev.taxilane.domain.model.AvdFailure
 import dev.taxilane.domain.model.AvdProblem
 import dev.taxilane.domain.model.CustomPoolFailure
+import dev.taxilane.domain.model.FetchChoiceNotSaved
 import dev.taxilane.domain.model.SimulatorRuntimeFailure
 import dev.taxilane.domain.model.SimulatorRuntimeProblem
 import dev.taxilane.domain.model.AGENT_START_SECONDS
@@ -241,6 +242,10 @@ private fun spanishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
         is SimulatorRuntimeProblem.Ambiguous -> ErrorTexts("Coinciden varios runtimes de simulador.", "Elimínalo por su identificador.")
     }
     is CustomPoolFailure -> spanishCustomPoolTexts(error.problem)
+    is FetchChoiceNotSaved -> ErrorTexts(
+        "No se pudo guardar si hacer fetch de origin antes en ${error.projectName}.",
+        "Comprueba que se puede escribir el archivo de proyectos y vuelve a elegir la opción.",
+    )
     is AvdFailure -> when (val problem = error.problem) {
         is AvdProblem.CloneFailed -> ErrorTexts("No se pudo copiar el AVD del emulador para este worktree.", "Libera espacio en disco y vuelve a arrancarlo.")
         is AvdProblem.FolderMissing -> ErrorTexts("El AVD ${problem.avd} no tiene archivos.", "Revísalo en el Device Manager de Android Studio.")
