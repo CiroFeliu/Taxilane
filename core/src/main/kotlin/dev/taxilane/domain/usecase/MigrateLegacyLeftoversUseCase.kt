@@ -115,9 +115,17 @@ class MigrateLegacyLeftoversUseCase(
     }
 
     private fun replaceHooks(leftover: LegacyLeftover.Hooks, updateHooks: Boolean, outcome: MigrationOutcome) {
-        hooks.replaceLegacy(leftover.settingsPath).getOrThrow()
-        if (leftover.inRepository) outcome.changed += leftover.settingsPath
-        if (updateHooks) hooks.install(leftover.settingsPath).getOrThrow()
+        if (hooks.replaceLegacy(leftover.settingsPath).getOrThrow()) outcome.writtenSettings += leftover.settingsPath
+        listIfWritten(leftover, outcome)
+        if (updateHooks && !hooks.install(leftover.settingsPath).getOrThrow().isEmpty) {
+            outcome.writtenSettings += leftover.settingsPath
+            listIfWritten(leftover, outcome)
+        }
+    }
+
+    private fun listIfWritten(leftover: LegacyLeftover.Hooks, outcome: MigrationOutcome) {
+        val path = leftover.settingsPath
+        if (leftover.inRepository && path in outcome.writtenSettings && path !in outcome.changed) outcome.changed += path
     }
 
     private fun rename(legacyPath: String, legacyName: String, newName: String, outcome: MigrationOutcome) {
@@ -147,6 +155,7 @@ private class MigrationOutcome {
     val removed = mutableListOf<String>()
     val failed = mutableListOf<LegacyMigrationFailure>()
     var restartNeeded = false
+    val writtenSettings = mutableSetOf<String>()
 
     fun report(remaining: List<LegacyLeftover>, otherProjects: List<String>) =
         LegacyMigrationReport(cleaned, failed, remaining, otherProjects, changed, removed, restartNeeded)

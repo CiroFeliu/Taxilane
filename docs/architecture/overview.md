@@ -93,7 +93,7 @@ An exempt folder fails once none of its files is over the limit.
 
 ## Static analysis
 
-detekt analyses every module with type resolution on each test run of the macOS job, with the configuration in `config/detekt/detekt.yml`.
+detekt analyses every module with type resolution in the `Static analysis` job of the Tests workflow, on Linux, with the configuration in `config/detekt/detekt.yml`.
 The findings that existed when it was adopted are in one baseline per module and source set (`<module>/detekt-baseline-<sourceSet>.xml`).
 A new finding fails the build, and so does a baseline entry that no finding matches any more, so the baselines describe the current code exactly.
 On a pull request, the same check as the caps fails when a baseline gained an entry: baselines can only shrink.

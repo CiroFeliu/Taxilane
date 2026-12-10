@@ -208,6 +208,14 @@ The migration SHALL name the files to commit: the repository files it wrote (`.t
 - **WHEN** the only leftover is ShogunAi hooks in the user settings
 - **THEN** the report asks to commit nothing
 
+#### Scenario: Repository hooks already up to date
+- **WHEN** ShogunAi hooks were detected in a repository's `.claude/settings.json` but the file holds only current hooks when the migration reaches it
+- **THEN** the migration doesn't write the file and the report doesn't ask to commit it
+
+#### Scenario: Home folder that is a repository
+- **WHEN** the home folder is a Git repository whose `.claude/settings.json`, which is also the user settings, has ShogunAi hooks, and the user runs `taxilane migrate --yes` there
+- **THEN** the report asks to commit `.claude/settings.json`
+
 ### Requirement: Replacing the launcher keeps a working command
 On macOS and Linux, when a `shogun` link ShogunAi created is in a folder on the shell's `PATH`, the migration SHALL replace the links only if the new `taxilane` command is in a folder on that `PATH` too, and otherwise leave them untouched and report the launcher step as failed, naming the folder where `taxilane` is. Folders only assumed to be on the `PATH` SHALL NOT count.
 
