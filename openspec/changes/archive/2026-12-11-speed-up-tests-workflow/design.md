@@ -31,7 +31,7 @@ Alternative discarded: an `if: runner.os` pair of steps with different commands,
 
 ### The step marks a coverage failure itself
 
-The step tees Gradle's output to a log in `RUNNER_TEMP`, and when that log contains Gradle's `Execution failed for task ':<module>:koverVerify'` it writes `coverage=failure` to the step's outputs, then exits with Gradle's status.
+The step tees Gradle's output to a log in `RUNNER_TEMP`, and when that log contains Gradle's `Execution failed for task '…:koverVerify'` (a module's or a root one) it writes `coverage=failure` to the step's outputs, then exits with Gradle's status.
 The report steps run on `failure() && steps.tests.outputs.coverage == 'failure'`.
 Without `--continue`, Gradle stops at the first failing task, so a failing test means `koverVerify` never runs and no report is generated or uploaded, as today; generating the reports after a failing test would also rerun the failing test tasks, which are never up to date after a failure.
 Alternatives discarded: uploading the reports on any failure of the macOS step (it reruns failing tests to build reports nobody needs, and makes a test failure take longer to report), and reading a Kover result file (its name and location are internal to the plugin and change between versions, while the failed-task line is Gradle's stable output).
@@ -53,6 +53,8 @@ On a fork, or any run without the secret, the input is empty, `setup-gradle` tre
 ## Risks / Trade-offs
 
 - [A future test reads a file under an ignored path] → a documentation-only pull request that breaks it is caught on the push to `develop`; the ignored paths are listed in the spec so a test that needs one of them shows up in review.
+- [GitHub evaluates path filters against the first 300 changed files only] → a pull request whose first 300 changed files are all documentation skips the workflow even if a later file is code; the push to `develop` still runs everything, and such a pull request is rare enough not to justify a filter job inside the workflow.
+- [A coverage failure still runs a second Gradle invocation to build the reports, rerunning `desktopE2eTest`] → it already did before this change and only happens on a failing run; folding the reports into the main invocation would build them on every passing run.
 - [Gradle changes the failed-task line] → the reports simply aren't uploaded, the check still fails; the first coverage failure after a Gradle upgrade shows it.
 - [The configuration cache is invalidated by inputs that differ between runs] → the build only loses the reuse, never correctness; the reuse is verified on `develop` after the merge, since pull requests restore the cache read-only.
 - [A skipped `Tests` check on a documentation pull request] → no branch protection or ruleset requires it today; if one is added, it must account for skipped runs.
