@@ -1,0 +1,28 @@
+## ADDED Requirements
+
+### Requirement: The session context fits twelve lines in any context
+The context injected at session start SHALL have at most twelve lines in any context. The emulator, `android` CLI, iOS simulator and Flutter device rules SHALL be one devices line, and the node, python and Flutter `pub get` rules one dependencies line, each with only the parts that apply to the repository's providers. `taxilane guide resources` SHALL keep those rules in full.
+
+#### Scenario: Every provider
+- **WHEN** a Claude Code session starts in a worktree of a repository that declares the emulator, ios-simulator, flutter, node, python, docker-compose and desktop-app providers and custom pools, and Google's `android` CLI is installed
+- **THEN** the context has at most eleven lines, with one devices line and one dependencies line
+
+#### Scenario: Devices line
+- **WHEN** a Claude Code session starts in a worktree of a repository that declares the emulator provider
+- **THEN** one line says to run `taxilane emulator start` before every use of the emulator, with `--wait` in the background when the pool is full, never to run `adb kill-server`, and to see `taxilane guide resources`
+
+#### Scenario: Only the declared devices
+- **WHEN** a Claude Code session starts in a worktree of a repository that declares the ios-simulator provider and not the emulator provider
+- **THEN** the devices line names `taxilane simulator start` and doesn't mention the emulator, `adb` or `android`
+
+#### Scenario: Dependencies line
+- **WHEN** a Claude Code session starts in a worktree of a repository that declares the node and python providers, with `pnpm-lock.yaml` and `uv.lock`
+- **THEN** one line says to run `pnpm install` after `package.json` or `pnpm-lock.yaml` change and `uv sync` after `pyproject.toml` or `uv.lock` change, and never to link or copy `node_modules` or `.venv` from another worktree
+
+#### Scenario: Backend without dependencies
+- **WHEN** a Claude Code session starts in a worktree of a repository that declares only the docker-compose provider
+- **THEN** the context has neither a devices line nor a dependencies line
+
+#### Scenario: Guide unchanged
+- **WHEN** the user runs `taxilane guide resources` in a repository that declares the emulator provider
+- **THEN** the output still includes the full emulator rule, with `adb start-server` and the `-s`, `-e` and `-d` flags
