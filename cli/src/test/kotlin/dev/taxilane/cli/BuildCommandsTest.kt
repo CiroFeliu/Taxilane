@@ -350,6 +350,14 @@ class BuildCommandsTest {
     }
 
     @Test
+    fun `the hook puts assignments before the build turn`() {
+        assertEquals(0, cli(input = hookInput("JAVA_HOME=/opt/jdk ./gradlew test")).run(listOf("hook", "build-turn")), err.toString())
+
+        val reason = json()["hookSpecificOutput"]!!.jsonObject["permissionDecisionReason"]!!.jsonPrimitive.content
+        assertTrue("`JAVA_HOME=/opt/jdk taxilane build run -- ./gradlew test`" in reason, reason)
+    }
+
+    @Test
     fun `the hook lets everything else run silently`() {
         settings = ResourceSettings(profile = CapacityProfile.LIGHT)
         listOf(

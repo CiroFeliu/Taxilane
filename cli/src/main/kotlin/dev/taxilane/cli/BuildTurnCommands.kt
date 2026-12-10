@@ -3,6 +3,7 @@ package dev.taxilane.cli
 import dev.taxilane.domain.model.BuildWait
 import dev.taxilane.domain.model.DEFAULT_DEVICE_WAIT_MINUTES
 import dev.taxilane.domain.model.HeavyBuildCommand
+import dev.taxilane.domain.model.UnwrappedBuild
 import dev.taxilane.engine.TaxilaneEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
@@ -66,7 +67,7 @@ internal class BuildTurnCommands(
         return EXIT_OK
     }
 
-    private fun denial(builds: List<String>): JsonObject = buildJsonObject {
+    private fun denial(builds: List<UnwrappedBuild>): JsonObject = buildJsonObject {
         put(
             "hookSpecificOutput",
             buildJsonObject {

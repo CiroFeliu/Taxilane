@@ -5,7 +5,9 @@ import kotlin.test.assertEquals
 
 class HeavyBuildCommandTest {
 
-    private fun flagged(command: String) = HeavyBuildCommand.unwrappedBuilds(command)
+    private fun builds(command: String) = HeavyBuildCommand.unwrappedBuilds(command)
+
+    private fun flagged(command: String) = builds(command).map { it.command }
 
     @Test
     fun `heavy builds of every tool are flagged`() {
@@ -31,7 +33,10 @@ class HeavyBuildCommandTest {
 
     @Test
     fun `launchers, assignments, paths, quotes and Windows suffixes are seen through`() {
-        assertEquals(listOf("JAVA_HOME=/opt/jdk time nice ./gradlew test"), flagged("JAVA_HOME=/opt/jdk time nice ./gradlew test"))
+        assertEquals(
+            listOf(UnwrappedBuild(listOf("JAVA_HOME=/opt/jdk"), "time nice ./gradlew test")),
+            builds("JAVA_HOME=/opt/jdk time nice ./gradlew test"),
+        )
         assertEquals(listOf("env nohup command exec /usr/local/bin/mvn install"), flagged("env nohup command exec /usr/local/bin/mvn install"))
         assertEquals(listOf("\"./gradlew\" 'test'"), flagged("\"./gradlew\" 'test'"))
         assertEquals(listOf("gradlew.bat build"), flagged("gradlew.bat build"))
@@ -108,11 +113,11 @@ class HeavyBuildCommandTest {
         assertEquals(listOf("./gradlew -q properties"), flagged("echo \"version \$(./gradlew -q properties)\""))
         assertEquals(listOf("./gradlew test"), flagged("# don't run in parallel\n./gradlew test"))
         assertEquals(listOf("./gradlew test"), flagged("echo \$((1<<4))\n./gradlew test"))
-        assertEquals(listOf("do ./gradlew :\$m:test"), flagged("for m in a b; do ./gradlew :\$m:test; done"))
-        assertEquals(listOf("{ ./mvnw verify"), flagged("{ ./mvnw verify; }"))
-        assertEquals(listOf("then mvn verify"), flagged("if true; then mvn verify; fi"))
+        assertEquals(listOf("./gradlew :\$m:test"), flagged("for m in a b; do ./gradlew :\$m:test; done"))
+        assertEquals(listOf("./mvnw verify"), flagged("{ ./mvnw verify; }"))
+        assertEquals(listOf("mvn verify"), flagged("if true; then mvn verify; fi"))
         assertEquals(listOf("./gradlew test"), flagged("cat <<EOF\r\nnotes\r\nEOF\r\n./gradlew test"))
-        assertEquals(listOf("FOO=\"a b\" ./gradlew test"), flagged("FOO=\"a b\" ./gradlew test"))
+        assertEquals(listOf(UnwrappedBuild(listOf("FOO=\"a b\""), "./gradlew test")), builds("FOO=\"a b\" ./gradlew test"))
     }
 
     @Test
@@ -183,5 +188,49 @@ class HeavyBuildCommandTest {
         assertEquals(listOf("./gradlew -q"), flagged("./gradlew -q"))
         assertEquals(listOf("./gradlew -p webApp build"), flagged("./gradlew -p webApp build"))
         assertEquals(listOf("./gradlew -x test build"), flagged("./gradlew -x test build"))
+    }
+
+    @Test
+    fun `keywords and grouping before a build are left out of the quote`() {
+        assertEquals(listOf("./gradlew test"), flagged("{ ./gradlew test; } > log"))
+        assertEquals(listOf("./gradlew test"), flagged("if ./gradlew test; then echo ok; fi"))
+        assertEquals(listOf("./gradlew test"), flagged("! ./gradlew test"))
+        assertEquals(listOf("./gradlew test"), flagged("while ./gradlew test; do :; done"))
+        assertEquals(listOf("./gradlew test"), flagged("until ! ./gradlew test; do :; done"))
+        assertEquals(listOf("./gradlew test"), flagged("if true; then :; elif ./gradlew test; then :; fi"))
+    }
+
+    @Test
+    fun `assignments before a build go before the quote`() {
+        assertEquals(listOf(UnwrappedBuild(listOf("JAVA_HOME=/opt/jdk"), "./gradlew test")), builds("JAVA_HOME=/opt/jdk ./gradlew test"))
+        assertEquals(listOf(UnwrappedBuild(listOf("A=1", "B='x y'"), "time ./gradlew test")), builds("A=1 B='x y' time ./gradlew test"))
+        assertEquals(listOf(UnwrappedBuild(listOf("A=1"), "./gradlew test")), builds("if A=1 ./gradlew test; then :; fi"))
+        assertEquals(listOf(UnwrappedBuild(emptyList(), "env A=1 ./gradlew test")), builds("env A=1 ./gradlew test"))
+        assertEquals(listOf(UnwrappedBuild(listOf("JAVA_HOME=/opt/jdk"), "./gradlew test")), builds("JAVA_HOME=/opt/jdk \\\n  ./gradlew test"))
+        assertEquals(listOf(UnwrappedBuild(listOf("A=1"), ">log ./gradlew test")), builds("A=1 >log ./gradlew test"))
+    }
+
+    @Test
+    fun `redirections before a build stay in the quote`() {
+        assertEquals(listOf(">build.log ./gradlew test"), flagged(">build.log ./gradlew test"))
+        assertEquals(listOf("2>/dev/null ./gradlew test"), flagged("2>/dev/null ./gradlew test"))
+    }
+
+    @Test
+    fun `substitutions as redirection targets stay whole`() {
+        assertEquals(listOf("./gradlew test 2> >(tee err.log)"), flagged("./gradlew test 2> >(tee err.log)"))
+        assertEquals(listOf("./gradlew test > \$(mktemp)"), flagged("./gradlew test > \$(mktemp)"))
+        assertEquals(listOf("./gradlew test > `mktemp`"), flagged("./gradlew test > `mktemp`"))
+        assertEquals(listOf("./gradlew test >\$(mktemp) 2>&1"), flagged("./gradlew test >\$(mktemp) 2>&1 | tail"))
+        assertEquals(emptyList(), flagged("./gradlew tasks > \$(mktemp)"))
+        assertEquals(emptyList(), flagged("./gradlew tasks >(tee tasks.log)"))
+        assertEquals(emptyList(), flagged("./gradlew tasks <(echo all)"))
+    }
+
+    @Test
+    fun `builds inside process substitutions are flagged`() {
+        assertEquals(listOf("./gradlew -q dependencies"), flagged("diff <(./gradlew -q dependencies) deps.txt"))
+        assertEquals(listOf("./gradlew build"), flagged("./gradlew tasks > >(./gradlew build)"))
+        assertEquals(listOf("./gradlew build"), flagged("./gradlew tasks > \$(./gradlew build)"))
     }
 }

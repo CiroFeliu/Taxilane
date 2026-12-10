@@ -1,6 +1,6 @@
 package dev.taxilane.domain.model
 
-data class ShellSegment(val text: String, val words: List<String>)
+data class ShellSegment(val text: String, val words: List<String>, val wordSpans: List<IntRange>)
 
 object ShellCommandSplitter {
 
@@ -17,8 +17,10 @@ private data class Heredoc(val delimiter: String, val stripsTabs: Boolean)
 private class ShellLexer(private val input: String, start: Int = 0, private val closer: Char? = null) {
     private val segments = mutableListOf<ShellSegment>()
     private val words = mutableListOf<String>()
+    private val wordSpans = mutableListOf<IntRange>()
     private val heredocs = mutableListOf<Heredoc>()
     private var word: StringBuilder? = null
+    private var wordStart = start
     private var pendingHeredoc: Boolean? = null
     private var pendingRedirection = false
     private var wordQuoted = false
@@ -37,6 +39,8 @@ private class ShellLexer(private val input: String, start: Int = 0, private val 
     private fun step(char: Char) {
         when {
             closes(char) -> endSegment(index, index + 1).also { closed = true }
+            pendingRedirection && char == '`' -> nestedWord(index + 1, '`')
+            pendingRedirection && input.startsWith("$(", index) && !input.startsWith("$((", index) -> nestedWord(index + 2, ')')
             char == '\'' -> singleQuoted()
             char == '"' -> doubleQuoted()
             char == '\\' -> escaped()
@@ -44,6 +48,7 @@ private class ShellLexer(private val input: String, start: Int = 0, private val 
             char == '#' && word == null -> skipComment()
             input.startsWith("((", index) || input.startsWith("$((", index) -> arithmetic()
             input.startsWith("$(", index) -> endSegment(index, index + 2).also { depth++ }
+            word == null && (input.startsWith("<(", index) || input.startsWith(">(", index)) -> nestedWord(index + 2, ')')
             input.startsWith("<<<", index) -> currentWord().append("<<<").also { index += 3 }
             input.startsWith("<<", index) -> heredocOperator()
             redirectionAt(index) != null -> redirection()
@@ -108,6 +113,15 @@ private class ShellLexer(private val input: String, start: Int = 0, private val 
         index = inner.index
     }
 
+    private fun nestedWord(start: Int, closer: Char) {
+        val target = currentWord()
+        val from = index
+        val inner = ShellLexer(input, start, closer)
+        segments += inner.segments()
+        index = inner.index
+        target.append(input, from, index)
+    }
+
     private fun arithmetic() {
         val end = input.indexOf("))", index).takeIf { it >= 0 }?.plus(2) ?: input.length
         currentWord().append(input, index, end)
@@ -154,7 +168,10 @@ private class ShellLexer(private val input: String, start: Int = 0, private val 
         index = index.coerceAtMost(input.length)
     }
 
-    private fun currentWord(): StringBuilder = word ?: StringBuilder().also { word = it }
+    private fun currentWord(): StringBuilder = word ?: StringBuilder().also {
+        word = it
+        wordStart = index
+    }
 
     private fun endWord() {
         val finished = word ?: return
@@ -165,6 +182,7 @@ private class ShellLexer(private val input: String, start: Int = 0, private val 
             pendingRedirection = false
         } else if (stripsTabs == null) {
             words += finished.toString()
+            wordSpans += wordStart until index
         } else {
             heredocs += Heredoc(finished.toString(), stripsTabs)
             pendingHeredoc = null
@@ -175,8 +193,11 @@ private class ShellLexer(private val input: String, start: Int = 0, private val 
         endWord()
         pendingHeredoc = null
         pendingRedirection = false
-        if (words.isNotEmpty()) segments += ShellSegment(input.substring(segmentStart, end).trim(), words.toList())
+        val raw = input.substring(segmentStart, end)
+        val textStart = segmentStart + raw.length - raw.trimStart().length
+        if (words.isNotEmpty()) segments += ShellSegment(raw.trim(), words.toList(), wordSpans.map { (it.first - textStart) until (it.last + 1 - textStart) })
         words.clear()
+        wordSpans.clear()
         index = next
         segmentStart = next
     }
