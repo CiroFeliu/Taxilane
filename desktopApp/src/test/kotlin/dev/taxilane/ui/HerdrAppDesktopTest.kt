@@ -22,6 +22,7 @@ import dev.taxilane.ui.i18n.describe
 import dev.taxilane.ui.i18n.herdrAppDetail
 import dev.taxilane.ui.multirepo.MultirepoNotice
 import dev.taxilane.ui.multirepo.multirepoNoticeMessage
+import dev.taxilane.ui.worktree.AgentFocusTarget
 import dev.taxilane.ui.worktree.HerdrAppRemovals
 import dev.taxilane.ui.worktree.WorktreeSuccess
 import dev.taxilane.ui.worktree.agentFocusTarget
@@ -76,10 +77,11 @@ class HerdrAppDesktopTest {
 
     @Test
     fun `a Herdr app agent shows the app as its runner and state source`() {
-        val agent = RunningAgent("claude", AgentState.BLOCKED, stateSource = AgentStateSource.HERDR_APP)
+        val agent = RunningAgent("claude", AgentState.BLOCKED, stateSource = AgentStateSource.HERDR_APP, herdrAppTerminal = "t1")
 
         assertEquals(RunnerId.HERDR_APP, agent.runner())
-        assertEquals(RunnerId.HERDR_APP, agentFocusTarget(listOf(agent))?.runner)
+        assertEquals(AgentFocusTarget("claude", RunnerId.HERDR_APP, herdrAppTerminal = "t1"), agentFocusTarget(listOf(agent)))
+        assertEquals(RunnerId.HERDR_APP, RunningAgent("claude", herdrAppTerminal = "t2").runner())
         assertEquals("State from the Herdr app", EnglishStrings.agentStateSource(AgentStateSource.HERDR_APP))
         assertEquals("Estado de la app de Herdr", SpanishStrings.agentStateSource(AgentStateSource.HERDR_APP))
     }
@@ -130,7 +132,7 @@ class HerdrAppDesktopTest {
     fun `a newer lookup of the app's spaces wins over a slower earlier one`() {
         val scope = TestScope()
         val slow = CompletableDeferred<Set<String>>()
-        val removals = HerdrAppRemovals(scope, HerdrAppUseCases(open = { _, _ -> Result.failure(HerdrAppError.NotInstalled) }, withHolders = { paths -> if (paths == listOf("A")) slow.await() else paths.toSet() }))
+        val removals = HerdrAppRemovals(scope, HerdrAppUseCases(open = { _, _, _ -> Result.failure(HerdrAppError.NotInstalled) }, withHolders = { paths -> if (paths == listOf("A")) slow.await() else paths.toSet() }))
 
         removals.lookUp(listOf("A"))
         scope.runCurrent()

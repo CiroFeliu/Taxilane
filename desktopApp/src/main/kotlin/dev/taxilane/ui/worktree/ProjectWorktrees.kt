@@ -54,7 +54,6 @@ import dev.taxilane.domain.usecase.CleanupSelection
 import dev.taxilane.domain.usecase.idleDaemonsOfRemovedWorktrees
 import dev.taxilane.domain.usecase.idleMavenDaemonsOfRemovedWorktrees
 import dev.taxilane.domain.usecase.selectCleanup
-import dev.taxilane.domain.usecase.waitsForUser
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -917,7 +916,7 @@ class ProjectWorktrees(
         if (worktree.path in openingInHerdr) return
         onUsed(worktree.path)
         val agent = resolveAgent(worktree, picked)
-        val agentToFocus = agents.orEmpty()[worktree.path].orEmpty().agentToFocus()
+        val agentToFocus = agents.orEmpty()[worktree.path].orEmpty().herdrPaneToFocus()
         inHerdr(worktree) {
             if (agentToFocus != null) {
                 val (name, pane) = agentToFocus
@@ -932,7 +931,7 @@ class ProjectWorktrees(
         val target = agentFocusTarget(agents.orEmpty()[worktree.path].orEmpty()) ?: return false
         val pane = target.herdrPaneId
         if (pane == null) {
-            if (target.runner == RunnerId.HERDR_APP) openInHerdrApp(worktree) else openInOrca(worktree)
+            if (target.runner == RunnerId.HERDR_APP) openInHerdrApp(worktree, terminal = target.herdrAppTerminal) else openInOrca(worktree)
         } else if (worktree.path !in openingInHerdr) {
             onUsed(worktree.path)
             inHerdr(worktree) { focusHerdrPane(target.agent, pane) }
@@ -966,8 +965,12 @@ class ProjectWorktrees(
         useCases.orca.open(worktree, agent).map { WorktreeSuccess.OpenedInOrca(worktree.path, it.outcome) }
     }
 
-    fun openInHerdrApp(worktree: Worktree, picked: AgentLaunchConfig? = null) = openIn(OpenTarget.HERDR_APP, worktree, picked) { agent ->
-        useCases.herdrApp.open(worktree, agent).map { WorktreeSuccess.OpenedInHerdrApp(worktree.path, it.outcome) }
+    fun openInHerdrApp(
+        worktree: Worktree,
+        picked: AgentLaunchConfig? = null,
+        terminal: String? = agents.orEmpty()[worktree.path].orEmpty().herdrAppTerminalToFocus(),
+    ) = openIn(OpenTarget.HERDR_APP, worktree, picked) { agent ->
+        useCases.herdrApp.open(worktree, agent, terminal).map { WorktreeSuccess.OpenedInHerdrApp(worktree.path, it.outcome) }
     }
 
     private fun openIn(target: OpenTarget, worktree: Worktree, picked: AgentLaunchConfig?, open: suspend (AgentLaunchConfig) -> Result<WorktreeSuccess>) {
@@ -1089,13 +1092,6 @@ class ProjectWorktrees(
                 .onFailure { recordActionError(worktree.path, it) }
         }
     }
-
-    private fun List<RunningAgent>.agentToFocus(): Pair<String, String>? {
-        val panes = mapNotNull { agent -> agent.herdrPaneId?.let { agent to it } }
-        val (agent, pane) = panes.firstOrNull { it.first.waitsForUser } ?: panes.firstOrNull() ?: return null
-        return agent.name to pane
-    }
-
 
     fun copyLastCreatedLaunchCommand() {
         lastCreatedWorktree?.let(::copyLaunchCommand)

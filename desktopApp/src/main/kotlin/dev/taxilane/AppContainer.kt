@@ -786,7 +786,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
             ports = orcaReader::ports,
         ),
         herdrApp = HerdrAppUseCases(
-            open = { worktree, agent -> OpenWorktreeInHerdrAppUseCase(config, resolveEnvironment, herdrAppLauncher)(worktree, agent) },
+            open = { worktree, agent, terminal -> OpenWorktreeInHerdrAppUseCase(config, resolveEnvironment, herdrAppLauncher)(worktree, agent, terminal = terminal) },
             withHolders = { paths -> withContext(Dispatchers.IO) { engine.closeHerdrAppSpaces.holders(paths).keys } },
         ),
         gradle = GradleUseCases(
@@ -989,11 +989,11 @@ data class OrcaUseCases(
 }
 
 data class HerdrAppUseCases(
-    val open: suspend (Worktree, AgentLaunchConfig) -> Result<RunnerOpening>,
+    val open: suspend (Worktree, AgentLaunchConfig, String?) -> Result<RunnerOpening>,
     val withHolders: suspend (List<String>) -> Set<String> = { emptySet() },
 ) {
     companion object {
-        val NONE = HerdrAppUseCases(open = { _, _ -> Result.failure(HerdrAppError.NotInstalled) })
+        val NONE = HerdrAppUseCases(open = { _, _, _ -> Result.failure(HerdrAppError.NotInstalled) })
     }
 }
 
