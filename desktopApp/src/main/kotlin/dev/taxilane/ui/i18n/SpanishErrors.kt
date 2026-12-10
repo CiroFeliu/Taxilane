@@ -4,6 +4,7 @@ import dev.taxilane.domain.model.AvdFailure
 import dev.taxilane.domain.model.AvdProblem
 import dev.taxilane.domain.model.CustomPoolFailure
 import dev.taxilane.domain.model.FetchChoiceNotSaved
+import dev.taxilane.domain.model.ProjectsFileReplaced
 import dev.taxilane.domain.model.SimulatorRuntimeFailure
 import dev.taxilane.domain.model.SimulatorRuntimeProblem
 import dev.taxilane.domain.model.AGENT_START_SECONDS
@@ -242,6 +243,10 @@ private fun spanishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
         is SimulatorRuntimeProblem.Ambiguous -> ErrorTexts("Coinciden varios runtimes de simulador.", "Elimínalo por su identificador.")
     }
     is CustomPoolFailure -> spanishCustomPoolTexts(error.problem)
+    is ProjectsFileReplaced -> ErrorTexts(
+        "No se pudo leer el archivo de proyectos ${error.path}, así que se ha escrito uno nuevo solo con el cambio que acabas de hacer, sin los demás proyectos.",
+        "El archivo anterior se conserva como ${error.path}.unreadable-<fecha>. Restáuralo para recuperar los demás proyectos.",
+    )
     is FetchChoiceNotSaved -> ErrorTexts(
         "No se pudo guardar si hacer fetch de origin antes en ${error.projectName}.",
         "Comprueba que se puede escribir el archivo de proyectos y vuelve a elegir la opción.",

@@ -8,8 +8,8 @@ When the projects file or the settings file can't be read, the system SHALL repo
 - **THEN** the app shows that the projects file can't be read, with its path, and saving a project first keeps the old file as `projects.json.unreadable-<timestamp>`
 
 #### Scenario: Projects file corrupted after the app loaded it
-- **WHEN** the app has loaded several projects, `projects.json` stops being valid JSON, and the user changes "Fetch from origin first" in one project or removes a project
-- **THEN** the old file is kept as `projects.json.unreadable-<timestamp>` and the app shows that the projects file can't be read, with its path
+- **WHEN** the app has loaded several projects, `projects.json` stops being valid JSON, and the user changes "Fetch from origin first" in one project or removes a project, or saves a project's settings
+- **THEN** the change is saved, the old file is kept as `projects.json.unreadable-<timestamp>`, and the app says the projects file couldn't be read and was replaced, naming the kept copy to restore
 
 #### Scenario: Corrupted settings file
 - **WHEN** `settings.json` isn't valid JSON

@@ -46,6 +46,7 @@ import dev.taxilane.domain.usecase.keepsWorktreeInUse
 import dev.taxilane.ui.machine.MachineProject
 import dev.taxilane.infrastructure.PmsetPowerSource
 import dev.taxilane.ui.isMacOs
+import dev.taxilane.ui.shell.ReportingProjectRepository
 import dev.taxilane.ui.shell.ResourcePreferences
 import dev.taxilane.domain.model.HostArchitecture
 import dev.taxilane.domain.usecase.CheckForUpdateUseCase
@@ -74,7 +75,6 @@ import dev.taxilane.domain.io.FileManager
 import dev.taxilane.domain.io.HostEnvironment
 import dev.taxilane.ui.worktree.DialogRepositoryApproval
 import dev.taxilane.domain.io.LanguagePreferenceRepository
-import dev.taxilane.domain.io.ProjectRepository
 import dev.taxilane.domain.io.DirectoryListing
 import dev.taxilane.domain.io.RepositoryProvisioningSource
 import dev.taxilane.domain.io.RepositoryTrust
@@ -189,12 +189,10 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
     val files = TaxilaneFiles(hostEnvironment.home)
     private val settingsFile = JsonSettingsFile(files.settings)
     private val environmentCache = WorktreeEnvironmentCache()
-    private val engine = TaxilaneEngine(
-        hostEnginePorts(hostEnvironment, files, settingsFile, sdkRepository = { hostEnvironment.home }, shareDeviceStates = true),
-        EngineOptions(environmentCache = environmentCache),
-    )
+    private val hostPorts = hostEnginePorts(hostEnvironment, files, settingsFile, sdkRepository = { hostEnvironment.home }, shareDeviceStates = true)
+    val projectRepository = ReportingProjectRepository(hostPorts.projectRepository)
+    private val engine = TaxilaneEngine(hostPorts.copy(projectRepository = projectRepository), EngineOptions(environmentCache = environmentCache))
     private val ports = engine.ports
-    val projectRepository: ProjectRepository = ports.projectRepository
 
     fun projectCatalogModifiedAt(): Long? = fileManager.lastModifiedMillis(files.projects.toString())
     var loadedBranches: () -> Collection<String> = { emptyList() }
