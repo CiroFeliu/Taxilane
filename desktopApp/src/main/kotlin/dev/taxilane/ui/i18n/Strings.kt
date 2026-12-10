@@ -520,6 +520,7 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     fun headlessAppLog(path: String): String
     val stopHeadlessApp: String
     fun headlessStopFailed(path: String, detail: String): String
+    fun resourceReleaseFailed(path: String, detail: String): String
     fun releasedFor(worktree: String, time: String): String
     val notAcquired: String
     fun poolUsage(inUse: Int, limit: Int?): String
