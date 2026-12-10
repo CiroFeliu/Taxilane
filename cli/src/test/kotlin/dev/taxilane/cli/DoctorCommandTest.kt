@@ -20,12 +20,14 @@ import dev.taxilane.domain.FakeResourceLimitsRepository
 import dev.taxilane.domain.FakeShellCommandExecutor
 import dev.taxilane.domain.executor.CommandResult
 import dev.taxilane.domain.io.LauncherFiles
+import dev.taxilane.domain.io.NotificationSetup
 import dev.taxilane.domain.io.UserPathEntries
 import dev.taxilane.domain.model.CapacityProfile
 import dev.taxilane.domain.model.DockerComposeProvider
 import dev.taxilane.domain.model.EmulatorProvider
 import dev.taxilane.domain.model.GradleProvider
 import dev.taxilane.domain.model.HostOs
+import dev.taxilane.domain.model.InstallationFinding
 import dev.taxilane.domain.model.MavenProvider
 import dev.taxilane.domain.model.MultirepoDeclaration
 import dev.taxilane.domain.model.Project
@@ -35,7 +37,9 @@ import dev.taxilane.domain.model.RepositoryProvisioning
 import dev.taxilane.domain.model.ResourceSettings
 import dev.taxilane.domain.usecase.CommandLineTool
 import dev.taxilane.infrastructure.ExecutableLocator
+import dev.taxilane.infrastructure.HostNotificationSetup
 import dev.taxilane.infrastructure.SystemHostEnvironment
+import dev.taxilane.infrastructure.TaxilaneFiles
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.boolean
@@ -80,6 +84,7 @@ class DoctorCommandTest {
         multirepos: FakeMultirepoSource = FakeMultirepoSource(),
         executor: FakeShellCommandExecutor = FakeShellCommandExecutor { command -> FakeShellCommandExecutor.success(command, "$gitVersion\n") },
         variables: Map<String, String> = emptyMap(),
+        notificationSetup: NotificationSetup? = null,
     ): TaxilaneCli {
         hooks?.let { fileManager.writtenTexts[settings] = it }
         val environment = SystemHostEnvironment(HostOs.LINUX, mapOf("PATH" to "/usr/bin", "SHELL" to "/bin/bash") + variables, home, loginShell = null)
@@ -125,6 +130,7 @@ class DoctorCommandTest {
                 files = NoLaunchers,
                 userPath = NoUserPath,
             ),
+            notificationSetup = notificationSetup,
         )
     }
 
@@ -191,6 +197,23 @@ class DoctorCommandTest {
         assertEquals("failed", taxilane.getValue("state").jsonPrimitive.content)
         assertEquals("taxilane command not found", taxilane.getValue("summary").jsonPrimitive.content)
         assertEquals("not_found", checks[6].getValue("state").jsonPrimitive.content)
+    }
+
+    @Test
+    fun `json lists the notification helper the notification setup finds`() {
+        val executable = "/Applications/Taxilane.app/Contents/app/resources/Taxilane Notifications.app/Contents/MacOS/taxilane-notifier"
+        val host = HostNotificationSetup(SystemHostEnvironment(HostOs.MACOS, emptyMap(), home, loginShell = null), TaxilaneFiles(home), FakeShellCommandExecutor())
+        val setup = object : NotificationSetup by host {
+            override fun notificationHelper() = InstallationFinding.NotificationHelper(executable, runnable = false)
+        }
+
+        val exit = cli(notificationSetup = setup).run(listOf("doctor", "--json"))
+
+        assertEquals(1, exit)
+        val checks = Json.parseToJsonElement(out.toString()).jsonObject.getValue("checks").jsonArray.map { it.jsonObject }
+        val check = checks.single { it.getValue("id").jsonPrimitive.content == "notification-helper" }
+        assertEquals("failed", check.getValue("state").jsonPrimitive.content)
+        assertTrue(check.getValue("fix").jsonPrimitive.content.startsWith("Run chmod +x \"$executable\""))
     }
 
     @Test

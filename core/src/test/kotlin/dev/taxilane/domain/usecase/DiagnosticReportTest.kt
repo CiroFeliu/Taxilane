@@ -6,6 +6,7 @@ import dev.taxilane.domain.model.DiagnosticEntry
 import dev.taxilane.domain.model.DiagnosticKind
 import dev.taxilane.domain.model.CheckState
 import dev.taxilane.domain.model.HooksInstallState
+import dev.taxilane.domain.model.Redactor
 import dev.taxilane.domain.model.InstallationCheck
 import dev.taxilane.domain.model.InstallationFinding
 import dev.taxilane.domain.model.InstallationReport

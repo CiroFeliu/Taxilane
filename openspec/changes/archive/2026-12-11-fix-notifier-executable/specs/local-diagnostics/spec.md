@@ -10,3 +10,10 @@ The desktop app and the command line SHALL record in the diagnostics log every m
 #### Scenario: Unknown exit code
 - **WHEN** the helper exits with 126
 - **THEN** the entry gives the code 126 and the helper's error output
+
+### Requirement: A repeated notification failure is recorded once
+A failed notification with the same message as the diagnostics log's last entry SHALL NOT be recorded again, so a user who doesn't allow notifications doesn't push other entries out of the diagnostic report.
+
+#### Scenario: Repeated failure
+- **WHEN** notifications aren't allowed and three notifications in a row fail with exit code 3
+- **THEN** the log gets one entry for them

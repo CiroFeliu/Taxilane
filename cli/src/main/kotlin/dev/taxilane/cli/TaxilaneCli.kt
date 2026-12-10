@@ -63,10 +63,7 @@ import dev.taxilane.domain.model.ReleaseRecord
 import dev.taxilane.domain.model.ResourceKind
 import dev.taxilane.domain.model.SimulatorDevice
 import dev.taxilane.domain.model.SimulatorSettings
-import dev.taxilane.domain.model.ProvisionDriftState
-import dev.taxilane.domain.model.ProvisionMode
 import dev.taxilane.domain.model.RunningAgent
-import dev.taxilane.domain.model.ProvisionedFile
 import dev.taxilane.domain.model.ShellQuoting
 import dev.taxilane.domain.model.WorkflowContext
 import dev.taxilane.domain.model.WorkflowRules
@@ -1073,19 +1070,6 @@ class TaxilaneCli(
         val drift = engine.project(config).checkProvisioned(worktree.path).getOrThrow()
         if (json) printJson(provisionCheckJson(worktree.path, drift)) else drift.forEach { out.line("${it.path}: ${driftLabel(it.state)}") }
         return if (drift.isEmpty()) EXIT_OK else EXIT_DRIFT
-    }
-
-    private fun driftLabel(state: ProvisionDriftState): String = when (state) {
-        ProvisionDriftState.MISSING -> "missing"
-        ProvisionDriftState.DIFFERS -> "differs"
-        ProvisionDriftState.NOT_LINKED -> "not linked"
-        ProvisionDriftState.DELETED_IN_BASE -> "deleted in base"
-    }
-
-    private fun provisionedLabel(file: ProvisionedFile): String = when (file.mode) {
-        ProvisionMode.COPIED -> file.path
-        ProvisionMode.LINKED -> "${file.path} (linked)"
-        ProvisionMode.COPIED_INSTEAD_OF_LINKING -> "${file.path} (copied: symbolic links aren't available)"
     }
 
     private suspend fun provisionWorktreeAt(
@@ -2204,6 +2188,7 @@ class TaxilaneCli(
             hooksSettingsPath = userHooksSettingsPath(),
             herdrLocation = herdr::location,
             orcaLocation = orca::location,
+            notificationHelper = { notificationSetup?.notificationHelper() },
             projects = projectRepository,
             fileManager = fileManager,
             provisioningSource = provisioningSource,
