@@ -3,6 +3,7 @@ package dev.taxilane.ui.i18n
 import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.model.AppLanguage
 import dev.taxilane.domain.model.AgentStateSource
+import dev.taxilane.domain.model.FetchChoiceNotSaved
 import dev.taxilane.ui.components.AgentPhase
 import dev.taxilane.domain.model.InstallChannel
 import dev.taxilane.domain.model.PoolHolder
@@ -219,6 +220,7 @@ class StringsTest {
         WorktreeError.SecretCopyFailed(IOException("disk full")),
         WorktreeError.PostCreateCommandFailed("~/projects/TASK-123", listOf("npm", "install"), 1, "npm ERR! missing script"),
         WorktreeError.ClipboardWriteFailed(IOException("busy")),
+        FetchChoiceNotSaved("main-repo", IOException("read-only")),
         WorktreeError.GitLfsNotFound,
         WorktreeError.BranchNotFound("feature/TASK-123"),
         WorktreeError.StartPointNotFound("epic/redesign"),

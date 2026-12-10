@@ -19,7 +19,8 @@ Success messages are transient and don't move the layout: the shell owns one `Ap
 - The window's bounds and maximized state are saved as `windowBounds` when it closes and restored on startup; bounds that don't intersect any connected display open the window centered instead. The minimum size is 720×480.
 - The menu bar or tray icon (see "Menu bar and tray") and the closing behavior it allows: with the icon shown and "keep running" on (`TrayPreferences.closeAction` is `HIDE`), closing the main window hides it after the `LeaveGuard` agrees, and Quit in the tray menu or Cmd/Ctrl+Q quits. Hiding the icon shows the window again.
 - The update check (see "Update check"): one background check after start-up and then every 24 hours while the app runs.
-- When `projects.json` or `settings.json` couldn't be read, the shell shows a notice naming the file and where the unreadable copy was kept (`ShellViewModel.unreadableFiles`), once.
+- When `projects.json` or `settings.json` couldn't be read, the shell shows a notice naming the file and where the unreadable copy was kept (`ShellViewModel.fileProblems`), once.
+- When a project's "Fetch from origin first" choice couldn't be saved, the same notices show `FetchChoiceNotSaved`, once however many times the save fails.
 
 ## Screens and ViewModels
 

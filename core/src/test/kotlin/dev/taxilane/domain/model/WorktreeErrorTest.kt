@@ -1,5 +1,6 @@
 package dev.taxilane.domain.model
 
+import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 import kotlin.test.Test
@@ -19,6 +20,15 @@ class WorktreeErrorTest {
     fun `errors about a path name it`() {
         assertEquals("claude, codex is running in /projects/worktrees/task-123", WorktreeError.AgentRunningInWorktree("/projects/worktrees/task-123", listOf("claude", "codex")).message)
         assertEquals("No multirepo found at /projects/product", WorktreeError.MultirepoNotFound("/projects/product").message)
+    }
+
+    @Test
+    fun `an unsaved fetch choice names the project and keeps its cause`() {
+        val cause = IOException("read-only")
+        val error = FetchChoiceNotSaved("main-repo", cause)
+
+        assertEquals("Couldn't save the fetch choice of main-repo: read-only", error.message)
+        assertEquals(cause, error.cause)
     }
 
     @Test

@@ -240,7 +240,7 @@ fun AppShell(
                             ShellContent(appContainer, viewModel, board, machine)
                         }
                         AppMessagesHost(messages, modifier = Modifier.align(Alignment.BottomCenter))
-                        UnreadableFilesNotices(viewModel, Modifier.align(Alignment.TopCenter).padding(Spacing.md))
+                        FileProblemNotices(viewModel, Modifier.align(Alignment.TopCenter).padding(Spacing.md))
                     }
                 }
             }
