@@ -27,4 +27,5 @@ None.
 - `desktopApp/src/main/kotlin/dev/taxilane/ui/worktree/ProjectWorktrees.kt`: hands the release to a new holder instead of discarding it.
 - A new `ResourceReleases` holder in `desktopApp/src/main/kotlin/dev/taxilane/ui/worktree/`, its notice in `CleanupDialog.kt` and `WorktreeListPane.kt`, and one text in the string tables.
 - `CleanupOptions` moves to a file of its own so `ProjectWorktrees.kt` stays under its length cap, which goes down.
+- `docs/guide/desktop-app.md` and its Spanish translation mention the release and its notice.
 - No change to `core`, the CLI or the cleanup dialog's flow.

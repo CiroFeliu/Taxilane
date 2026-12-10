@@ -14,7 +14,14 @@
 
 **Failures accumulate.** Removing two worktrees quickly runs two releases; the second's failures are added to the first's, so neither is lost. Dismissing clears them all.
 
+**One line per worktree.** The notice groups the failures by worktree and joins their details, so a worktree with several failures doesn't repeat the same opening on each line.
+
 **Room under the cap.** `CleanupOptions`, a data class with no logic, moves from `ProjectWorktrees.kt` to `CleanupOptions.kt` in the same package, and the file's cap goes down to its new length.
+
+## Left out
+
+- **Clean up's emulator stops.** The cleanup turns a failed `stopSerials` into zero stopped emulators without a notice. It is a different flow, with its own options and report, so it stays a follow-up in the roadmap.
+- **A holder replaced mid-release.** The release runs in the project holder's scope, as it did before this change. When the board replaces the holder (the project's settings are saved) while an emulator is being stopped, the release is cancelled and its failures are lost. Moving it to a scope that outlives the holder touches `WorktreeBoard`'s lifecycle and is left for later.
 
 ## Risks
 

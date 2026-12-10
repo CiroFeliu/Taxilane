@@ -393,7 +393,7 @@ private fun projectListItems(board: WorktreeBoard): List<ListItem> = board.group
 
 private val ProjectWorktrees.hasNotice: Boolean
     get() = loadState is ProjectLoadState.Failed || error != null || cleanupIssues != null || herdrCloseFailures.isNotEmpty() || orcaCloseFailures.isNotEmpty() || herdrApp.closeFailures.isNotEmpty() ||
-        headlessStopFailures.isNotEmpty() ||
+        headlessStopFailures.isNotEmpty() || resourceReleases.failures.isNotEmpty() ||
         keptBranchNotice != null
 
 private val ProjectWorktrees.hasGroupState: Boolean
@@ -505,6 +505,11 @@ private fun GroupState(holder: ProjectWorktrees, projectId: String, projectName:
     if (holder.headlessStopFailures.isNotEmpty()) {
         Box(Modifier.padding(horizontal = Spacing.md)) {
             HeadlessStopFailures(holder.headlessStopFailures, onDismiss = { holder.dismissHeadlessStopFailures() })
+        }
+    }
+    if (holder.resourceReleases.failures.isNotEmpty()) {
+        Box(Modifier.padding(horizontal = Spacing.md)) {
+            ResourceReleaseFailures(holder.resourceReleases.failures, onDismiss = { holder.resourceReleases.dismiss() })
         }
     }
     Box(Modifier.padding(horizontal = Spacing.md)) { RunnerCloseFailures(holder) }
