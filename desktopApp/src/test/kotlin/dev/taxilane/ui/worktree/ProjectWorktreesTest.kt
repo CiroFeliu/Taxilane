@@ -4805,6 +4805,127 @@ class ProjectWorktreesTest {
 
     }
 
+    private fun releasing(failures: (WorktreeResourcePlan) -> List<String>): ProjectWorktrees {
+        val base = useCases { command -> if (command == listCommand) success(command, porcelainOutput) else success(command) }
+        return projectWorktrees(
+            base.copy(
+                releaseResources = ReleaseResourcesUseCases(
+                    plan = { worktree, _ -> WorktreeResourcePlan(emulatorSerial = "emulator-${worktree.path.takeLast(3)}") },
+                    release = { plan -> ReleasedResources(failures = failures(plan)) },
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `failures to release a removed worktree's resources stay until dismissed`() = runTest(dispatcher) {
+        val viewModel = releasing { plan -> listOf("couldn't stop the emulator ${plan.emulatorSerial}: adb failed") }
+        advanceUntilIdle()
+
+        viewModel.remove(viewModel.linked(), branchToDelete = null)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.worktrees.none { it.path == worktreePath })
+        assertEquals(
+            listOf(ResourceReleaseFailure(worktreePath, "couldn't stop the emulator emulator-123: adb failed")),
+            viewModel.resourceReleases.failures,
+        )
+        viewModel.resourceReleases.dismiss()
+        assertTrue(viewModel.resourceReleases.failures.isEmpty())
+    }
+
+    @Test
+    fun `releasing a removed worktree's resources without failures shows nothing`() = runTest(dispatcher) {
+        val viewModel = releasing { emptyList() }
+        advanceUntilIdle()
+
+        viewModel.remove(viewModel.linked(), branchToDelete = null)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.resourceReleases.failures.isEmpty())
+    }
+
+    @Test
+    fun `failures to release the resources of two removals add up`() = runTest(dispatcher) {
+        val viewModel = releasing { plan -> listOf("couldn't stop the emulator ${plan.emulatorSerial}") }
+        advanceUntilIdle()
+        val other = Worktree(path = "/home/dev/projects/TASK-456", branch = "feature/TASK-456")
+
+        viewModel.remove(viewModel.linked(), branchToDelete = null)
+        advanceUntilIdle()
+        viewModel.remove(other, branchToDelete = null)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                ResourceReleaseFailure(worktreePath, "couldn't stop the emulator emulator-123"),
+                ResourceReleaseFailure(other.path, "couldn't stop the emulator emulator-456"),
+            ),
+            viewModel.resourceReleases.failures,
+        )
+    }
+
+    @Test
+    fun `removal finishes before its resources are released`() = runTest(dispatcher) {
+        val stopped = CompletableDeferred<Unit>()
+        val base = useCases { command -> if (command == listCommand) success(command, porcelainOutput) else success(command) }
+        val viewModel = projectWorktrees(
+            base.copy(
+                releaseResources = ReleaseResourcesUseCases(
+                    plan = { _, _ -> WorktreeResourcePlan(emulatorSerial = "emulator-5554") },
+                    release = {
+                        stopped.await()
+                        ReleasedResources(failures = listOf("couldn't stop the emulator emulator-5554"))
+                    },
+                ),
+            ),
+        )
+        advanceUntilIdle()
+
+        viewModel.remove(viewModel.linked(), branchToDelete = null)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.isRemoving)
+        assertTrue(viewModel.worktrees.none { it.path == worktreePath })
+        assertTrue(viewModel.resourceReleases.failures.isEmpty())
+        stopped.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(1, viewModel.resourceReleases.failures.size)
+    }
+
+    @Test
+    fun `release failures of one worktree share one line of the notice`() {
+        val other = "/home/dev/projects/TASK-456"
+        val lines = resourceReleaseLines(
+            listOf(
+                ResourceReleaseFailure(worktreePath, "couldn't read the simulator"),
+                ResourceReleaseFailure(other, "couldn't stop Gradle daemons"),
+                ResourceReleaseFailure(worktreePath, "couldn't stop the emulator emulator-5554"),
+            ),
+            EnglishStrings,
+        )
+
+        assertEquals(
+            listOf(
+                "The resources of $worktreePath couldn't be released: couldn't read the simulator; couldn't stop the emulator emulator-5554",
+                "The resources of $other couldn't be released: couldn't stop Gradle daemons",
+            ),
+            lines,
+        )
+    }
+
+    @Test
+    fun `resource release failures are told in English and Spanish`() {
+        assertEquals(
+            "The resources of /home/dev/projects/TASK-123 couldn't be released: adb failed",
+            EnglishStrings.resourceReleaseFailed(worktreePath, "adb failed"),
+        )
+        assertEquals(
+            "No se pudieron liberar los recursos de /home/dev/projects/TASK-123: adb failed",
+            SpanishStrings.resourceReleaseFailed(worktreePath, "adb failed"),
+        )
+    }
+
     private val codex = AgentLaunchConfig(name = "Codex", agentCommand = "codex", useHeadroom = false)
     private val multiAgentConfig = config.copy(additionalAgents = listOf(codex))
 
