@@ -19,7 +19,8 @@ Los mensajes de éxito son transitorios y no mueven el layout: el shell tiene un
 - Los bounds y el estado maximizado de la ventana se guardan como `windowBounds` al cerrarla y se restauran al arrancar; si no intersecan con ninguna pantalla conectada, la ventana se abre centrada. El tamaño mínimo es 720×480.
 - El icono de la barra de menús o de la bandeja (ver "Barra de menús y bandeja") y el cierre que permite: con el icono visible y "seguir ejecutándose" activado (`TrayPreferences.closeAction` es `HIDE`), cerrar la ventana principal la oculta cuando el `LeaveGuard` lo permite, y Salir en el menú de la bandeja o Cmd/Ctrl+Q cierran la app. Ocultar el icono vuelve a mostrar la ventana.
 - La búsqueda de actualizaciones (ver "Búsqueda de actualizaciones"): una comprobación en segundo plano tras arrancar y después cada 24 horas mientras la app sigue abierta.
-- Cuando `projects.json` o `settings.json` no se han podido leer, el shell muestra una vez un aviso que nombra el fichero y dónde se guardó la copia ilegible (`ShellViewModel.unreadableFiles`).
+- Cuando `projects.json` o `settings.json` no se han podido leer, el shell muestra una vez un aviso que nombra el fichero y dónde se guardó la copia ilegible (`ShellViewModel.fileProblems`).
+- Cuando no se ha podido guardar la opción «Hacer fetch de origin antes» de un proyecto, los mismos avisos muestran `FetchChoiceNotSaved`, una sola vez aunque el guardado falle varias veces.
 
 ## Pantallas y ViewModels
 

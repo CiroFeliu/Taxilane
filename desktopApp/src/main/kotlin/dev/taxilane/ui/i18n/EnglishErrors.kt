@@ -7,6 +7,7 @@ import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.model.AvdFailure
 import dev.taxilane.domain.model.AvdProblem
 import dev.taxilane.domain.model.CustomPoolFailure
+import dev.taxilane.domain.model.FetchChoiceNotSaved
 import dev.taxilane.domain.model.SimulatorRuntimeFailure
 import dev.taxilane.domain.model.SimulatorRuntimeProblem
 import dev.taxilane.domain.model.HerdrAppError
@@ -240,6 +241,10 @@ private fun englishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
         is SimulatorRuntimeProblem.Ambiguous -> ErrorTexts("Several simulator runtimes match.", "Delete it by its identifier.")
     }
     is CustomPoolFailure -> englishCustomPoolTexts(error.problem)
+    is FetchChoiceNotSaved -> ErrorTexts(
+        "Couldn't save whether to fetch from origin first in ${error.projectName}.",
+        "Check that the projects file can be written, then choose the option again.",
+    )
     is AvdFailure -> when (val problem = error.problem) {
         is AvdProblem.CloneFailed -> ErrorTexts("The emulator's AVD couldn't be copied for this worktree.", "Free some disk space and start it again.")
         is AvdProblem.FolderMissing -> ErrorTexts("The AVD ${problem.avd} has no files.", "Check it in Android Studio's Device Manager.")
