@@ -1,19 +1,19 @@
 ## ADDED Requirements
 
 ### Requirement: The session context fits twelve lines in any context
-The context injected at session start SHALL have at most twelve lines in any context. The emulator, `android` CLI, iOS simulator and Flutter device rules SHALL be one devices line, and the node, python and Flutter `pub get` rules one dependencies line, each with only the parts that apply to the repository's providers. `taxilane guide resources` SHALL keep those rules in full.
+The workflow rules the session-start context carries SHALL fit at most twelve lines in any context, the precedence line and the guide pointer included. The emulator, `android` CLI, iOS simulator and Flutter device rules SHALL be one devices line, and the node, python and Flutter `pub get` rules one dependencies line, each with only the parts that apply to the repository's providers. `taxilane guide resources` SHALL keep those rules in full.
 
 #### Scenario: Every provider
 - **WHEN** a Claude Code session starts in a worktree of a repository that declares the emulator, ios-simulator, flutter, node, python, docker-compose and desktop-app providers and custom pools, and Google's `android` CLI is installed
-- **THEN** the context has at most eleven lines, with one devices line and one dependencies line
+- **THEN** the workflow rules fit at most eleven lines, with one devices line and one dependencies line
 
 #### Scenario: Devices line
 - **WHEN** a Claude Code session starts in a worktree of a repository that declares the emulator provider
-- **THEN** one line says to run `taxilane emulator start` before every use of the emulator, with `--wait` in the background when the pool is full, never to run `adb kill-server`, and to see `taxilane guide resources`
+- **THEN** one line says to run `taxilane emulator start` before every use of the emulator, with `--wait` in the background when the pool is full, never to run `adb kill-server` nor pass `-s`, `-e` or `-d` to `adb`, and to see `taxilane guide resources`
 
 #### Scenario: Only the declared devices
 - **WHEN** a Claude Code session starts in a worktree of a repository that declares the ios-simulator provider and not the emulator provider
-- **THEN** the devices line names `taxilane simulator start` and doesn't mention the emulator, `adb` or `android`
+- **THEN** the devices line names `taxilane simulator start` and `-destination "id=$IOS_SIMULATOR_UDID"`, and doesn't mention the emulator, `adb` or `android`
 
 #### Scenario: Dependencies line
 - **WHEN** a Claude Code session starts in a worktree of a repository that declares the node and python providers, with `pnpm-lock.yaml` and `uv.lock`

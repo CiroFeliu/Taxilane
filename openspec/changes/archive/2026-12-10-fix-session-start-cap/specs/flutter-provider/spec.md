@@ -13,7 +13,7 @@ For a repository that declares the provider, the session context SHALL say to ru
 
 #### Scenario: Session start
 - **WHEN** a session starts in a worktree of a repository that declares the `flutter` and `emulator` providers
-- **THEN** the dependencies line says to run `flutter pub get` after `pubspec.yaml` or `pubspec.lock` change, and the devices line says to pass the device with `-d` to `flutter` and never to use `flutter emulators --launch`
+- **THEN** the dependencies line says to run `flutter pub get` after `pubspec.yaml` or `pubspec.lock` change, and the devices line says to pass `-d "$ANDROID_SERIAL"` to `flutter` and never to use `flutter emulators --launch`
 
 #### Scenario: FVM
 - **WHEN** the repository has `.fvmrc`
