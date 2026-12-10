@@ -640,6 +640,7 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
     override fun headlessAppLog(path: String) = "Log: $path"
     override val stopHeadlessApp = "Parar"
     override fun headlessStopFailed(path: String, detail: String) = "No se pudo parar la app de escritorio de $path: $detail"
+    override fun resourceReleaseFailed(path: String, detail: String) = "No se pudieron liberar los recursos de $path: $detail"
     override fun releasedFor(worktree: String, time: String) = "Liberado para $worktree a las $time"
     override val notAcquired = "Sin adquirir"
     override fun poolUsage(inUse: Int, limit: Int?) = if (limit == null) "$inUse en uso" else "$inUse de $limit en uso"
