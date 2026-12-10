@@ -262,10 +262,11 @@ class DetectRunningAgentsUseCase(
             val appByName = appByPath[path].orEmpty().groupBy { it.agent ?: APP_AGENT }.mapValues { (_, same) -> same.maxBy { urgency(it.state) } }
             val known = agents[path].orEmpty()
             known.map { agent ->
-                val state = appByName[agent.name]?.state
-                if (state == null || urgency(agent.state) > urgency(state)) agent else agent.copy(state = state, stateSource = AgentStateSource.HERDR_APP)
+                val terminal = appByName[agent.name] ?: return@map agent
+                val inApp = agent.copy(inHerdrApp = true)
+                if (urgency(agent.state) > urgency(terminal.state)) inApp else inApp.copy(state = terminal.state, stateSource = AgentStateSource.HERDR_APP)
             } + appByName.filterKeys { name -> known.none { it.name == name } }.map { (name, terminal) ->
-                RunningAgent(name, terminal.state, stateSource = AgentStateSource.HERDR_APP)
+                RunningAgent(name, terminal.state, stateSource = AgentStateSource.HERDR_APP, inHerdrApp = true)
             }
         }
     }

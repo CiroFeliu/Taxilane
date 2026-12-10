@@ -12,6 +12,8 @@ import dev.taxilane.domain.model.AgentState
 import dev.taxilane.domain.model.AppLanguage
 import dev.taxilane.domain.model.AppRequest
 import dev.taxilane.domain.model.HerdrAgent
+import dev.taxilane.domain.model.HerdrAppTerminal
+import dev.taxilane.domain.FakeHerdrAppClient
 import dev.taxilane.domain.model.NotificationPreferences
 import dev.taxilane.domain.model.NotifiedWorktree
 import dev.taxilane.domain.model.PendingSession
@@ -41,6 +43,7 @@ class PendingAgentNotificationsTest {
     private val notifier = RecordingSystemNotifier()
     private val runners = FakeRunnerNotificationSource()
     private var herdr: List<HerdrAgent> = emptyList()
+    private var herdrApp = FakeHerdrAppClient()
     private var preferences = NotificationPreferences()
     private var appRunning = false
     private var clock = 1_000L
@@ -59,6 +62,7 @@ class PendingAgentNotificationsTest {
         language = { AppLanguage.ENGLISH },
         appRunning = { appRunning },
         now = { clock },
+        herdrAppTerminals = { HerdrAppAgentReader(herdrApp).read() },
     )
 
     private fun record(worktree: NotifiedWorktree, id: String, state: AgentState) =
@@ -160,6 +164,65 @@ class PendingAgentNotificationsTest {
         pending.notifyDue()
 
         assertTrue(notifier.shown.isEmpty())
+    }
+
+    private fun appTerminal(worktree: NotifiedWorktree, agent: String = "claude") =
+        HerdrAppTerminal("t10", "${worktree.worktreePath}/src", AgentState.BLOCKED, shownAs = "TASK-1/1", agent = agent)
+
+    @Test
+    fun `a session in a Herdr app terminal is left to the app when it notifies by itself`() = runTest {
+        runners.runners = RunnerNotifications(herdrApp = RunnerNotifications.STOPPED_STATES)
+        herdrApp = FakeHerdrAppClient(terminals = listOf(appTerminal(login)))
+        record(login, "s1", AgentState.BLOCKED)
+        pending.schedule("s1", login)
+        clock += grace
+
+        pending.notifyDue()
+
+        assertTrue(notifier.shown.isEmpty())
+    }
+
+    @Test
+    fun `a session in a Herdr app terminal notifies when the app doesn't`() = runTest {
+        runners.runners = RunnerNotifications(herdr = RunnerNotifications.STOPPED_STATES)
+        herdrApp = FakeHerdrAppClient(terminals = listOf(appTerminal(login)))
+        record(login, "s1", AgentState.BLOCKED)
+        pending.schedule("s1", login)
+        clock += grace
+
+        pending.notifyDue()
+
+        assertEquals(1, notifier.shown.size)
+    }
+
+    @Test
+    fun `only an app terminal of the session's agent, in its worktree and state, marks it`() = runTest {
+        runners.runners = RunnerNotifications(herdrApp = RunnerNotifications.STOPPED_STATES)
+        val working = appTerminal(login).copy(address = "t11", state = AgentState.WORKING)
+        herdrApp = FakeHerdrAppClient(terminals = listOf(appTerminal(login, agent = "codex"), appTerminal(search), working))
+        record(login, "s1", AgentState.BLOCKED)
+        pending.schedule("s1", login)
+        clock += grace
+
+        pending.notifyDue()
+
+        assertEquals(1, notifier.shown.size)
+    }
+
+    @Test
+    fun `an unreadable Herdr app doesn't stop the notification`() = runTest {
+        val failing = PendingAgentNotifications(
+            store, sessions, { it.state }, { herdr }, runners, notifier, NoNotificationImages, { preferences }, { AppLanguage.ENGLISH }, { appRunning }, { clock },
+            herdrAppTerminals = { error("app down") },
+        )
+        runners.runners = RunnerNotifications(herdrApp = RunnerNotifications.STOPPED_STATES)
+        record(login, "s1", AgentState.BLOCKED)
+        failing.schedule("s1", login)
+        clock += grace
+
+        failing.notifyDue()
+
+        assertEquals(1, notifier.shown.size)
     }
 
     @Test

@@ -43,7 +43,7 @@ class HerdrAppAgentsTest {
 
         val agents = detect(app)(listOf(AgentSearch(listOf("claude"), worktrees))).getOrThrow()
 
-        assertEquals(listOf(RunningAgent("claude", AgentState.BLOCKED, stateSource = AgentStateSource.HERDR_APP)), agents[task.path])
+        assertEquals(listOf(RunningAgent("claude", AgentState.BLOCKED, stateSource = AgentStateSource.HERDR_APP, inHerdrApp = true)), agents[task.path])
         assertEquals(null, agents[other.path])
     }
 
@@ -56,7 +56,7 @@ class HerdrAppAgentsTest {
         val agents = detect(app, processes("claude" to task.path))(listOf(AgentSearch(listOf("claude"), worktrees))).getOrThrow()
 
         assertEquals(
-            listOf(RunningAgent("claude", AgentState.DONE, stateSource = AgentStateSource.HERDR_APP), RunningAgent("agent", AgentState.IDLE, stateSource = AgentStateSource.HERDR_APP)),
+            listOf(RunningAgent("claude", AgentState.DONE, stateSource = AgentStateSource.HERDR_APP, inHerdrApp = true), RunningAgent("agent", AgentState.IDLE, stateSource = AgentStateSource.HERDR_APP, inHerdrApp = true)),
             agents[task.path],
         )
     }
@@ -72,6 +72,7 @@ class HerdrAppAgentsTest {
 
         assertEquals(AgentState.BLOCKED, agents[task.path]?.single()?.state)
         assertEquals(AgentStateSource.HERDR, agents[task.path]?.single()?.stateSource)
+        assertEquals(true, agents[task.path]?.single()?.inHerdrApp)
     }
 
     @Test
@@ -81,7 +82,7 @@ class HerdrAppAgentsTest {
         val agents = detect(app, processes("claude" to task.path))(listOf(AgentSearch(listOf("claude"), worktrees))).getOrThrow()
 
         assertEquals(listOf(RunningAgent("claude")), agents[task.path])
-        assertEquals(listOf(RunningAgent("claude", AgentState.IDLE, stateSource = AgentStateSource.HERDR_APP)), agents[other.path])
+        assertEquals(listOf(RunningAgent("claude", AgentState.IDLE, stateSource = AgentStateSource.HERDR_APP, inHerdrApp = true)), agents[other.path])
     }
 
     @Test
@@ -169,6 +170,6 @@ class HerdrAppAgentsTest {
 
         val agents = detect(app)(listOf(AgentSearch.multirepoFolder(parent, "claude"))).getOrThrow()
 
-        assertEquals(listOf(RunningAgent("claude", AgentState.WORKING, stateSource = AgentStateSource.HERDR_APP)), agents[parent])
+        assertEquals(listOf(RunningAgent("claude", AgentState.WORKING, stateSource = AgentStateSource.HERDR_APP, inHerdrApp = true)), agents[parent])
     }
 }

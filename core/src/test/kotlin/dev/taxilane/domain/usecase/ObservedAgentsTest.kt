@@ -19,6 +19,7 @@ class ObservedAgentsTest {
             login.worktreePath to listOf(
                 RunningAgent("claude", AgentState.BLOCKED, herdrPaneId = "w1:p1", stateSource = AgentStateSource.HERDR, focusedInRunner = true),
                 RunningAgent("codex", AgentState.WORKING, stateSource = AgentStateSource.ORCA),
+                RunningAgent("pi", AgentState.DONE, stateSource = AgentStateSource.HERDR_APP, inHerdrApp = true),
             ),
             search.worktreePath to listOf(RunningAgent("gemini", AgentState.DONE, stateSource = AgentStateSource.CLAUDE_CODE)),
             "/home/dev/elsewhere" to listOf(RunningAgent("claude", AgentState.WORKING)),
@@ -28,6 +29,7 @@ class ObservedAgentsTest {
             listOf(
                 ObservedAgent(login, "claude", "Claude", AgentState.BLOCKED, AgentRunner.HERDR, focused = true),
                 ObservedAgent(login, "codex", "Codex", AgentState.WORKING, AgentRunner.ORCA),
+                ObservedAgent(login, "pi", "Pi", AgentState.DONE, AgentRunner.HERDR_APP),
                 ObservedAgent(search, "gemini", "Gemini", AgentState.DONE, null),
             ),
             observedAgents(listOf(login, search), detected),

@@ -57,6 +57,7 @@ import dev.taxilane.domain.executor.CommandResult
 import dev.taxilane.domain.executor.ShellCommandExecutor
 import dev.taxilane.domain.model.AgentSessionRecord
 import dev.taxilane.domain.model.AgentState
+import dev.taxilane.domain.model.RunnerNotifications
 import dev.taxilane.domain.model.DesktopTurn
 import dev.taxilane.domain.model.Project
 import dev.taxilane.domain.model.ProjectConfig
@@ -1091,6 +1092,21 @@ class HookCommandsTest {
         assertEquals(1, setup.pauses.size)
         assertTrue(setup.pauses.single() in 250..AgentNotificationTracker.GRACE_MILLIS)
         assertEquals("Claude needs you", setup.notifier.shown.single().title)
+        assertTrue(setup.stored.isEmpty())
+    }
+
+    @Test
+    fun `notify-pending leaves a session in a Herdr app terminal to the app when it notifies by itself`() {
+        val setup = FakeNotificationSetup()
+        setup.runners.runners = RunnerNotifications(herdrApp = RunnerNotifications.STOPPED_STATES)
+        val store = FakeAgentSessionStore().apply { write(linkedPath, AgentSessionRecord("963d9441", "claude", AgentState.BLOCKED, Long.MAX_VALUE / 2, null, 4242L)) }
+        setup.stored += PendingSession("963d9441", NotifiedWorktree(project.id, project.name, linkedPath, "feature/TASK-7"), 0)
+        val app = FakeHerdrAppClient(terminals = listOf(HerdrAppTerminal("t10", linkedPath, AgentState.BLOCKED, shownAs = "TASK-7/1", agent = "claude")))
+
+        cli(Executor(porcelain()), "", sessionStore = store, notificationSetup = setup, claudeAlive = { it == 4242L }, herdrApp = app)
+            .run(listOf("hook", "notify-pending"))
+
+        assertTrue(setup.notifier.shown.isEmpty())
         assertTrue(setup.stored.isEmpty())
     }
 

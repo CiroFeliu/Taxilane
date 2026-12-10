@@ -7,7 +7,7 @@ data class NotifiedWorktree(
     val worktreeName: String,
 )
 
-enum class AgentRunner { HERDR, ORCA }
+enum class AgentRunner { HERDR, ORCA, HERDR_APP }
 
 data class AgentKey(val worktreePath: String, val agentId: String)
 
@@ -43,9 +43,12 @@ data class NotificationPreferences(val blocked: Boolean = true, val done: Boolea
 data class RunnerNotifications(
     val herdr: Set<AgentState> = emptySet(),
     val orca: Set<AgentState> = emptySet(),
+    val herdrApp: Set<AgentState> = emptySet(),
 ) {
     fun notifies(runner: AgentRunner?, state: AgentState): Boolean =
-        (runner == AgentRunner.HERDR && state in herdr) || (runner == AgentRunner.ORCA && state in orca)
+        (runner == AgentRunner.HERDR && state in herdr) ||
+            (runner == AgentRunner.ORCA && state in orca) ||
+            (runner == AgentRunner.HERDR_APP && state in herdrApp)
 
     companion object {
         val STOPPED_STATES: Set<AgentState> = setOf(AgentState.BLOCKED, AgentState.DONE)

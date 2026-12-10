@@ -160,7 +160,7 @@ Por orden:
   Un mod de Taxilane para la app lo hacía, pero la app solo ejecuta los mods colocados en una disposición personal, así que con la de serie nunca llegaba a ejecutarse.
   Las opciones son documentar una disposición personal con el mod, o que la app de escritorio de Taxilane vigile ella misma la carpeta de worktrees de la app.
 - Enfocar el agente exacto que se pulsa cuando un worktree tiene varios agentes distintos en la app.
-- Que los avisos de la app sigan a los agentes que Taxilane arranca en ella.
+- Comprobar que desactivar las alertas de la app oculta también su aviso, como supone Taxilane cuando notifica por los agentes de la app.
 - Worktrees en las máquinas remotas de la app.
 
 ### Provisionado y recursos de los stacks móviles

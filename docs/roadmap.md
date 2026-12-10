@@ -160,7 +160,7 @@ In order:
   A Taxilane mod for the app did this, but the app only runs mods placed in a personal layout, so it never ran with the default one.
   The options are documenting a personal layout with the mod, or having Taxilane's desktop app watch the app's worktrees folder itself.
 - Focusing the exact agent clicked when one worktree runs several different agents in the app.
-- That the app's notifications follow the agents Taxilane starts in it.
+- Checking that turning the app's alerts off also hides its toast, as Taxilane assumes when it notifies for the app's agents.
 - Worktrees on the app's remote machines.
 
 ### Provisioning and resources of mobile stacks
