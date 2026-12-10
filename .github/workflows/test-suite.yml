@@ -50,24 +50,6 @@ jobs:
         shell: bash
         run: ./gradlew koverVerify
 
-      - name: Static analysis
-        if: runner.os == 'macOS'
-        shell: bash
-        run: ./gradlew detektAll detektBaselineCheck
-
-      - name: Ratchet against the base branch
-        if: runner.os == 'macOS'
-        shell: bash
-        env:
-          BASE_REF: ${{ github.event_name == 'pull_request' && github.event.action != 'closed' && github.base_ref || '' }}
-        run: |
-          if [ -z "$BASE_REF" ]; then
-            echo "No base branch to compare caps and baselines with: the ratchet check is skipped"
-            exit 0
-          fi
-          git fetch --no-tags --depth=1 origin "$BASE_REF"
-          RATCHET_BASE_REF="origin/$BASE_REF" ./gradlew :core:test --tests 'dev.taxilane.architecture.RatchetTest'
-
       - name: Generate coverage reports
         if: failure() && steps.coverage.outcome == 'failure'
         shell: bash
@@ -83,3 +65,38 @@ jobs:
             */build/reports/kover/html/
           retention-days: 14
           if-no-files-found: warn
+
+  static-analysis:
+    name: Static analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: corretto
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/develop' }}
+
+      - name: Static analysis
+        shell: bash
+        run: ./gradlew detektAll detektBaselineCheck
+
+      - name: Ratchet against the base branch
+        shell: bash
+        env:
+          BASE_REF: ${{ github.event_name == 'pull_request' && github.event.action != 'closed' && github.base_ref || '' }}
+        run: |
+          if [ -z "$BASE_REF" ]; then
+            echo "No base branch to compare caps and baselines with: the ratchet check is skipped"
+            exit 0
+          fi
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          RATCHET_BASE_REF="origin/$BASE_REF" ./gradlew :core:test --tests 'dev.taxilane.architecture.RatchetTest'
