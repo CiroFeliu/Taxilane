@@ -27,7 +27,7 @@ fun LegacyLeftoversNotice(state: LegacyLeftoversState, modifier: Modifier = Modi
     val scope = rememberCoroutineScope()
     val report = state.report
     if (report != null && report.remaining.isEmpty() && report.failed.isEmpty()) {
-        Notice(NoticeKind.SUCCESS, strings.leftoversComplete, onDismiss = state::dismissReport, modifier = modifier, details = { CommitLine(report, strings) })
+        Notice(NoticeKind.SUCCESS, strings.leftoversComplete, onDismiss = state::dismissReport, modifier = modifier, details = { MigrationNotes(report, strings) })
         return
     }
     Notice(
@@ -39,7 +39,7 @@ fun LegacyLeftoversNotice(state: LegacyLeftoversState, modifier: Modifier = Modi
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 state.failures.forEach { Text(strings.leftoverFailed(it.leftover, it.reason), style = MaterialTheme.typography.bodySmall) }
                 state.leftovers.forEach { Text(strings.leftover(it), style = MaterialTheme.typography.bodySmall) }
-                report?.let { CommitLine(it, strings) }
+                report?.let { MigrationNotes(it, strings) }
                 PrimaryButton(onClick = state::requestMigration, enabled = !state.migrating && state.leftovers.isNotEmpty()) {
                     Text(if (state.migrating) strings.leftoversMigrating else strings.leftoversMigrate)
                 }
@@ -62,6 +62,6 @@ fun LegacyLeftoversNotice(state: LegacyLeftoversState, modifier: Modifier = Modi
 }
 
 @Composable
-private fun CommitLine(report: LegacyMigrationReport, strings: Strings) {
-    legacyCommitHint(report, strings)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+private fun MigrationNotes(report: LegacyMigrationReport, strings: Strings) {
+    legacyMigrationNotes(report, strings).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
 }

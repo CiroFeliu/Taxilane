@@ -3,11 +3,19 @@
 ## ADDED Requirements
 
 ### Requirement: Replacing the launcher keeps a working command
-On macOS and Linux, the migration SHALL replace the `shogun` links ShogunAi created only when the new `taxilane` command is in a folder on the `PATH`. Otherwise it SHALL leave them untouched and report the launcher step as failed, naming the folder where `taxilane` is and asking to add it to the `PATH` and migrate again.
+On macOS and Linux, when a `shogun` link ShogunAi created is in a folder on the shell's `PATH`, the migration SHALL replace the links only if the new `taxilane` command is in a folder on that `PATH` too, and otherwise leave them untouched and report the launcher step as failed, naming the folder where `taxilane` is. Folders only assumed to be on the `PATH` SHALL NOT count.
 
 #### Scenario: No writable folder on the PATH
 - **WHEN** the `shogun` link ShogunAi created is in `/usr/local/bin`, no writable folder is on the `PATH`, and the user runs `taxilane migrate --yes`
 - **THEN** the `shogun` link still points to ShogunAi, `taxilane` is linked in `~/.local/bin`, and the report lists the launcher as failed with a reason that names `~/.local/bin` and the `PATH`
+
+#### Scenario: Install folder only assumed to be on the PATH
+- **WHEN** the shell's `PATH` is `/usr/bin:/usr/local/bin`, the `shogun` link ShogunAi created is in `/usr/local/bin`, which isn't writable, and the user runs `taxilane migrate --yes`
+- **THEN** the `shogun` link still points to ShogunAi and the report lists the launcher as failed, naming `~/.local/bin`
+
+#### Scenario: Old link that never was on the PATH
+- **WHEN** the `shogun` link ShogunAi created is in `~/.local/bin`, which isn't on the `PATH`, and the user runs `taxilane migrate --yes`
+- **THEN** the link is replaced as usual and the report lists the launcher as done
 
 #### Scenario: Writable folder on the PATH
 - **WHEN** the `shogun` link ShogunAi created is in `/usr/local/bin`, which is writable and on the `PATH`, and the user runs `taxilane migrate --yes`
