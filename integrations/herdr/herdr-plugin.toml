@@ -1,6 +1,6 @@
 id = "taxilane.worktrees"
 name = "Taxilane"
-version = "1.2.0"
+version = "1.3.0"
 min_herdr_version = "0.9.5"
 description = "Provision the worktrees Herdr creates with Taxilane (local files, secrets, reserved ports, environment file, a Docker Compose project of its own and capped build daemons) and delete the merged branch of the ones it removes"
 platforms = ["linux", "macos", "windows"]
