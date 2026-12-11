@@ -15,4 +15,7 @@ interface HostEnvironment {
     fun variable(name: String): String?
 }
 
-data class HostPath(val folders: List<String>, val source: HostPathSource)
+data class HostPath(val folders: List<String>, val source: HostPathSource, val guessed: List<String> = emptyList()) {
+    val confirmed: List<String>
+        get() = folders - guessed.toSet()
+}

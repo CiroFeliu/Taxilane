@@ -31,7 +31,6 @@
     <ID>ExplicitCollectionElementAccessMethod:TaxilaneCli.kt:TaxilaneCli$data.get("workspace")</ID>
     <ID>InstanceOfCheckForException:TaxilaneCli.kt:TaxilaneCli$error is WorktreeError.GitCommandFailed</ID>
     <ID>LargeClass:TaxilaneCli.kt:TaxilaneCli</ID>
-    <ID>LongMethod:Main.kt:fun runTaxilane: Int</ID>
     <ID>LongMethod:MultirepoArguments.kt:internal fun parseMultirepo: CliCommand.Multirepo</ID>
     <ID>LongMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun cleanCandidates: Int</ID>
     <ID>LongMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun cleanGroups: Int</ID>
