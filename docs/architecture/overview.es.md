@@ -93,7 +93,7 @@ Una carpeta exenta falla en cuanto ninguno de sus ficheros pasa del límite.
 
 ## Análisis estático
 
-detekt analiza todos los módulos con resolución de tipos en cada ejecución de los tests del job de macOS, con la configuración de `config/detekt/detekt.yml`.
+detekt analiza todos los módulos con resolución de tipos en el job `Static analysis` del workflow Tests, en Linux, con la configuración de `config/detekt/detekt.yml`.
 Los hallazgos que existían al adoptarlo están en una baseline por módulo y source set (`<módulo>/detekt-baseline-<sourceSet>.xml`).
 Un hallazgo nuevo hace fallar el build, y también una entrada de la baseline que ya no corresponde a ningún hallazgo, así que las baselines describen exactamente el código actual.
 En una pull request, la misma comprobación que la de los topes falla cuando una baseline ha ganado una entrada: las baselines solo pueden encoger.
