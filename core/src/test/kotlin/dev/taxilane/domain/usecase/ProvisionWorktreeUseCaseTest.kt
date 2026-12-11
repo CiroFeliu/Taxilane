@@ -4,6 +4,7 @@ import dev.taxilane.domain.FakeFileManager
 import dev.taxilane.domain.FakeRepositoryProvisioningSource
 import dev.taxilane.domain.FakeRepositoryApproval
 import dev.taxilane.domain.FakeProvisioningRecordStore
+import dev.taxilane.domain.InMemoryFileManager
 import dev.taxilane.domain.FakeRepositoryTrust
 import dev.taxilane.domain.FakeShellCommandExecutor
 import dev.taxilane.domain.FakeShellCommandExecutor.Companion.failure
@@ -389,6 +390,29 @@ class ProvisionWorktreeUseCaseTest {
         assertEquals(listOf(ProvisionedFile("keys/a.pem", ProvisionMode.COPIED_INSTEAD_OF_LINKING)), result.files)
         assertEquals(listOf("$baseKeys/a.pem" to "$worktreeKeys/a.pem"), fileManager.copied)
         assertEquals(mapOf("keys" to listOf("a.pem")), records.records[linked])
+    }
+
+    private fun markerProvision(records: FakeProvisioningRecordStore) = ProvisionWorktreeUseCase(
+        config.copy(secretFiles = emptyList()), executor(lsFiles = ""), InMemoryFileManager(), FakeRepositoryProvisioningSource(), records = records,
+    )
+
+    @Test
+    fun `provisioning marks the worktree as provisioned`() = runTest {
+        val records = FakeProvisioningRecordStore()
+
+        markerProvision(records)(linked).getOrThrow()
+
+        assertTrue(records.isProvisioned(linked))
+    }
+
+    @Test
+    fun `a marker that can't be written doesn't stop provisioning`() = runTest {
+        val records = FakeProvisioningRecordStore().also { it.failMarks = true }
+
+        val result = markerProvision(records)(linked)
+
+        assertTrue(result.isSuccess, result.exceptionOrNull()?.toString())
+        assertFalse(records.isProvisioned(linked))
     }
 
     @Test

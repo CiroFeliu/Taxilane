@@ -1,5 +1,6 @@
 package dev.taxilane.infrastructure
 
+import dev.taxilane.domain.io.ProvisioningRecordStore
 import java.nio.file.Files
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createTempDirectory
@@ -63,6 +64,33 @@ class NioProvisioningRecordStoreTest {
 
         assertEquals(emptyMap(), store.read(worktree.toString()))
         assertEquals(emptyMap(), store.read(root.resolve("missing").toString()))
+    }
+
+    @Test
+    fun `marks a worktree as provisioned in its admin folder`() {
+        assertFalse(store.isProvisioned(worktree.toString()))
+
+        store.markProvisioned(worktree.toString())
+        store.markProvisioned(worktree.toString())
+
+        assertTrue(adminDirectory.resolve("taxilane-provisioned").exists())
+        assertTrue(store.isProvisioned(worktree.toString()))
+    }
+
+    @Test
+    fun `a folder without a Git admin folder can't be marked and isn't provisioned`() {
+        val missing = root.resolve("missing").toString()
+
+        assertFailsWith<IOException> { store.markProvisioned(missing) }
+        assertFalse(store.isProvisioned(missing))
+    }
+
+    @Test
+    fun `the default store never marks a worktree`() {
+        val none = ProvisioningRecordStore.NONE
+        none.markProvisioned(worktree.toString())
+
+        assertFalse(none.isProvisioned(worktree.toString()))
     }
 
     @Test

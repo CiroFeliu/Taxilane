@@ -49,10 +49,16 @@ class WorkflowRulesTest {
     }
 
     @Test
-    fun `the session start subset fits twelve lines in the richest context`() {
-        val lines = WorkflowRules.sessionStartLines(worktree)
+    fun `the session start subset fits eleven lines with every provider`() {
+        val richest = worktree.copy(
+            customPools = listOf("db", "gpu"),
+            nodeProvider = true,
+            pythonProvider = true,
+            androidCliInstalled = true,
+        )
+        val lines = WorkflowRules.sessionStartLines(richest)
 
-        assertTrue(lines.size <= 12, lines.joinToString("\n"))
+        assertTrue(lines.size <= 11, lines.joinToString("\n"))
         assertEquals(WorkflowRules.PRECEDENCE, lines.first())
         assertEquals(WorkflowRules.GUIDE_POINTER, lines.last())
     }
@@ -89,7 +95,7 @@ class WorkflowRulesTest {
     }
 
     private fun flutterRule(context: WorkflowContext): String =
-        WorkflowRules.sessionStartRules(context).single { it.id == "resources.flutter" }.text
+        WorkflowRules.rulesFor(context, WorkflowTopic.RESOURCES).applicable.single { it.id == "resources.flutter" }.text
 
     @Test
     fun `the flutter rule names both devices when both providers are declared`() {

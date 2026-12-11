@@ -1,5 +1,8 @@
 package dev.taxilane.engine
 
+import dev.taxilane.domain.usecase.recordTaxilaneRemoval
+import dev.taxilane.domain.usecase.HerdrAppWorktreeGitActions
+import dev.taxilane.domain.usecase.SyncHerdrAppWorktreesUseCase
 import dev.taxilane.domain.model.runSuspendCatching
 import dev.taxilane.domain.io.EnginePorts
 import dev.taxilane.domain.io.RepositoryApproval
@@ -288,7 +291,7 @@ class TaxilaneEngine(
     val orcaReader = OrcaWorktreeReader(ports.orca, ports.orcaWorkspaces, ports.userHome)
     val closeOrcaTerminals = CloseOrcaTerminalsUseCase(ports.orca)
     val herdrAppReader = HerdrAppAgentReader(ports.herdrApp)
-    val closeHerdrAppSpaces = CloseHerdrAppSpacesUseCase(ports.herdrApp)
+    val closeHerdrAppSpaces = CloseHerdrAppSpacesUseCase(ports.herdrApp, recordRemoval = { recordTaxilaneRemoval(ports.herdrAppWorktrees, it, options.clock()) })
     val detectRunningAgents = DetectRunningAgentsUseCase(
         executor,
         ports.herdr,
@@ -316,6 +319,17 @@ class TaxilaneEngine(
         CreateGroupUseCase(executor, fileManager, provisioningSource, prepareEnvironment, ports.trust, approval, ports.provisioningRecords)
 
     fun project(config: ProjectConfig): ProjectEngine = ProjectEngine(config, this)
+
+    val syncHerdrAppWorktrees = SyncHerdrAppWorktreesUseCase(
+        ports.herdrApp,
+        ports.herdrAppConfig,
+        ports.herdrAppWorktrees,
+        fileManager,
+        HerdrAppWorktreeGitActions(executor, ports.projectRepository, ports.provisioningRecords, resolveRepository) { config, path ->
+            project(config).provision(RepositoryApproval.SKIP)(path)
+        },
+        options.clock,
+    )
 
     fun simulatorSettingsFor(repositoryPath: String): SimulatorSettings {
         val projects = runSuspendCatching { ports.projectRepository.list() }.getOrDefault(emptyList())

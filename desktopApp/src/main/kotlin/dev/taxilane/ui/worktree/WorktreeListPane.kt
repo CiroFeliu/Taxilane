@@ -653,7 +653,7 @@ private fun WorktreeRowFor(
             agents = holder.agents.orEmpty()[worktree.path].orEmpty(),
             emulator = holder.emulators[worktree.path],
             simulator = holder.simulators[worktree.path],
-            origin = classifyOrigin(worktree, project.config, holder.herdrWorktreesRoot, holder.orcaOrigins),
+            origin = classifyOrigin(worktree, project.config, holder.herdrWorktreesRoot, holder.orcaOrigins, holder.herdrApp.folder),
             projectName = projectName,
             inactiveAfter = board.inactivity.threshold,
             now = Instant.now(),

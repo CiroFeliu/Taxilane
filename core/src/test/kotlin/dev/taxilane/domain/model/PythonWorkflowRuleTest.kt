@@ -12,16 +12,17 @@ class PythonWorkflowRuleTest {
     fun `a repository that declares python gets the rule with its tool at session start`() {
         val context = worktree.copy(pythonProvider = true, pythonProject = PythonProject(PythonTool.UV))
 
-        val rule = WorkflowRules.sessionStartRules(context).single { it.id == "resources.python" }
+        val rule = WorkflowRules.sessionStartRules(context).single { it.id == "resources.dependencies" }
 
         assertEquals(WorkflowTopic.RESOURCES, rule.topic)
         assertTrue("`uv sync` after `pyproject.toml` or `uv.lock` change" in rule.text)
+        assertTrue("`uv sync` after `pyproject.toml` or `uv.lock` change" in WorkflowRules.rulesFor(context).applicable.single { it.id == "resources.python" }.text)
     }
 
     @Test
     fun `the rule applies only with the provider`() {
         assertTrue("resources.python" in WorkflowRules.rulesFor(worktree).inapplicable.map { it.id })
-        assertTrue("resources.python" !in WorkflowRules.sessionStartRules(worktree).map { it.id })
+        assertTrue("resources.dependencies" !in WorkflowRules.sessionStartRules(worktree).map { it.id })
     }
 
     @Test
