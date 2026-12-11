@@ -256,7 +256,7 @@ class TaxilaneCli(
     private val gitHub = ports.gitHub
     private val orcaWorkspaces = ports.orcaWorkspaces
     private val sessionStore = ports.agentSessions
-    private val notificationHook by lazy { AgentNotificationHook(notificationSetup, sessionStore, herdr, projectRepository, appLock, isClaudeProcessAlive, { now().toEpochMilli() }, ::sameDirectory, ClaudeBackgroundShells(executor)::hasAny) }
+    private val notificationHook by lazy { AgentNotificationHook(notificationSetup, sessionStore, herdr, projectRepository, appLock, isClaudeProcessAlive, { now().toEpochMilli() }, ::sameDirectory, ClaudeBackgroundShells(executor)::hasAny, engine.herdrAppReader::read) }
     private val claudeSessions = ports.claudeSessions
     private val mavenDaemonSource = ports.mavenDaemons
     private val composeSource = ports.composeProjects
@@ -2188,6 +2188,7 @@ class TaxilaneCli(
             hooksSettingsPath = userHooksSettingsPath(),
             herdrLocation = herdr::location,
             orcaLocation = orca::location,
+            notificationHelper = { notificationSetup?.notificationHelper() },
             projects = projectRepository,
             fileManager = fileManager,
             provisioningSource = provisioningSource,

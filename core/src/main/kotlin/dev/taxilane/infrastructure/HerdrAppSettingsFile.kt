@@ -4,6 +4,7 @@ import dev.taxilane.domain.io.HerdrAppConfigSource
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import java.io.File
 
 class HerdrAppSettingsFile(
@@ -13,8 +14,13 @@ class HerdrAppSettingsFile(
 
     override fun worktreesRoot(): String? {
         val file = File(settingsPath())
-        val settings = if (file.isFile) runCatching { Json.parseToJsonElement(file.readText()) }.getOrNull() as? JsonObject ?: return null else null
+        val settings = if (file.isFile) readSettings(file) ?: return null else null
         return expandHome(settings?.let(::configuredDirectory) ?: DEFAULT_WORKTREES_ROOT)
+    }
+
+    fun alertsOn(): Boolean {
+        val sounds = readSettings(File(settingsPath()))?.get("sounds") as? JsonObject
+        return (sounds?.get("enabled") as? JsonPrimitive)?.booleanOrNull != false
     }
 
     fun settingsPath(): String {
@@ -22,6 +28,9 @@ class HerdrAppSettingsFile(
             ?: File(File(userHome, ".config"), "herdr-app").path
         return File(home, SETTINGS_FILE).path
     }
+
+    private fun readSettings(file: File): JsonObject? =
+        runCatching { Json.parseToJsonElement(file.readText()) }.getOrNull() as? JsonObject
 
     private fun configuredDirectory(settings: JsonObject): String? {
         val directory = (settings["worktrees"] as? JsonObject)?.get("directory") as? JsonPrimitive

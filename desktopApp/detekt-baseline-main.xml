@@ -11,7 +11,6 @@
     <ID>ComplexCondition:WorktreeBoard.kt:WorktreeBoard$isCreateDialogOpen || isCleanupDialogOpen || pendingRemoval != null || keptBranchDeletion != null || terminalChoice != null || TextInputFocus.isActive</ID>
     <ID>CyclomaticComplexMethod:ActionPresentation.kt:fun ActionIcon.vector: ImageVector</ID>
     <ID>CyclomaticComplexMethod:AddMultirepoDialog.kt:@Composable private fun AddMultirepoContent</ID>
-    <ID>CyclomaticComplexMethod:AppMenuBar.kt:@Composable fun FrameWindowScope.AppMenuBar</ID>
     <ID>CyclomaticComplexMethod:AppShell.kt:@Composable fun AppShell</ID>
     <ID>CyclomaticComplexMethod:ClaudeHooksViews.kt:@Composable internal fun CommandLineToolPrerequisite</ID>
     <ID>CyclomaticComplexMethod:CleanupDialog.kt:@Composable fun CleanupDialog</ID>
@@ -86,7 +85,6 @@
     <ID>LongParameterList:ActionBar.kt:@Composable fun SplitButton</ID>
     <ID>LongParameterList:ActiveChangeRow.kt:@Composable internal fun ActiveChangeRow</ID>
     <ID>LongParameterList:AgentNotificationWatch.kt:AgentNotificationWatch</ID>
-    <ID>LongParameterList:AppMenuBar.kt:@Composable fun FrameWindowScope.AppMenuBar</ID>
     <ID>LongParameterList:AppShell.kt:@Composable fun AppShell</ID>
     <ID>LongParameterList:Buttons.kt:@Composable private fun TaxilaneButton</ID>
     <ID>LongParameterList:DataRow.kt:@Composable fun DataRow</ID>
@@ -180,7 +178,6 @@
     <ID>NoNameShadowing:WorktreeListPane.kt:{ it.index == index }</ID>
     <ID>NoNameShadowing:WorktreeListPane.kt:{ it.key.isHeaderKey() }</ID>
     <ID>NoNameShadowing:WorktreeRow.kt:compact</ID>
-    <ID>ObjectLiteralToLambda:MacAppMenu.kt:object : AppReopenedListener { override fun appReopened(event: AppReopenedEvent) = onReopen() }</ID>
     <ID>ReturnCount:AddMultirepoDialog.kt:@Composable private fun AddMultirepoContent</ID>
     <ID>ReturnCount:ChangeGrouping.kt:fun combinedActivity: Activity</ID>
     <ID>ReturnCount:InspectorPath.kt:fun displayPath: String</ID>

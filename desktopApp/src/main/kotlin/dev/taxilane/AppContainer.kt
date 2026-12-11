@@ -3,6 +3,7 @@ package dev.taxilane
 import dev.taxilane.engine.LegacyLeftovers
 import dev.taxilane.infrastructure.NioTrash
 import dev.taxilane.infrastructure.NioUserFolderStore
+import dev.taxilane.infrastructure.NotificationHelperLocator
 import dev.taxilane.ui.shell.LegacyLeftoversActions
 import dev.taxilane.ui.shell.LegacyLeftoversState
 import dev.taxilane.domain.io.AgentRunner
@@ -134,7 +135,7 @@ import dev.taxilane.domain.usecase.CheckMultireposUseCase
 import dev.taxilane.domain.usecase.CheckProviderToolsUseCase
 import dev.taxilane.ui.shell.InstallationCheckState
 import dev.taxilane.domain.usecase.DiagnosticReport
-import dev.taxilane.domain.usecase.Redactor
+import dev.taxilane.domain.model.Redactor
 import dev.taxilane.domain.usecase.ListGradleDaemonsUseCase
 import dev.taxilane.domain.usecase.FetchRemoteUseCase
 import dev.taxilane.domain.usecase.ListBranchesUseCase
@@ -153,12 +154,11 @@ import dev.taxilane.domain.usecase.RepairWorktreesUseCase
 import dev.taxilane.domain.usecase.ResolveMainBranchUseCase
 import dev.taxilane.domain.usecase.ProjectRegistration
 import dev.taxilane.domain.usecase.RegisterProjectUseCase
-import dev.taxilane.ui.isMacOs
 import dev.taxilane.ui.projectconfig.ProjectConfigViewModel
 import dev.taxilane.ui.projectconfig.RepositoryInspection
 import dev.taxilane.domain.usecase.WorktreeEnvironmentCache
 import dev.taxilane.domain.usecase.ResolveRefreshCadenceUseCase
-import dev.taxilane.domain.io.PowerSource
+import dev.taxilane.domain.model.RepositoryProviders
 import dev.taxilane.domain.model.RefreshCadence
 import dev.taxilane.infrastructure.AwtClipboardWriter
 import dev.taxilane.infrastructure.FileKmpTestWiring
@@ -343,8 +343,8 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         }
 
     val simulatorSetup = object : SimulatorSetup {
-        override fun isAvailable(repositoryPath: String): Boolean = appleSimulators.isSupported() &&
-            runCatching { repositoryProvisioningSource.read(repositoryPath).providers.iosSimulator != null }.getOrDefault(false)
+        override fun isAvailable(repositoryPath: String): Boolean =
+            declaresSupportedProvider(appleSimulators.isSupported(), repositoryProvisioningSource, repositoryPath, RepositoryProviders::iosSimulator)
 
         override suspend fun runtimes(): Result<List<SimulatorRuntime>> = runCatching { appleSimulators.runtimes() }
 
@@ -380,6 +380,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
             hooksSettingsPath = ClaudeCodeHooks.userSettingsPath(hostEnvironment.variable("CLAUDE_CONFIG_DIR"), hostEnvironment.home),
             herdrLocation = herdrClient::location,
             orcaLocation = orcaClient::location,
+            notificationHelper = { NotificationHelperLocator.installed(hostEnvironment.os, System.getProperty("compose.application.resources.dir"), System.getProperty("java.home"), hostEnvironment.home) },
             projects = projectRepository,
             fileManager = fileManager,
             provisioningSource = repositoryProvisioningSource,
@@ -402,7 +403,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
     private val resolveRefreshCadence = ResolveRefreshCadenceUseCase(
         resourceLimitsRepository,
         ports.machineCapacity,
-        if (isMacOs) PmsetPowerSource(shellCommandExecutor) else PowerSource.UNKNOWN,
+        hostPowerSource(hostEnvironment.os, PmsetPowerSource(shellCommandExecutor)),
     )
 
     suspend fun refreshCadence(): RefreshCadence = withContext(Dispatchers.IO) { resolveRefreshCadence() }
@@ -454,7 +455,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         read = { withContext(Dispatchers.IO) { engine.readDesktopTurn() } },
         forceRelease = { withContext(Dispatchers.IO) { engine.releaseDesktopTurn.force() } },
     )
-    val agentNotifications = desktopAgentNotifications(hostEnvironment, files, shellCommandExecutor, settingsFile, languagePreferenceRepository::load)
+    val agentNotifications = desktopAgentNotifications(hostEnvironment, shellCommandExecutor, settingsFile, diagnosticsLog, languagePreferenceRepository::load)
     private val physicalDeviceLedger = engine.physicalDeviceLedger
     private val readPhysicalDevices = engine.readPhysicalDevices
     private val releasePhysicalDevice = engine.releasePhysicalDevice
@@ -721,8 +722,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         headlessApp = HeadlessAppUseCases(
             declared = {
                 withContext(Dispatchers.IO) {
-                    headlessAppWindows.isSupported &&
-                        runCatching { repositoryProvisioningSource.read(config.baseRepositoryPath).providers.desktopApp != null }.getOrDefault(false)
+                    declaresSupportedProvider(headlessAppWindows.isSupported, repositoryProvisioningSource, config.baseRepositoryPath, RepositoryProviders::desktopApp)
                 }
             },
             read = { worktreePath -> withContext(Dispatchers.IO) { readHeadlessApp.process(worktreePath) } },
@@ -976,32 +976,6 @@ data class HerdrAppUseCases(
 ) {
     companion object {
         val NONE = HerdrAppUseCases(open = { _, _, _ -> Result.failure(HerdrAppError.NotInstalled) })
-    }
-}
-
-interface SimulatorSetup {
-    fun isAvailable(repositoryPath: String): Boolean
-    suspend fun runtimes(): Result<List<SimulatorRuntime>>
-    fun isWired(repositoryPath: String): Boolean
-    fun usesKotlinMultiplatform(repositoryPath: String): Boolean
-    fun installInitScript(): Result<Unit>
-    fun isInitScriptInstalled(): Boolean
-    fun uninstallInitScript(): Result<Unit>
-    val snippet: String
-    val initScriptPath: String
-
-    companion object {
-        val NONE = object : SimulatorSetup {
-            override fun isAvailable(repositoryPath: String) = false
-            override suspend fun runtimes(): Result<List<SimulatorRuntime>> = Result.success(emptyList())
-            override fun isWired(repositoryPath: String) = false
-            override fun usesKotlinMultiplatform(repositoryPath: String) = false
-            override fun installInitScript(): Result<Unit> = Result.success(Unit)
-            override fun isInitScriptInstalled() = false
-            override fun uninstallInitScript(): Result<Unit> = Result.success(Unit)
-            override val snippet: String = ""
-            override val initScriptPath: String = ""
-        }
     }
 }
 

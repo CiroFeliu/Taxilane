@@ -6,7 +6,9 @@ import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class HerdrAppSettingsFileTest {
 
@@ -92,5 +94,37 @@ class HerdrAppSettingsFileTest {
 
         assertEquals("/srv/app-trees", settings(mapOf("HERDR_APP_HOME" to custom.path)).worktreesRoot())
         assertEquals(File(home, ".config/herdr-app/settings.json").path, settings(mapOf("HERDR_APP_HOME" to " ")).settingsPath())
+    }
+
+    @Test
+    fun `alerts are on unless the settings turn sounds off`() {
+        assertTrue(settings().alertsOn())
+        writeSettings("""{"zoom": 1.0}""")
+        assertTrue(settings().alertsOn())
+        writeSettings("""{"sounds": {"done": "ding.mp3"}}""")
+        assertTrue(settings().alertsOn())
+        writeSettings("""{"sounds": {"enabled": true}}""")
+        assertTrue(settings().alertsOn())
+        writeSettings("""{"sounds": {"enabled": false}}""")
+        assertFalse(settings().alertsOn())
+    }
+
+    @Test
+    fun `unreadable settings leave the alerts on`() {
+        writeSettings("not json")
+        assertTrue(settings().alertsOn())
+        writeSettings("""["sounds"]""")
+        assertTrue(settings().alertsOn())
+        writeSettings("""{"sounds": {"enabled": "no"}}""")
+        assertTrue(settings().alertsOn())
+    }
+
+    @Test
+    fun `the app's home variable picks the settings that switch the alerts`() {
+        val other = File(home, "other")
+        writeSettings("""{"sounds": {"enabled": false}}""", other)
+
+        assertEquals(File(other, "settings.json").path, settings(mapOf("HERDR_APP_HOME" to other.path)).settingsPath())
+        assertFalse(settings(mapOf("HERDR_APP_HOME" to other.path)).alertsOn())
     }
 }

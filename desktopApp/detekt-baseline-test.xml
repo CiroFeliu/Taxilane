@@ -29,7 +29,6 @@
     <ID>LargeClass:ProjectWorktreesTest.kt:ProjectWorktreesTest</ID>
     <ID>LargeClass:StringsTest.kt:StringsTest</ID>
     <ID>LargeClass:WorktreeBoardTest.kt:WorktreeBoardTest</ID>
-    <ID>LongParameterList:AppMenuBarTest.kt:AppMenuBarTest$@Composable private fun FrameWindowScope.MenuBar</ID>
     <ID>LongParameterList:CatalogFixtures.kt:fun catalogFor: WorktreeCatalog</ID>
     <ID>LongParameterList:InstallationCheckUiTest.kt:InstallationCheckUiTest$fun tool</ID>
     <ID>LongParameterList:MachineResourcesTest.kt:MachineResourcesTest$private fun machine</ID>
