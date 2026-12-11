@@ -10,7 +10,10 @@ Taxilane's code quality figures (coverage, duplication, complexity, issues) are 
 
 ## What it shows
 
-- **Coverage per module** (`core`, `cli`, `desktopApp`), read from the same Kover XML reports the coverage rules measure, produced in the same run on macOS, the system those rules are checked on. Code that Kover leaves out of its rules (the desktop app's composables, `cli`'s entry point) may still count as lines to cover on the dashboard, so a module's figure there can be lower than `koverVerify`'s.
+- **Coverage per module** (`core`, `cli`, `desktopApp`), read from the same Kover XML reports the coverage rules measure, produced in the same run.
+  The analysis runs on Linux while the coverage rules are checked on macOS: code that depends on the operating system takes it as a parameter, so the suite covers every system's path on either.
+  Its Gradle command runs under a virtual display (`xvfb-run`), so the desktop app's end-to-end tests reach the same code as on macOS, and the reports are the same on both except for the four lines of the desktop app that only forward macOS's About, Settings and Quit handlers and its reopen listener, which Linux doesn't have, and a branch of the desktop app whose coverage depends on timing in the end-to-end tests.
+  Code that Kover leaves out of its rules (the desktop app's composables, `cli`'s entry point) may still count as lines to cover on the dashboard, so a module's figure there can be lower than `koverVerify`'s.
 - **Duplication, complexity and size**, measured by SonarQube Cloud on the production sources.
 - **Issues** found by the project's Kotlin quality profile (see [Quality profile](#quality-profile)).
 
@@ -24,7 +27,8 @@ They still count for size, issues and coverage.
 
 The `Quality` workflow (`.github/workflows/quality.yml`) runs on every push to `develop` (pull request merges included) and can be started by hand from the Actions tab (**Quality** → **Run workflow**, on `develop`).
 
-- One macOS job checks out the full history (SonarQube Cloud needs it for blame and the new code period), then runs `./gradlew koverXmlReport sonar`: the tests, every module's Kover XML report, and the upload to SonarQube Cloud.
+- One Linux job checks out the full history (SonarQube Cloud needs it for blame and the new code period), then runs `xvfb-run -a ./gradlew koverXmlReport sonar koverVerify --continue`: the tests, every module's Kover XML report, the upload to SonarQube Cloud, and the coverage rules.
+  A module below its rules on Linux fails the run after the upload, so a macOS-only path that doesn't take the system as a parameter shows up as a red `Quality` run on `develop`; like any other failure of this workflow, it never blocks a change.
 - The scanner uploads the report and ends without waiting for the quality gate, so a failed gate can't fail the job.
 - If another push arrives while an analysis is running, the running one is cancelled and only the latest commit is analysed.
 - It never runs for pull requests, whatever their source, or for other branches, so no analysis secret is ever available to code from a pull request. A run started by hand on another branch skips the job.
