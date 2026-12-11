@@ -115,6 +115,7 @@ import dev.taxilane.domain.usecase.AndroidSkillFolders
 import dev.taxilane.domain.usecase.CheckInstallationUseCase
 import dev.taxilane.domain.usecase.CheckMultireposUseCase
 import dev.taxilane.domain.usecase.CheckProviderToolsUseCase
+import dev.taxilane.domain.usecase.AppPackage
 import dev.taxilane.domain.usecase.CommandLineTool
 import dev.taxilane.domain.usecase.InstallationReportText
 import dev.taxilane.infrastructure.NioLauncherFiles
@@ -225,13 +226,10 @@ class TaxilaneCli(
     private val isClaudeProcessAlive: (Long) -> Boolean = ::isLiveClaudeProcess,
     private val onShutdown: (Thread) -> () -> Unit = ::addJvmShutdownHook,
     private val notificationSetup: NotificationSetup? = null,
-    private val commandLineTool: CommandLineTool = CommandLineTool(
-        os = environment.os,
-        appLauncher = null,
-        home = environment.home,
-        pathFolders = { environment.path.folders },
-        userBinFolders = ExecutableLocator(environment).userBinFolders(),
-        findTaxilane = { findExecutable("taxilane") },
+    private val commandLineTool: CommandLineTool = CommandLineTool.forHost(
+        environment,
+        AppPackage(launcher = null),
+        findExecutable = findExecutable,
         files = NioLauncherFiles(),
         userPath = PowerShellUserPath(engine.ports.executor),
     ),

@@ -16,7 +16,7 @@ import java.io.IOException
 class LegacyMigrationSteps(
     val moveUserFolder: () -> Result<UserFolderMigration>,
     val replaceHerdrPlugin: suspend () -> Result<Boolean>,
-    val replaceLauncher: suspend () -> Result<Unit>,
+    val replaceLauncher: suspend () -> Result<CommandLineToolInstallation>,
     val moveToTrash: (String) -> Unit,
     val registeredRepositories: () -> List<String>,
     val knownMultirepoFolders: () -> List<String>,
@@ -98,7 +98,7 @@ class MigrateLegacyLeftoversUseCase(
             { replaceInitScript(leftover.path) }
         }
         is LegacyLeftover.Launcher -> {
-            { steps.replaceLauncher().getOrThrow() }
+            { outcome.restartNeeded = steps.replaceLauncher().getOrThrow().restartNeeded }
         }
         LegacyLeftover.HerdrPlugin -> {
             { steps.replaceHerdrPlugin().getOrThrow() }
@@ -154,8 +154,9 @@ private class MigrationOutcome {
     val changed = mutableListOf<String>()
     val removed = mutableListOf<String>()
     val failed = mutableListOf<LegacyMigrationFailure>()
+    var restartNeeded = false
     val writtenSettings = mutableSetOf<String>()
 
     fun report(remaining: List<LegacyLeftover>, otherProjects: List<String>) =
-        LegacyMigrationReport(cleaned, failed, remaining, otherProjects, changed, removed)
+        LegacyMigrationReport(cleaned, failed, remaining, otherProjects, changed, removed, restartNeeded)
 }
