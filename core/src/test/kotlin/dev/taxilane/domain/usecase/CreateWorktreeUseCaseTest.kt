@@ -2,6 +2,7 @@ package dev.taxilane.domain.usecase
 
 import dev.taxilane.domain.FakeEnvironmentStateStore
 import dev.taxilane.domain.FakeFileManager
+import dev.taxilane.domain.InMemoryFileManager
 import dev.taxilane.domain.FakePortProbe
 import dev.taxilane.domain.FakeRepositoryProvisioningSource
 import dev.taxilane.domain.FakeRepositoryApproval
@@ -657,7 +658,7 @@ class CreateWorktreeUseCaseTest {
 
         assertEquals(keysFolder, folders.symbolicLinks["$worktreePath/keys"])
         assertEquals(listOf("$certs/ca.pem" to "$worktreePath/certs/ca.pem"), folders.copied)
-        assertEquals(mapOf("certs" to listOf("ca.pem")), records.records[worktreePath])
+        assertEquals(mapOf("certs" to listOf("ca.pem")), records.read(worktreePath))
         assertEquals(listOf("certs/shared.pem"), worktree.skippedLinks)
     }
 
@@ -686,6 +687,21 @@ class CreateWorktreeUseCaseTest {
         val executor = FakeShellCommandExecutor { success(it) }
         val records = FakeProvisioningRecordStore().also { it.failWrites = true }
         val useCase = CreateWorktreeUseCase(folderConfig(), executor, fileManagerWithKeys(), FakeRepositoryProvisioningSource(), records = records)
+
+        val error = useCase("TASK-123", BranchType.FEATURE).exceptionOrNull()
+
+        assertIs<WorktreeError.SecretCopyFailed>(error)
+        assertTrue(executor.executed("git", "worktree", "remove", "--force", worktreePath))
+    }
+
+    @Test
+    fun `rolls back when the worktree can't be marked as provisioned`() = runTest {
+        val executor = FakeShellCommandExecutor { success(it) }
+        val records = FakeProvisioningRecordStore().also { it.failMarks = true }
+        val fileManager = InMemoryFileManager().also { it.createDirectory(config.baseRepositoryPath) }
+        val useCase = CreateWorktreeUseCase(
+            config.copy(secretFiles = emptyList()), executor, fileManager, FakeRepositoryProvisioningSource(), records = records,
+        )
 
         val error = useCase("TASK-123", BranchType.FEATURE).exceptionOrNull()
 

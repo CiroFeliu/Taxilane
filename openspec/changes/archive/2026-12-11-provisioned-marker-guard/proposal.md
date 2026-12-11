@@ -6,9 +6,9 @@ The shared provisioning step writes the `taxilane-provisioned` marker before it 
 
 ## What Changes
 
-- The marker is written only after the files are copied, linked and recorded.
+- The marker is still written before anything is copied, so the watch doesn't provision a checkout that another process is still provisioning. When `taxilane provision` (and every hook through it) fails before the post-creation commands, the marker is cleared. Creation already rolls back the whole worktree.
 - A marker that can't be written fails the provisioning, as a provisioning record that can't be written already does (`taxilane new` rolls the worktree back).
-- `ProvisioningRecordStore` drops its default `markProvisioned`/`isProvisioned` bodies. Only the explicit `NONE` store marks nothing.
+- `ProvisioningRecordStore` gains `clearProvisioned` and drops its default `markProvisioned`/`isProvisioned` bodies. Only the explicit `NONE` store marks nothing.
 - `FakeProvisioningRecordStore` and `NioProvisioningRecordStore` run one shared contract battery.
 
 Out of scope: retrying a provisioning that the watch itself started and that failed. The spec says it isn't retried automatically, and that stays.
@@ -22,5 +22,5 @@ Out of scope: retrying a provisioning that the watch itself started and that fai
 
 ## Impact
 
-- `core`: `applyProvisionedFiles` in `WorktreeCreation.kt`, `ProvisioningRecordStore`, `FakeProvisioningRecordStore`, a new contract in `core/src/test/kotlin/dev/taxilane/contract/`.
+- `core`: `applyProvisionedFiles` in `WorktreeCreation.kt`, `ProvisionWorktreeUseCase`, `ProvisioningRecordStore`, `NioProvisioningRecordStore`, `FakeProvisioningRecordStore`, a new contract in `core/src/test/kotlin/dev/taxilane/contract/`.
 - No CLI, desktop or docs change.
