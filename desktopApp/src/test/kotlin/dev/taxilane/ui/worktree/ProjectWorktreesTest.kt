@@ -4018,7 +4018,7 @@ class ProjectWorktreesTest {
     fun `opening in the Herdr app passes the worktree and reports each outcome`() = runTest(dispatcher) {
         val calls = mutableListOf<Worktree>()
         var outcome = RunnerOutcome.OPENED
-        val app = HerdrAppUseCases.NONE.copy(open = { target, _ -> calls += target; Result.success(RunnerOpening(RunnerId.HERDR_APP, outcome, "t1", "Claude")) })
+        val app = HerdrAppUseCases.NONE.copy(open = { target, _, _ -> calls += target; Result.success(RunnerOpening(RunnerId.HERDR_APP, outcome, "t1", "Claude")) })
         val viewModel = projectWorktrees(useCases(listingResponder()).copy(herdrApp = app))
         advanceUntilIdle()
         val target = viewModel.worktrees.first { it.path == worktreePath }
@@ -4050,22 +4050,61 @@ class ProjectWorktreesTest {
         assertNull(viewModel.success)
     }
 
+    private fun herdrAppAgents(): List<RunningAgent> = listOf(
+        RunningAgent("claude", AgentState.WORKING, stateSource = AgentStateSource.HERDR_APP, herdrAppTerminal = "t1"),
+        RunningAgent("codex", AgentState.BLOCKED, stateSource = AgentStateSource.HERDR_APP, herdrAppTerminal = "t2"),
+    )
+
     @Test
-    fun `clicking a Herdr app agent focuses it through the app`() = runTest(dispatcher) {
-        val calls = mutableListOf<Worktree>()
-        val app = HerdrAppUseCases.NONE.copy(open = { target, _ -> calls += target; Result.success(RunnerOpening(RunnerId.HERDR_APP, RunnerOutcome.FOCUSED, "t1", "claude")) })
+    fun `clicking a Herdr app agent focuses its terminal through the app`() = runTest(dispatcher) {
+        val calls = mutableListOf<Pair<String, String?>>()
+        val app = HerdrAppUseCases.NONE.copy(
+            open = { target, _, terminal -> calls += target.path to terminal; Result.success(RunnerOpening(RunnerId.HERDR_APP, RunnerOutcome.FOCUSED, "t2", "codex")) },
+        )
         val viewModel = projectWorktrees(
-            useCases(listingResponder()).copy(
-                herdrApp = app,
-                detectAgents = { Result.success(mapOf(worktreePath to listOf(RunningAgent("claude", AgentState.BLOCKED, stateSource = AgentStateSource.HERDR_APP)))) },
-            ),
+            useCases(listingResponder()).copy(herdrApp = app, detectAgents = { Result.success(mapOf(worktreePath to herdrAppAgents())) }),
         )
         advanceUntilIdle()
 
         assertTrue(viewModel.focusAgent(viewModel.worktrees.first { it.path == worktreePath }))
         advanceUntilIdle()
 
-        assertEquals(worktreePath, calls.single().path)
+        assertEquals(listOf<Pair<String, String?>>(worktreePath to "t2"), calls)
+    }
+
+    @Test
+    fun `opening in the Herdr app asks for the terminal of the agent that needs you`() = runTest(dispatcher) {
+        val terminals = mutableListOf<String?>()
+        val app = HerdrAppUseCases.NONE.copy(
+            open = { _, _, terminal -> terminals += terminal; Result.success(RunnerOpening(RunnerId.HERDR_APP, RunnerOutcome.FOCUSED, "t2", "codex")) },
+        )
+        var detected = herdrAppAgents()
+        val viewModel = projectWorktrees(
+            useCases(listingResponder()).copy(herdrApp = app, detectAgents = { Result.success(mapOf(worktreePath to detected)) }),
+        )
+        advanceUntilIdle()
+        val target = viewModel.worktrees.first { it.path == worktreePath }
+
+        viewModel.openInHerdrApp(target)
+        advanceUntilIdle()
+        detected = detected.map { it.copy(state = AgentState.WORKING) }
+        viewModel.applyAgents(mapOf(worktreePath to detected))
+        viewModel.openInHerdrApp(target)
+        advanceUntilIdle()
+        detected = listOf(
+            RunningAgent("claude", AgentState.BLOCKED, "w1:p1", AgentStateSource.HERDR, herdrAppTerminal = "t1"),
+            RunningAgent("codex", AgentState.WORKING, stateSource = AgentStateSource.HERDR_APP, herdrAppTerminal = "t2"),
+            RunningAgent("gemini", AgentState.DONE, stateSource = AgentStateSource.HERDR_APP, herdrAppTerminal = "t3"),
+        )
+        viewModel.applyAgents(mapOf(worktreePath to detected))
+        viewModel.openInHerdrApp(target)
+        advanceUntilIdle()
+        detected = listOf(RunningAgent("claude"))
+        viewModel.applyAgents(mapOf(worktreePath to detected))
+        viewModel.openInHerdrApp(target)
+        advanceUntilIdle()
+
+        assertEquals(listOf("t2", "t1", "t3", null), terminals)
     }
 
     @Test

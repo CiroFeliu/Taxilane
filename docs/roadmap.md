@@ -156,7 +156,6 @@ In order:
 
 ### The Herdr app, beyond opening worktrees
 
-- Focusing the exact agent clicked when one worktree runs several different agents in the app.
 - That the app's notifications follow the agents Taxilane starts in it.
 - Worktrees on the app's remote machines.
 
