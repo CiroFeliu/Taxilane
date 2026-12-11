@@ -2,7 +2,6 @@ package dev.taxilane.ui.worktree
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.SemanticsActions
@@ -23,6 +22,7 @@ import dev.taxilane.domain.model.AgentStateSource
 import dev.taxilane.domain.model.Divergence
 import dev.taxilane.domain.model.EmulatorState
 import dev.taxilane.domain.model.RunningAgent
+import dev.taxilane.domain.model.ThemeMode
 import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.model.WorktreeEmulator
 import dev.taxilane.domain.model.WorktreeStatus
@@ -30,6 +30,7 @@ import dev.taxilane.ui.components.AgentPhase
 import dev.taxilane.ui.i18n.EnglishStrings
 import dev.taxilane.ui.i18n.SpanishStrings
 import dev.taxilane.ui.i18n.Strings
+import dev.taxilane.ui.theme.AppTheme
 import java.time.Duration
 import java.time.Instant
 import kotlin.test.Test
@@ -76,7 +77,7 @@ class CompactExecutionCellUiTest {
 
     @Test
     fun `a compact row shows the agent's phase under its icon`() = runComposeUiTest {
-        setContent { MaterialTheme { CompactRow(model(listOf(RunningAgent("claude", AgentState.WORKING)))) } }
+        setContent { AppTheme(ThemeMode.LIGHT) { CompactRow(model(listOf(RunningAgent("claude", AgentState.WORKING)))) } }
 
         val icon = onNodeWithContentDescription("Claude · working", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val phase = onNodeWithTag(AGENT_PHASE_TAG, useUnmergedTree = true)
@@ -91,7 +92,7 @@ class CompactExecutionCellUiTest {
     fun `the longest phase fits whole in the compact execution column`() {
         listOf(EnglishStrings, SpanishStrings).forEach { strings ->
             runComposeUiTest {
-                setContent { MaterialTheme { CompactRow(model(listOf(RunningAgent("claude", AgentState.BACKGROUND)), strings)) } }
+                setContent { AppTheme(ThemeMode.LIGHT) { CompactRow(model(listOf(RunningAgent("claude", AgentState.BACKGROUND)), strings)) } }
 
                 assertTrue(onNodeWithTag(AGENT_PHASE_TAG, useUnmergedTree = true).fitsWidth(), strings.agentPhaseName(AgentPhase.BACKGROUND))
             }
@@ -101,7 +102,7 @@ class CompactExecutionCellUiTest {
     @Test
     fun `a compact row counts the other agents next to the phase`() = runComposeUiTest {
         val agents = listOf(RunningAgent("claude", AgentState.BLOCKED), RunningAgent("codex", AgentState.WORKING))
-        setContent { MaterialTheme { CompactRow(model(agents)) } }
+        setContent { AppTheme(ThemeMode.LIGHT) { CompactRow(model(agents)) } }
 
         onNodeWithText("needs you", useUnmergedTree = true).assertIsDisplayed()
         onNodeWithText("+1", useUnmergedTree = true).assertIsDisplayed()
@@ -110,7 +111,7 @@ class CompactExecutionCellUiTest {
     @Test
     fun `a compact row puts the device icon next to the agent's icon`() = runComposeUiTest {
         val emulator = WorktreeEmulator("emulator-5556", EmulatorState.RUNNING)
-        setContent { MaterialTheme { CompactRow(model(listOf(RunningAgent("claude", AgentState.IDLE)), emulator = emulator)) } }
+        setContent { AppTheme(ThemeMode.LIGHT) { CompactRow(model(listOf(RunningAgent("claude", AgentState.IDLE)), emulator = emulator)) } }
 
         val agent = onNodeWithContentDescription("Claude · idle", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val device = model(emptyList(), emulator = emulator).execution.device!!
@@ -121,7 +122,7 @@ class CompactExecutionCellUiTest {
 
     @Test
     fun `the longest compact time fits whole in the compact time column`() = runComposeUiTest {
-        setContent { MaterialTheme { CompactRow(model(emptyList(), SpanishStrings, lastCommitAgo = Duration.ofDays(364))) } }
+        setContent { AppTheme(ThemeMode.LIGHT) { CompactRow(model(emptyList(), SpanishStrings, lastCommitAgo = Duration.ofDays(364))) } }
 
         assertTrue(onNodeWithText("12 meses", useUnmergedTree = true).fitsWidth())
     }
@@ -129,7 +130,7 @@ class CompactExecutionCellUiTest {
     @Test
     fun `a wide row keeps the full agent label and no separate phase`() = runComposeUiTest {
         setContent {
-            MaterialTheme {
+            AppTheme(ThemeMode.LIGHT) {
                 Column(Modifier.width(900.dp)) {
                     WorktreeRow(model = model(listOf(RunningAgent("claude", AgentState.WORKING))), selected = false, isCopied = false, onSelect = {}, onCopyLaunchCommand = {})
                 }
@@ -145,7 +146,7 @@ class CompactExecutionCellUiTest {
         var focused = 0
         val agents = listOf(RunningAgent("claude", AgentState.BLOCKED, "w1:p1", AgentStateSource.HERDR))
         setContent {
-            MaterialTheme {
+            AppTheme(ThemeMode.LIGHT) {
                 Column(Modifier.width(680.dp)) {
                     WorktreeRow(
                         model = model(agents),
