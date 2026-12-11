@@ -12,18 +12,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.DesktopMac
-import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.PhoneIphone
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.remember
@@ -32,7 +27,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.taxilane.ui.components.ActionSlot
-import dev.taxilane.ui.components.AgentIndicator
 import dev.taxilane.ui.components.ColumnSpec
 import dev.taxilane.ui.components.CompactBehavior
 import dev.taxilane.ui.components.DataCell
@@ -99,7 +93,7 @@ fun WorktreeRow(
 internal val RowActionSlotSize = 28.dp
 private val RowActionIconSize = 16.dp
 private val LineHeight = 18.dp
-private val CellIconSize = 14.dp
+internal val CellIconSize = 14.dp
 
 val DefaultAliasColumnWidth = 72.dp
 private val MinAliasColumnWidth = 48.dp
@@ -121,10 +115,10 @@ fun aliasColumnWidth(aliases: List<String>): Dp {
 }
 
 private val AliasColumnSlack = 2.dp
-internal val ExecutionColumn = ColumnSpec(width = 176.dp, compact = CompactBehavior.Shrink(44.dp))
+internal val ExecutionColumn = ColumnSpec(width = 176.dp, compact = CompactBehavior.Shrink(112.dp))
 internal val NameColumn = ColumnSpec()
 internal val GitColumn = ColumnSpec(width = 76.dp, compact = CompactBehavior.Shrink(68.dp))
-internal val TimeColumn = ColumnSpec(width = 172.dp, compact = CompactBehavior.Shrink(96.dp))
+internal val TimeColumn = ColumnSpec(width = 172.dp, compact = CompactBehavior.Shrink(68.dp))
 
 internal const val BranchTag = "row-branch"
 internal const val GitTag = "row-git"
@@ -158,54 +152,6 @@ internal fun CellLine(modifier: Modifier = Modifier, content: @Composable RowSco
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) { content() }
 }
-
-@Composable
-private fun ExecutionCellView(cell: ExecutionCell, compact: Boolean, onFocusAgent: () -> Unit) {
-    Column {
-        CellLine {
-            cell.agent?.let { agent -> AgentIndicator(agent, compact = compact, onClick = onFocusAgent.takeIf { agent.focusable }) }
-        }
-        CellLine {
-            cell.device?.let { DeviceLineView(it, compact) }
-        }
-    }
-}
-
-@Composable
-private fun DeviceLineView(device: DeviceLine, compact: Boolean) {
-    val color = TaxilaneTheme.status.of(device.status).color
-    WithTooltip(label = device.tooltip) {
-        CellLine {
-            Icon(
-                imageVector = device.kind.icon,
-                contentDescription = device.label,
-                tint = color,
-                modifier = Modifier.size(CellIconSize),
-            )
-            if (!compact) {
-                Text(
-                    device.label,
-                    style = TaxilaneTheme.typography.dataSmall,
-                    color = color,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (device.moreCount > 0) {
-                    Text("+${device.moreCount}", style = TaxilaneTheme.typography.dataSmall, maxLines = 1)
-                }
-            }
-        }
-    }
-}
-
-private val SecondLineKind.icon: ImageVector
-    get() = when (this) {
-        SecondLineKind.DESKTOP_HOLDER, SecondLineKind.DESKTOP_WAITING -> Icons.Default.DesktopMac
-        SecondLineKind.EMULATOR -> Icons.Default.PhoneAndroid
-        SecondLineKind.SIMULATOR -> Icons.Default.PhoneIphone
-        SecondLineKind.HEADLESS_APP -> Icons.Default.DesktopWindows
-    }
 
 @Composable
 private fun NameCellView(name: NameCell, onOpenGroupTag: () -> Unit) {

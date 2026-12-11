@@ -416,7 +416,7 @@ private fun ActivityMarks(activity: ProjectActivity, selected: Boolean) {
     if (activity.agentNames.isNotEmpty()) {
         val running = strings.agentsRunning(activity.agentNames)
         AgentIndicator(
-            AgentIndicatorModel(phase = AgentPhase.RUNNING, label = running, moreCount = 0, tooltip = running),
+            AgentIndicatorModel(phase = AgentPhase.RUNNING, label = running, phaseLabel = strings.agentPhaseName(AgentPhase.RUNNING), moreCount = 0, tooltip = running),
             compact = true,
             size = AgentIndicatorSize.SMALL,
         )
