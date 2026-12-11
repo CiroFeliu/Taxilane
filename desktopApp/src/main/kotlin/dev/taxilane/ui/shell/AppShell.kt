@@ -145,6 +145,7 @@ fun AppShell(
         snapshotFlow { appContainer.resources.settings }.drop(1).collectLatest { machine.applyResourceSettings() }
     }
     LaunchedEffect(viewModel) { viewModel.watchCatalog(CatalogCheckInterval) }
+    LaunchedEffect(appContainer) { appContainer.herdrAppWorktrees.run({ appContainer.refreshCadence().unfocusedCheck }, board::refreshShown) }
     LaunchedEffect(viewModel.destination, board.isCatalogLoaded) {
         val destination = viewModel.destination as? ShellDestination.Machine
         machine.show(destination?.resource)

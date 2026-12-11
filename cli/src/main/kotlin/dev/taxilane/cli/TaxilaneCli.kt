@@ -63,10 +63,7 @@ import dev.taxilane.domain.model.ReleaseRecord
 import dev.taxilane.domain.model.ResourceKind
 import dev.taxilane.domain.model.SimulatorDevice
 import dev.taxilane.domain.model.SimulatorSettings
-import dev.taxilane.domain.model.ProvisionDriftState
-import dev.taxilane.domain.model.ProvisionMode
 import dev.taxilane.domain.model.RunningAgent
-import dev.taxilane.domain.model.ProvisionedFile
 import dev.taxilane.domain.model.ShellQuoting
 import dev.taxilane.domain.model.WorkflowContext
 import dev.taxilane.domain.model.WorkflowRules
@@ -128,6 +125,7 @@ import dev.taxilane.domain.usecase.herdrDetail
 import dev.taxilane.domain.usecase.ClaudeSessionNaming
 import dev.taxilane.domain.usecase.OrcaAgentRunner
 import dev.taxilane.domain.usecase.ResourceAcquisition
+import dev.taxilane.domain.usecase.HerdrAppFolder
 import dev.taxilane.domain.usecase.classifyOrigin
 import dev.taxilane.domain.usecase.formatEnvironment
 import dev.taxilane.domain.usecase.idleDaemonsOfRemovedWorktrees
@@ -1075,19 +1073,6 @@ class TaxilaneCli(
         return if (drift.isEmpty()) EXIT_OK else EXIT_DRIFT
     }
 
-    private fun driftLabel(state: ProvisionDriftState): String = when (state) {
-        ProvisionDriftState.MISSING -> "missing"
-        ProvisionDriftState.DIFFERS -> "differs"
-        ProvisionDriftState.NOT_LINKED -> "not linked"
-        ProvisionDriftState.DELETED_IN_BASE -> "deleted in base"
-    }
-
-    private fun provisionedLabel(file: ProvisionedFile): String = when (file.mode) {
-        ProvisionMode.COPIED -> file.path
-        ProvisionMode.LINKED -> "${file.path} (linked)"
-        ProvisionMode.COPIED_INSTEAD_OF_LINKING -> "${file.path} (copied: symbolic links aren't available)"
-    }
-
     private suspend fun provisionWorktreeAt(
         target: String,
         approval: RepositoryApproval,
@@ -1131,6 +1116,7 @@ class TaxilaneCli(
         val worktrees = engine.project(config).listWorktrees().getOrThrow()
         val readStatus = engine.readWorktreeStatus
         val herdrWorktreesRoot = herdrConfig.worktreesRoot()
+        val herdrApp = ports.herdrAppConfig.worktreesRoot()?.takeIf { ports.herdrApp.isInstalled() }?.let { HerdrAppFolder(it, inUse = runnerInUse() == RunnerId.HERDR_APP) }
         val (mainBranch, entries) = coroutineScope {
             val mainBranchRead = async { engine.project(config).resolveMainBranch().getOrNull() }
             val agentsRead = async {
@@ -1160,7 +1146,7 @@ class TaxilaneCli(
                 WorktreeEntry(
                     worktree,
                     read?.getOrNull(),
-                    classifyOrigin(worktree, config, herdrWorktreesRoot, orcaReader.origins()),
+                    classifyOrigin(worktree, config, herdrWorktreesRoot, orcaReader.origins(), herdrApp),
                     read?.exceptionOrNull()?.let(::failureReason),
                     agents[worktree.path].orEmpty(),
                     desktop,

@@ -184,6 +184,14 @@ Las sesiones de Claude reciben el mismo nombre `-n` que en Herdr y Orca, así qu
 
 **Eliminación.** Eliminar un worktree desde Taxilane (la acción de eliminar, "Limpiar", `taxilane remove`, `taxilane clean --yes` o la eliminación de Claude Code) también cierra su espacio de la app de Herdr y los agentes que hay en él una vez eliminado el worktree: con la ventana abierta se cierra el espacio (`herdr-app do space.close`); sin ella, herdr-core termina los terminales del worktree (`hc kill`). Una carpeta bloqueada por esos shells hace que se cierren y la eliminación se reintenta una vez. Los diálogos y la simulación de `taxilane clean` dicen antes qué worktrees tienen terminales de la app de Herdr. Si herdr-core no está en marcha, no cambia nada ni se arranca nada; si cerrar falla, la eliminación cuenta igualmente y un aviso muestra el mensaje de la app.
 
+**Worktrees creados en la app.** «New worktree» de la propia app deja los checkouts en su carpeta de worktrees, `<carpeta>/<repositorio>/<rama>`, donde `carpeta` es `worktrees.directory` del `settings.json` de la app (`~/.herdr/worktrees` si no lo define, la misma por defecto que Herdr en la terminal). Mientras la app de escritorio de Taxilane está abierta, revisa esa carpeta con el intervalo de refresco de la ventana oculta (15 segundos por defecto), sin instalar nada en la app:
+
+- un checkout nuevo de un repositorio con proyecto de Taxilane se provisiona como lo hace `taxilane provision`, en la revisión siguiente a la que lo ve por primera vez, salvo que Taxilane ya lo provisionara (el plugin de Herdr, `taxilane new` o `taxilane provision`); un repositorio que no has aprobado recibe sus archivos pero no sus comandos posteriores a la creación;
+- cuando un checkout que vio ha desaparecido y no lo quitó Taxilane, su rama se borra si está fusionada en la rama principal del proyecto, y se conserva si no;
+- lo que ha visto se guarda en `~/.taxilane/herdr-app-worktrees.json`, así que los checkouts creados o quitados con Taxilane cerrado se tratan en su siguiente arranque. El primer arranque solo anota lo que ya hay.
+
+Los fallos y las ramas conservadas van al registro de diagnóstico; la sección «Archivos provisionados» del worktree muestra lo que falte, como en cualquier worktree. Las filas y `taxilane status` muestran el origen de estos worktrees como «App de Herdr» (`origin=herdr-app`). Cuando la app y Herdr en la terminal comparten la carpeta, el origen es la app de Herdr si es el runner en uso, y Herdr si no. Los checkouts de las máquinas remotas de la app no se cubren.
+
 **Multirepos.** En una carpeta multirepo, `taxilane open <id> --herdr-app` y "Abrir todo en la app de Herdr" de la cabecera del grupo abren cada worktree del grupo como arriba, informando de cada uno, y `taxilane open --herdr-app` y "Abrir agente del multirepo en la app de Herdr" ejecutan el agente del multirepo en un espacio para la carpeta multirepo.
 
 

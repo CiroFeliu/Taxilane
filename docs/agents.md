@@ -184,6 +184,14 @@ Claude sessions get the same `-n` name as in Herdr and Orca, so inter-agent mess
 
 **Removal.** Removing a worktree from Taxilane (the remove action, "Clean up", `taxilane remove`, `taxilane clean --yes` or Claude Code's removal) also closes its Herdr app space and the agents in it once the worktree is removed: with the window running, the space is closed (`herdr-app do space.close`); without it, herdr-core ends the worktree's terminals (`hc kill`). A folder locked by those shells gets them closed and the removal retried once. The dialogs and `taxilane clean`'s dry run say beforehand which worktrees have Herdr app terminals. If herdr-core isn't running, nothing changes and nothing is started; if closing fails, the removal still counts and a warning shows the app's message.
 
+**Worktrees made in the app.** The app's own "New worktree" puts checkouts in its worktrees folder, `<folder>/<repository>/<branch>`, where `folder` is `worktrees.directory` in the app's `settings.json` (`~/.herdr/worktrees` when it isn't set, the same default as Herdr in the terminal). While Taxilane's desktop app runs, it checks that folder on the hidden window's refresh interval (15 seconds by default) and needs nothing installed in the app:
+
+- a new checkout of a repository with a Taxilane project is provisioned like `taxilane provision` does, on the check after the one that first sees it, unless Taxilane already provisioned it (Herdr's plugin, `taxilane new` or `taxilane provision`); a repository you haven't approved gets its files but not its post-creation commands;
+- when a checkout it saw is gone and Taxilane didn't remove it, its branch is deleted if it's merged into the project's main branch, and kept otherwise;
+- what it saw is kept in `~/.taxilane/herdr-app-worktrees.json`, so checkouts made or removed while Taxilane was closed are handled when it next starts. The first start only records what's already there.
+
+Failures and kept branches go to the diagnostics log; the worktree's "Provisioned files" section shows anything missing, as for any worktree. Rows and `taxilane status` show these worktrees' origin as "Herdr app" (`origin=herdr-app`). When the app and Herdr in the terminal share the folder, the origin is the Herdr app if it's the runner in use, and Herdr otherwise. Checkouts on the app's remote machines aren't covered.
+
 **Multirepos.** In a multirepo folder, `taxilane open <id> --herdr-app` and the group header's "Open all in the Herdr app" open every worktree of the group as above, reporting each one, and `taxilane open --herdr-app` and "Open multirepo agent in the Herdr app" run the multirepo agent in a space for the multirepo folder.
 
 

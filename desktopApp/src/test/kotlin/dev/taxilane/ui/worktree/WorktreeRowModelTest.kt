@@ -433,6 +433,7 @@ class WorktreeRowModelTest {
                 EnglishStrings.originTaxilane,
                 EnglishStrings.originClaudeCode,
                 EnglishStrings.originHerdr,
+                EnglishStrings.originHerdrApp,
                 EnglishStrings.originOrca,
                 EnglishStrings.originOther,
             ),
