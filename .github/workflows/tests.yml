@@ -9,6 +9,7 @@ on:
     branches:
       - develop
       - "epic/**"
+      - "release/**"
     paths-ignore:
       - "docs/**"
       - "mkdocs.yml"
