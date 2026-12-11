@@ -327,7 +327,7 @@ class MigrateLegacyLeftoversUseCaseTest {
         detected.createDirectory("${fixture.repository}/.git")
         detected.writeText(fixture.projectSettings, LEGACY_STOP_HOOK)
         val detect = DetectLegacyLeftoversUseCase(fixture.locations, detected, ClaudeCodeHooks(detected), { null }, { false }, { InstallChannel.HOMEBREW })
-        fixture.hooks.install(fixture.projectSettings).getOrThrow()
+        val _ = fixture.hooks.install(fixture.projectSettings).getOrThrow()
         val settings = fixture.files.readText(fixture.projectSettings)
 
         val report = MigrateLegacyLeftoversUseCase(detect, fixture.files, fixture.hooks, kmp, steps)(fixture.workingDirectory)

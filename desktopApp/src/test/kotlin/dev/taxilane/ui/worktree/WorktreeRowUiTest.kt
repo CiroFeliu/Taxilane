@@ -237,7 +237,7 @@ class WorktreeRowUiTest {
         }
 
         val layouts = mutableListOf<TextLayoutResult>()
-        onNodeWithTag(AliasTag, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        onNodeWithTag(AliasTag, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { val _ = it(layouts) }
         assertTrue(layouts.single().fitsWidth())
     }
 
@@ -259,7 +259,7 @@ class WorktreeRowUiTest {
         }
 
         val layouts = mutableListOf<TextLayoutResult>()
-        onNodeWithTag(AliasTag, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        onNodeWithTag(AliasTag, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { val _ = it(layouts) }
         assertFalse(layouts.single().fitsWidth())
     }
 

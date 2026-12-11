@@ -14,12 +14,12 @@ internal fun writeAtomically(target: Path, privateFile: Boolean = false, createP
     val tempFile = Files.createTempFile(folder, ".${target.fileName}", ".tmp")
     var moved = false
     try {
-        if (privateFile) runCatching { Files.setPosixFilePermissions(tempFile, PosixFilePermissions.fromString("rw-------")) }
+        if (privateFile) { val _ = runCatching { Files.setPosixFilePermissions(tempFile, PosixFilePermissions.fromString("rw-------")) } }
         write(tempFile)
         Files.move(tempFile, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         moved = true
     } finally {
-        if (!moved) runCatching { Files.deleteIfExists(tempFile) }
+        if (!moved) { val _ = runCatching { Files.deleteIfExists(tempFile) } }
     }
 }
 

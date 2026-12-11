@@ -610,7 +610,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
     )
 
     fun forgetMultirepo(folder: String) {
-        runCatching { multirepoSource.forget(folder) }
+        val _ = runCatching { multirepoSource.forget(folder) }
     }
 
     val multirepoSetup: MultirepoSetup = object : MultirepoSetup {

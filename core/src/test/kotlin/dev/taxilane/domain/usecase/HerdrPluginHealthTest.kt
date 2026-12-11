@@ -160,7 +160,7 @@ class HerdrPluginHealthTest {
     fun `a linked ShogunAi plugin is unlinked and an installed Taxilane one is kept`() = runTest {
         val herdr = FakeHerdrClient(plugins = listOf(legacyPlugin.copy(sourceKind = "local"), gitHubInstall))
 
-        HerdrPluginHealth(herdr).replaceLegacyPlugin().getOrThrow()
+        val _ = HerdrPluginHealth(herdr).replaceLegacyPlugin().getOrThrow()
 
         assertEquals(listOf<HerdrPluginStep>(HerdrPluginStep.Unlink("shogunai.worktrees")), herdr.pluginSteps)
     }

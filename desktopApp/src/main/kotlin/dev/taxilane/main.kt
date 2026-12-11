@@ -212,7 +212,7 @@ private fun openWindow() = application {
         val handler = AppRequestHandler(shellViewModelForRequests, { boardHolder.value }, showMainWindow)
         while (true) {
             val pending = withContext(Dispatchers.IO) { requests.receive(System.currentTimeMillis()) }
-            pending.forEach { request -> runCatching { handler.handle(request) } }
+            pending.forEach { request -> val _ = runCatching { handler.handle(request) } }
             delay(AppRequestPollInterval)
         }
     }

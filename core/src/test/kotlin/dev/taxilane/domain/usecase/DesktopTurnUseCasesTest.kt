@@ -172,7 +172,7 @@ class DesktopTurnUseCasesTest {
         onSleep += { queue.write(WaitQueueName.DESKTOP, queue.read(WaitQueueName.DESKTOP) - earlier) }
         val progress = mutableListOf<DesktopWaitProgress>()
 
-        acquire(worktree("TASK-2"), DesktopWait(onProgress = { progress += it })).getOrThrow()
+        val _ = acquire(worktree("TASK-2"), DesktopWait(onProgress = { progress += it })).getOrThrow()
 
         assertEquals(listOf(2, 2), progress.map { it.position })
         assertNull(progress.last().holder)
@@ -184,7 +184,7 @@ class DesktopTurnUseCasesTest {
         liveness.dead += dead
         queue.write(WaitQueueName.DESKTOP, listOf(waiter("TASK-3", dead)))
 
-        acquire(worktree("TASK-2")).getOrThrow()
+        val _ = acquire(worktree("TASK-2")).getOrThrow()
 
         assertTrue(queue.read(WaitQueueName.DESKTOP).isEmpty())
     }
@@ -194,7 +194,7 @@ class DesktopTurnUseCasesTest {
         held("TASK-1", Duration.ofMinutes(5))
         onSleep += { throw CancellationException("interrupted") }
 
-        runCatching { acquire(worktree("TASK-2"), DesktopWait()) }
+        val _ = runCatching { acquire(worktree("TASK-2"), DesktopWait()) }
 
         assertTrue(queue.read(WaitQueueName.DESKTOP).isEmpty())
     }
@@ -211,7 +211,7 @@ class DesktopTurnUseCasesTest {
 
     @Test
     fun `a changed duration applies from the next renewal`() = runTest {
-        acquire(worktree("TASK-1")).getOrThrow()
+        val _ = acquire(worktree("TASK-1")).getOrThrow()
         minutes = 15
 
         val renewal = acquire(worktree("TASK-1")).getOrThrow()

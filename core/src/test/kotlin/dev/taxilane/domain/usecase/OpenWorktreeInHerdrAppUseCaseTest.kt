@@ -102,7 +102,7 @@ class OpenWorktreeInHerdrAppUseCaseTest {
     fun `on Windows the agent runs in PowerShell with its environment`() = runTest {
         val app = FakeHerdrAppClient()
 
-        useCase(app, provisioning("API_URL" to "x"), usesPowerShell = true)(task).getOrThrow()
+        val _ = useCase(app, provisioning("API_URL" to "x"), usesPowerShell = true)(task).getOrThrow()
 
         assertEquals(
             listOf("powershell.exe", "-NoExit", "-Command", "\$env:API_URL = 'x'; claude -n main-repo-task-8"),
@@ -309,7 +309,7 @@ class OpenWorktreeInHerdrAppUseCaseTest {
             spaces = listOf(HerdrAppSpace("sp0", "TASK-7", "/home/dev/projects/worktrees/TASK-7", listOf("t9")), HerdrAppSpace("sp1", "TASK-8", task.path, listOf("t8"))),
         )
 
-        useCase(app)(task, newSession = true).getOrThrow()
+        val _ = useCase(app)(task, newSession = true).getOrThrow()
 
         assertEquals("sp1", app.launched.single().target)
     }

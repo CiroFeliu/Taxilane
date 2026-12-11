@@ -108,7 +108,7 @@ class DeviceLockScopeTest {
         harness.limit(simulators = 1)
         simulatorOfTask1(SimulatorState.BOOTED, expiredLease())
 
-        harness.acquire.simulator(repository, task2).getOrThrow()
+        val _ = harness.acquire.simulator(repository, task2).getOrThrow()
 
         assertEquals(listOf("UDID-X"), simulators.shutDown)
         assertEquals(listOf("UDID-X"), simulators.deleted)
@@ -138,7 +138,7 @@ class DeviceLockScopeTest {
         var raced: Result<ResourceAcquisition>? = null
         sdk.onStop = { raced = harness.acquire.emulator(repository, task3) }
 
-        harness.acquire.emulator(repository, task2).getOrThrow()
+        val _ = harness.acquire.emulator(repository, task2).getOrThrow()
 
         assertIs<WorktreeError.ResourcePoolFull>(raced!!.exceptionOrNull())
         assertEquals(setOf(admin2), store.portsByAdminDirectory.keys)
@@ -161,7 +161,7 @@ class DeviceLockScopeTest {
 
     @Test
     fun `a simulator the same worktree recorded while this one was created is kept`() = runTest {
-        simulators.onCreate = { harness.acquire.simulator(repository, task2).getOrThrow() }
+        simulators.onCreate = { val _ = harness.acquire.simulator(repository, task2).getOrThrow() }
 
         val acquisition = harness.acquire.simulator(repository, task2).getOrThrow()
 
@@ -172,7 +172,7 @@ class DeviceLockScopeTest {
 
     @Test
     fun `a simulator recorded by another process after the listing is not taken for a deleted one`() = runTest {
-        simulators.afterListing = { harness.acquire.simulator(repository, task2).getOrThrow() }
+        simulators.afterListing = { val _ = harness.acquire.simulator(repository, task2).getOrThrow() }
 
         val acquisition = harness.acquire.simulator(repository, task2).getOrThrow()
 

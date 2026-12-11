@@ -39,7 +39,7 @@ class PrepareWorktreeEnvironmentUseCase(
 
     override suspend fun prepare(repositoryPath: String, worktreePath: String): PreparedWorktree {
         val environment = resolve(repositoryPath, worktreePath).getOrThrow()
-        writeEnvironmentFile(repositoryPath, worktreePath, environment).getOrThrow()
+        val _ = writeEnvironmentFile(repositoryPath, worktreePath, environment).getOrThrow()
         return PreparedWorktree(
             pods = pods.prepare(repositoryPath, worktreePath),
             flutter = flutterPackages.prepare(repositoryPath, worktreePath),

@@ -66,7 +66,7 @@ class ReadWorktreeStatusUseCaseTest {
     @Test
     fun `reads state with a limit and reports a timeout as a failed read`() = runTest {
         val fake = executor()
-        ReadWorktreeStatusUseCase(fake, FakeFileManager())(worktree, mainBranch).getOrThrow()
+        val _ = ReadWorktreeStatusUseCase(fake, FakeFileManager())(worktree, mainBranch).getOrThrow()
         assertEquals(CommandTimeouts.GIT_READ, fake.timeouts[statusCommand])
 
         val hung = object : ScriptedShellCommandExecutor() {
@@ -206,7 +206,7 @@ class ReadWorktreeStatusUseCaseTest {
     fun `a branch that doesn't read as merged never reads the reflog`() = runTest {
         val executor = executor()
 
-        ReadWorktreeStatusUseCase(executor, FakeFileManager())(worktree, mainBranch).getOrThrow()
+        val _ = ReadWorktreeStatusUseCase(executor, FakeFileManager())(worktree, mainBranch).getOrThrow()
 
         assertEquals(0, executor.executedCommands.count { it == reflogCommand })
     }
@@ -439,7 +439,7 @@ class ReadWorktreeStatusUseCaseTest {
             ),
         )
 
-        ReadWorktreeStatusUseCase(executor, FakeFileManager())(worktree, mainBranch, epic).getOrThrow()
+        val _ = ReadWorktreeStatusUseCase(executor, FakeFileManager())(worktree, mainBranch, epic).getOrThrow()
 
         assertTrue(executor.executedCommands.none { it.take(3) == listOf("git", "rev-list", "--cherry-pick") })
     }

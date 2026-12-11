@@ -129,7 +129,7 @@ class RemoveWorktreeUseCaseTest {
             success(command)
         }
 
-        RemoveWorktreeUseCase(config, executor, releaseDesktopTurn = desktopTurns(store, queue))(worktreePath).getOrThrow()
+        val _ = RemoveWorktreeUseCase(config, executor, releaseDesktopTurn = desktopTurns(store, queue))(worktreePath).getOrThrow()
 
         assertTrue(releasedBeforeRemoval)
         assertTrue(queue.read(WaitQueueName.DESKTOP).isEmpty())
@@ -157,7 +157,7 @@ class RemoveWorktreeUseCaseTest {
         val queue = FakeDeviceWaitQueue()
         queue.write(WaitQueueName.IOS_DEVICE, listOf(WaitTicket("ticket", admin, worktreePath, ProcessIdentity(3000, 1), 0, "platform=ios")))
 
-        RemoveWorktreeUseCase(config, FakeShellCommandExecutor { success(it) }, releasePhysicalDevices = physicalDevices(inventory, leases, queue))(worktreePath)
+        val _ = RemoveWorktreeUseCase(config, FakeShellCommandExecutor { success(it) }, releasePhysicalDevices = physicalDevices(inventory, leases, queue))(worktreePath)
             .getOrThrow()
 
         assertEquals(DeviceLeases(), leases.leases)
@@ -197,7 +197,7 @@ class RemoveWorktreeUseCaseTest {
         val turn = DesktopTurn("/home/dev/projects/main-repo/.git/worktrees/TASK-9", "/home/dev/projects/TASK-9", 0, Long.MAX_VALUE)
         val store = FakeDesktopTurnStore(turn)
 
-        RemoveWorktreeUseCase(config, FakeShellCommandExecutor { success(it) }, releaseDesktopTurn = desktopTurns(store, FakeDeviceWaitQueue()))(worktreePath)
+        val _ = RemoveWorktreeUseCase(config, FakeShellCommandExecutor { success(it) }, releaseDesktopTurn = desktopTurns(store, FakeDeviceWaitQueue()))(worktreePath)
             .getOrThrow()
 
         assertEquals(turn, store.turn)
@@ -288,7 +288,7 @@ class RemoveWorktreeUseCaseTest {
         val executor = FakeShellCommandExecutor { success(it) }
         val useCase = RemoveWorktreeUseCase(config, executor)
 
-        useCase(worktreePath, force = true).getOrThrow()
+        val _ = useCase(worktreePath, force = true).getOrThrow()
 
         assertTrue(executor.executed("git", "worktree", "remove", "--force", worktreePath))
     }
@@ -363,7 +363,7 @@ class RemoveWorktreeUseCaseTest {
         val herdr = FakeHerdrClient()
         val useCase = RemoveWorktreeUseCase(config, FakeShellCommandExecutor { success(it) }, herdrUseCase(herdr))
 
-        useCase(worktreePath).getOrThrow()
+        val _ = useCase(worktreePath).getOrThrow()
 
         assertTrue(herdr.closedWorkspaces.isEmpty())
     }

@@ -97,7 +97,7 @@ class GitHubReleaseSourceTest {
     fun `sends the GitHub accept header and a user agent with the version`() = runTest {
         body = """[{ "tag_name": "1.3.0", "html_url": "https://example.test/r" }]"""
 
-        source().published().getOrThrow()
+        val _ = source().published().getOrThrow()
 
         assertEquals("application/vnd.github+json", receivedHeaders["Accept"])
         assertEquals("Taxilane/1.2.0", receivedHeaders["User-Agent"])

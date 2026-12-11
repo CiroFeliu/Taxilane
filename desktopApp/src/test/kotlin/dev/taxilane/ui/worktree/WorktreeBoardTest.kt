@@ -3459,10 +3459,10 @@ class WorktreeBoardTest {
         val gate = CompletableDeferred<Unit>()
         var calls = 0
         val board = productBoard(
-            MultirepoActions(createGroup = { members, taskId, _, _, _ ->
+            MultirepoActions(createGroup = { _, taskId, _, _, _ ->
                 calls++
                 gate.await()
-                outcome.map { it.copy(branch = "feature/$taskId") }.also { members.size }
+                outcome.map { it.copy(branch = "feature/$taskId") }
             }),
         )
         val group = board.changeView.groups.single { it.title == "TASK-1" }

@@ -125,7 +125,7 @@ class SwiftBuildFoldersTest {
         val listing = list(worktrees, false, DerivedDataMeasure.NONE, packageWorktrees = worktrees).getOrThrow()
         builds.folders.clear()
 
-        TrimDerivedDataUseCase(source, list, builds) { now }(gb, worktrees, emptySet(), measured = listing).getOrThrow()
+        val _ = TrimDerivedDataUseCase(source, list, builds) { now }(gb, worktrees, emptySet(), measured = listing).getOrThrow()
 
         assertTrue(builds.deleted.isEmpty())
     }

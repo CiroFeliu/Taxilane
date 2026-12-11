@@ -254,7 +254,7 @@ class WorktreeHeaderUiTest {
         }
 
         val results = mutableListOf<TextLayoutResult>()
-        onNodeWithText(SpanishStrings.cleanUp).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        val _ = onNodeWithText(SpanishStrings.cleanUp).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
 
         assertEquals(1, results.single().lineCount)
     }

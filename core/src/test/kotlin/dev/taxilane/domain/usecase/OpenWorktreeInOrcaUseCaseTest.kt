@@ -221,7 +221,7 @@ class OpenWorktreeInOrcaUseCaseTest {
     fun `without an environment the terminal runs just the agent`() = runTest {
         val orca = FakeOrcaClient(repos = listOf(known), visibleWorktrees = visible)
 
-        useCase(orca)(task).getOrThrow()
+        val _ = useCase(orca)(task).getOrThrow()
 
         assertEquals("claude -n main-repo-task-8", orca.created.single().command)
     }
@@ -230,7 +230,7 @@ class OpenWorktreeInOrcaUseCaseTest {
     fun `the project's command runs instead of Orca's launcher settings`() = runTest {
         val orca = FakeOrcaClient(repos = listOf(known), visibleWorktrees = visible)
 
-        useCase(orca)(task, AgentLaunchConfig(agentCommand = "claude", useHeadroom = true)).getOrThrow()
+        val _ = useCase(orca)(task, AgentLaunchConfig(agentCommand = "claude", useHeadroom = true)).getOrThrow()
 
         assertEquals("headroom wrap claude -n main-repo-task-8", orca.created.single().command)
     }
@@ -249,7 +249,7 @@ class OpenWorktreeInOrcaUseCaseTest {
     fun `values with spaces and quotes are quoted for a POSIX shell`() = runTest {
         val orca = FakeOrcaClient(repos = listOf(known), visibleWorktrees = visible)
 
-        useCase(orca, provisioning("GREETING" to "it's a b"))(task).getOrThrow()
+        val _ = useCase(orca, provisioning("GREETING" to "it's a b"))(task).getOrThrow()
 
         assertEquals("env 'GREETING=it'\\''s a b' claude -n main-repo-task-8", orca.created.single().command)
     }
@@ -258,7 +258,7 @@ class OpenWorktreeInOrcaUseCaseTest {
     fun `on Windows the variables are set the PowerShell way`() = runTest {
         val orca = FakeOrcaClient(repos = listOf(known), visibleWorktrees = visible)
 
-        useCase(orca, provisioning("GREETING" to "it's a b", "PORT" to "\${port}"), usesPowerShell = true)(task).getOrThrow()
+        val _ = useCase(orca, provisioning("GREETING" to "it's a b", "PORT" to "\${port}"), usesPowerShell = true)(task).getOrThrow()
 
         assertEquals("\$env:GREETING = 'it''s a b'; \$env:PORT = '20000'; claude -n main-repo-task-8", orca.created.single().command)
     }
@@ -267,7 +267,7 @@ class OpenWorktreeInOrcaUseCaseTest {
     fun `an unknown repository is registered first`() = runTest {
         val orca = FakeOrcaClient(worktreesShownWhenExternalVisible = mapOf("repo1" to listOf(OrcaWorktree(task.path, false))))
 
-        useCase(orca)(task).getOrThrow()
+        val _ = useCase(orca)(task).getOrThrow()
 
         assertEquals(listOf(repository), orca.addedRepos)
         assertEquals(listOf("repo1"), orca.shownExternal)
@@ -277,7 +277,7 @@ class OpenWorktreeInOrcaUseCaseTest {
     fun `hidden external worktrees are shown for that repository only`() = runTest {
         val orca = FakeOrcaClient(repos = listOf(OrcaRepo("other", "/home/dev/projects/other"), known))
 
-        useCase(orca)(task).getOrThrow()
+        val _ = useCase(orca)(task).getOrThrow()
 
         assertTrue(orca.addedRepos.isEmpty())
         assertEquals(listOf("r1"), orca.shownExternal)
@@ -287,7 +287,7 @@ class OpenWorktreeInOrcaUseCaseTest {
     fun `an already visible worktree changes no setting`() = runTest {
         val orca = FakeOrcaClient(repos = listOf(known), visibleWorktrees = visible)
 
-        useCase(orca)(task).getOrThrow()
+        val _ = useCase(orca)(task).getOrThrow()
 
         assertTrue(orca.shownExternal.isEmpty())
         assertTrue(orca.addedRepos.isEmpty())
@@ -304,7 +304,7 @@ class OpenWorktreeInOrcaUseCaseTest {
         )
         val canonical = { path: String -> path.replace(Regex("^/tmp/"), "/private/tmp/") }
 
-        OpenWorktreeInOrcaUseCase(
+        val _ = OpenWorktreeInOrcaUseCase(
             tmpConfig,
             orca,
             ResolveWorktreeEnvironmentUseCase(gitExecutor, provisioning(), FakeEnvironmentStateStore(), FakePortProbe(), trust = FakeRepositoryTrust(approvesEverything = true)),
@@ -397,7 +397,7 @@ class OpenWorktreeInOrcaUseCaseTest {
     fun `a running Orca isn't started again`() = runTest {
         val orca = FakeOrcaClient(repos = listOf(known), visibleWorktrees = visible)
 
-        useCase(orca)(task).getOrThrow()
+        val _ = useCase(orca)(task).getOrThrow()
 
         assertEquals(0, orca.starts)
     }
@@ -606,8 +606,8 @@ class OpenWorktreeInOrcaUseCaseTest {
 
         val withoutReader = withTerminals("term_shell")
         val withoutVariable = withTerminals("term_shell")
-        useCase(withoutReader, registry = registry)(task).getOrThrow()
-        useCase(withoutVariable, registry = registry, environment = FakeProcessEnvironmentReader())(task).getOrThrow()
+        val _ = useCase(withoutReader, registry = registry)(task).getOrThrow()
+        val _ = useCase(withoutVariable, registry = registry, environment = FakeProcessEnvironmentReader())(task).getOrThrow()
 
         assertEquals(1, withoutReader.created.size)
         assertEquals(1, withoutVariable.created.size)
@@ -677,7 +677,7 @@ class OpenWorktreeInOrcaUseCaseTest {
     fun `an emulator that can't be checked isn't shown`() = runTest {
         val orca = FakeOrcaClient(repos = listOf(known), visibleWorktrees = visible)
 
-        useCase(orca, runningEmulator = { error("adb is gone") })(task).getOrThrow()
+        val _ = useCase(orca, runningEmulator = { error("adb is gone") })(task).getOrThrow()
 
         assertTrue(orca.attachedEmulators.isEmpty())
     }

@@ -78,8 +78,8 @@ class BuildTurnUseCasesTest {
     fun `each build of a worktree holds its own slot`() = runTest {
         limit = 2
 
-        acquire(worktree("TASK-1"), gradleTest).getOrThrow()
-        acquire(worktree("TASK-1"), gradleTest).getOrThrow()
+        val _ = acquire(worktree("TASK-1"), gradleTest).getOrThrow()
+        val _ = acquire(worktree("TASK-1"), gradleTest).getOrThrow()
 
         assertEquals(listOf("slot-1", "slot-2"), store.slots.map { it.id })
     }
@@ -90,7 +90,7 @@ class BuildTurnUseCasesTest {
         running("TASK-1")
         queue.write(WaitQueueName.BUILD, listOf(waiter("TASK-2")))
 
-        acquire(worktree("TASK-3"), gradleTest).getOrThrow()
+        val _ = acquire(worktree("TASK-3"), gradleTest).getOrThrow()
 
         assertEquals(2, store.slots.size)
     }
@@ -115,7 +115,7 @@ class BuildTurnUseCasesTest {
         running("TASK-1", dead)
         liveness.dead += dead
 
-        acquire(worktree("TASK-2"), gradleTest).getOrThrow()
+        val _ = acquire(worktree("TASK-2"), gradleTest).getOrThrow()
 
         assertEquals(listOf(admin("TASK-2")), store.slots.map { it.adminDirectory })
     }
@@ -126,7 +126,7 @@ class BuildTurnUseCasesTest {
         onSleep += { queue.write(WaitQueueName.BUILD, queue.read(WaitQueueName.BUILD).filterNot { it.id == "ticket-TASK-2" }) }
         val progress = mutableListOf<BuildWaitProgress>()
 
-        acquire(worktree("TASK-4"), gradleTest, BuildWait(onProgress = { progress += it })).getOrThrow()
+        val _ = acquire(worktree("TASK-4"), gradleTest, BuildWait(onProgress = { progress += it })).getOrThrow()
 
         assertEquals(listOf(2), progress.map { it.position })
         assertEquals(listOf(admin("TASK-4")), store.slots.map { it.adminDirectory })
@@ -217,7 +217,7 @@ class BuildTurnUseCasesTest {
         val runner = FakeForegroundCommandRunner(whileRunning = { throw CancellationException("interrupted") })
         val run = RunInBuildTurnUseCase(acquire, release, runner)
 
-        runCatching { run(worktree("TASK-1"), worktree("TASK-1"), gradleTest) }
+        val _ = runCatching { run(worktree("TASK-1"), worktree("TASK-1"), gradleTest) }
 
         assertTrue(store.slots.isEmpty())
     }

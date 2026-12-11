@@ -153,8 +153,8 @@ class CommandLineToolTest {
         files.others += "/Applications/Taxilane.app/Contents/MacOS/Taxilane"
         val tool = unix()
 
-        tool.install().getOrThrow()
-        tool.install().getOrThrow()
+        val _ = tool.install().getOrThrow()
+        val _ = tool.install().getOrThrow()
 
         assertEquals(listOf("/usr/local/bin/taxilane"), files.links.keys.toList())
     }
@@ -205,15 +205,15 @@ class CommandLineToolTest {
     fun `installing on Windows twice adds the folder to PATH once`() = runTest {
         val tool = windows()
 
-        tool.install().getOrThrow()
-        tool.install().getOrThrow()
+        val _ = tool.install().getOrThrow()
+        val _ = tool.install().getOrThrow()
 
         assertEquals(1, userPath.entries.size)
     }
 
     @Test
     fun `Windows script is usable by the hooks once its folder is in the user PATH`() = runTest {
-        windows().install().getOrThrow()
+        val _ = windows().install().getOrThrow()
         files.others += "C:\\Users\\dev\\AppData\\Local\\Taxilane\\runtime\\bin\\java.exe"
 
         val status = windows().status()
@@ -225,7 +225,7 @@ class CommandLineToolTest {
 
     @Test
     fun `Windows script is available once the running PATH has its folder`() = runTest {
-        windows().install().getOrThrow()
+        val _ = windows().install().getOrThrow()
         files.others += "C:\\Users\\dev\\AppData\\Local\\Taxilane\\runtime\\bin\\java.exe"
 
         val status = windows(path = listOf("C:\\Windows", "c:\\users\\dev\\.taxilane\\bin\\")).status()
@@ -235,7 +235,7 @@ class CommandLineToolTest {
 
     @Test
     fun `Windows script is broken when the runtime it points at is gone`() = runTest {
-        windows().install().getOrThrow()
+        val _ = windows().install().getOrThrow()
 
         assertEquals(CommandLineToolState.BROKEN, windows().status().state)
     }
@@ -250,7 +250,7 @@ class CommandLineToolTest {
     @Test
     fun `removes the Windows script and its PATH entry`() = runTest {
         val tool = windows()
-        tool.install().getOrThrow()
+        val _ = tool.install().getOrThrow()
 
         tool.remove().getOrThrow()
 
@@ -342,7 +342,7 @@ class CommandLineToolTest {
         userPath.entries += "C:\\Users\\dev\\.shogunai\\bin"
         val tool = windows(path = listOf("C:\\Windows", "C:\\Users\\dev\\.shogunai\\bin"))
 
-        tool.replaceLegacyLauncher().getOrThrow()
+        val _ = tool.replaceLegacyLauncher().getOrThrow()
 
         assertNull(tool.legacyLauncher())
     }
@@ -355,7 +355,7 @@ class CommandLineToolTest {
         val tool = unix(transition = transition)
 
         assertEquals("/usr/local/bin/shogun", tool.legacyLauncher())
-        tool.replaceLegacyLauncher().getOrThrow()
+        val _ = tool.replaceLegacyLauncher().getOrThrow()
 
         assertEquals(transition, files.links["/usr/local/bin/shogun"])
         assertTrue(transition in files.executables)
@@ -408,7 +408,7 @@ class CommandLineToolTest {
     fun `a shogun link off the PATH is replaced even when taxilane isn't on the PATH`() = runTest {
         files.links["/home/dev/.local/bin/shogun"] = "/opt/shogunai/bin/ShogunAi"
 
-        unix(launcher = "/opt/taxilane/bin/Taxilane").replaceLegacyLauncher().getOrThrow()
+        val _ = unix(launcher = "/opt/taxilane/bin/Taxilane").replaceLegacyLauncher().getOrThrow()
 
         assertNull(files.links["/home/dev/.local/bin/shogun"])
         assertEquals("/opt/taxilane/bin/Taxilane", files.links["/home/dev/.local/bin/taxilane"])
@@ -425,7 +425,7 @@ class CommandLineToolTest {
     fun `on Linux without the transition command the old link is only removed`() = runTest {
         files.links["/home/dev/.local/bin/shogun"] = "/opt/shogunai/bin/ShogunAi"
 
-        unix(launcher = "/opt/taxilane/bin/Taxilane", path = listOf("/usr/bin", "/home/dev/.local/bin")).replaceLegacyLauncher().getOrThrow()
+        val _ = unix(launcher = "/opt/taxilane/bin/Taxilane", path = listOf("/usr/bin", "/home/dev/.local/bin")).replaceLegacyLauncher().getOrThrow()
 
         assertNull(files.links["/home/dev/.local/bin/shogun"])
         assertEquals("/opt/taxilane/bin/Taxilane", files.links["/home/dev/.local/bin/taxilane"])
@@ -439,7 +439,7 @@ class CommandLineToolTest {
         val tool = windows(path = listOf("C:\\Windows", "C:\\Users\\dev\\.shogunai\\bin\\"), transition = transition)
 
         assertEquals("C:\\Users\\dev\\.shogunai\\bin", tool.legacyLauncher())
-        tool.replaceLegacyLauncher().getOrThrow()
+        val _ = tool.replaceLegacyLauncher().getOrThrow()
 
         assertEquals(listOf("C:\\Users\\dev\\.taxilane\\bin"), userPath.entries)
         assertEquals("@echo transition", files.texts["C:\\Users\\dev\\.taxilane\\bin\\shogun.cmd"])
@@ -452,7 +452,7 @@ class CommandLineToolTest {
         files.texts[shim] = "@java -cp app app.luxion.shogunai.MainKt %*"
 
         assertEquals(shim, windows().legacyLauncher())
-        windows().replaceLegacyLauncher().getOrThrow()
+        val _ = windows().replaceLegacyLauncher().getOrThrow()
 
         assertNull(files.texts[shim])
         assertNull(windows().legacyLauncher())
@@ -486,7 +486,7 @@ class CommandLineToolTest {
 
     @Test
     fun `replacing on a Windows machine without leftovers only installs taxilane`() = runTest {
-        windows().replaceLegacyLauncher().getOrThrow()
+        val _ = windows().replaceLegacyLauncher().getOrThrow()
 
         assertEquals(setOf("C:\\Users\\dev\\.taxilane\\bin\\taxilane.cmd"), files.texts.keys)
     }
@@ -515,7 +515,7 @@ class CommandLineToolTest {
         assertIs<CommandLineToolError.FolderNotOnPath>(tool.replaceLegacyLauncher().exceptionOrNull())
 
         files.writable += "/usr/local/bin"
-        tool.replaceLegacyLauncher().getOrThrow()
+        val _ = tool.replaceLegacyLauncher().getOrThrow()
         assertEquals("/Applications/Taxilane.app/Contents/app/resources/shogun", files.links["/usr/local/bin/shogun"])
     }
 
@@ -536,7 +536,7 @@ class CommandLineToolTest {
         val environment = SystemHostEnvironment(HostOs.WINDOWS, mapOf("PATH" to "C:\\Windows"), "C:\\Users\\dev", loginShell = null)
         val tool = CommandLineTool.forHost(environment, AppPackage("C:\\Taxilane\\Taxilane.exe", "C:\\Taxilane\\app\\resources"), { null }, files, userPath)
 
-        tool.replaceLegacyLauncher().getOrThrow()
+        val _ = tool.replaceLegacyLauncher().getOrThrow()
 
         assertEquals("@echo transition", files.texts["C:\\Users\\dev\\.taxilane\\bin\\shogun.cmd"])
     }

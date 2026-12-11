@@ -12,7 +12,7 @@ interface TrayBalloon {
 
 class TrayNotifier(private val balloon: TrayBalloon) : SystemNotifier {
     override suspend fun show(notification: SystemNotification, onClick: () -> Unit) {
-        runCatching { balloon.display(notification.title, notification.body, onClick) }
+        val _ = runCatching { balloon.display(notification.title, notification.body, onClick) }
     }
 }
 

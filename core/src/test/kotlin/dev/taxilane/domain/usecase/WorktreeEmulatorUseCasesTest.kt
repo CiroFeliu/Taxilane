@@ -93,8 +93,8 @@ class WorktreeEmulatorUseCasesTest {
     fun `the repository or a single start can keep the audio`() = runTest {
         val sdk = FakeAndroidSdk()
 
-        start(sdk, provisioning(EmulatorProvider(audio = true)))(config, task).getOrThrow()
-        start(sdk)(config, other, audio = true).getOrThrow()
+        val _ = start(sdk, provisioning(EmulatorProvider(audio = true)))(config, task).getOrThrow()
+        val _ = start(sdk)(config, other, audio = true).getOrThrow()
 
         assertEquals(listOf(true, true), sdk.started.map { it.audio })
     }
@@ -103,8 +103,8 @@ class WorktreeEmulatorUseCasesTest {
     fun `two worktrees run different clones of the same AVD`() = runTest {
         val sdk = FakeAndroidSdk()
 
-        start(sdk)(config, task).getOrThrow()
-        start(sdk)(config, other).getOrThrow()
+        val _ = start(sdk)(config, task).getOrThrow()
+        val _ = start(sdk)(config, other).getOrThrow()
 
         assertEquals(listOf(cloneName("Medium_Phone_API_35", task), cloneName("Medium_Phone_API_35", other)), sdk.started.map { it.avd })
     }
@@ -147,7 +147,7 @@ class WorktreeEmulatorUseCasesTest {
     fun `an emulator already running isn't started again`() = runTest {
         val sdk = FakeAndroidSdk(states = mutableMapOf("emulator-5554" to EmulatorState.RUNNING))
 
-        start(sdk)(config, task).getOrThrow()
+        val _ = start(sdk)(config, task).getOrThrow()
 
         assertTrue(sdk.started.isEmpty())
     }
@@ -167,8 +167,8 @@ class WorktreeEmulatorUseCasesTest {
         val sdk = FakeAndroidSdk(avds = listOf("Medium_Phone_API_35", "Pixel_8_API_35"))
         val withSettings = config.copy(emulator = EmulatorSettings(avd = "Pixel_8_API_35", noWindow = true))
 
-        start(sdk, provisioning(EmulatorProvider("Medium_Phone_API_35")))(withSettings, task).getOrThrow()
-        start(sdk)(withSettings, other, avd = "Medium_Phone_API_35", noWindow = false).getOrThrow()
+        val _ = start(sdk, provisioning(EmulatorProvider("Medium_Phone_API_35")))(withSettings, task).getOrThrow()
+        val _ = start(sdk)(withSettings, other, avd = "Medium_Phone_API_35", noWindow = false).getOrThrow()
 
         assertEquals(
             listOf(
@@ -198,11 +198,11 @@ class WorktreeEmulatorUseCasesTest {
 
         assertNull(stop(config, task).getOrThrow(), "not acquired yet")
 
-        start(sdk, source)(config, task).getOrThrow()
+        val _ = start(sdk, source)(config, task).getOrThrow()
         assertEquals(WorktreeEmulator("emulator-5554", EmulatorState.STOPPED), stop(config, task).getOrThrow())
         assertEquals(listOf("emulator-5554"), sdk.stopped)
 
-        stop(config, task).getOrThrow()
+        val _ = stop(config, task).getOrThrow()
         assertEquals(listOf("emulator-5554"), sdk.stopped)
     }
 
@@ -210,7 +210,7 @@ class WorktreeEmulatorUseCasesTest {
     fun `reads states without reserving and without Android tools for other repositories`() = runTest {
         val source = provisioning()
         val sdk = FakeAndroidSdk(states = mutableMapOf("emulator-5554" to EmulatorState.RUNNING))
-        start(sdk, source)(config, task).getOrThrow()
+        val _ = start(sdk, source)(config, task).getOrThrow()
         val writes = store.writes
 
         val states = ReadEmulatorStatesUseCase(source, resolve(source), sdk)(
@@ -236,7 +236,7 @@ class WorktreeEmulatorUseCasesTest {
 
         assertNull(read.runningSerial(config, task), "not acquired yet")
 
-        start(sdk, source)(config, task).getOrThrow()
+        val _ = start(sdk, source)(config, task).getOrThrow()
         assertEquals("emulator-5554", read.runningSerial(config, task))
 
         sdk.states.remove("emulator-5554")
@@ -266,7 +266,7 @@ class WorktreeEmulatorUseCasesTest {
         val sdk = FakeAndroidSdk()
         val harness = harness(sdk, source).also { it.limit(emulators = 1) }
         val startFirst = StartWorktreeEmulatorUseCase(source, harness.resolve, harness.acquire, sdk, pause = {})
-        startFirst(config, task).getOrThrow()
+        val _ = startFirst(config, task).getOrThrow()
 
         val error = startFirst(config, other).exceptionOrNull()
 
@@ -283,7 +283,7 @@ class WorktreeEmulatorUseCasesTest {
         val sdk = FakeAndroidSdk()
         val harness = harness(sdk, source).also { it.limit(emulators = 1) }
         val useCase = StartWorktreeEmulatorUseCase(source, harness.resolve, harness.acquire, sdk, pause = {})
-        useCase(config, task).getOrThrow()
+        val _ = useCase(config, task).getOrThrow()
         sdk.states.clear()
         harness.now = harness.now.plus(Duration.ofMinutes(21))
 
@@ -301,7 +301,7 @@ class WorktreeEmulatorUseCasesTest {
         val sdk = FakeAndroidSdk()
         val harness = harness(sdk, source).also { it.limit(emulators = 1) }
         val useCase = StartWorktreeEmulatorUseCase(source, harness.resolve, harness.acquire, sdk, pause = {})
-        useCase(config, task).getOrThrow()
+        val _ = useCase(config, task).getOrThrow()
 
         val started = useCase(config, other, wait = DeviceWait()).getOrThrow()
 
@@ -318,7 +318,7 @@ class WorktreeEmulatorUseCasesTest {
             override suspend fun respond(command: List<String>, workingDirectory: String?) = FakeShellCommandExecutor.failure(command)
         }
         val unresolvable = ReadEmulatorStatesUseCase(source, ResolveWorktreeEnvironmentUseCase(broken, source, store, FakePortProbe()), sdk)
-        start(FakeAndroidSdk(), source)(config, task).getOrThrow()
+        val _ = start(FakeAndroidSdk(), source)(config, task).getOrThrow()
 
         assertEquals(emptyMap(), unresolvable(config, listOf(Worktree(task, "feature/TASK-123"))).getOrThrow())
         assertNull(ReadEmulatorStatesUseCase(source, resolve(source), sdk).runningSerial(config, task))
