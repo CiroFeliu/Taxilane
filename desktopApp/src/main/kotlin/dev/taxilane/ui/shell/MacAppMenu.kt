@@ -1,7 +1,6 @@
 package dev.taxilane.ui.shell
 
 import java.awt.Desktop
-import java.awt.desktop.AppReopenedEvent
 import java.awt.desktop.AppReopenedListener
 
 fun installMacAppMenuHandlers(
@@ -21,8 +20,6 @@ fun installMacAppMenuHandlers(
         }
     }
     if (desktop.supports(Desktop.Action.APP_EVENT_REOPENED)) {
-        desktop.addAppEventListener(object : AppReopenedListener {
-            override fun appReopened(event: AppReopenedEvent) = onReopen()
-        })
+        desktop.addAppEventListener(AppReopenedListener { onReopen() })
     }
 }

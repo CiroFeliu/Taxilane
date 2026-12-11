@@ -162,7 +162,7 @@ private fun actionItem(id: String, title: String, shortcut: String?, command: Pa
     primary = PaletteAction.Run(command),
 )
 
-fun platformShortcutLabel(key: String, shift: Boolean): String = when {
-    isMacOs -> (if (shift) "⇧" else "") + "⌘" + key
+fun platformShortcutLabel(key: String, shift: Boolean, mac: Boolean = isMacOs): String = when {
+    mac -> (if (shift) "⇧" else "") + "⌘" + key
     else -> "Ctrl+" + (if (shift) "Shift+" else "") + key
 }

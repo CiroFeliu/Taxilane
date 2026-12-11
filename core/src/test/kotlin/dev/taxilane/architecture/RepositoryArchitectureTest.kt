@@ -76,4 +76,9 @@ class RepositoryArchitectureTest {
     fun `files are moved atomically only in the shared helper`() {
         assertEquals(emptyList(), AtomicMoves.violations(tree))
     }
+
+    @Test
+    fun `the desktop app takes the system as a parameter instead of branching on it`() {
+        assertEquals(emptyList(), SystemBranches.violations(tree, SYSTEM_BRANCH_EXCEPTIONS))
+    }
 }
