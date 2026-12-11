@@ -18,6 +18,6 @@ fun agentDisplayName(name: String): String = name.take(1).uppercase() + name.dro
 private fun runnerOf(agent: RunningAgent): AgentRunner? = when {
     agent.herdrPaneId != null -> AgentRunner.HERDR
     agent.stateSource == AgentStateSource.ORCA -> AgentRunner.ORCA
-    agent.inHerdrApp -> AgentRunner.HERDR_APP
+    agent.herdrAppTerminal != null -> AgentRunner.HERDR_APP
     else -> null
 }

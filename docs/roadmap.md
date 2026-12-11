@@ -156,7 +156,6 @@ In order:
 
 ### The Herdr app, beyond opening worktrees
 
-- Focusing the exact agent clicked when one worktree runs several different agents in the app.
 - Checking that turning the app's alerts off also hides its toast, as Taxilane assumes when it notifies for the app's agents.
 - Worktrees on the app's remote machines.
 

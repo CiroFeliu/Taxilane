@@ -262,13 +262,19 @@ class DetectRunningAgentsUseCase(
             val appByName = appByPath[path].orEmpty().groupBy { it.agent ?: APP_AGENT }.mapValues { (_, same) -> same.maxBy { urgency(it.state) } }
             val known = agents[path].orEmpty()
             known.map { agent ->
-                val terminal = appByName[agent.name] ?: return@map agent
-                val inApp = agent.copy(inHerdrApp = true)
-                if (urgency(agent.state) > urgency(terminal.state)) inApp else inApp.copy(state = terminal.state, stateSource = AgentStateSource.HERDR_APP)
-            } + appByName.filterKeys { name -> known.none { it.name == name } }.map { (name, terminal) ->
-                RunningAgent(name, terminal.state, stateSource = AgentStateSource.HERDR_APP, inHerdrApp = true)
-            }
+                val terminal = appByName[agent.name]
+                if (terminal == null) agent else withHerdrAppTerminal(agent, terminal)
+            } +
+                appByName.filterKeys { name -> known.none { it.name == name } }.map { (name, terminal) ->
+                    RunningAgent(name, terminal.state, stateSource = AgentStateSource.HERDR_APP, herdrAppTerminal = terminal.address)
+                }
         }
+    }
+
+    private fun withHerdrAppTerminal(agent: RunningAgent, terminal: HerdrAppTerminal): RunningAgent {
+        val located = agent.copy(herdrAppTerminal = terminal.address)
+        if (urgency(agent.state) > urgency(terminal.state)) return located
+        return located.copy(state = terminal.state, stateSource = AgentStateSource.HERDR_APP)
     }
 
     private fun withOrcaState(agent: RunningAgent, orcaAgent: OrcaAgent): RunningAgent {
