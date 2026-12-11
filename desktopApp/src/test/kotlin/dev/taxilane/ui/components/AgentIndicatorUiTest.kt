@@ -30,6 +30,7 @@ class AgentIndicatorUiTest {
     private val model = AgentIndicatorModel(
         phase = AgentPhase.NEEDS_YOU,
         label = "Claude · needs you",
+        phaseLabel = "needs you",
         moreCount = 1,
         tooltip = "Claude · needs you\nCodex · working\nState from Orca",
     )

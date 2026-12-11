@@ -1,5 +1,6 @@
 package dev.taxilane.domain.model
 
+import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 import kotlin.test.Test
@@ -7,6 +8,14 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class WorktreeErrorTest {
+
+    @Test
+    fun `a replaced projects file names the file and keeps the reason it couldn't be read`() {
+        val error = ProjectsFileReplaced("~/.taxilane/projects.json", "unexpected token")
+
+        assertEquals("~/.taxilane/projects.json couldn't be read, so it was replaced; the unreadable file is kept next to it", error.message)
+        assertEquals("unexpected token", error.reason)
+    }
 
     @Test
     fun `fixed errors explain what to do`() {
@@ -19,6 +28,15 @@ class WorktreeErrorTest {
     fun `errors about a path name it`() {
         assertEquals("claude, codex is running in /projects/worktrees/task-123", WorktreeError.AgentRunningInWorktree("/projects/worktrees/task-123", listOf("claude", "codex")).message)
         assertEquals("No multirepo found at /projects/product", WorktreeError.MultirepoNotFound("/projects/product").message)
+    }
+
+    @Test
+    fun `an unsaved fetch choice names the project and keeps its cause`() {
+        val cause = IOException("read-only")
+        val error = FetchChoiceNotSaved("main-repo", cause)
+
+        assertEquals("Couldn't save the fetch choice of main-repo: read-only", error.message)
+        assertEquals(cause, error.cause)
     }
 
     @Test

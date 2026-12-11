@@ -22,7 +22,7 @@ class FakeFileManager(
     var failWrites = false
 
     override fun writeText(path: String, text: String) {
-        if (failWrites) throw IOException("escritura fallida de $path")
+        if (failWrites) throw IOException("failed to write $path")
         writtenTexts[path] = text
         paths += path
     }
@@ -91,7 +91,7 @@ class FakeFileManager(
 
     override fun createSymbolicLink(target: String, link: String) {
         if (!symbolicLinksSupported) throw SymbolicLinksNotSupported()
-        if (target in failSymbolicLinksFor) throw IOException("enlace fallido de $target")
+        if (target in failSymbolicLinksFor) throw IOException("failed to link $target")
         symbolicLinks[link] = target
         paths += link
     }
@@ -125,7 +125,7 @@ class FakeFileManager(
     override fun isInside(root: String, path: String): Boolean = path !in outsidePaths
 
     override fun copy(source: String, destination: String) {
-        if (source in failCopyFor) throw IOException("copia fallida de $source")
+        if (source in failCopyFor) throw IOException("failed to copy $source")
         copied += source to destination
         paths += destination
     }

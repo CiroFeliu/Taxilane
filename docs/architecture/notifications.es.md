@@ -18,11 +18,12 @@ Para no duplicar una notificación, Taxilane lee los ajustes de los propios runn
 
 - Herdr notifica en el escritorio cuando `[ui.toast] delivery` es `terminal` o `system` en su `config.toml`; Taxilane deja entonces a Herdr los agentes de sus paneles.
 - Orca guarda sus ajustes en su base de datos SQLite privada (`profiles/<perfil>/profile-state.db`). Sus `notifications` deciden si avisa de los agentes que necesitan intervención (`agentNeedsInput`, que sigue a `agentTaskComplete` cuando no está fijado) y de los que terminan (`agentTaskComplete`). Si la base de datos no se puede leer, Taxilane supone los valores por defecto de Orca y calla para sus agentes.
+- La app de Herdr suena y muestra su propio aviso mientras su ventana está abierta, salvo que `sounds.enabled` sea `false` en su `settings.json` (en `HERDR_APP_HOME`, o en `~/.config/herdr-app`). Taxilane deja entonces a la app los agentes de sus terminales; con la ventana cerrada, mientras `hc` los mantiene vivos, avisa él. Comprueba la ventana (`herdr-app status`, limitado a unos segundos) cada pocos segundos en vez de cada minuto, porque se abre y se cierra a menudo.
 
 ## Quién observa los agentes
 
 - **App de escritorio.** `WorktreeBoard` alimenta a `AgentNotificationWatch` tras cada detección de agentes, y el vigilante le pide una detección más cuando vence el margen de un cambio. Con la ventana oculta y algún interruptor encendido, el tablero sigue detectando agentes al intervalo sin foco de la cadencia de refresco, sin leer Git ni dispositivos.
-- **Línea de comandos, con la app cerrada.** `taxilane hook agent-state` ve el cambio de Claude entre el registro anterior de la sesión y el nuevo. Añade la sesión a `~/.taxilane/notifications/pending.json` y arranca `taxilane hook notify-pending` en segundo plano con la misma JVM, para no retrasar a Claude Code. Ese proceso espera el margen, reconstruye el estado de cada sesión con el almacén de sesiones y Herdr, y notifica una vez todo lo que vence. Una sesión cuyo proceso `claude` tiene un shell en segundo plano está en segundo plano: no se notifica, y su registro se reescribe como `background` (si ningún hook lo ha escrito entretanto), para que el siguiente `Stop` del hook vea un cambio desde en segundo plano y programe la notificación. Si entretanto se ha abierto la app, descarta lo pendiente.
+- **Línea de comandos, con la app cerrada.** `taxilane hook agent-state` ve el cambio de Claude entre el registro anterior de la sesión y el nuevo. Añade la sesión a `~/.taxilane/notifications/pending.json` y arranca `taxilane hook notify-pending` en segundo plano con la misma JVM, para no retrasar a Claude Code. Ese proceso espera el margen, reconstruye el estado de cada sesión con el almacén de sesiones, Herdr y los terminales de la app de Herdr, y notifica una vez todo lo que vence. Una sesión cuyo proceso `claude` tiene un shell en segundo plano está en segundo plano: no se notifica, y su registro se reescribe como `background` (si ningún hook lo ha escrito entretanto), para que el siguiente `Stop` del hook vea un cambio desde en segundo plano y programe la notificación. Si entretanto se ha abierto la app, descarta lo pendiente.
 
 ## Cómo lo muestra cada sistema
 
@@ -39,6 +40,10 @@ Cada notificación lleva una insignia dibujada por Taxilane, `RenderedNotificati
 La primera notificación en macOS pide permiso; la elección queda en Ajustes del Sistema, en Notificaciones, como «Taxilane». En macOS no se usan las notificaciones de bandeja de la JVM: pasan por el obsoleto `NSUserNotificationCenter`, no se muestran en las versiones actuales de macOS y no informan de los clics.
 
 El helper lo compila la tarea de Gradle `buildNotifier` con `swiftc` en macOS (en los demás sistemas se omite), lo firma con la identidad Developer ID de la app cuando se indica y ad hoc en caso contrario, y lo coloca en los recursos de la app de Compose, de modo que `./gradlew :desktopApp:run` también lo usa.
+El empaquetado de Compose pierde los bits de ejecución de los recursos de la app, así que el paso que sigue a `createDistributable` se los devuelve al helper y al comando de transición `shogun`, y hace fallar el build cuando cualquier otro binario Mach-O o script `#!` de los recursos se queda sin su bit.
+El smoke test de la release comprueba el helper instalado con `taxilane doctor --json`.
+
+Publicar nunca muestra un error: cuando el helper no arranca o sale con un código distinto de 0 (2 argumentos incorrectos, 3 permiso denegado, 4 fallo al publicar), el fallo va al registro de diagnóstico, desde la app y desde la línea de comandos.
 
 ## Abrir el worktree
 

@@ -90,11 +90,15 @@ After starting the agent command in the Herdr app, Taxilane SHALL wait up to 10 
 - **THEN** a new focused tab in that space runs the agent with session name `TASK-123-2`, and the output names its terminal
 
 ### Requirement: Open groups and the multirepo agent
-Opening a multirepo group in the Herdr app SHALL open each of its worktrees as `Open in Herdr app` does for one worktree, reporting each worktree's result, and opening the multirepo agent SHALL do the same in the multirepo folder.
+Opening a multirepo group in the Herdr app SHALL open each of its worktrees as `Open in Herdr app` does for one worktree, reporting each worktree's result, and opening the multirepo agent SHALL do the same in the multirepo folder. `taxilane open --herdr-app --json` for the multirepo agent SHALL report `opened`, true unless the agent was only focused, as `--herdr` does.
 
 #### Scenario: Group of two
 - **WHEN** the user opens a group with an API and an app worktree in the Herdr app
 - **THEN** each worktree gets its own space with its agent, and a failure in one is reported without stopping the other
+
+#### Scenario: Multirepo agent focused
+- **WHEN** the user runs `taxilane open --herdr-app --json` in a multirepo folder whose agent already runs in the app
+- **THEN** the output has `"opened": false` and `"herdr_app": "focused"`
 
 ### Requirement: Tell the outcome in the desktop app
 After "Open in Herdr app", the desktop app SHALL say, in English and Spanish, whether the worktree was opened with its agent, its agent was started in its open space, or its live agent was focused, and SHALL show an agent that didn't start as an error naming the terminal.
@@ -138,3 +142,110 @@ Before the user confirms a removal, Taxilane SHALL say which of the worktrees to
 #### Scenario: Cleanup dialog
 - **WHEN** the user opens "Clean up" with a merged worktree that has a Herdr app agent
 - **THEN** the dialog says that worktree's Herdr app space and agent will be closed
+
+### Requirement: Focus the agent asked for
+When the desktop app asks to focus a specific Herdr app terminal of a worktree, because the user clicked its agent or the worktree's detected agents point at it, and that terminal is still live in the worktree's folder, opening the worktree in the Herdr app SHALL focus that terminal. Otherwise it SHALL behave as when no terminal is asked for.
+
+#### Scenario: Several agents, one asked for
+- **WHEN** Claude and Codex are live in two terminals of the worktree's folder and the desktop app asks to focus Codex's terminal
+- **THEN** the app focuses Codex's terminal, not Claude's, and the outcome is "focused"
+
+#### Scenario: Asked-for terminal is gone
+- **WHEN** the terminal the desktop app asks for is no longer live in the worktree's folder but another agent is
+- **THEN** the app focuses the other live agent and the outcome is "focused"
+
+#### Scenario: Asked-for terminal is gone and no agent is live
+- **WHEN** the terminal the desktop app asks for is gone and no agent is live in the worktree's folder
+- **THEN** Taxilane opens the worktree with its agent as when nothing was asked for
+
+### Requirement: Read the Herdr app's worktrees folder
+Taxilane SHALL take the Herdr app's worktrees folder from `worktrees.directory` in the app's `settings.json`, inside `HERDR_APP_HOME` or `~/.config/herdr-app` when it isn't set, expanding a leading `~`, and SHALL use `~/.herdr/worktrees` when the file is missing, can't be parsed or doesn't set it. Herdr TUI's `config.toml` SHALL NOT change the app's folder.
+
+#### Scenario: Folder set in the app
+- **WHEN** the app's `settings.json` has `"worktrees": {"directory": "~/Developer/worktrees"}`
+- **THEN** the app's worktrees folder is `~/Developer/worktrees` under the user's home
+
+#### Scenario: Settings without the folder
+- **WHEN** the app's `settings.json` is missing, isn't valid JSON or has no `worktrees.directory`
+- **THEN** the app's worktrees folder is `~/.herdr/worktrees`
+
+### Requirement: Provision the worktrees the Herdr app creates
+While Taxilane's desktop app runs and the Herdr app is installed, Taxilane SHALL check the app's worktrees folder at least once a minute. A new checkout of a repository with a Taxilane project that Taxilane hasn't provisioned before SHALL be provisioned as `taxilane provision` does, skipping what an unapproved repository declares, without running any `herdr-app` or `hc` command.
+
+#### Scenario: New worktree in the app
+- **WHEN** the user creates `feature/login` of a repository with a Taxilane project with the app's "New worktree" while Taxilane's desktop app runs
+- **THEN** within a minute the checkout gets the files declared by `.taxilane.json`, `.worktreeinclude` and the project, its ports are reserved and its `envFile` is written
+
+#### Scenario: Repository without a Taxilane project
+- **WHEN** a checkout appears in the app's folder for a repository Taxilane has no project for
+- **THEN** nothing is copied and the checkout isn't checked again
+
+#### Scenario: Already provisioned by Taxilane
+- **WHEN** a checkout appears in the app's folder that Herdr TUI's hook, `taxilane new` or `taxilane provision` already provisioned
+- **THEN** it isn't provisioned again and its post-creation commands don't run twice
+
+#### Scenario: Earlier provisioning failed partway
+- **WHEN** a checkout appears in the app's folder whose provisioning by Herdr TUI's hook or `taxilane provision` failed partway before Taxilane checked the checkout
+- **THEN** it is provisioned as a new checkout
+
+#### Scenario: Created while Taxilane was closed
+- **WHEN** the app creates a checkout while Taxilane's desktop app isn't running
+- **THEN** it is provisioned after Taxilane's desktop app next starts
+
+#### Scenario: First start
+- **WHEN** Taxilane's desktop app checks the app's folder for the first time on this machine
+- **THEN** it records the checkouts already there without provisioning them
+
+#### Scenario: Provisioning fails
+- **WHEN** provisioning a checkout the app created fails
+- **THEN** the failure is written to the diagnostics log, the worktree's Provisioning section shows what's missing as for any worktree, and it isn't retried automatically
+
+#### Scenario: App not installed
+- **WHEN** the Herdr app isn't installed
+- **THEN** Taxilane doesn't check its worktrees folder
+
+### Requirement: Delete the merged branch of worktrees the Herdr app removes
+When the setting "Delete merged branches of worktrees removed in the Herdr app" is on, and a checkout Taxilane saw in the Herdr app's worktrees folder is gone, and Taxilane didn't remove it, Taxilane SHALL delete its branch only if its repository has a Taxilane project and the branch is merged into the project's main branch, keeping it otherwise, as `taxilane hook herdr` does for Herdr's `worktree.removed`. The setting SHALL be off by default.
+
+#### Scenario: Where the setting lives
+- **WHEN** the Herdr app is installed and the user opens the desktop app's Settings
+- **THEN** the setting is under Tools, unchecked until the user checks it, and saved in `~/.taxilane/settings.json`
+
+#### Scenario: Setting off
+- **WHEN** the setting is off and the user removes a checkout with the app's "Remove worktree"
+- **THEN** no branch is deleted and Taxilane stops tracking the checkout
+
+#### Scenario: Merged branch
+- **WHEN** the setting is on, the user removes a checkout on `feature/login` with the app's "Remove worktree" and `feature/login` is merged into the main branch
+- **THEN** Taxilane deletes `feature/login`
+
+#### Scenario: Unmerged branch
+- **WHEN** the setting is on and the removed checkout's branch has commits that aren't merged into the main branch
+- **THEN** the branch is kept and the diagnostics log says why
+
+#### Scenario: Removed by Taxilane
+- **WHEN** the user removes a worktree in the app's folder from Taxilane, from the desktop app or the command line, and chooses to keep its branch
+- **THEN** the branch is kept
+
+#### Scenario: Detached or without a project
+- **WHEN** the removed checkout had no branch, or its repository has no Taxilane project
+- **THEN** no branch is deleted
+
+#### Scenario: Removed while Taxilane was closed
+- **WHEN** the setting is on and the app removes a checkout while Taxilane's desktop app isn't running
+- **THEN** its merged branch is deleted after Taxilane's desktop app next starts
+
+### Requirement: Never mistake a removal by Taxilane for one by the Herdr app
+Taxilane SHALL recognise its own removal of a checkout in the Herdr app's worktrees folder until a check of the folder sees the checkout gone, whatever time passed, and by its real path. A checkout inside a repository folder Taxilane can't list SHALL NOT count as removed.
+
+#### Scenario: Removed by Taxilane long before the next check
+- **WHEN** the user removes a worktree in the app's folder from the command line, keeping its branch, and opens Taxilane's desktop app days later
+- **THEN** the branch is kept
+
+#### Scenario: Folder reached through a symlink
+- **WHEN** the app's worktrees folder is a symlink and the user removes one of its worktrees from Taxilane through the symlinked path, keeping its branch
+- **THEN** the branch is kept
+
+#### Scenario: Unreadable repository folder
+- **WHEN** a repository folder inside the app's worktrees folder can't be listed
+- **THEN** none of its checkouts counts as removed and they're checked again once the folder can be read

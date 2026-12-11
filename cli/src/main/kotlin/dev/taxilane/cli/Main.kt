@@ -1,7 +1,7 @@
 package dev.taxilane.cli
 
-import dev.taxilane.domain.model.HostOs
 import dev.taxilane.domain.model.LegacyNames
+import dev.taxilane.domain.usecase.AppPackage
 import dev.taxilane.domain.usecase.CommandLineTool
 import dev.taxilane.domain.usecase.DetectInstallChannelUseCase
 import dev.taxilane.domain.usecase.MigrateUserFolderUseCase
@@ -47,16 +47,12 @@ fun runTaxilane(args: Array<String>): Int {
     val out = utf8Stream(FileDescriptor.out)
     val readAnswer = { System.console()?.readLine() }
     val resources = System.getProperty("compose.application.resources.dir")
-    val commandLineTool = CommandLineTool(
-        os = environment.os,
-        appLauncher = System.getProperty("jpackage.app-path"),
-        home = environment.home,
-        pathFolders = { environment.path.folders },
-        userBinFolders = ExecutableLocator(environment).userBinFolders(),
-        findTaxilane = { ExecutableLocator(environment).find("taxilane") },
+    val commandLineTool = CommandLineTool.forHost(
+        environment,
+        AppPackage(System.getProperty("jpackage.app-path"), resources),
+        findExecutable = { ExecutableLocator(environment).find(it) },
         files = NioLauncherFiles(),
         userPath = PowerShellUserPath(ports.executor),
-        transitionCommand = resources?.let { if (environment.os == HostOs.WINDOWS) "$it\\shogun.cmd" else "$it/shogun" },
     )
     val installChannel = DetectInstallChannelUseCase(
         environment.os,

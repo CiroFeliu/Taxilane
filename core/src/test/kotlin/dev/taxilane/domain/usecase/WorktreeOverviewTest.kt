@@ -69,6 +69,35 @@ class WorktreeOverviewTest {
     }
 
     @Test
+    fun `a worktree inside only the Herdr app's folder comes from the Herdr app`() {
+        val worktree = worktreeAt("/home/dev/Developer/worktrees/main-repo/feature-task-1")
+        val app = HerdrAppFolder("/home/dev/Developer/worktrees", inUse = false)
+
+        assertEquals(WorktreeOrigin.HERDR_APP, classifyOrigin(worktree, config, "/home/dev/.herdr/worktrees", herdrApp = app))
+    }
+
+    @Test
+    fun `a folder shared by Herdr and the Herdr app follows the runner in use`() {
+        val worktree = worktreeAt("/home/dev/.herdr/worktrees/main-repo/feature-task-1")
+        val shared = "/home/dev/.herdr/worktrees"
+
+        assertEquals(WorktreeOrigin.HERDR_APP, classifyOrigin(worktree, config, shared, herdrApp = HerdrAppFolder(shared, inUse = true)))
+        assertEquals(WorktreeOrigin.HERDR, classifyOrigin(worktree, config, shared, herdrApp = HerdrAppFolder(shared, inUse = false)))
+    }
+
+    @Test
+    fun `the Herdr app's folder doesn't change other origins`() {
+        val app = HerdrAppFolder("/home/dev/.herdr/worktrees", inUse = true)
+
+        assertEquals(WorktreeOrigin.TAXILANE, classifyOrigin(worktreeAt("/home/dev/projects/TASK-1"), config, herdrApp = app))
+        assertEquals(WorktreeOrigin.HERDR, classifyOrigin(worktreeAt("/home/dev/tui/main-repo/x"), config, "/home/dev/tui", herdrApp = app))
+        assertEquals(
+            WorktreeOrigin.CLAUDE_CODE,
+            classifyOrigin(worktreeAt("/home/dev/.herdr/worktrees/main-repo/.claude/worktrees/task"), config, herdrApp = app),
+        )
+    }
+
+    @Test
     fun `without Herdr's folder a worktree there is in another location`() {
         assertEquals(WorktreeOrigin.OTHER, classifyOrigin(worktreeAt("/home/dev/.herdr/worktrees/main-repo/x"), config))
     }

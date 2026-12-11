@@ -16,7 +16,7 @@ import java.io.IOException
 class LegacyMigrationSteps(
     val moveUserFolder: () -> Result<UserFolderMigration>,
     val replaceHerdrPlugin: suspend () -> Result<Boolean>,
-    val replaceLauncher: suspend () -> Result<Unit>,
+    val replaceLauncher: suspend () -> Result<CommandLineToolInstallation>,
     val moveToTrash: (String) -> Unit,
     val registeredRepositories: () -> List<String>,
     val knownMultirepoFolders: () -> List<String>,
@@ -98,7 +98,7 @@ class MigrateLegacyLeftoversUseCase(
             { replaceInitScript(leftover.path) }
         }
         is LegacyLeftover.Launcher -> {
-            { steps.replaceLauncher().getOrThrow() }
+            { outcome.restartNeeded = steps.replaceLauncher().getOrThrow().restartNeeded }
         }
         LegacyLeftover.HerdrPlugin -> {
             { steps.replaceHerdrPlugin().getOrThrow() }
@@ -115,9 +115,17 @@ class MigrateLegacyLeftoversUseCase(
     }
 
     private fun replaceHooks(leftover: LegacyLeftover.Hooks, updateHooks: Boolean, outcome: MigrationOutcome) {
-        hooks.replaceLegacy(leftover.settingsPath).getOrThrow()
-        if (leftover.inRepository) outcome.changed += leftover.settingsPath
-        if (updateHooks) hooks.install(leftover.settingsPath).getOrThrow()
+        if (hooks.replaceLegacy(leftover.settingsPath).getOrThrow()) outcome.writtenSettings += leftover.settingsPath
+        listIfWritten(leftover, outcome)
+        if (updateHooks && !hooks.install(leftover.settingsPath).getOrThrow().isEmpty) {
+            outcome.writtenSettings += leftover.settingsPath
+            listIfWritten(leftover, outcome)
+        }
+    }
+
+    private fun listIfWritten(leftover: LegacyLeftover.Hooks, outcome: MigrationOutcome) {
+        val path = leftover.settingsPath
+        if (leftover.inRepository && path in outcome.writtenSettings && path !in outcome.changed) outcome.changed += path
     }
 
     private fun rename(legacyPath: String, legacyName: String, newName: String, outcome: MigrationOutcome) {
@@ -146,7 +154,9 @@ private class MigrationOutcome {
     val changed = mutableListOf<String>()
     val removed = mutableListOf<String>()
     val failed = mutableListOf<LegacyMigrationFailure>()
+    var restartNeeded = false
+    val writtenSettings = mutableSetOf<String>()
 
     fun report(remaining: List<LegacyLeftover>, otherProjects: List<String>) =
-        LegacyMigrationReport(cleaned, failed, remaining, otherProjects, changed, removed)
+        LegacyMigrationReport(cleaned, failed, remaining, otherProjects, changed, removed, restartNeeded)
 }

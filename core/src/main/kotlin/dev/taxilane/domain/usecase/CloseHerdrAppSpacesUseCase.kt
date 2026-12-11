@@ -4,14 +4,20 @@ import dev.taxilane.domain.io.HerdrAppClient
 import dev.taxilane.domain.model.HerdrAppError
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.insideFolder
+import dev.taxilane.domain.model.runSuspendCatching
 import kotlin.coroutines.cancellation.CancellationException
 
 data class HerdrAppHolders(val spaces: List<String>, val terminals: List<String>)
 
 class CloseHerdrAppSpacesUseCase(
     private val app: HerdrAppClient,
+    private val recordRemoval: (String) -> Unit,
     private val inside: (String, String) -> Boolean = ::insideFolder,
 ) {
+    fun beforeRemoving(path: String) {
+        runSuspendCatching { recordRemoval(path) }
+    }
+
     suspend fun holders(paths: Collection<String>): Map<String, HerdrAppHolders> {
         if (paths.isEmpty() || !app.isInstalled()) return emptyMap()
         return quietly(emptyMap()) {

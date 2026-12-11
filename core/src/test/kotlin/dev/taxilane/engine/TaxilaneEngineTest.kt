@@ -1,6 +1,15 @@
 package dev.taxilane.engine
 
 import dev.taxilane.domain.ScriptedShellCommandExecutor
+import dev.taxilane.domain.model.Project
+import dev.taxilane.domain.model.HerdrAppWorktrees
+import dev.taxilane.domain.model.canonicalPath
+import dev.taxilane.domain.FakeHerdrAppConfigSource
+import dev.taxilane.domain.FakeHerdrAppClient
+import dev.taxilane.domain.FakeProjectRepository
+import dev.taxilane.domain.FakeProvisioningRecordStore
+import dev.taxilane.domain.FakeHerdrAppWorktreeStore
+import dev.taxilane.domain.InMemoryFileManager
 import dev.taxilane.domain.FakeBuildTurnStore
 import dev.taxilane.domain.FakeDerivedDataSource
 import dev.taxilane.domain.FakeFileManager
@@ -11,6 +20,7 @@ import dev.taxilane.domain.FakeRepositoryTrust
 import dev.taxilane.domain.FakeShellCommandExecutor
 import dev.taxilane.domain.io.EnginePorts
 import dev.taxilane.domain.io.ApprovalDecision
+import dev.taxilane.domain.io.RepositoryApproval
 import dev.taxilane.domain.model.CustomPoolFailure
 import dev.taxilane.domain.model.DesktopAppProvider
 import dev.taxilane.domain.model.GradleProvider
@@ -150,5 +160,61 @@ class TaxilaneEngineTest {
         project.createFromBranch(approval)
         project.provision(approval)
         TaxilaneEngine(fakeEnginePorts()).createGroup(approval)
+    }
+
+    private val herdrCheckout = "/home/dev/.herdr/worktrees/main-repo/feature-login"
+
+    private fun herdrAppEngine(records: FakeProvisioningRecordStore, store: FakeHerdrAppWorktreeStore): TaxilaneEngine {
+        val files = InMemoryFileManager().also {
+            it.createDirectory(herdrCheckout)
+            it.writeText("$herdrCheckout/.git", "gitdir: $common/worktrees/feature-login\n")
+        }
+        val executor = FakeShellCommandExecutor { command ->
+            val stdout = when {
+                "--git-common-dir" in command -> "$common\nfalse\n"
+                command.take(3) == listOf("git", "worktree", "list") ->
+                    "worktree $repository\nHEAD abc\nbranch refs/heads/main\n\nworktree $herdrCheckout\nHEAD def\nbranch refs/heads/feature/login\n\n"
+                else -> "feature/login\n"
+            }
+            FakeShellCommandExecutor.success(command, stdout)
+        }
+        val ports = fakeEnginePorts(
+            executor = executor,
+            fileManager = files,
+            projectRepository = FakeProjectRepository(listOf(Project("p1", "main-repo", config))),
+            provisioningRecords = records,
+        ).copy(herdrApp = FakeHerdrAppClient(), herdrAppConfig = FakeHerdrAppConfigSource(), herdrAppWorktrees = store)
+        return TaxilaneEngine(ports, EngineOptions(clock = { Instant.parse("2026-12-10T12:00:00Z") }))
+    }
+
+    private fun pendingHerdrCheckout() =
+        FakeHerdrAppWorktreeStore(HerdrAppWorktrees("/home/dev/.herdr/worktrees", emptyList(), listOf(herdrCheckout), emptyList()))
+
+    @Test
+    fun `the engine provisions a checkout the Herdr app made and records Taxilane's removals`() = runTest {
+        val store = pendingHerdrCheckout()
+        val records = FakeProvisioningRecordStore()
+        val engine = herdrAppEngine(records, store)
+
+        val sync = engine.syncHerdrAppWorktrees().getOrThrow()
+        engine.closeHerdrAppSpaces.beforeRemoving(herdrCheckout)
+
+        assertEquals(listOf(herdrCheckout), sync.provisioned, sync.failures.joinToString { it.error.toString() })
+        assertTrue(records.isProvisioned(herdrCheckout))
+        assertEquals(listOf(canonicalPath(herdrCheckout)), store.state.removedByTaxilane.map { it.path })
+    }
+
+    @Test
+    fun `the Herdr app sync provisions a checkout whose earlier provisioning failed partway`() = runTest {
+        val records = FakeProvisioningRecordStore().also { it.failWrites = true }
+        val engine = herdrAppEngine(records, pendingHerdrCheckout())
+
+        val failed = engine.project(config).provision(RepositoryApproval.SKIP)(herdrCheckout)
+        records.failWrites = false
+        val sync = engine.syncHerdrAppWorktrees().getOrThrow()
+
+        assertIs<WorktreeError.SecretCopyFailed>(failed.exceptionOrNull())
+        assertEquals(listOf(herdrCheckout), sync.provisioned, sync.failures.joinToString { it.error.toString() })
+        assertTrue(records.isProvisioned(herdrCheckout))
     }
 }

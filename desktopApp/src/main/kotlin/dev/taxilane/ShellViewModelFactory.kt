@@ -7,9 +7,13 @@ internal fun shellViewModelOf(appContainer: AppContainer) = ShellViewModel(
     appContainer.projectRepository,
     appContainer.shellPreferenceRepository,
     appContainer::settingsProblem,
-    appContainer::acknowledgeSettingsProblem,
+    { shown ->
+        appContainer.acknowledgeSettingsProblem()
+        appContainer.projectRepository.acknowledge(shown)
+    },
     MultirepoCatalog(appContainer::knownMultirepos),
     appContainer::registerWorkspaceProject,
     appContainer::forgetMultirepo,
     appContainer::projectCatalogModifiedAt,
+    appContainer.projectRepository::replaced,
 )

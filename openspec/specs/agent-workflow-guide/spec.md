@@ -265,7 +265,7 @@ The `worktrees` topic SHALL tell agents to run `taxilane overlap` before opening
 - **THEN** the context doesn't include the rule about `taxilane overlap`
 
 ### Requirement: Rules for the build turn
-The `resources` topic SHALL tell agents, in every repository and on every platform, to run heavy builds and tests (Gradle, Maven, `xcodebuild`, `swift build` and `swift test`) through `taxilane build run -- <command>`, in the background or with a long enough shell timeout since it can wait up to 30 minutes for a slot. The rule SHALL NOT be in the session-start context, since the build-turn hook tells the agent when it applies.
+The `resources` topic SHALL tell agents, in every repository and on every platform, to run heavy builds and tests (Gradle, Maven, `xcodebuild`, `swift build` and `swift test`) through `taxilane build run -- <command>`, in the background or with a long enough shell timeout since it can wait up to 30 minutes for a slot. The session-start context SHALL carry the rule as one short line, so the agent runs its first build through the build turn instead of learning about it from the hook's denial.
 
 #### Scenario: Guide
 - **WHEN** the user runs `taxilane guide resources` in any repository
@@ -273,7 +273,8 @@ The `resources` topic SHALL tell agents, in every repository and on every platfo
 
 #### Scenario: Session context
 - **WHEN** a Claude Code session starts in a worktree of a Gradle repository
-- **THEN** the context doesn't include the build-turn rule
+- **THEN** the context has one line that says to run heavy builds and tests through `taxilane build run -- <command>`
+- **THEN** the session-start context of a worktree that declares the emulator, simulator, docker-compose, desktop-app and flutter providers still fits twelve lines
 
 ### Requirement: Rule for another session in the same checkout
 The `parallel` topic SHALL tell agents, when the runner in use is available, that another session in a checkout that already has one (for example the main checkout, when a worktree doesn't fit) is opened with `taxilane open <id | path> --<runner> --new`, naming the runner in use, and that it reports the new session's name to message it. The context injected at session start SHALL NOT carry this rule.
@@ -289,3 +290,30 @@ The `parallel` topic SHALL tell agents, when the runner in use is available, tha
 #### Scenario: Session start
 - **WHEN** a Claude Code session starts in a worktree and Herdr is available
 - **THEN** the context doesn't mention `--new`
+
+### Requirement: The session context fits twelve lines in any context
+The workflow rules the session-start context carries SHALL fit at most twelve lines in any context, the precedence line and the guide pointer included. The emulator, `android` CLI, iOS simulator and Flutter device rules SHALL be one devices line, and the node, python and Flutter `pub get` rules one dependencies line, each with only the parts that apply to the repository's providers. `taxilane guide resources` SHALL keep those rules in full.
+
+#### Scenario: Every provider
+- **WHEN** a Claude Code session starts in a worktree of a repository that declares the emulator, ios-simulator, flutter, node, python, docker-compose and desktop-app providers and custom pools, and Google's `android` CLI is installed
+- **THEN** the workflow rules fit at most eleven lines, with one devices line and one dependencies line
+
+#### Scenario: Devices line
+- **WHEN** a Claude Code session starts in a worktree of a repository that declares the emulator provider
+- **THEN** one line says to run `taxilane emulator start` before every use of the emulator, with `--wait` in the background when the pool is full, never to run `adb kill-server` nor pass `-s`, `-e` or `-d` to `adb`, and to see `taxilane guide resources`
+
+#### Scenario: Only the declared devices
+- **WHEN** a Claude Code session starts in a worktree of a repository that declares the ios-simulator provider and not the emulator provider
+- **THEN** the devices line names `taxilane simulator start` and `-destination "id=$IOS_SIMULATOR_UDID"`, and doesn't mention the emulator, `adb` or `android`
+
+#### Scenario: Dependencies line
+- **WHEN** a Claude Code session starts in a worktree of a repository that declares the node and python providers, with `pnpm-lock.yaml` and `uv.lock`
+- **THEN** one line says to run `pnpm install` after `package.json` or `pnpm-lock.yaml` change and `uv sync` after `pyproject.toml` or `uv.lock` change, and never to link or copy `node_modules` or `.venv` from another worktree
+
+#### Scenario: Backend without dependencies
+- **WHEN** a Claude Code session starts in a worktree of a repository that declares only the docker-compose provider
+- **THEN** the context has neither a devices line nor a dependencies line
+
+#### Scenario: Guide unchanged
+- **WHEN** the user runs `taxilane guide resources` in a repository that declares the emulator provider
+- **THEN** the output still includes the full emulator rule, with `adb start-server` and the `-s`, `-e` and `-d` flags

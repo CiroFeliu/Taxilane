@@ -32,6 +32,6 @@ class WorktreeMenuShortcutsTest {
         assertEquals(listOf(ActionShortcut("O"), ActionShortcut("O", shift = true), ActionShortcut("C", shift = true), ActionShortcut("⌫")), shortcuts)
         assertEquals(shortcuts.size, shortcuts.toSet().size)
         assertTrue(shortcuts.none { it in otherMenuShortcuts })
-        shortcuts.forEach { assertNotNull(keyShortcut(it)) }
+        shortcuts.forEach { assertNotNull(keyShortcut(it, mac = true)) }
     }
 }

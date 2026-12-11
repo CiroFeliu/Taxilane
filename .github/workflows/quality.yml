@@ -1,0 +1,50 @@
+name: Quality
+
+on:
+  push:
+    branches:
+      - develop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analysis:
+    name: SonarQube Cloud analysis
+    if: github.repository == 'CiroFeliu/Taxilane' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HAS_SONAR_TOKEN: ${{ secrets.SONAR_TOKEN != '' }}
+    steps:
+      - name: Check analysis token
+        if: env.HAS_SONAR_TOKEN != 'true'
+        shell: bash
+        run: echo "::notice::SONAR_TOKEN is missing, so the quality analysis is skipped."
+
+      - uses: actions/checkout@v7
+        if: env.HAS_SONAR_TOKEN == 'true'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        if: env.HAS_SONAR_TOKEN == 'true'
+        with:
+          distribution: corretto
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v6
+        if: env.HAS_SONAR_TOKEN == 'true'
+
+      - name: Analyse with SonarQube Cloud
+        if: env.HAS_SONAR_TOKEN == 'true'
+        shell: bash
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: xvfb-run -a ./gradlew koverXmlReport sonar koverVerify --continue

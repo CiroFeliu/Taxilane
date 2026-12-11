@@ -1,13 +1,14 @@
 package dev.taxilane
 
-import dev.taxilane.domain.model.HostOs
 import dev.taxilane.engine.LegacyLeftovers
 import dev.taxilane.infrastructure.NioTrash
 import dev.taxilane.infrastructure.NioUserFolderStore
+import dev.taxilane.infrastructure.NotificationHelperLocator
 import dev.taxilane.ui.shell.LegacyLeftoversActions
 import dev.taxilane.ui.shell.LegacyLeftoversState
 import dev.taxilane.domain.io.AgentRunner
 import dev.taxilane.domain.model.RunnerId
+import dev.taxilane.domain.usecase.HerdrAppFolder
 import dev.taxilane.domain.usecase.HerdrAgentRunner
 import dev.taxilane.engine.EngineOptions
 import dev.taxilane.engine.TaxilaneEngine
@@ -46,6 +47,7 @@ import dev.taxilane.domain.usecase.keepsWorktreeInUse
 import dev.taxilane.ui.machine.MachineProject
 import dev.taxilane.infrastructure.PmsetPowerSource
 import dev.taxilane.ui.isMacOs
+import dev.taxilane.ui.shell.ReportingProjectRepository
 import dev.taxilane.ui.shell.ResourcePreferences
 import dev.taxilane.domain.model.HostArchitecture
 import dev.taxilane.domain.usecase.CheckForUpdateUseCase
@@ -62,6 +64,7 @@ import dev.taxilane.domain.usecase.TourLocation
 import dev.taxilane.ui.shell.UpdateState
 import dev.taxilane.domain.usecase.ClaudeCodeHooks
 import dev.taxilane.infrastructure.ExecutableLocator
+import dev.taxilane.domain.usecase.AppPackage
 import dev.taxilane.domain.usecase.CommandLineTool
 import dev.taxilane.infrastructure.NioLauncherFiles
 import dev.taxilane.infrastructure.PowerShellUserPath
@@ -74,7 +77,6 @@ import dev.taxilane.domain.io.FileManager
 import dev.taxilane.domain.io.HostEnvironment
 import dev.taxilane.ui.worktree.DialogRepositoryApproval
 import dev.taxilane.domain.io.LanguagePreferenceRepository
-import dev.taxilane.domain.io.ProjectRepository
 import dev.taxilane.domain.io.DirectoryListing
 import dev.taxilane.domain.io.RepositoryProvisioningSource
 import dev.taxilane.domain.io.RepositoryTrust
@@ -98,6 +100,7 @@ import dev.taxilane.domain.model.AgentLaunchConfig
 import dev.taxilane.domain.model.WorktreeAgents
 import dev.taxilane.ui.shell.AgentChoices
 import dev.taxilane.ui.shell.AndroidCliPreferences
+import dev.taxilane.ui.shell.HerdrAppPreferences
 import dev.taxilane.ui.shell.ToolsPreferences
 import dev.taxilane.domain.model.HeadlessAppProcess
 import dev.taxilane.domain.model.HeadlessAppStop
@@ -120,11 +123,8 @@ import dev.taxilane.domain.usecase.COMPOSE_PROJECT_NAME
 import dev.taxilane.domain.usecase.worktreeComposeProjectName
 import dev.taxilane.domain.usecase.ClaudeSessionNaming
 import dev.taxilane.domain.usecase.OpenWorktreeInOrcaUseCase
-import dev.taxilane.domain.usecase.OrcaOrigins
 import dev.taxilane.domain.usecase.OrcaSyncItem
 import dev.taxilane.domain.usecase.OrcaWorktreeSync
-import dev.taxilane.domain.model.ObservedPort
-import dev.taxilane.domain.model.OrcaOpening
 import dev.taxilane.domain.usecase.CopyWorktreeLaunchCommandUseCase
 import dev.taxilane.domain.usecase.CreateWorktreeFromBranchUseCase
 import dev.taxilane.domain.usecase.CreateWorktreeUseCase
@@ -136,7 +136,7 @@ import dev.taxilane.domain.usecase.CheckMultireposUseCase
 import dev.taxilane.domain.usecase.CheckProviderToolsUseCase
 import dev.taxilane.ui.shell.InstallationCheckState
 import dev.taxilane.domain.usecase.DiagnosticReport
-import dev.taxilane.domain.usecase.Redactor
+import dev.taxilane.domain.model.Redactor
 import dev.taxilane.domain.usecase.ListGradleDaemonsUseCase
 import dev.taxilane.domain.usecase.FetchRemoteUseCase
 import dev.taxilane.domain.usecase.ListBranchesUseCase
@@ -155,12 +155,11 @@ import dev.taxilane.domain.usecase.RepairWorktreesUseCase
 import dev.taxilane.domain.usecase.ResolveMainBranchUseCase
 import dev.taxilane.domain.usecase.ProjectRegistration
 import dev.taxilane.domain.usecase.RegisterProjectUseCase
-import dev.taxilane.ui.isMacOs
 import dev.taxilane.ui.projectconfig.ProjectConfigViewModel
 import dev.taxilane.ui.projectconfig.RepositoryInspection
 import dev.taxilane.domain.usecase.WorktreeEnvironmentCache
 import dev.taxilane.domain.usecase.ResolveRefreshCadenceUseCase
-import dev.taxilane.domain.io.PowerSource
+import dev.taxilane.domain.model.RepositoryProviders
 import dev.taxilane.domain.model.RefreshCadence
 import dev.taxilane.infrastructure.AwtClipboardWriter
 import dev.taxilane.infrastructure.FileKmpTestWiring
@@ -189,12 +188,10 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
     val files = TaxilaneFiles(hostEnvironment.home)
     private val settingsFile = JsonSettingsFile(files.settings)
     private val environmentCache = WorktreeEnvironmentCache()
-    private val engine = TaxilaneEngine(
-        hostEnginePorts(hostEnvironment, files, settingsFile, sdkRepository = { hostEnvironment.home }, shareDeviceStates = true),
-        EngineOptions(environmentCache = environmentCache),
-    )
+    private val hostPorts = hostEnginePorts(hostEnvironment, files, settingsFile, sdkRepository = { hostEnvironment.home }, shareDeviceStates = true)
+    val projectRepository = ReportingProjectRepository(hostPorts.projectRepository)
+    private val engine = TaxilaneEngine(hostPorts.copy(projectRepository = projectRepository), EngineOptions(environmentCache = environmentCache))
     private val ports = engine.ports
-    val projectRepository: ProjectRepository = ports.projectRepository
 
     fun projectCatalogModifiedAt(): Long? = fileManager.lastModifiedMillis(files.projects.toString())
     var loadedBranches: () -> Collection<String> = { emptyList() }
@@ -265,18 +262,12 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         settingsFile.update { it.copy(worktreeAgents = transform(it.worktreeAgents)) }
     }
     private val locator = ExecutableLocator(hostEnvironment)
-    private val commandLineTool = CommandLineTool(
-        os = hostEnvironment.os,
-        appLauncher = System.getProperty("jpackage.app-path"),
-        home = hostEnvironment.home,
-        pathFolders = { hostEnvironment.path.folders },
-        userBinFolders = locator.userBinFolders(),
-        findTaxilane = { locator.find("taxilane") },
+    private val commandLineTool = CommandLineTool.forHost(
+        hostEnvironment,
+        AppPackage(System.getProperty("jpackage.app-path"), System.getProperty("compose.application.resources.dir")),
+        findExecutable = locator::find,
         files = NioLauncherFiles(),
         userPath = PowerShellUserPath(shellCommandExecutor),
-        transitionCommand = System.getProperty("compose.application.resources.dir")?.let {
-            if (hostEnvironment.os == HostOs.WINDOWS) "$it\\shogun.cmd" else "$it/shogun"
-        },
     )
     private val legacyLeftovers = LegacyLeftovers(
         ports,
@@ -325,6 +316,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         JsonToolPreferenceRepository(settingsFile),
         LocalToolDetector(shellCommandExecutor, hostEnvironment.os, hostEnvironment.home, locator, editorResolver = editorResolver, isRunnerInstalled = ::isRunnerInstalled),
         AndroidCliPreferences(ports.androidCli, ports.androidCliPreferences),
+        HerdrAppPreferences(ports.herdrAppPreferences),
     )
     private val terminalLaunchers = listOf(
         MacTerminalLauncher(TerminalId.TERMINAL, shellCommandExecutor),
@@ -353,8 +345,8 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         }
 
     val simulatorSetup = object : SimulatorSetup {
-        override fun isAvailable(repositoryPath: String): Boolean = appleSimulators.isSupported() &&
-            runCatching { repositoryProvisioningSource.read(repositoryPath).providers.iosSimulator != null }.getOrDefault(false)
+        override fun isAvailable(repositoryPath: String): Boolean =
+            declaresSupportedProvider(appleSimulators.isSupported(), repositoryProvisioningSource, repositoryPath, RepositoryProviders::iosSimulator)
 
         override suspend fun runtimes(): Result<List<SimulatorRuntime>> = runCatching { appleSimulators.runtimes() }
 
@@ -390,6 +382,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
             hooksSettingsPath = ClaudeCodeHooks.userSettingsPath(hostEnvironment.variable("CLAUDE_CONFIG_DIR"), hostEnvironment.home),
             herdrLocation = herdrClient::location,
             orcaLocation = orcaClient::location,
+            notificationHelper = { NotificationHelperLocator.installed(hostEnvironment.os, System.getProperty("compose.application.resources.dir"), System.getProperty("java.home"), hostEnvironment.home) },
             projects = projectRepository,
             fileManager = fileManager,
             provisioningSource = repositoryProvisioningSource,
@@ -412,7 +405,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
     private val resolveRefreshCadence = ResolveRefreshCadenceUseCase(
         resourceLimitsRepository,
         ports.machineCapacity,
-        if (isMacOs) PmsetPowerSource(shellCommandExecutor) else PowerSource.UNKNOWN,
+        hostPowerSource(hostEnvironment.os, PmsetPowerSource(shellCommandExecutor)),
     )
 
     suspend fun refreshCadence(): RefreshCadence = withContext(Dispatchers.IO) { resolveRefreshCadence() }
@@ -459,11 +452,12 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
     private val headlessAppWindows = ports.appWindows
     private val stopHeadlessApp = engine.stopHeadlessApp
     private val readHeadlessApp = engine.readHeadlessApp
+    val herdrAppWorktrees = herdrAppWorktreeWatch(engine, diagnosticsLog)
     val desktopTurn = DesktopTurnWatch(
         read = { withContext(Dispatchers.IO) { engine.readDesktopTurn() } },
         forceRelease = { withContext(Dispatchers.IO) { engine.releaseDesktopTurn.force() } },
     )
-    val agentNotifications = desktopAgentNotifications(hostEnvironment, files, shellCommandExecutor, settingsFile, languagePreferenceRepository::load)
+    val agentNotifications = desktopAgentNotifications(hostEnvironment, shellCommandExecutor, settingsFile, diagnosticsLog, languagePreferenceRepository::load)
     private val physicalDeviceLedger = engine.physicalDeviceLedger
     private val readPhysicalDevices = engine.readPhysicalDevices
     private val releasePhysicalDevice = engine.releasePhysicalDevice
@@ -730,8 +724,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         headlessApp = HeadlessAppUseCases(
             declared = {
                 withContext(Dispatchers.IO) {
-                    headlessAppWindows.isSupported &&
-                        runCatching { repositoryProvisioningSource.read(config.baseRepositoryPath).providers.desktopApp != null }.getOrDefault(false)
+                    declaresSupportedProvider(headlessAppWindows.isSupported, repositoryProvisioningSource, config.baseRepositoryPath, RepositoryProviders::desktopApp)
                 }
             },
             read = { worktreePath -> withContext(Dispatchers.IO) { readHeadlessApp.process(worktreePath) } },
@@ -786,8 +779,9 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
             ports = orcaReader::ports,
         ),
         herdrApp = HerdrAppUseCases(
-            open = { worktree, agent -> OpenWorktreeInHerdrAppUseCase(config, resolveEnvironment, herdrAppLauncher)(worktree, agent) },
+            open = { worktree, agent, terminal -> OpenWorktreeInHerdrAppUseCase(config, resolveEnvironment, herdrAppLauncher)(worktree, agent, terminal = terminal) },
             withHolders = { paths -> withContext(Dispatchers.IO) { engine.closeHerdrAppSpaces.holders(paths).keys } },
+            folder = { herdrAppFolder(ports.herdrAppConfig, ports.herdrApp, tools.defaultRunner) },
         ),
         gradle = GradleUseCases(
             provider = {
@@ -977,49 +971,13 @@ data class HerdrUseCases(
     }
 }
 
-data class OrcaUseCases(
-    val open: suspend (Worktree, AgentLaunchConfig) -> Result<OrcaOpening>,
-    val withTerminals: suspend (List<String>) -> Set<String> = { emptySet() },
-    val origins: () -> OrcaOrigins? = { null },
-    val ports: (List<Worktree>) -> Map<String, List<ObservedPort>>? = { null },
-) {
-    companion object {
-        val NONE = OrcaUseCases(open = { _, _ -> Result.failure(WorktreeError.OrcaNotInstalled) })
-    }
-}
-
 data class HerdrAppUseCases(
-    val open: suspend (Worktree, AgentLaunchConfig) -> Result<RunnerOpening>,
+    val open: suspend (Worktree, AgentLaunchConfig, String?) -> Result<RunnerOpening>,
     val withHolders: suspend (List<String>) -> Set<String> = { emptySet() },
+    val folder: suspend () -> HerdrAppFolder? = { null },
 ) {
     companion object {
-        val NONE = HerdrAppUseCases(open = { _, _ -> Result.failure(HerdrAppError.NotInstalled) })
-    }
-}
-
-interface SimulatorSetup {
-    fun isAvailable(repositoryPath: String): Boolean
-    suspend fun runtimes(): Result<List<SimulatorRuntime>>
-    fun isWired(repositoryPath: String): Boolean
-    fun usesKotlinMultiplatform(repositoryPath: String): Boolean
-    fun installInitScript(): Result<Unit>
-    fun isInitScriptInstalled(): Boolean
-    fun uninstallInitScript(): Result<Unit>
-    val snippet: String
-    val initScriptPath: String
-
-    companion object {
-        val NONE = object : SimulatorSetup {
-            override fun isAvailable(repositoryPath: String) = false
-            override suspend fun runtimes(): Result<List<SimulatorRuntime>> = Result.success(emptyList())
-            override fun isWired(repositoryPath: String) = false
-            override fun usesKotlinMultiplatform(repositoryPath: String) = false
-            override fun installInitScript(): Result<Unit> = Result.success(Unit)
-            override fun isInitScriptInstalled() = false
-            override fun uninstallInitScript(): Result<Unit> = Result.success(Unit)
-            override val snippet: String = ""
-            override val initScriptPath: String = ""
-        }
+        val NONE = HerdrAppUseCases(open = { _, _, _ -> Result.failure(HerdrAppError.NotInstalled) })
     }
 }
 

@@ -7,6 +7,7 @@ import dev.taxilane.domain.model.HerdrAppTerminal
 import dev.taxilane.domain.model.RunnerOpening
 import dev.taxilane.domain.model.RunnerOutcome
 import dev.taxilane.domain.model.RunnerId
+import dev.taxilane.domain.usecase.HerdrAppFolder
 import dev.taxilane.domain.usecase.CloseHerdrAppSpacesUseCase
 import dev.taxilane.HerdrAppUseCases
 import dev.taxilane.ui.i18n.SpanishStrings
@@ -3291,6 +3292,15 @@ class ProjectWorktreesTest {
     }
 
     @Test
+    fun `the Herdr app's worktrees folder is loaded with the list to classify origins`() = runTest(dispatcher) {
+        val folder = HerdrAppFolder("/home/dev/.herdr/worktrees", inUse = true)
+        val viewModel = projectWorktrees(useCases(listingResponder()).copy(herdrApp = HerdrAppUseCases.NONE.copy(folder = { folder })))
+        advanceUntilIdle()
+
+        assertEquals(folder, viewModel.herdrApp.folder)
+    }
+
+    @Test
     fun `opening in Herdr passes the worktree and reports the opening`() = runTest(dispatcher) {
         val calls = mutableListOf<Worktree>()
         val herdr = HerdrUseCases.NONE.copy(open = { target, _ -> calls += target; Result.success(HerdrOpening(HerdrOutcome.OPENED, "w1:p1", "Claude")) })
@@ -3990,7 +4000,7 @@ class ProjectWorktreesTest {
 
     private fun withHerdrApp(responder: (List<String>) -> CommandResult, app: FakeHerdrAppClient): WorktreeUseCases {
         val executor = FakeShellCommandExecutor(responder)
-        val close = CloseHerdrAppSpacesUseCase(app) { path, root -> path == root || path.startsWith("$root/") }
+        val close = CloseHerdrAppSpacesUseCase(app, {}) { path, root -> path == root || path.startsWith("$root/") }
         return useCasesWith(executor).copy(
             remove = RemoveWorktreeUseCase(config, executor, closeHerdrAppSpaces = close),
             cleanUp = CleanUpWorktreesUseCase(config, executor, closeHerdrAppSpaces = close),
@@ -4008,7 +4018,7 @@ class ProjectWorktreesTest {
     fun `opening in the Herdr app passes the worktree and reports each outcome`() = runTest(dispatcher) {
         val calls = mutableListOf<Worktree>()
         var outcome = RunnerOutcome.OPENED
-        val app = HerdrAppUseCases.NONE.copy(open = { target, _ -> calls += target; Result.success(RunnerOpening(RunnerId.HERDR_APP, outcome, "t1", "Claude")) })
+        val app = HerdrAppUseCases.NONE.copy(open = { target, _, _ -> calls += target; Result.success(RunnerOpening(RunnerId.HERDR_APP, outcome, "t1", "Claude")) })
         val viewModel = projectWorktrees(useCases(listingResponder()).copy(herdrApp = app))
         advanceUntilIdle()
         val target = viewModel.worktrees.first { it.path == worktreePath }
@@ -4040,22 +4050,61 @@ class ProjectWorktreesTest {
         assertNull(viewModel.success)
     }
 
+    private fun herdrAppAgents(): List<RunningAgent> = listOf(
+        RunningAgent("claude", AgentState.WORKING, stateSource = AgentStateSource.HERDR_APP, herdrAppTerminal = "t1"),
+        RunningAgent("codex", AgentState.BLOCKED, stateSource = AgentStateSource.HERDR_APP, herdrAppTerminal = "t2"),
+    )
+
     @Test
-    fun `clicking a Herdr app agent focuses it through the app`() = runTest(dispatcher) {
-        val calls = mutableListOf<Worktree>()
-        val app = HerdrAppUseCases.NONE.copy(open = { target, _ -> calls += target; Result.success(RunnerOpening(RunnerId.HERDR_APP, RunnerOutcome.FOCUSED, "t1", "claude")) })
+    fun `clicking a Herdr app agent focuses its terminal through the app`() = runTest(dispatcher) {
+        val calls = mutableListOf<Pair<String, String?>>()
+        val app = HerdrAppUseCases.NONE.copy(
+            open = { target, _, terminal -> calls += target.path to terminal; Result.success(RunnerOpening(RunnerId.HERDR_APP, RunnerOutcome.FOCUSED, "t2", "codex")) },
+        )
         val viewModel = projectWorktrees(
-            useCases(listingResponder()).copy(
-                herdrApp = app,
-                detectAgents = { Result.success(mapOf(worktreePath to listOf(RunningAgent("claude", AgentState.BLOCKED, stateSource = AgentStateSource.HERDR_APP)))) },
-            ),
+            useCases(listingResponder()).copy(herdrApp = app, detectAgents = { Result.success(mapOf(worktreePath to herdrAppAgents())) }),
         )
         advanceUntilIdle()
 
         assertTrue(viewModel.focusAgent(viewModel.worktrees.first { it.path == worktreePath }))
         advanceUntilIdle()
 
-        assertEquals(worktreePath, calls.single().path)
+        assertEquals(listOf<Pair<String, String?>>(worktreePath to "t2"), calls)
+    }
+
+    @Test
+    fun `opening in the Herdr app asks for the terminal of the agent that needs you`() = runTest(dispatcher) {
+        val terminals = mutableListOf<String?>()
+        val app = HerdrAppUseCases.NONE.copy(
+            open = { _, _, terminal -> terminals += terminal; Result.success(RunnerOpening(RunnerId.HERDR_APP, RunnerOutcome.FOCUSED, "t2", "codex")) },
+        )
+        var detected = herdrAppAgents()
+        val viewModel = projectWorktrees(
+            useCases(listingResponder()).copy(herdrApp = app, detectAgents = { Result.success(mapOf(worktreePath to detected)) }),
+        )
+        advanceUntilIdle()
+        val target = viewModel.worktrees.first { it.path == worktreePath }
+
+        viewModel.openInHerdrApp(target)
+        advanceUntilIdle()
+        detected = detected.map { it.copy(state = AgentState.WORKING) }
+        viewModel.applyAgents(mapOf(worktreePath to detected))
+        viewModel.openInHerdrApp(target)
+        advanceUntilIdle()
+        detected = listOf(
+            RunningAgent("claude", AgentState.BLOCKED, "w1:p1", AgentStateSource.HERDR, herdrAppTerminal = "t1"),
+            RunningAgent("codex", AgentState.WORKING, stateSource = AgentStateSource.HERDR_APP, herdrAppTerminal = "t2"),
+            RunningAgent("gemini", AgentState.DONE, stateSource = AgentStateSource.HERDR_APP, herdrAppTerminal = "t3"),
+        )
+        viewModel.applyAgents(mapOf(worktreePath to detected))
+        viewModel.openInHerdrApp(target)
+        advanceUntilIdle()
+        detected = listOf(RunningAgent("claude"))
+        viewModel.applyAgents(mapOf(worktreePath to detected))
+        viewModel.openInHerdrApp(target)
+        advanceUntilIdle()
+
+        assertEquals(listOf("t2", "t1", "t3", null), terminals)
     }
 
     @Test
@@ -4803,6 +4852,127 @@ class ProjectWorktreesTest {
 
         assertEquals(listOf("planned", "removed", "released emulator-5554"), steps)
 
+    }
+
+    private fun releasing(failures: (WorktreeResourcePlan) -> List<String>): ProjectWorktrees {
+        val base = useCases { command -> if (command == listCommand) success(command, porcelainOutput) else success(command) }
+        return projectWorktrees(
+            base.copy(
+                releaseResources = ReleaseResourcesUseCases(
+                    plan = { worktree, _ -> WorktreeResourcePlan(emulatorSerial = "emulator-${worktree.path.takeLast(3)}") },
+                    release = { plan -> ReleasedResources(failures = failures(plan)) },
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `failures to release a removed worktree's resources stay until dismissed`() = runTest(dispatcher) {
+        val viewModel = releasing { plan -> listOf("couldn't stop the emulator ${plan.emulatorSerial}: adb failed") }
+        advanceUntilIdle()
+
+        viewModel.remove(viewModel.linked(), branchToDelete = null)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.worktrees.none { it.path == worktreePath })
+        assertEquals(
+            listOf(ResourceReleaseFailure(worktreePath, "couldn't stop the emulator emulator-123: adb failed")),
+            viewModel.resourceReleases.failures,
+        )
+        viewModel.resourceReleases.dismiss()
+        assertTrue(viewModel.resourceReleases.failures.isEmpty())
+    }
+
+    @Test
+    fun `releasing a removed worktree's resources without failures shows nothing`() = runTest(dispatcher) {
+        val viewModel = releasing { emptyList() }
+        advanceUntilIdle()
+
+        viewModel.remove(viewModel.linked(), branchToDelete = null)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.resourceReleases.failures.isEmpty())
+    }
+
+    @Test
+    fun `failures to release the resources of two removals add up`() = runTest(dispatcher) {
+        val viewModel = releasing { plan -> listOf("couldn't stop the emulator ${plan.emulatorSerial}") }
+        advanceUntilIdle()
+        val other = Worktree(path = "/home/dev/projects/TASK-456", branch = "feature/TASK-456")
+
+        viewModel.remove(viewModel.linked(), branchToDelete = null)
+        advanceUntilIdle()
+        viewModel.remove(other, branchToDelete = null)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                ResourceReleaseFailure(worktreePath, "couldn't stop the emulator emulator-123"),
+                ResourceReleaseFailure(other.path, "couldn't stop the emulator emulator-456"),
+            ),
+            viewModel.resourceReleases.failures,
+        )
+    }
+
+    @Test
+    fun `removal finishes before its resources are released`() = runTest(dispatcher) {
+        val stopped = CompletableDeferred<Unit>()
+        val base = useCases { command -> if (command == listCommand) success(command, porcelainOutput) else success(command) }
+        val viewModel = projectWorktrees(
+            base.copy(
+                releaseResources = ReleaseResourcesUseCases(
+                    plan = { _, _ -> WorktreeResourcePlan(emulatorSerial = "emulator-5554") },
+                    release = {
+                        stopped.await()
+                        ReleasedResources(failures = listOf("couldn't stop the emulator emulator-5554"))
+                    },
+                ),
+            ),
+        )
+        advanceUntilIdle()
+
+        viewModel.remove(viewModel.linked(), branchToDelete = null)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.isRemoving)
+        assertTrue(viewModel.worktrees.none { it.path == worktreePath })
+        assertTrue(viewModel.resourceReleases.failures.isEmpty())
+        stopped.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(1, viewModel.resourceReleases.failures.size)
+    }
+
+    @Test
+    fun `release failures of one worktree share one line of the notice`() {
+        val other = "/home/dev/projects/TASK-456"
+        val lines = resourceReleaseLines(
+            listOf(
+                ResourceReleaseFailure(worktreePath, "couldn't read the simulator"),
+                ResourceReleaseFailure(other, "couldn't stop Gradle daemons"),
+                ResourceReleaseFailure(worktreePath, "couldn't stop the emulator emulator-5554"),
+            ),
+            EnglishStrings,
+        )
+
+        assertEquals(
+            listOf(
+                "The resources of $worktreePath couldn't be released: couldn't read the simulator; couldn't stop the emulator emulator-5554",
+                "The resources of $other couldn't be released: couldn't stop Gradle daemons",
+            ),
+            lines,
+        )
+    }
+
+    @Test
+    fun `resource release failures are told in English and Spanish`() {
+        assertEquals(
+            "The resources of /home/dev/projects/TASK-123 couldn't be released: adb failed",
+            EnglishStrings.resourceReleaseFailed(worktreePath, "adb failed"),
+        )
+        assertEquals(
+            "No se pudieron liberar los recursos de /home/dev/projects/TASK-123: adb failed",
+            SpanishStrings.resourceReleaseFailed(worktreePath, "adb failed"),
+        )
     }
 
     private val codex = AgentLaunchConfig(name = "Codex", agentCommand = "codex", useHeadroom = false)

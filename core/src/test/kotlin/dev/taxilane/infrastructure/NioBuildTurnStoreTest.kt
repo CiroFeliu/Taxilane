@@ -6,6 +6,7 @@ import java.nio.file.Files
 import kotlin.io.path.exists
 import kotlin.io.path.writeText
 import kotlin.test.Test
+import kotlin.test.assertFails
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -65,5 +66,14 @@ class NioBuildTurnStoreTest {
         )
 
         assertEquals(listOf(BuildSlot("a", "/a", "/w", "mvn", 1, ProcessIdentity(2, null))), store.read())
+    }
+
+    @Test
+    fun `a failed write leaves no temporary file behind`() {
+        blockWithNonEmptyFolder(file)
+
+        assertFails { store.write(listOf(slot("a", 7L))) }
+
+        assertEquals(emptyList(), temporaryFilesIn(folder))
     }
 }

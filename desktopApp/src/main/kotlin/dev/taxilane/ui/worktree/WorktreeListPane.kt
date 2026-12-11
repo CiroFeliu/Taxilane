@@ -132,16 +132,8 @@ fun WorktreeListPane(
         val compact = maxWidth < CompactListWidth
         val strings = LocalStrings.current
         val showExecution = usesExecution(items, board, Instant.now(), strings)
-        val aliasWidth = aliasColumnWidth(
-            items.mapNotNull { item ->
-                when (item) {
-                    is ListItem.ChangeRow -> item.aliased.alias
-                    is ListItem.ChangeChild -> item.aliased.alias
-                    is ListItem.StateRow -> board.aliasOf(item.entry.project.id)
-                    else -> null
-                }
-            },
-        )
+        val aliasWidth = listAliasWidth(items, board)
+        val stateLabelWidth = listStateLabelWidth(board.isGroupedByState, maxWidth)
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -178,6 +170,7 @@ fun WorktreeListPane(
                             showExecution = showExecution,
                             alias = board.aliasOf(entry.project.id),
                             aliasWidth = aliasWidth,
+                            stateLabelWidth = stateLabelWidth,
                             onOpenGroup = onOpenGroup,
                         )
                         HorizontalDivider()
@@ -190,7 +183,7 @@ fun WorktreeListPane(
                     }
                     is ListItem.ChangeRow -> item(key = item.key) {
                         val entry = item.aliased.entry
-                        WorktreeRowFor(board, entry.project, entry.holder, entry.worktree, projectName = null, compact = compact, showExecution = showExecution, alias = item.aliased.alias, aliasWidth = aliasWidth)
+                        WorktreeRowFor(board, entry.project, entry.holder, entry.worktree, projectName = null, compact = compact, showExecution = showExecution, alias = item.aliased.alias, aliasWidth = aliasWidth, stateLabelWidth = stateLabelWidth)
                         HorizontalDivider()
                     }
                     is ListItem.ActiveChange -> item(key = item.key) {
@@ -206,6 +199,7 @@ fun WorktreeListPane(
                             showExecution = showExecution,
                             alias = item.aliased.alias,
                             aliasWidth = aliasWidth,
+                            stateLabelWidth = stateLabelWidth,
                             label = entry.project.name,
                             showsGroupTag = false,
                         )
@@ -215,7 +209,7 @@ fun WorktreeListPane(
                         GroupState(item.group.holder, item.group.project.id, projectName = item.group.project.name.takeIf { item.showsProjectName })
                     }
                     is ListItem.WorktreeItem -> item(key = item.key) {
-                        WorktreeRowFor(board, item.group.project, item.group.holder, item.worktree, projectName = null, compact = compact, showExecution = showExecution, onOpenGroup = onOpenGroup)
+                        WorktreeRowFor(board, item.group.project, item.group.holder, item.worktree, projectName = null, compact = compact, showExecution = showExecution, onOpenGroup = onOpenGroup, stateLabelWidth = stateLabelWidth)
                         HorizontalDivider()
                     }
                 }
@@ -223,8 +217,6 @@ fun WorktreeListPane(
         }
     }
 }
-
-private val CompactListWidth = 760.dp
 
 @Composable
 internal fun KeepTopInView(listState: LazyListState, firstKey: Any?) {
@@ -393,7 +385,7 @@ private fun projectListItems(board: WorktreeBoard): List<ListItem> = board.group
 
 private val ProjectWorktrees.hasNotice: Boolean
     get() = loadState is ProjectLoadState.Failed || error != null || cleanupIssues != null || herdrCloseFailures.isNotEmpty() || orcaCloseFailures.isNotEmpty() || herdrApp.closeFailures.isNotEmpty() ||
-        headlessStopFailures.isNotEmpty() ||
+        headlessStopFailures.isNotEmpty() || resourceReleases.failures.isNotEmpty() ||
         keptBranchNotice != null
 
 private val ProjectWorktrees.hasGroupState: Boolean
@@ -505,6 +497,11 @@ private fun GroupState(holder: ProjectWorktrees, projectId: String, projectName:
     if (holder.headlessStopFailures.isNotEmpty()) {
         Box(Modifier.padding(horizontal = Spacing.md)) {
             HeadlessStopFailures(holder.headlessStopFailures, onDismiss = { holder.dismissHeadlessStopFailures() })
+        }
+    }
+    if (holder.resourceReleases.failures.isNotEmpty()) {
+        Box(Modifier.padding(horizontal = Spacing.md)) {
+            ResourceReleaseFailures(holder.resourceReleases.failures, onDismiss = { holder.resourceReleases.dismiss() })
         }
     }
     Box(Modifier.padding(horizontal = Spacing.md)) { RunnerCloseFailures(holder) }
@@ -633,6 +630,7 @@ private fun WorktreeRowFor(
     showExecution: Boolean,
     alias: String? = null,
     aliasWidth: Dp = DefaultAliasColumnWidth,
+    stateLabelWidth: Dp? = null,
     onOpenGroup: (GroupTag) -> Unit = {},
     label: String? = null,
     showsGroupTag: Boolean = true,
@@ -648,7 +646,7 @@ private fun WorktreeRowFor(
             agents = holder.agents.orEmpty()[worktree.path].orEmpty(),
             emulator = holder.emulators[worktree.path],
             simulator = holder.simulators[worktree.path],
-            origin = classifyOrigin(worktree, project.config, holder.herdrWorktreesRoot, holder.orcaOrigins),
+            origin = classifyOrigin(worktree, project.config, holder.herdrWorktreesRoot, holder.orcaOrigins, holder.herdrApp.folder),
             projectName = projectName,
             inactiveAfter = board.inactivity.threshold,
             now = Instant.now(),
@@ -664,6 +662,7 @@ private fun WorktreeRowFor(
         isCopied = holder.copiedWorktreePath == worktree.path,
         compact = compact,
         showExecution = showExecution,
+        stateLabelWidth = stateLabelWidth,
         aliasWidth = aliasWidth,
         onSelect = { board.select(ref) },
         onCopyLaunchCommand = { holder.copyLaunchCommand(worktree) },

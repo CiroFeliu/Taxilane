@@ -8,9 +8,9 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.IOException
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 
 class NioProvisioningRecordStore : ProvisioningRecordStore {
 
@@ -39,10 +39,25 @@ class NioProvisioningRecordStore : ProvisioningRecordStore {
         val content = JsonObject(
             mapOf(LOCAL_FOLDERS_FIELD to JsonObject(localFolders.mapValues { (_, files) -> JsonArray(files.map(::JsonPrimitive)) })),
         )
-        val tempFile = Files.createTempFile(file.parent, ".${file.fileName}", ".tmp")
-        Files.writeString(tempFile, json.encodeToString(JsonElement.serializer(), content) + "\n")
-        Files.move(tempFile, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        writeAtomically(file, json.encodeToString(JsonElement.serializer(), content))
         deleteLegacyRecord(file.parent)
+    }
+
+    override fun markProvisioned(worktreePath: String) {
+        val admin = adminDirectory(worktreePath) ?: throw IOException("$worktreePath has no Git admin folder")
+        try {
+            Files.createFile(admin.resolve(PROVISIONED_MARKER))
+        } catch (_: FileAlreadyExistsException) {
+        }
+    }
+
+    override fun clearProvisioned(worktreePath: String) {
+        adminDirectory(worktreePath)?.let { Files.deleteIfExists(it.resolve(PROVISIONED_MARKER)) }
+    }
+
+    override fun isProvisioned(worktreePath: String): Boolean {
+        val admin = adminDirectory(worktreePath) ?: return false
+        return Files.isRegularFile(admin.resolve(PROVISIONED_MARKER))
     }
 
     private fun deleteLegacyRecord(adminDirectory: Path) {
@@ -62,6 +77,7 @@ class NioProvisioningRecordStore : ProvisioningRecordStore {
 
     private companion object {
         const val RECORD_FILE_NAME = "taxilane-provisioning.json"
+        const val PROVISIONED_MARKER = "taxilane-provisioned"
         const val LOCAL_FOLDERS_FIELD = "localFolders"
         const val GITDIR_PREFIX = "gitdir:"
     }

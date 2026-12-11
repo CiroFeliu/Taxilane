@@ -4,6 +4,7 @@ import dev.taxilane.domain.FakeFileManager
 import dev.taxilane.domain.FakeRepositoryProvisioningSource
 import dev.taxilane.domain.FakeRepositoryApproval
 import dev.taxilane.domain.FakeProvisioningRecordStore
+import dev.taxilane.domain.InMemoryFileManager
 import dev.taxilane.domain.FakeRepositoryTrust
 import dev.taxilane.domain.FakeShellCommandExecutor
 import dev.taxilane.domain.FakeShellCommandExecutor.Companion.failure
@@ -23,8 +24,10 @@ import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.UnavailableReason
 import dev.taxilane.domain.model.parseEnvironmentVariable
 import kotlinx.coroutines.test.runTest
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -388,7 +391,107 @@ class ProvisionWorktreeUseCaseTest {
 
         assertEquals(listOf(ProvisionedFile("keys/a.pem", ProvisionMode.COPIED_INSTEAD_OF_LINKING)), result.files)
         assertEquals(listOf("$baseKeys/a.pem" to "$worktreeKeys/a.pem"), fileManager.copied)
-        assertEquals(mapOf("keys" to listOf("a.pem")), records.records[linked])
+        assertEquals(mapOf("keys" to listOf("a.pem")), records.read(linked))
+    }
+
+    private fun markerProvision(
+        records: FakeProvisioningRecordStore,
+        environment: WorktreeEnvironmentPreparer = WorktreeEnvironmentPreparer.NONE,
+    ) = ProvisionWorktreeUseCase(
+        config.copy(secretFiles = emptyList()), executor(lsFiles = ""), InMemoryFileManager(), FakeRepositoryProvisioningSource(),
+        environment = environment, records = records,
+    )
+
+    @Test
+    fun `provisioning marks the worktree as provisioned`() = runTest {
+        val records = FakeProvisioningRecordStore()
+
+        markerProvision(records)(linked).getOrThrow()
+
+        assertTrue(records.isProvisioned(linked))
+    }
+
+    @Test
+    fun `a marker that can't be written fails provisioning`() = runTest {
+        val records = FakeProvisioningRecordStore().also { it.failMarks = true }
+
+        val error = markerProvision(records)(linked).exceptionOrNull()
+
+        assertIs<WorktreeError.SecretCopyFailed>(error)
+        assertFalse(records.isProvisioned(linked))
+    }
+
+    @Test
+    fun `a provisioning that fails partway leaves the worktree unmarked`() = runTest {
+        val records = FakeProvisioningRecordStore().also { it.failWrites = true }
+
+        val error = markerProvision(records)(linked).exceptionOrNull()
+
+        assertIs<WorktreeError.SecretCopyFailed>(error)
+        assertFalse(records.isProvisioned(linked))
+    }
+
+    @Test
+    fun `a provisioning whose environment can't be prepared leaves the worktree unmarked`() = runTest {
+        val records = FakeProvisioningRecordStore()
+
+        val error = markerProvision(records, environment = { _, _ -> throw WorktreeError.NoFreePort(20000, 29999) })(linked).exceptionOrNull()
+
+        assertIs<WorktreeError.NoFreePort>(error)
+        assertFalse(records.isProvisioned(linked))
+    }
+
+    @Test
+    fun `a cancelled provisioning stays cancelled and leaves the worktree unmarked`() = runTest {
+        val records = FakeProvisioningRecordStore()
+
+        assertFailsWith<CancellationException> {
+            markerProvision(records, environment = { _, _ -> throw CancellationException("closed") })(linked)
+        }
+        assertFalse(records.isProvisioned(linked))
+    }
+
+    @Test
+    fun `a failed provisioning keeps the marker an earlier provisioning left`() = runTest {
+        val records = FakeProvisioningRecordStore().also { it.markProvisioned(linked) }
+
+        val error = markerProvision(records, environment = { _, _ -> throw WorktreeError.NoFreePort(20000, 29999) })(linked).exceptionOrNull()
+
+        assertIs<WorktreeError.NoFreePort>(error)
+        assertTrue(records.isProvisioned(linked))
+    }
+
+    @Test
+    fun `a marker that can't be cleared is attached to the provisioning error`() = runTest {
+        val records = FakeProvisioningRecordStore().also {
+            it.failWrites = true
+            it.failClears = true
+        }
+
+        val error = markerProvision(records)(linked).exceptionOrNull()
+
+        assertIs<WorktreeError.SecretCopyFailed>(error)
+        assertEquals("failed to clear the mark of $linked", error.suppressed.single().message)
+    }
+
+    @Test
+    fun `a failing post-creation command keeps the marker so the commands don't run twice`() = runTest {
+        val records = FakeProvisioningRecordStore()
+        val exec = FakeShellCommandExecutor {
+            when {
+                it.getOrNull(1) == "worktree" -> success(it, stdout = porcelain)
+                it.first() == "npm" -> failure(it, exitCode = 3, stderr = "network down")
+                else -> success(it)
+            }
+        }
+        val commandsOnly = FakeRepositoryProvisioningSource(byRepository = mapOf(base to RepositoryProvisioning(postCreateCommands = linkingCommands)))
+
+        val error = ProvisionWorktreeUseCase(
+            config.copy(secretFiles = emptyList()), exec, InMemoryFileManager(), commandsOnly, trust = approvedTrust, records = records,
+        )(linked).exceptionOrNull()
+
+        assertIs<WorktreeError.PostCreateCommandFailed>(error)
+        assertTrue(records.isProvisioned(linked))
     }
 
     @Test
@@ -400,7 +503,7 @@ class ProvisionWorktreeUseCaseTest {
 
         assertEquals(listOf(worktreeKeys), fileManager.deletedRecursively)
         assertEquals(baseKeys, fileManager.symbolicLinks[worktreeKeys])
-        assertEquals(emptyMap(), records.records[linked])
+        assertEquals(emptyMap(), records.read(linked))
     }
 
     @Test
@@ -437,7 +540,7 @@ class ProvisionWorktreeUseCaseTest {
         assertEquals(listOf("keys/old.pem"), result.removed)
         assertEquals(listOf("$worktreeKeys/old.pem"), fileManager.deletedFiles)
         assertTrue(fileManager.exists("$worktreeKeys/notes.txt"))
-        assertEquals(mapOf("keys" to listOf("a.pem")), records.records[linked])
+        assertEquals(mapOf("keys" to listOf("a.pem")), records.read(linked))
     }
 
     @Test
@@ -460,7 +563,7 @@ class ProvisionWorktreeUseCaseTest {
 
         assertEquals(emptyList(), result.removed)
         assertTrue(fileManager.deletedFiles.isEmpty())
-        assertEquals(mapOf("keys" to listOf("a.pem")), records.records[linked])
+        assertEquals(mapOf("keys" to listOf("a.pem")), records.read(linked))
     }
 
     @Test
@@ -470,7 +573,7 @@ class ProvisionWorktreeUseCaseTest {
 
         provision(config, fileManager, records)(linked).getOrThrow()
 
-        assertEquals(emptyMap(), records.records[linked])
+        assertEquals(emptyMap(), records.read(linked))
         assertTrue(fileManager.exists("$worktreeKeys/a.pem"))
     }
 

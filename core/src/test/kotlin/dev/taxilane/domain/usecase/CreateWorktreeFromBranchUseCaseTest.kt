@@ -5,6 +5,7 @@ import dev.taxilane.domain.FakeRepositoryProvisioningSource
 import dev.taxilane.domain.FakeShellCommandExecutor
 import dev.taxilane.domain.FakeShellCommandExecutor.Companion.failure
 import dev.taxilane.domain.FakeShellCommandExecutor.Companion.success
+import dev.taxilane.domain.InMemoryFileManager
 import dev.taxilane.domain.executor.CommandResult
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.RepositoryProvisioning
@@ -98,6 +99,24 @@ class CreateWorktreeFromBranchUseCaseTest {
         assertEquals(branch, checkedOutError.branch)
         assertEquals("/home/dev/projects/main-repo", checkedOutError.path)
         assertTrue(fileManager.copied.isEmpty())
+    }
+
+    @Test
+    fun `fails as checked out when git says the branch is already used by another worktree`() = runTest {
+        val exec = executor(addResponse = {
+            failure(it, exitCode = 128, stderr = "fatal: '$branch' is already used by worktree at '/home/dev/projects/main-repo'")
+        })
+        val fileManager = InMemoryFileManager().apply {
+            createDirectory(config.baseRepositoryPath)
+            secretsInBase.forEach { writeText(it, "secret") }
+        }
+        val useCase = CreateWorktreeFromBranchUseCase(config, exec, fileManager, FakeRepositoryProvisioningSource())
+
+        val error = useCase(branch).exceptionOrNull()
+
+        val checkedOutError = assertIs<WorktreeError.BranchAlreadyCheckedOut>(error)
+        assertEquals("/home/dev/projects/main-repo", checkedOutError.path)
+        assertFalse(fileManager.exists(worktreePath))
     }
 
     @Test
@@ -425,6 +444,19 @@ class CreateWorktreeFromBranchUseCaseTest {
         val exec = executor(addResponse = { failure(it, exitCode = 128, stderr = "fatal: '$branch' is already checked out") })
 
         val error = CreateWorktreeFromBranchUseCase(config, exec, FakeFileManager(existing = baseWithSecrets), FakeRepositoryProvisioningSource())(branch).exceptionOrNull()
+
+        assertEquals(null, assertIs<WorktreeError.BranchAlreadyCheckedOut>(error).path)
+    }
+
+    @Test
+    fun `a branch Git says is used by another worktree without naming where is reported without a path`() = runTest {
+        val exec = executor(addResponse = { failure(it, exitCode = 128, stderr = "fatal: '$branch' is already used by worktree") })
+        val fileManager = InMemoryFileManager().apply {
+            createDirectory(config.baseRepositoryPath)
+            secretsInBase.forEach { writeText(it, "secret") }
+        }
+
+        val error = CreateWorktreeFromBranchUseCase(config, exec, fileManager, FakeRepositoryProvisioningSource())(branch).exceptionOrNull()
 
         assertEquals(null, assertIs<WorktreeError.BranchAlreadyCheckedOut>(error).path)
     }

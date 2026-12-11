@@ -1,5 +1,7 @@
 package dev.taxilane.domain.io
 
+import dev.taxilane.domain.model.InstallationFinding
+
 interface NotificationSetup : BackgroundCommandLauncher {
     val notifier: SystemNotifier
     val runners: RunnerNotificationSource
@@ -8,4 +10,5 @@ interface NotificationSetup : BackgroundCommandLauncher {
     val preferences: NotificationPreferenceRepository
     val language: LanguagePreferenceRepository
     suspend fun pause(millis: Long)
+    fun notificationHelper(): InstallationFinding.NotificationHelper?
 }

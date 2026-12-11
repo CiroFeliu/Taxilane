@@ -20,7 +20,7 @@ class SystemHostEnvironmentTest {
         "/usr/bin", "/bin", "/usr/sbin", "/sbin",
         "/opt/homebrew/bin", "/usr/local/bin", "/home/dev/.local/bin", "/home/dev/.cargo/bin",
     )
-    private val fallback = HostPath(withUsualFolders, HostPathSource.FALLBACK)
+    private val fallback = HostPath(withUsualFolders, HostPathSource.FALLBACK, guessed = withUsualFolders.drop(4))
 
     private fun printing(stdout: String, exitCode: Int = 0) =
         FakeShellCommandExecutor { CommandResult(it, exitCode, stdout, "") }
@@ -157,9 +157,11 @@ class SystemHostEnvironmentTest {
             HostPath(
                 listOf("/home/dev/bin", "/usr/bin", "/bin", "/usr/local/bin", "/opt/homebrew/bin", "/home/dev/.local/bin", "/home/dev/.cargo/bin"),
                 HostPathSource.PROCESS,
+                guessed = listOf("/opt/homebrew/bin", "/home/dev/.local/bin", "/home/dev/.cargo/bin"),
             ),
             environment.path,
         )
+        assertEquals(listOf("/home/dev/bin", "/usr/bin", "/bin", "/usr/local/bin"), environment.path.confirmed)
     }
 
     @Test

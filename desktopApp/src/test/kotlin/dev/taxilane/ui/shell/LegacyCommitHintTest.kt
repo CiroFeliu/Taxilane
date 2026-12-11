@@ -26,4 +26,13 @@ class LegacyCommitHintTest {
         assertEquals("Commit the removal of /r/.shogunai.json.", legacyCommitHint(report(emptyList(), listOf("/r/.shogunai.json")), EnglishStrings))
         assertNull(legacyCommitHint(report(emptyList(), emptyList()), EnglishStrings))
     }
+
+    @Test
+    fun `the notes add the restart line after the commit hint only when a restart is needed`() {
+        val restart = report(listOf("/r/.taxilane.json"), emptyList()).copy(restartNeeded = true)
+
+        assertEquals(listOf("Commit /r/.taxilane.json.", EnglishStrings.leftoversRestart), legacyMigrationNotes(restart, EnglishStrings))
+        assertEquals(listOf("Reinicia el terminal y Claude Code para que vean el comando taxilane."), legacyMigrationNotes(report(emptyList(), emptyList()).copy(restartNeeded = true), SpanishStrings))
+        assertEquals(emptyList(), legacyMigrationNotes(report(emptyList(), emptyList()), EnglishStrings))
+    }
 }
