@@ -35,7 +35,7 @@ class GradleHotMcpLaunchReaderTest {
         val script = scripts.resolve(GradleHotMcpLaunchReader.INIT_SCRIPT_NAME)
         assertEquals(
             listOf(
-                "/w/gradlew", "-q", "--console=plain", "--no-configuration-cache", "-I", script.toString(),
+                Path.of("/w", "gradlew").toString(), "-q", "--console=plain", "--no-configuration-cache", "-I", script.toString(),
                 "-Ptaxilane.hotmcp.module=:desktopApp", "-Ptaxilane.hotmcp.output=$output", ":desktopApp:taxilaneHotMcpLaunch",
             ),
             executor.executedCommands.single(),
