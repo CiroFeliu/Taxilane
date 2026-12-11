@@ -53,6 +53,8 @@ jobs:
     uses: ./.github/workflows/test-suite.yml
     with:
       ref: ${{ needs.resolve-version.outputs.ref }}
+    secrets:
+      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
   package:
     name: Package
