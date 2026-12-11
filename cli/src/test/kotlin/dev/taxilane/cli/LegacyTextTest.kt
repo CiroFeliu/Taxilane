@@ -5,6 +5,7 @@ import dev.taxilane.domain.model.LegacyLeftover
 import dev.taxilane.domain.model.LegacyMigrationReport
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class LegacyTextTest {
@@ -96,5 +97,18 @@ class LegacyTextTest {
 
         assertEquals("Commit the removal of /r/.shogunai.json.", LegacyText.report(onlyRemoved).first())
         assertEquals("Commit /r/.claude/settings.json.", LegacyText.report(onlyChanged).first())
+    }
+
+    @Test
+    fun `the report asks to restart the terminal only when the launcher replacement needs it`() {
+        val launcher = LegacyLeftover.Launcher("C:\\Users\\dev\\.shogunai\\bin")
+        val restart = LegacyMigrationReport(listOf(launcher), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), restartNeeded = true)
+        val noRestart = restart.copy(restartNeeded = false)
+
+        assertEquals(LegacyText.RESTART, LegacyText.report(restart)[1])
+        assertEquals("true", LegacyText.json(listOf(launcher), restart)["restartNeeded"].toString())
+        assertFalse(LegacyText.RESTART in LegacyText.report(noRestart))
+        assertEquals("false", LegacyText.json(listOf(launcher), noRestart)["restartNeeded"].toString())
+        assertEquals("false", LegacyText.json(listOf(launcher), null)["restartNeeded"].toString())
     }
 }
