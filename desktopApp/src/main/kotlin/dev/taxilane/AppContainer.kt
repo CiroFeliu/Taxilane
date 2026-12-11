@@ -100,6 +100,7 @@ import dev.taxilane.domain.model.AgentLaunchConfig
 import dev.taxilane.domain.model.WorktreeAgents
 import dev.taxilane.ui.shell.AgentChoices
 import dev.taxilane.ui.shell.AndroidCliPreferences
+import dev.taxilane.ui.shell.HerdrAppPreferences
 import dev.taxilane.ui.shell.ToolsPreferences
 import dev.taxilane.domain.model.HeadlessAppProcess
 import dev.taxilane.domain.model.HeadlessAppStop
@@ -315,6 +316,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         JsonToolPreferenceRepository(settingsFile),
         LocalToolDetector(shellCommandExecutor, hostEnvironment.os, hostEnvironment.home, locator, editorResolver = editorResolver, isRunnerInstalled = ::isRunnerInstalled),
         AndroidCliPreferences(ports.androidCli, ports.androidCliPreferences),
+        HerdrAppPreferences(ports.herdrAppPreferences),
     )
     private val terminalLaunchers = listOf(
         MacTerminalLauncher(TerminalId.TERMINAL, shellCommandExecutor),

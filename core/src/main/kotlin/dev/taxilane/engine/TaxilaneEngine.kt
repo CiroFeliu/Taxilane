@@ -325,10 +325,9 @@ class TaxilaneEngine(
         ports.herdrAppConfig,
         ports.herdrAppWorktrees,
         fileManager,
-        HerdrAppWorktreeGitActions(executor, ports.projectRepository, ports.provisioningRecords, resolveRepository) { config, path ->
+        HerdrAppWorktreeGitActions(executor, ports.projectRepository, ports.provisioningRecords, resolveRepository, ports.herdrAppPreferences::deletesMergedBranches) { config, path ->
             project(config).provision(RepositoryApproval.SKIP)(path)
         },
-        options.clock,
     )
 
     fun simulatorSettingsFor(repositoryPath: String): SimulatorSettings {

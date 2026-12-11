@@ -74,6 +74,7 @@ fun hostEnginePorts(
         herdrApp = CliHerdrAppClient(executor, findExecutable, home, environment::variable, environment.os.name),
         herdrAppConfig = HerdrAppSettingsFile(environment::variable, home),
         herdrAppWorktrees = JsonHerdrAppWorktreeStore(files.herdrAppWorktrees),
+        herdrAppPreferences = JsonHerdrAppPreferenceRepository(settings),
     )
 }
 
