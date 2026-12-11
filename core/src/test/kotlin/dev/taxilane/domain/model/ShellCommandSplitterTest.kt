@@ -92,4 +92,25 @@ class ShellCommandSplitterTest {
         assertEquals(emptyList(), words(""))
         assertEquals(emptyList(), words(" ;; && \n"))
     }
+
+    @Test
+    fun `process substitutions are words that keep their commands`() {
+        assertEquals(listOf(listOf("tee", "err.log"), listOf("diff", "<(tee err.log)", "b")), words("diff <(tee err.log) b"))
+        assertEquals(listOf("sort", "cat a >(sort) b"), texts("cat a >(sort) b"))
+        assertEquals(listOf("ls", "cat <(ls"), texts("cat <(ls"))
+    }
+
+    @Test
+    fun `substitutions as redirection targets stay in the segment`() {
+        assertEquals(listOf("tee err.log", "make 2> >(tee err.log)"), texts("make 2> >(tee err.log)"))
+        assertEquals(listOf("mktemp", "make > \$(mktemp) 2>&1"), texts("make > \$(mktemp) 2>&1"))
+        assertEquals(listOf(listOf("mktemp"), listOf("make", "all")), words("make > `mktemp` all"))
+        assertEquals(listOf("make > \$((1 + 2)).log all"), texts("make > \$((1 + 2)).log all"))
+    }
+
+    @Test
+    fun `segments know where each word is`() {
+        assertEquals(listOf(0..6, 8..11, 14..17), ShellCommandSplitter.split("  A='x y' make  test > out ").single().wordSpans)
+        assertEquals(listOf(0..2, 4..8), ShellCommandSplitter.split("cat <(ls)").last().wordSpans)
+    }
 }
