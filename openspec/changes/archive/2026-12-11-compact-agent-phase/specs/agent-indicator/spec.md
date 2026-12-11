@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Dot, name and state
-An agent SHALL be shown as the agent icon in its state's status color (warning for needs you, info for working, in background and running, success for done, neutral for idle), followed by its name and its state in the interface font, not the monospaced font. The same icon SHALL be used for every agent and every state. In a compact place only the icon SHALL be shown, at the same size and in the same color, and the name and state SHALL stay in its tooltip and accessible name.
+An agent SHALL be shown as the agent icon in its state's status color (warning for needs you, info for working, in background and running, success for done, neutral for idle), followed by its name and its state in the interface font, not the monospaced font. The same icon SHALL be used for every agent and every state. In a compact place the indicator SHALL show only the icon, at the same size and in the same color, with the name and state in its tooltip and accessible name.
 
 #### Scenario: Compact row
 - **WHEN** the worktree list is narrow and Claude needs the user
@@ -22,7 +22,7 @@ An agent SHALL be shown as the agent icon in its state's status color (warning f
 ## ADDED Requirements
 
 ### Requirement: State under the icon in compact rows
-In a compact row of the worktree list or of a change, the line under the agent icon SHALL show the state in short text, without the agent's name, followed by the count of the other agents when there are more. The text SHALL be cut with an ellipsis when it doesn't fit, and the longest state SHALL fit whole. A device icon, when there is one, SHALL be shown next to the agent icon. Wide rows SHALL NOT show this line.
+In a compact row of the worktree list or of a change, the line under the agent icon SHALL show the state in short text, without the agent's name, followed by +N for the other agents, cut with an ellipsis when it doesn't fit; the longest state SHALL fit whole. A device icon, when there is one, SHALL be shown next to the agent icon. Wide rows SHALL NOT show this line.
 
 #### Scenario: State under the icon
 - **WHEN** the worktree list is narrow and Claude needs the user
@@ -43,3 +43,10 @@ In a compact row of the worktree list or of a change, the line under the agent i
 #### Scenario: Wide row
 - **WHEN** the worktree list is wide and Claude works in a worktree
 - **THEN** the row shows the agent icon followed by "Claude · working" and no separate state line
+
+### Requirement: Compact state acts as the icon
+Clicking the state under the agent icon SHALL do what clicking the icon does, and assistive technologies SHALL NOT read the state a second time.
+
+#### Scenario: Click the state
+- **WHEN** the worktree list is narrow, Claude needs the user in Herdr and the user clicks "needs you" under the icon
+- **THEN** Herdr focuses Claude's pane

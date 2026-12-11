@@ -24,6 +24,7 @@ None.
 ## Impact
 
 - `desktopApp/src/main/kotlin/dev/taxilane/ui/components/AgentIndicator.kt`: the model carries the state's short text.
-- A new `ExecutionCellView.kt` in `desktopApp/src/main/kotlin/dev/taxilane/ui/worktree/` with the execution cell, moved out of `WorktreeRow.kt`, whose length cap goes down.
+- A new `ExecutionCellView.kt` in `desktopApp/src/main/kotlin/dev/taxilane/ui/worktree/` with the execution cell, moved out of `WorktreeRow.kt`, which leaves the length caps.
 - `ActiveChangeRow.kt` uses the same execution cell.
 - The column widths in `WorktreeRow.kt`.
+- The user guide's description of the narrow list (`docs/guide/desktop-app.md` and its Spanish page).
