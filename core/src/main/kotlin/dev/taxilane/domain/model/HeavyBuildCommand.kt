@@ -1,8 +1,11 @@
 package dev.taxilane.domain.model
 
+data class UnwrappedBuild(val assignments: List<String>, val command: String)
+
 object HeavyBuildCommand {
 
     private val assignment = Regex("^[A-Za-z_][A-Za-z0-9_]*=.*")
+    private val leadingBlanks = Regex("^(\\s|\\\\\n)+")
     private val launchers = setOf("env", "time", "nice", "nohup", "command", "exec")
     private val keywords = setOf("{", "!", "if", "elif", "then", "else", "do", "while", "until")
     private val windowsSuffixes = listOf(".exe", ".cmd", ".bat")
@@ -19,8 +22,16 @@ object HeavyBuildCommand {
     private val xcodebuildLightOptions = setOf("-version", "-list", "-showsdks", "-showdestinations", "-showBuildSettings")
     private val swiftBuildCommands = setOf("build", "test")
 
-    fun unwrappedBuilds(command: String): List<String> =
-        ShellCommandSplitter.split(command).filter { isUnwrappedBuild(it.words) }.map { it.text }
+    fun unwrappedBuilds(command: String): List<UnwrappedBuild> =
+        ShellCommandSplitter.split(command).filter { isUnwrappedBuild(it.words) }.map(::unwrapped)
+
+    private fun unwrapped(segment: ShellSegment): UnwrappedBuild {
+        val words = segment.words
+        val start = words.indexOfFirst { it !in keywords && !assignment.matches(it) }
+        val assignments = (0 until start).filter { words[it] !in keywords }.map { segment.text.substring(segment.wordSpans[it]) }
+        val commandStart = if (start == 0) 0 else segment.wordSpans[start - 1].last + 1
+        return UnwrappedBuild(assignments, segment.text.substring(commandStart).replace(leadingBlanks, ""))
+    }
 
     private fun isUnwrappedBuild(words: List<String>): Boolean {
         val start = words.indexOfFirst { !assignment.matches(it) && executableName(it) !in launchers && it !in keywords }
@@ -43,8 +54,10 @@ object HeavyBuildCommand {
 
     private fun gradleTasks(arguments: List<String>): List<String> =
         arguments.filterIndexed { index, argument ->
-            !argument.startsWith("-") && arguments.getOrNull(index - 1) !in gradleValueOptions
+            !argument.startsWith("-") && !isProcessSubstitution(argument) && arguments.getOrNull(index - 1) !in gradleValueOptions
         }
+
+    private fun isProcessSubstitution(argument: String): Boolean = argument.startsWith("<(") || argument.startsWith(">(")
 
     private fun isLongRunningTask(task: String): Boolean {
         val name = task.substringAfterLast(':')

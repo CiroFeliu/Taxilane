@@ -21,9 +21,10 @@ class MigrateLegacyLeftoversUseCaseTest {
         fixture.files.delete("/home/dev/.shogunai")
         Result.success(UserFolderMigration.Moved("/home/dev/.shogunai", "/home/dev/.taxilane"))
     }
-    private var replaceLauncher: suspend () -> Result<Unit> = {
+    private var restartNeeded = false
+    private var replaceLauncher: suspend () -> Result<CommandLineToolInstallation> = {
         fixture.launcher = null
-        Result.success(Unit)
+        Result.success(CommandLineToolInstallation("/usr/local/bin/taxilane", "/usr/local/bin", restartNeeded, folderOnPath = !restartNeeded))
     }
     private val registered = mutableListOf<String>()
     private val multirepoFolders = mutableListOf<String>()
@@ -185,6 +186,30 @@ class MigrateLegacyLeftoversUseCaseTest {
         )
         assertEquals(listOf<LegacyLeftover>(LegacyLeftover.InitScript(fixture.headlessInitScript)), report.cleaned)
         assertEquals(0, kmp.installs)
+    }
+
+    @Test
+    fun `the report says a restart is needed when replacing the launcher needs one`() = runTest {
+        fixture.launcher = "C:\\Users\\dev\\.shogunai\\bin"
+        restartNeeded = true
+
+        val report = migrate(fixture.workingDirectory)
+
+        assertTrue(report.restartNeeded)
+        assertEquals(listOf<LegacyLeftover>(LegacyLeftover.Launcher("C:\\Users\\dev\\.shogunai\\bin")), report.cleaned)
+    }
+
+    @Test
+    fun `the report needs no restart when the launcher is replaced on the PATH or fails`() = runTest {
+        fixture.launcher = "/usr/local/bin/shogun"
+        assertFalse(migrate(fixture.workingDirectory).restartNeeded)
+
+        fixture.launcher = "/usr/local/bin/shogun"
+        replaceLauncher = { Result.failure(CommandLineToolError.FolderNotOnPath("/home/dev/.local/bin")) }
+        val report = migrate(fixture.workingDirectory)
+
+        assertFalse(report.restartNeeded)
+        assertTrue(report.failed.single().reason.contains("/home/dev/.local/bin"))
     }
 
     @Test

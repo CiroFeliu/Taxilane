@@ -26,7 +26,7 @@ class LegacyLeftoversTest {
         files.writeText("/home/dev/.claude/settings.json", """{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"shogun hook stop"}]}]}}""")
         val herdr = FakeHerdrClient(plugins = listOf(HerdrPlugin("shogunai.worktrees", enabled = true, sourceKind = "github", root = "/home/dev/plugins")))
         val launcherFiles = FakeLauncherFiles().apply { links["/home/dev/.local/bin/shogun"] = "/opt/shogunai/bin/ShogunAi" }
-        val tool = CommandLineTool(HostOs.LINUX, "/opt/taxilane/bin/Taxilane", "/home/dev", { emptyList() }, emptyList(), { null }, launcherFiles, FakeUserPath())
+        val tool = CommandLineTool(HostOs.LINUX, "/opt/taxilane/bin/Taxilane", "/home/dev", { listOf("/home/dev/.local/bin") }, emptyList(), { null }, launcherFiles, FakeUserPath())
         val folders = FakeUserFolderStore(mutableSetOf("/home/dev/.shogunai"))
         val trashed = mutableListOf<String>()
         val projects = FakeProjectRepository(listOf(Project("1", "other-repo", ProjectConfig("/home/dev/projects/other-repo", "/home/dev/worktrees", emptyList()))))
