@@ -35,7 +35,7 @@ val FILE_LENGTH_CAPS: Map<String, Int> = mapOf(
     cli("CommandJson.kt") to 948,
     cli("TaxilaneCli.kt") to 3322,
     core("domain/model/WorktreeError.kt") to 456,
-    desktop("AppContainer.kt") to 1047,
+    desktop("AppContainer.kt") to 1015,
     desktop("main.kt") to 453,
     desktop("ui/machine/MachineResources.kt") to 948,
     desktop("ui/projectconfig/ProjectConfigViewModel.kt") to 811,
@@ -142,3 +142,8 @@ val ENGLISH_TEXT_EXCEPTIONS: Map<String, Map<String, String>> = mapOf(
 )
 
 const val LEGACY_FILE_MANAGER_FAKE_USERS = 99
+
+val SYSTEM_BRANCH_EXCEPTIONS: Map<String, Int> = mapOf(
+    desktop("ui/shell/PreferencesWindow.kt") to 1,
+    desktop("ui/tray/TrayIcons.kt") to 1,
+)

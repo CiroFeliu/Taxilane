@@ -166,9 +166,31 @@ val copyTransitionLaunchers by tasks.registering(Sync::class) {
 
 tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(buildNotifier, copyTransitionLaunchers) }
 
-tasks.matching { it.name == "createDistributable" || it.name == "createReleaseDistributable" }.configureEach {
+tasks.matching { it.name.matches(Regex("create(Release)?Distributable(Impl)?")) }.configureEach {
     doLast {
-        outputs.files.asFileTree.matching { include("**/resources/shogun") }.forEach { it.setExecutable(true, false) }
+        fun looksExecutable(file: File): Boolean {
+            val head = file.inputStream().use { it.readNBytes(16) }
+            if (head.size >= 2 && head[0] == '#'.code.toByte() && head[1] == '!'.code.toByte()) return true
+            if (head.size < 16) return false
+            fun word(offset: Int, bigEndian: Boolean): Long = (0 until 4).fold(0L) { value, index ->
+                val byte = head[if (bigEndian) offset + index else offset + 3 - index].toLong() and 0xFF
+                (value shl 8) or byte
+            }
+            val machExecute = 2L
+            val maxFatArchitectures = 30L
+            return when (word(0, bigEndian = true)) {
+                0xFEEDFACEL, 0xFEEDFACFL -> word(12, bigEndian = true) == machExecute
+                0xCEFAEDFEL, 0xCFFAEDFEL -> word(12, bigEndian = false) == machExecute
+                0xCAFEBABEL -> word(4, bigEndian = true) < maxFatArchitectures
+                else -> false
+            }
+        }
+        val tree = outputs.files.asFileTree
+        tree.matching { include("**/resources/shogun", "**/resources/**/Contents/MacOS/*") }.forEach { it.setExecutable(true, false) }
+        val notExecutable = tree.matching { include("**/resources/**") }.filter { looksExecutable(it) && !it.canExecute() }.files
+        check(notExecutable.isEmpty()) {
+            "These bundled executables lost their execute bit; restore it in this task:\n" + notExecutable.joinToString("\n") { "  ${it.path}" }
+        }
     }
 }
 

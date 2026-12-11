@@ -973,6 +973,8 @@ class HookCommandsTest {
             started += arguments
         }
 
+        override fun notificationHelper() = null
+
         override suspend fun pause(millis: Long) {
             pauses += millis
             onPause()

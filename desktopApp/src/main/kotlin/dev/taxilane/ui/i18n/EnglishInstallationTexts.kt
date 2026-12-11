@@ -76,6 +76,11 @@ internal fun englishInstallationSummary(check: InstallationCheck): String = when
         else -> "${finding.project}: ${englishFiles(finding.checked)} available"
     }
     is InstallationFinding.ProviderTool -> englishProviderSummary(finding)
+    is InstallationFinding.NotificationHelper -> when {
+        finding.executable == null -> "The notification helper isn't installed, so macOS notifications aren't shown"
+        finding.runnable -> "The notification helper is at ${finding.executable}"
+        else -> "The notification helper at ${finding.executable} can't run, so macOS notifications aren't shown"
+    }
     is InstallationFinding.AndroidSkill ->
         if (finding.folders.isEmpty()) "Google's android-cli agent skill isn't installed"
         else "Google's android-cli agent skill is installed in ${finding.folders.joinToString()}; it manages emulators outside Taxilane's pool"
@@ -110,6 +115,9 @@ internal fun englishInstallationFix(check: InstallationCheck): String? {
             else -> (finding.unavailable.map(::englishLocalFileProblem) + englishLocalFilesFix(finding.unavailable)).joinToString("\n")
         }
         is InstallationFinding.ProviderTool -> finding.problem?.let { englishProviderFix(finding.tool, it) }
+        is InstallationFinding.NotificationHelper ->
+            if (finding.executable == null) "Reinstall Taxilane to get notifications: this copy has no notification helper."
+            else "Run chmod +x \"${finding.executable}\" in a terminal, or reinstall Taxilane (brew reinstall --cask taxilane if you installed it with Homebrew)."
         is InstallationFinding.AndroidSkill ->
             "In repositories with the emulator provider, Taxilane's session rules take precedence over it. To remove it, run android --no-metrics skills remove android-cli."
         is InstallationFinding.MultirepoCheck -> finding.problems.takeIf { it.isNotEmpty() }?.joinToString("\n") { englishMultirepoFix(finding, it) }

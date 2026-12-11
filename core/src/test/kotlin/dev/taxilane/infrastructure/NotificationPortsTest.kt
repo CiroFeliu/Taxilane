@@ -6,6 +6,8 @@ import dev.taxilane.domain.io.HostPath
 import dev.taxilane.domain.io.NoSystemNotifier
 import dev.taxilane.domain.io.SystemNotification
 import dev.taxilane.domain.io.SystemNotifier
+import dev.taxilane.domain.model.AppRequest
+import dev.taxilane.domain.model.DiagnosticKind
 import dev.taxilane.domain.model.HostOs
 import dev.taxilane.domain.model.HostPathSource
 import dev.taxilane.domain.model.RunnerNotifications
@@ -42,13 +44,25 @@ class NotificationPortsTest {
         override suspend fun show(notification: SystemNotification, onClick: () -> Unit) = Unit
     }
 
-    private fun ports(os: HostOs, isFile: (String) -> Boolean = { File(it).isFile }) =
-        notificationPorts(environment(os), TaxilaneFiles(home.path), FakeShellCommandExecutor(), null, "/opt/jdk", waitForClick = true, windows = { Tray }, isFile = isFile)
+    private val log = RotatingFileDiagnosticsLog(File(home, "logs").toPath())
+
+    private fun ports(os: HostOs, executor: FakeShellCommandExecutor = FakeShellCommandExecutor(), isFile: (String) -> Boolean = { File(it).isFile }) =
+        notificationPorts(environment(os), TaxilaneFiles(home.path), executor, null, "/opt/jdk", waitForClick = true, windows = { Tray }, diagnostics = log, isFile = isFile)
 
     @Test
     fun `macOS posts through the helper when it is installed`() {
         assertIs<MacHelperNotifier>(ports(HostOs.MACOS) { it.startsWith("/Applications/") }.notifier)
         assertSame(NoSystemNotifier, ports(HostOs.MACOS) { false }.notifier)
+    }
+
+    @Test
+    fun `the helper's failures go to the given diagnostics log`() = runTest {
+        val executor = FakeShellCommandExecutor { FakeShellCommandExecutor.failure(it, 4, "") }
+
+        ports(HostOs.MACOS, executor) { it.startsWith("/Applications/") }.notifier
+            .show(SystemNotification("Claude needs you", "api", "Open", AppRequest.openWorktree(1_000, "api", "/home/dev/projects/TASK-1"))) {}
+
+        assertEquals(listOf(DiagnosticKind.NOTIFICATION_FAILED), log.recent(10).map { it.kind })
     }
 
     @Test

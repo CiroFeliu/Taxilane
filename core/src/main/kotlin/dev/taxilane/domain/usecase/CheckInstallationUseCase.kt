@@ -30,6 +30,7 @@ class CheckInstallationUseCase(
     private val hooksSettingsPath: String,
     private val herdrLocation: () -> String?,
     private val orcaLocation: () -> String?,
+    private val notificationHelper: suspend () -> InstallationFinding.NotificationHelper?,
     private val projects: ProjectRepository,
     private val fileManager: FileManager,
     private val provisioningSource: RepositoryProvisioningSource,
@@ -49,12 +50,13 @@ class CheckInstallationUseCase(
             agentTool(AgentToolId.HERDR, herdrLocation),
             agentTool(AgentToolId.ORCA, orcaLocation),
         )
+        val helper = listOfNotNull(runSuspendCatching { notificationHelper() }.getOrNull()?.let(::notificationHelperCheck))
         val projectChecks = runSuspendCatching { projects.list() }.getOrDefault(emptyList()).flatMap { project ->
             listOf(guarded({ projectFailure(project, it) }) { projectFiles(project) }) + projectProviders(project)
         }
         val multirepoChecks = runSuspendCatching { multirepos() }.getOrDefault(emptyList())
         val skill = listOfNotNull(androidSkill(projectChecks))
-        return InstallationReport(listOf(git, pathSource, taxilane, hooksCheck) + tools + projectChecks + skill + multirepoChecks)
+        return InstallationReport(listOf(git, pathSource, taxilane, hooksCheck) + tools + helper + projectChecks + skill + multirepoChecks)
     }
 
     private suspend fun git(): InstallationCheck {
@@ -112,6 +114,15 @@ class CheckInstallationUseCase(
     private suspend fun agentTool(tool: AgentToolId, locate: () -> String?): InstallationCheck {
         val location = runSuspendCatching { locate() }.getOrNull()
         return InstallationCheck(if (location == null) CheckState.NOT_FOUND else CheckState.PASSED, InstallationFinding.AgentTool(tool, location))
+    }
+
+    private fun notificationHelperCheck(finding: InstallationFinding.NotificationHelper): InstallationCheck {
+        val state = when {
+            finding.executable == null -> CheckState.WARNING
+            finding.runnable -> CheckState.PASSED
+            else -> CheckState.FAILED
+        }
+        return InstallationCheck(state, finding)
     }
 
     private suspend fun androidSkill(projectChecks: List<InstallationCheck>): InstallationCheck? {

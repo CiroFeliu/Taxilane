@@ -2188,6 +2188,7 @@ class TaxilaneCli(
             hooksSettingsPath = userHooksSettingsPath(),
             herdrLocation = herdr::location,
             orcaLocation = orca::location,
+            notificationHelper = { notificationSetup?.notificationHelper() },
             projects = projectRepository,
             fileManager = fileManager,
             provisioningSource = provisioningSource,

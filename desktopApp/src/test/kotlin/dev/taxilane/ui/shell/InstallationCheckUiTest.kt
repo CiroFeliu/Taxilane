@@ -78,6 +78,9 @@ class InstallationCheckUiTest {
             CheckState.NOT_FOUND,
             InstallationFinding.ProviderTool("main-repo", ProviderToolId.ANDROID_CLI, null, ProviderToolProblem.NotFound(emptyList(), listOf("android"))),
         ),
+        InstallationCheck(CheckState.PASSED, InstallationFinding.NotificationHelper("/Applications/Taxilane.app/helper", runnable = true)),
+        InstallationCheck(CheckState.FAILED, InstallationFinding.NotificationHelper("/Applications/Taxilane.app/helper", runnable = false)),
+        InstallationCheck(CheckState.WARNING, InstallationFinding.NotificationHelper(null, runnable = false)),
         InstallationCheck(CheckState.PASSED, InstallationFinding.AndroidSkill(emptyList())),
         InstallationCheck(CheckState.WARNING, InstallationFinding.AndroidSkill(listOf("/home/dev/.claude/skills"))),
         InstallationCheck(CheckState.PASSED, InstallationFinding.ProjectFiles("main-repo", base, false, 0, emptyList())),
@@ -408,5 +411,16 @@ class InstallationCheckUiTest {
         assertTrue(SpanishStrings.installationSummary(skill).startsWith("La skill android-cli de Google está instalada en /home/dev/.claude/skills"))
         assertTrue(EnglishStrings.installationFix(skill)!!.contains("android --no-metrics skills remove android-cli"))
         assertTrue("android init" !in EnglishStrings.installationFix(skill)!! + SpanishStrings.installationFix(skill)!!)
+    }
+
+    @Test
+    fun `the notification helper reads in both languages`() {
+        val broken = InstallationCheck(CheckState.FAILED, InstallationFinding.NotificationHelper("/Applications/Taxilane.app/helper", runnable = false))
+        assertEquals("The notification helper at /Applications/Taxilane.app/helper can't run, so macOS notifications aren't shown", EnglishStrings.installationSummary(broken))
+        assertTrue(SpanishStrings.installationFix(broken)!!.startsWith("Ejecuta chmod +x \"/Applications/Taxilane.app/helper\""))
+
+        val missing = InstallationCheck(CheckState.WARNING, InstallationFinding.NotificationHelper(null, runnable = false))
+        assertEquals("El asistente de notificaciones no está instalado, así que no se muestran las notificaciones de macOS", SpanishStrings.installationSummary(missing))
+        assertEquals("Reinstall Taxilane to get notifications: this copy has no notification helper.", EnglishStrings.installationFix(missing))
     }
 }

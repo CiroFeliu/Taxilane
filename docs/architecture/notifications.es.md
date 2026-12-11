@@ -40,6 +40,10 @@ Cada notificación lleva una insignia dibujada por Taxilane, `RenderedNotificati
 La primera notificación en macOS pide permiso; la elección queda en Ajustes del Sistema, en Notificaciones, como «Taxilane». En macOS no se usan las notificaciones de bandeja de la JVM: pasan por el obsoleto `NSUserNotificationCenter`, no se muestran en las versiones actuales de macOS y no informan de los clics.
 
 El helper lo compila la tarea de Gradle `buildNotifier` con `swiftc` en macOS (en los demás sistemas se omite), lo firma con la identidad Developer ID de la app cuando se indica y ad hoc en caso contrario, y lo coloca en los recursos de la app de Compose, de modo que `./gradlew :desktopApp:run` también lo usa.
+El empaquetado de Compose pierde los bits de ejecución de los recursos de la app, así que el paso que sigue a `createDistributable` se los devuelve al helper y al comando de transición `shogun`, y hace fallar el build cuando cualquier otro binario Mach-O o script `#!` de los recursos se queda sin su bit.
+El smoke test de la release comprueba el helper instalado con `taxilane doctor --json`.
+
+Publicar nunca muestra un error: cuando el helper no arranca o sale con un código distinto de 0 (2 argumentos incorrectos, 3 permiso denegado, 4 fallo al publicar), el fallo va al registro de diagnóstico, desde la app y desde la línea de comandos.
 
 ## Abrir el worktree
 

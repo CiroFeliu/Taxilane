@@ -40,6 +40,10 @@ Each notification carries a badge drawn by Taxilane, `RenderedNotificationImages
 The first notification on macOS asks for permission; the choice is kept in System Settings, under Notifications, as "Taxilane". The JVM's own tray notifications aren't used on macOS: they go through the deprecated `NSUserNotificationCenter`, aren't shown on current macOS and don't report clicks.
 
 The helper is built by the `buildNotifier` Gradle task with `swiftc` on macOS (skipped elsewhere), signed with the app's Developer ID identity when one is given and ad hoc otherwise, and placed in Compose's app resources, so `./gradlew :desktopApp:run` uses it too.
+Compose's packaging loses the execute bits of the app resources, so the step after `createDistributable` gives them back to the helper and to the transition `shogun` command, and fails the build when any other Mach-O binary or `#!` script in the resources is left without its bit.
+The release smoke test checks the installed helper with `taxilane doctor --json`.
+
+Posting never shows an error: when the helper can't be started or exits with a code other than 0 (2 wrong arguments, 3 permission denied, 4 posting failed), the failure goes to the diagnostics log, from the app and from the command line.
 
 ## Opening the worktree
 
