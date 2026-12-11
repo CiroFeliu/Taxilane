@@ -6,6 +6,9 @@ on:
       ref:
         type: string
         default: ""
+    secrets:
+      GRADLE_ENCRYPTION_KEY:
+        required: false
 
 permissions:
   contents: read
@@ -19,10 +22,13 @@ jobs:
         include:
           - name: Linux
             os: ubuntu-latest
+            tasks: test
           - name: macOS
             os: macos-latest
+            tasks: test koverVerify
           - name: Windows
             os: windows-latest
+            tasks: test
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -39,24 +45,31 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/develop' }}
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Run tests
+        id: tests
         shell: bash
-        run: ./gradlew test
-
-      - name: Verify coverage
-        id: coverage
-        if: runner.os == 'macOS'
-        shell: bash
-        run: ./gradlew koverVerify
+        env:
+          TASKS: ${{ matrix.tasks }}
+        run: |
+          set +e
+          read -ra tasks <<< "$TASKS"
+          log="$RUNNER_TEMP/gradle.log"
+          ./gradlew "${tasks[@]}" 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          if grep -q "Execution failed for task '[^']*:koverVerify'" "$log"; then
+            echo "coverage=failure" >> "$GITHUB_OUTPUT"
+          fi
+          exit "$status"
 
       - name: Generate coverage reports
-        if: failure() && steps.coverage.outcome == 'failure'
+        if: failure() && steps.tests.outputs.coverage == 'failure'
         shell: bash
         run: ./gradlew koverXmlReport koverHtmlReport
 
       - name: Upload coverage reports
-        if: failure() && steps.coverage.outcome == 'failure'
+        if: failure() && steps.tests.outputs.coverage == 'failure'
         uses: actions/upload-artifact@v7
         with:
           name: kover-reports-${{ matrix.os }}
@@ -84,6 +97,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/develop' }}
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Static analysis
         shell: bash
