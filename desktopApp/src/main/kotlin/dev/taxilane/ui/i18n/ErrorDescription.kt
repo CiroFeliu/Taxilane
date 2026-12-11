@@ -4,6 +4,7 @@ import dev.taxilane.domain.model.AvdFailure
 import dev.taxilane.domain.model.CustomPoolFailure
 import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.model.HerdrAppError
+import dev.taxilane.domain.model.ProjectsFileReplaced
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.usecase.GitFailureCause
 import dev.taxilane.domain.usecase.classifyGitFailure
@@ -83,6 +84,7 @@ private fun technicalDetailsOf(error: Throwable): TechnicalDetails? = when (erro
     is AvdFailure -> TechnicalDetails(null, null, error.message)
     is WorktreeError.InvalidRepositoryConfig -> error.detail?.let { TechnicalDetails(null, null, it) }
     is WorktreeError.LocalFileUnreadable -> error.reason?.let { TechnicalDetails(null, null, it) }
+    is ProjectsFileReplaced -> error.reason?.let { TechnicalDetails(null, null, it) }
     is WorktreeError.AndroidSdkNotFound -> TechnicalDetails(null, null, error.checked.joinToString("\n"))
     is WorktreeError.SecretCopyFailed -> causeDetails(error)
     is WorktreeError.LocalFilesUnavailable -> TechnicalDetails(null, null, error.message.lines().drop(1).joinToString("\n") { it.trim() })

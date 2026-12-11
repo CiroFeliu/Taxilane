@@ -10,6 +10,14 @@ import kotlin.test.assertTrue
 class WorktreeErrorTest {
 
     @Test
+    fun `a replaced projects file names the file and keeps the reason it couldn't be read`() {
+        val error = ProjectsFileReplaced("~/.taxilane/projects.json", "unexpected token")
+
+        assertEquals("~/.taxilane/projects.json couldn't be read, so it was replaced; the unreadable file is kept next to it", error.message)
+        assertEquals("unexpected token", error.reason)
+    }
+
+    @Test
     fun `fixed errors explain what to do`() {
         assertTrue(WorktreeError.RepositoryHasNoCommits.message.orEmpty().contains("make a first commit"))
         assertTrue(WorktreeError.AppNotAvailable.message.orEmpty().contains("install the app"))

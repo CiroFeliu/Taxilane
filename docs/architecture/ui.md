@@ -20,6 +20,7 @@ Success messages are transient and don't move the layout: the shell owns one `Ap
 - The menu bar or tray icon (see "Menu bar and tray") and the closing behavior it allows: with the icon shown and "keep running" on (`TrayPreferences.closeAction` is `HIDE`), closing the main window hides it after the `LeaveGuard` agrees, and Quit in the tray menu or Cmd/Ctrl+Q quits. Hiding the icon shows the window again.
 - The update check (see "Update check"): one background check after start-up and then every 24 hours while the app runs.
 - When `projects.json` or `settings.json` couldn't be read, the shell shows a notice naming the file and where the unreadable copy was kept (`ShellViewModel.fileProblems`), once.
+- The desktop app's project store is wrapped in `ReportingProjectRepository`. When a save or removal replaced an unreadable `projects.json` (`ProjectsFileReplaced`), it counts as done and the problem is kept until the notices are dismissed; `ShellViewModel` shows it whenever it reloads the projects, saying a new file was written with only the latest change and naming the copy to restore.
 - When a project's "Fetch from origin first" choice couldn't be saved, the same notices show `FetchChoiceNotSaved`, once however many times the save fails.
 
 ## Screens and ViewModels
