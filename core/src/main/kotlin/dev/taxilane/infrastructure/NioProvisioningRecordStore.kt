@@ -42,6 +42,17 @@ class NioProvisioningRecordStore : ProvisioningRecordStore {
         deleteLegacyRecord(file.parent)
     }
 
+    override fun markProvisioned(worktreePath: String) {
+        val admin = adminDirectory(worktreePath) ?: throw IOException("$worktreePath has no Git admin folder")
+        val marker = admin.resolve(PROVISIONED_MARKER)
+        if (!Files.exists(marker)) Files.createFile(marker)
+    }
+
+    override fun isProvisioned(worktreePath: String): Boolean {
+        val admin = adminDirectory(worktreePath) ?: return false
+        return Files.isRegularFile(admin.resolve(PROVISIONED_MARKER))
+    }
+
     private fun deleteLegacyRecord(adminDirectory: Path) {
         Files.deleteIfExists(adminDirectory.resolve(LegacyNames.PROVISIONING_RECORD))
     }
@@ -59,6 +70,7 @@ class NioProvisioningRecordStore : ProvisioningRecordStore {
 
     private companion object {
         const val RECORD_FILE_NAME = "taxilane-provisioning.json"
+        const val PROVISIONED_MARKER = "taxilane-provisioned"
         const val LOCAL_FOLDERS_FIELD = "localFolders"
         const val GITDIR_PREFIX = "gitdir:"
     }

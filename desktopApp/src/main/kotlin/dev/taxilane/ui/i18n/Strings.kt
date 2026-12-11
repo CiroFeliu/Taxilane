@@ -311,6 +311,7 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     val originTaxilane: String
     val originClaudeCode: String
     val originHerdr: String
+    val originHerdrApp: String
     val originOrca: String
     val originOther: String
     fun worktreesSummary(count: Int, totalSize: String): String

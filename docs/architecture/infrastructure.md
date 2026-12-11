@@ -171,7 +171,7 @@ Each store shows problems as its port allows: `settings.json` reads as defaults 
 
 `JsonProjectRepository` stores the projects in `~/.taxilane/projects.json` with `kotlinx.serialization` (`ignoreUnknownKeys`, so files with fields from older versions still load). It is a [versioned machine file](#versioned-machine-files-versionedjsonfile): every write replaces the whole file atomically, so a crash never leaves a half-written catalog, and keeps the fields of a project this version doesn't know.
 
-- **Unreadable file**: a file that can't be parsed is reported as `LocalFileUnreadable` instead of being treated as empty. Before the next write it's moved aside as `projects.json.unreadable-<yyyyMMdd-HHmmss>`, so a corrupted catalog is never silently overwritten.
+- **Unreadable file**: a file that can't be parsed is reported as `LocalFileUnreadable` instead of being treated as empty. Before the next write it's moved aside as `projects.json.unreadable-<yyyyMMdd-HHmmss>`, so a corrupted catalog is never silently overwritten. A `save` or `delete` that replaces it throws `ProjectsFileReplaced` once the new file is written; the desktop app treats that as a completed write and shows it as a notice (see [UI layer](ui.md)).
 - **Concurrent writes**: every read and read-modify-write runs under `LocalFileLock`, a lock on a sibling `projects.json.lock` file (`FileChannel.lock()`) behind a per-file thread lock, shared by the desktop app and the CLI, so a write from one doesn't lose the other's.
 
 ## User preferences (`settings.json`)

@@ -22,7 +22,7 @@ internal class WorktreeFolderRemoval(
     private val releasePhysicalDevices: ReleasePhysicalDeviceUseCase? = null,
     private val releaseCustomPools: ReleaseCustomPoolUseCase? = null,
     private val removeAvds: WorktreeAvdRemoval? = null,
-    private val closeHerdrAppSpaces: CloseHerdrAppSpacesUseCase = CloseHerdrAppSpacesUseCase(HerdrAppClient.NONE),
+    private val closeHerdrAppSpaces: CloseHerdrAppSpacesUseCase = CloseHerdrAppSpacesUseCase(HerdrAppClient.NONE, recordRemoval = {}),
 ) {
     suspend fun remove(path: String, force: Boolean, workspaceId: String?, hasOrcaTerminals: Boolean, appHolders: HerdrAppHolders?): HolderClosing {
         val headlessAppFailure = stopHeadlessApp?.beforeRemoving(path)
@@ -31,6 +31,7 @@ internal class WorktreeFolderRemoval(
         val poolReleaseFailures = releaseCustomPools?.let { runSuspendCatching { it.onWorktreeRemoved(path) }.getOrDefault(emptyList()) }.orEmpty()
         val pendingAvds = if (removeAvds == null) PendingAvdDeletion() else removeAvds.beforeRemoving(config, path)
         val closing = removeFolder(path, force, workspaceId, hasOrcaTerminals, appHolders)
+        closeHerdrAppSpaces.afterRemoving(path)
         val avds = if (removeAvds == null) AvdDeletion() else removeAvds.delete(config, pendingAvds)
         return closing.copy(headlessAppFailure = headlessAppFailure, poolReleaseFailures = poolReleaseFailures, avds = avds)
     }
