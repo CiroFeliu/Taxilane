@@ -98,6 +98,25 @@ No Kotlin source of any source set and no Gradle script of the three modules or 
 - **WHEN** a file contains `"https://herdr.dev"` or a raw string with `//` inside
 - **THEN** no comment is reported for it
 
+### Requirement: Sources have no invisible characters
+No Kotlin source of any source set and no Gradle script SHALL contain a literal format character (Unicode category Cf, which includes the bidirectional controls, the zero-width characters, the byte order mark and the tag characters) or a line or paragraph separator (U+2028, U+2029). A test that needs one SHALL write it as an escape, so a diff shows what the code says.
+
+#### Scenario: Bidirectional override in a test
+- **WHEN** a test file contains `"product` followed by a literal U+202E and `ipa"`
+- **THEN** the tests fail naming that file, line and code point
+
+#### Scenario: Character outside the basic plane
+- **WHEN** a production file contains a literal tag character such as U+E0049
+- **THEN** the tests fail naming that file, line and code point
+
+#### Scenario: Byte order mark in a Gradle script
+- **WHEN** a Gradle script starts with a literal U+FEFF
+- **THEN** the tests fail naming that script and line 1
+
+#### Scenario: Escaped character
+- **WHEN** a file contains `"product\u202Eipa"` or a non-ASCII letter such as `ñ`
+- **THEN** no invisible character is reported for it
+
 ### Requirement: Commands are run as argv
 No production source SHALL run a command through `Runtime.exec`, and only the production files on an exception list SHALL name a shell interpreter (`sh`, `bash`, `zsh`, `fish`, `cmd`, `powershell`, `pwsh`, with or without `.exe`) in a string literal.
 
@@ -269,3 +288,18 @@ The number of test files that use the legacy file manager fake SHALL NOT exceed 
 #### Scenario: Test migrated
 - **WHEN** a change moves a test file from the legacy fake to the in-memory one
 - **THEN** the tests fail asking to lower the cap to the new count
+
+### Requirement: Atomic moves happen only in the shared helper
+No production source SHALL move files with the atomic move option except the shared atomic write helper, so every atomic write cleans up after a failure the same way. The rule SHALL have no exception list.
+
+#### Scenario: Hand-written atomic write
+- **WHEN** an infrastructure file creates a temporary file and moves it into place with the atomic move option itself
+- **THEN** the tests fail naming the file and the line, and asking to use the shared helper
+
+#### Scenario: The helper itself
+- **WHEN** the shared helper's file uses the atomic move option
+- **THEN** the rule reports nothing for it
+
+#### Scenario: Option named in a string or a test
+- **WHEN** the option's name appears only in a string literal, or in a test source
+- **THEN** the rule reports nothing for it

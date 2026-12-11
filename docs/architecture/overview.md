@@ -73,6 +73,7 @@ The tests in `core/src/test/kotlin/dev/taxilane/architecture/` read the sources 
 - **The domain doesn't touch the system**: no `java.io.File`, `java.nio.file`, `kotlin.io.path`, `System.getProperty`, `ProcessBuilder` or `Runtime` in `domain/`.
 - **Composition roots**: in the desktop app, only `main.kt` and `AppContainer.kt` use infrastructure, and `runTaxilane` is the only thing it uses from the CLI; in the CLI, only `Main.kt` and `TaxilaneCli.kt` use infrastructure.
 - **No comments** in any Kotlin source or Gradle script.
+- **No invisible characters**: no literal format character (Unicode category Cf: bidirectional controls such as U+202E, zero-width characters, the byte order mark, tag characters) or line or paragraph separator (U+2028, U+2029) in any Kotlin source or Gradle script; tests that need one write it as an escape (`\u202E`), so a diff shows what the code says.
 - **Commands as argv**: no `Runtime.exec`, and no shell interpreter named as a command.
 - **File length**: no production file over 400 lines, except the files directly in a folder exempt as a whole because it only holds data that grows with every feature (the desktop app's translation tables in `ui/i18n`).
 - **Worktree models name no runner or platform**: `Worktree`, `WorktreeRemoval`, `ProvisionedFiles` and `CleanupReport` have no property that names a runner, a provider or the platform behind one, in its name or its type. The words come from the domain's own runner, provider and stack enums, so a new runner is checked without touching the rule.
@@ -81,6 +82,7 @@ The tests in `core/src/test/kotlin/dev/taxilane/architecture/` read the sources 
 - **Use cases throw only typed errors**: a `throw` that constructs an exception constructs a member of a sealed error hierarchy of `core`, and no use case calls `error`, `check` or `require`.
 - **Code text is in English**: no Spanish text in the string literals of production code and test fixtures, outside the translation tables.
 - **The old file manager fake only loses users**: the number of tests that use `FakeFileManager` has a cap that only goes down; new tests use `InMemoryFileManager`.
+- **Atomic moves only in the shared helper**: no production code uses `ATOMIC_MOVE` outside `AtomicWrite.kt`, so every atomic write cleans up its temporary file after a failure in the same way. The rule has no exception list.
 
 Some existing code doesn't follow the rules about the system, shells, length, worktree models, runners, use case defaults and typed throws yet. Each case is on an exception list in `ArchitectureExceptions.kt`, which must match the code exactly: a new case fails, and so does an entry that no longer matches anything, so the lists can only shrink.
 A file over the length limit is capped at its length, and its cap is never raised: a change that needs room in it moves code to new files first.
@@ -91,7 +93,7 @@ An exempt folder fails once none of its files is over the limit.
 
 ## Static analysis
 
-detekt analyses every module with type resolution on each test run of the macOS job, with the configuration in `config/detekt/detekt.yml`.
+detekt analyses every module with type resolution in the `Static analysis` job of the Tests workflow, on Linux, with the configuration in `config/detekt/detekt.yml`.
 The findings that existed when it was adopted are in one baseline per module and source set (`<module>/detekt-baseline-<sourceSet>.xml`).
 A new finding fails the build, and so does a baseline entry that no finding matches any more, so the baselines describe the current code exactly.
 On a pull request, the same check as the caps fails when a baseline gained an entry: baselines can only shrink.

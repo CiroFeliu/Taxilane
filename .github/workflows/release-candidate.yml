@@ -40,6 +40,32 @@ jobs:
           fi
           echo "value=$VERSION" >> "$GITHUB_OUTPUT"
 
+  herdr-plugin-version:
+    name: Herdr plugin version
+    if: startsWith(github.ref, 'refs/heads/release/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check the Herdr plugin manifest version
+        shell: bash
+        run: |
+          EXPECTED="${GITHUB_REF#refs/heads/release/}"
+          MANIFEST=integrations/herdr/herdr-plugin.toml
+          ACTUAL="$(sed -n 's/^[[:space:]]*version[[:space:]]*=[[:space:]]*"\([^"]*\)".*$/\1/p' "$MANIFEST")"
+          if [[ -z "$ACTUAL" || "$ACTUAL" == *$'\n'* ]]; then
+            echo "Could not read a single version from $MANIFEST; expected one line like version = \"$EXPECTED\"." >&2
+            exit 1
+          fi
+          if [[ "$ACTUAL" != "$EXPECTED" ]]; then
+            echo "$MANIFEST declares version \"$ACTUAL\", expected \"$EXPECTED\" for this release branch. Bump it on develop and cherry-pick that commit onto the release branch; don't merge develop into it." >&2
+            exit 1
+          fi
+          echo "$MANIFEST declares version $ACTUAL"
+
   package:
     name: Package
     needs: resolve-version

@@ -8,7 +8,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import kotlin.io.path.exists
 import kotlin.io.path.readText
 
@@ -36,10 +35,7 @@ class NioBuildTurnStore(
             Files.deleteIfExists(file)
             return
         }
-        Files.createDirectories(machineDirectory)
-        val tempFile = Files.createTempFile(machineDirectory, ".$SLOTS_FILE_NAME", ".tmp")
-        Files.writeString(tempFile, json.encodeToString(SlotsFile.serializer(), SlotsFile(slots.map { it.toEntry() })) + "\n")
-        Files.move(tempFile, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        writeAtomically(file, json.encodeToString(SlotsFile.serializer(), SlotsFile(slots.map { it.toEntry() })))
     }
 
     private fun slotsFile(): Path = machineDirectory.resolve(SLOTS_FILE_NAME)

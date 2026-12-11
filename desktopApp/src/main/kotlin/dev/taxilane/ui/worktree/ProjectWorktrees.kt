@@ -146,6 +146,7 @@ class ProjectWorktrees(
     private val openings = RunnerOpenings(scope, { path, opened -> clearActionError(path); success = opened }, { path, failure -> recordActionError(path, failure) })
     val openingInOrca: Set<String> get() = openings.of(OpenTarget.ORCA)
     val herdrApp = HerdrAppRemovals(scope, useCases.herdrApp)
+    val resourceReleases = ResourceReleases(scope, useCases.releaseResources)
     var orcaTerminalPaths by mutableStateOf<Set<String>>(emptySet())
         private set
     var orcaCloseFailures by mutableStateOf<List<CleanupFailure>>(emptyList())
@@ -799,7 +800,7 @@ class ProjectWorktrees(
                 val resources = useCases.releaseResources.plan(worktree, worktrees)
                 useCases.remove(worktree.path, branchToDelete, force, downComposeProject = useCases.compose.provider() != null)
                     .onSuccess { removal ->
-                        launch { val _ = useCases.releaseResources.release(resources) }
+                        resourceReleases.release(worktree.path, resources)
                         removal.herdrFailure?.let { herdrCloseFailures = listOf(CleanupFailure(worktree.path, it)) }
                         removal.orcaFailure?.let { orcaCloseFailures = listOf(CleanupFailure(worktree.path, it)) }
                         removal.herdrAppFailure?.let { herdrApp.failed(listOf(CleanupFailure(worktree.path, it))) }
@@ -1311,17 +1312,6 @@ sealed interface ProjectLoadState {
     data object Loaded : ProjectLoadState
     data class Failed(val error: Throwable) : ProjectLoadState
 }
-
-data class CleanupOptions(
-    val deleteBranches: Boolean = false,
-    val stopGradleDaemons: Boolean = true,
-    val stopMavenDaemons: Boolean = true,
-    val stopEmulators: Boolean = true,
-    val deleteSimulators: Boolean = true,
-    val deleteDerivedData: Boolean = true,
-    val downComposeProjects: Boolean = true,
-    val removeComposeVolumes: Boolean = false,
-)
 
 sealed interface WorktreeStatusState {
     data object Loading : WorktreeStatusState

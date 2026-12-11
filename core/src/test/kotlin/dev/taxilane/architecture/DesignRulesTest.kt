@@ -205,4 +205,21 @@ class DesignRulesTest {
         assertEquals(listOf("1 test files use FakeFileManager, over its cap of 0; new tests use InMemoryFileManager"), LegacyFileManagerFake.violations(sources, 0))
         assertEquals(listOf("1 test files use FakeFileManager, lower its cap from 2 to 1"), LegacyFileManagerFake.violations(sources, 2))
     }
+
+    @Test
+    fun `a hand-written atomic move fails with its file and line, and the helper, strings and tests pass`() {
+        val store = core(
+            "infrastructure/NioStore.kt",
+            "dev.taxilane.infrastructure",
+            "val temporary = Files.createTempFile(folder, \".store\", \".tmp\")",
+            "Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE)",
+        )
+        val helper = source(AtomicMoves.HELPER, "main", "package dev.taxilane.infrastructure", "Files.move(from, to, StandardCopyOption.ATOMIC_MOVE)")
+        val literal = core("infrastructure/Messages.kt", "dev.taxilane.infrastructure", "val hint = \"use ATOMIC_MOVE\"")
+        val test = source("core/src/test/kotlin/dev/taxilane/infrastructure/StoreTest.kt", "test", "package dev.taxilane.infrastructure", "Files.move(a, b, StandardCopyOption.ATOMIC_MOVE)")
+        assertEquals(
+            listOf("${store.path}:4: moves a file atomically by hand; use writeAtomically or moveAtomically from AtomicWrite.kt"),
+            AtomicMoves.violations(tree(store, helper, literal, test)),
+        )
+    }
 }

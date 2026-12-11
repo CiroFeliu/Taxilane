@@ -7,6 +7,7 @@ import java.nio.file.Path
 import kotlin.io.path.exists
 import kotlin.io.path.isDirectory
 import kotlin.test.AfterTest
+import kotlin.test.assertFails
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -246,5 +247,15 @@ class FileAgentSessionStoreTest {
         store.write(folder.toString(), record("s1"))
 
         assertEquals(listOf(record("s1")), store.list(folder.toString()))
+    }
+
+    @Test
+    fun `a failed write leaves no temporary file behind`() {
+        val sessions = Path.of(git(linked, "rev-parse", "--absolute-git-dir").trim()).resolve("taxilane/agent-sessions")
+        blockWithNonEmptyFolder(sessions.resolve("s1.json"))
+
+        assertFails { store.write(linked.toString(), record("s1")) }
+
+        assertEquals(emptyList(), temporaryFilesIn(sessions))
     }
 }

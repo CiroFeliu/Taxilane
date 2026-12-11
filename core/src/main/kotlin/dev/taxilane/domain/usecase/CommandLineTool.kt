@@ -1,5 +1,6 @@
 package dev.taxilane.domain.usecase
 
+import dev.taxilane.domain.io.HostEnvironment
 import dev.taxilane.domain.io.LauncherFiles
 import dev.taxilane.domain.io.UserPathEntries
 import dev.taxilane.domain.model.CommandLineToolState
@@ -19,12 +20,16 @@ data class CommandLineToolStatus(
         get() = state == CommandLineToolState.AVAILABLE || (state == CommandLineToolState.INSTALLED_NOT_ON_PATH && restartNeeded)
 }
 
+data class AppPackage(val launcher: String?, val resources: String? = null)
+
 data class CommandLineToolInstallation(val launcher: String, val folder: String, val restartNeeded: Boolean, val folderOnPath: Boolean)
 
 sealed class CommandLineToolError(message: String, cause: Throwable? = null) : Exception(message, cause) {
     class NotPackaged : CommandLineToolError("This copy of Taxilane isn't an installed app, so it has no launcher to expose")
     class ForeignFile(val path: String) : CommandLineToolError("$path already exists and wasn't created by Taxilane")
     class WriteFailed(val path: String, cause: Throwable) : CommandLineToolError("Could not write $path: ${cause.message}", cause)
+    class FolderNotOnPath(val folder: String) :
+        CommandLineToolError("taxilane is installed in $folder, which isn't on the PATH, so the shogun command was kept. Add $folder to the PATH and migrate again")
 }
 
 class CommandLineTool(
@@ -37,6 +42,7 @@ class CommandLineTool(
     private val files: LauncherFiles,
     private val userPath: UserPathEntries,
     private val transitionCommand: String? = null,
+    private val confirmedPathFolders: () -> List<String> = pathFolders,
 ) {
     private val separator = if (os == HostOs.WINDOWS) "\\" else "/"
     private val windowsFolder = "$home\\.taxilane\\bin"
@@ -71,22 +77,30 @@ class CommandLineTool(
     fun legacyLauncher(): String? =
         if (os == HostOs.WINDOWS) legacyWindowsLauncher() else legacyLinks().firstOrNull()
 
-    suspend fun replaceLegacyLauncher(): Result<Unit> = runSuspendCatching {
+    suspend fun replaceLegacyLauncher(): Result<CommandLineToolInstallation> = runSuspendCatching {
+        val installation = install().getOrThrow()
         if (os == HostOs.WINDOWS) {
-            val _ = install().getOrThrow()
             val shim = "$windowsFolder\\${LegacyNames.COMMAND}.cmd"
             val transition = transitionCommand?.let(files::readText)
             if (transition != null) files.writeText(shim, transition) else if (legacyWindowsLauncher() == shim) files.delete(shim)
             userPath.remove(legacyWindowsFolder)
             legacyPathEntryRemoved = true
+            installation.copy(restartNeeded = !installation.folderOnPath)
         } else {
-            val _ = install().getOrThrow()
-            legacyLinks().forEach { link ->
-                files.delete(link)
-                transitionCommand?.let {
-                    files.makeExecutable(it)
-                    files.createLink(it, link)
-                }
+            val links = legacyLinks()
+            val reachable = isConfirmedOnPath(installation.folder)
+            if (!reachable && links.any { isConfirmedOnPath(folderOf(it)) }) throw CommandLineToolError.FolderNotOnPath(installation.folder)
+            replaceLegacyLinks(links)
+            installation.copy(folderOnPath = reachable)
+        }
+    }
+
+    private fun replaceLegacyLinks(links: List<String>) {
+        links.forEach { link ->
+            files.delete(link)
+            transitionCommand?.let {
+                files.makeExecutable(it)
+                files.createLink(it, link)
             }
         }
     }
@@ -106,7 +120,8 @@ class CommandLineTool(
         }
 
     private fun installLink(launcher: String): CommandLineToolInstallation {
-        val folder = linkFolders().firstOrNull { files.isWritableFolder(it) && isOnPath(it) } ?: "$home/.local/bin"
+        val writable = linkFolders().filter(files::isWritableFolder)
+        val folder = writable.firstOrNull(::isConfirmedOnPath) ?: writable.firstOrNull(::isOnPath) ?: "$home/.local/bin"
         val link = "$folder/taxilane"
         if (files.exists(link) || files.linkTarget(link) != null) {
             if (!isOwnLink(link)) throw CommandLineToolError.ForeignFile(link)
@@ -148,9 +163,13 @@ class CommandLineTool(
 
     private fun windowsJava(body: String): String? = Regex("@\"([^\"]+java\\.exe)\"").find(body)?.let { it.groupValues[1] }
 
-    private fun isOnPath(folder: String): Boolean {
+    private fun isOnPath(folder: String): Boolean = isIn(pathFolders(), folder)
+
+    private fun isConfirmedOnPath(folder: String): Boolean = isIn(confirmedPathFolders(), folder)
+
+    private fun isIn(folders: List<String>, folder: String): Boolean {
         val wanted = normalize(folder)
-        return pathFolders().any { normalize(it) == wanted }
+        return folders.any { normalize(it) == wanted }
     }
 
     private fun normalize(folder: String): String {
@@ -160,8 +179,27 @@ class CommandLineTool(
 
     private fun folderOf(path: String): String = path.substringBeforeLast(separator)
 
-    private companion object {
-        const val AppLauncherName = "Taxilane"
-        const val ShimMarker = "dev.taxilane.MainKt"
+    companion object {
+        private const val AppLauncherName = "Taxilane"
+        private const val ShimMarker = "dev.taxilane.MainKt"
+
+        fun forHost(
+            environment: HostEnvironment,
+            app: AppPackage,
+            findExecutable: (String) -> String?,
+            files: LauncherFiles,
+            userPath: UserPathEntries,
+        ) = CommandLineTool(
+            os = environment.os,
+            appLauncher = app.launcher,
+            home = environment.home,
+            pathFolders = { environment.path.folders },
+            userBinFolders = environment.userBinFolders,
+            findTaxilane = { findExecutable("taxilane") },
+            files = files,
+            userPath = userPath,
+            transitionCommand = app.resources?.let { if (environment.os == HostOs.WINDOWS) "$it\\${LegacyNames.COMMAND}.cmd" else "$it/${LegacyNames.COMMAND}" },
+            confirmedPathFolders = { environment.path.confirmed },
+        )
     }
 }

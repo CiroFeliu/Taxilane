@@ -1,6 +1,5 @@
 package dev.taxilane
 
-import dev.taxilane.domain.model.HostOs
 import dev.taxilane.engine.LegacyLeftovers
 import dev.taxilane.infrastructure.NioTrash
 import dev.taxilane.infrastructure.NioUserFolderStore
@@ -62,6 +61,7 @@ import dev.taxilane.domain.usecase.TourLocation
 import dev.taxilane.ui.shell.UpdateState
 import dev.taxilane.domain.usecase.ClaudeCodeHooks
 import dev.taxilane.infrastructure.ExecutableLocator
+import dev.taxilane.domain.usecase.AppPackage
 import dev.taxilane.domain.usecase.CommandLineTool
 import dev.taxilane.infrastructure.NioLauncherFiles
 import dev.taxilane.infrastructure.PowerShellUserPath
@@ -265,18 +265,12 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         settingsFile.update { it.copy(worktreeAgents = transform(it.worktreeAgents)) }
     }
     private val locator = ExecutableLocator(hostEnvironment)
-    private val commandLineTool = CommandLineTool(
-        os = hostEnvironment.os,
-        appLauncher = System.getProperty("jpackage.app-path"),
-        home = hostEnvironment.home,
-        pathFolders = { hostEnvironment.path.folders },
-        userBinFolders = locator.userBinFolders(),
-        findTaxilane = { locator.find("taxilane") },
+    private val commandLineTool = CommandLineTool.forHost(
+        hostEnvironment,
+        AppPackage(System.getProperty("jpackage.app-path"), System.getProperty("compose.application.resources.dir")),
+        findExecutable = locator::find,
         files = NioLauncherFiles(),
         userPath = PowerShellUserPath(shellCommandExecutor),
-        transitionCommand = System.getProperty("compose.application.resources.dir")?.let {
-            if (hostEnvironment.os == HostOs.WINDOWS) "$it\\shogun.cmd" else "$it/shogun"
-        },
     )
     private val legacyLeftovers = LegacyLeftovers(
         ports,

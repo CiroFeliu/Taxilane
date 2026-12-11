@@ -73,6 +73,7 @@ Los tests de `core/src/test/kotlin/dev/taxilane/architecture/` leen los fuentes 
 - **El dominio no toca el sistema**: nada de `java.io.File`, `java.nio.file`, `kotlin.io.path`, `System.getProperty`, `ProcessBuilder` ni `Runtime` en `domain/`.
 - **Raíces de composición**: en la app de escritorio, solo `main.kt` y `AppContainer.kt` usan infraestructura, y `runTaxilane` es lo único que usa de la CLI; en la CLI, solo `Main.kt` y `TaxilaneCli.kt` usan infraestructura.
 - **Sin comentarios** en ningún fuente Kotlin ni script de Gradle.
+- **Sin caracteres invisibles**: ningún carácter de formato literal (categoría Unicode Cf: controles bidireccionales como U+202E, caracteres de anchura cero, la marca de orden de bytes, caracteres de etiqueta) ni separador de línea o de párrafo (U+2028, U+2029) en ningún fuente Kotlin ni script de Gradle; los tests que necesitan uno lo escriben como escape (`\u202E`), para que un diff muestre lo que dice el código.
 - **Comandos como argv**: nada de `Runtime.exec`, y ningún intérprete de shell nombrado como comando.
 - **Longitud de fichero**: ningún fichero de producción de más de 400 líneas, salvo los que están directamente en una carpeta exenta entera porque solo contiene datos que crecen con cada funcionalidad (las tablas de traducción de la app de escritorio en `ui/i18n`).
 - **Los modelos de worktree no nombran runners ni plataformas**: `Worktree`, `WorktreeRemoval`, `ProvisionedFiles` y `CleanupReport` no tienen ninguna propiedad que nombre un runner, un proveedor o la plataforma que hay detrás, ni en su nombre ni en su tipo. Las palabras salen de los propios enums de runners, proveedores y stacks del dominio, así que un runner nuevo queda comprobado sin tocar la regla.
@@ -81,6 +82,7 @@ Los tests de `core/src/test/kotlin/dev/taxilane/architecture/` leen los fuentes 
 - **Los casos de uso solo lanzan errores tipados**: un `throw` que construye una excepción construye un miembro de una jerarquía de errores sellada de `core`, y ningún caso de uso llama a `error`, `check` ni `require`.
 - **El texto del código está en inglés**: nada de texto en español en los literales de cadena del código de producción y de los fixtures de test, fuera de las tablas de traducción.
 - **El fake antiguo del gestor de ficheros solo pierde usuarios**: el número de tests que usan `FakeFileManager` tiene un tope que solo baja; los tests nuevos usan `InMemoryFileManager`.
+- **Movimientos atómicos solo en el helper compartido**: ningún código de producción usa `ATOMIC_MOVE` fuera de `AtomicWrite.kt`, así que toda escritura atómica limpia su fichero temporal tras un fallo de la misma forma. La regla no tiene lista de excepciones.
 
 Parte del código existente aún no cumple las reglas del sistema, las shells, la longitud, los modelos de worktree, los runners, los valores por defecto de los casos de uso y los errores tipados. Cada caso está en una lista de excepciones en `ArchitectureExceptions.kt`, que debe coincidir exactamente con el código: un caso nuevo falla, y también una entrada que ya no corresponde a nada, así que las listas solo pueden encoger.
 Un fichero por encima del límite de longitud tiene un tope igual a su longitud, y ese tope nunca se sube: un cambio que necesita sitio en él mueve antes código a ficheros nuevos.
@@ -91,7 +93,7 @@ Una carpeta exenta falla en cuanto ninguno de sus ficheros pasa del límite.
 
 ## Análisis estático
 
-detekt analiza todos los módulos con resolución de tipos en cada ejecución de los tests del job de macOS, con la configuración de `config/detekt/detekt.yml`.
+detekt analiza todos los módulos con resolución de tipos en el job `Static analysis` del workflow Tests, en Linux, con la configuración de `config/detekt/detekt.yml`.
 Los hallazgos que existían al adoptarlo están en una baseline por módulo y source set (`<módulo>/detekt-baseline-<sourceSet>.xml`).
 Un hallazgo nuevo hace fallar el build, y también una entrada de la baseline que ya no corresponde a ningún hallazgo, así que las baselines describen exactamente el código actual.
 En una pull request, la misma comprobación que la de los topes falla cuando una baseline ha ganado una entrada: las baselines solo pueden encoger.

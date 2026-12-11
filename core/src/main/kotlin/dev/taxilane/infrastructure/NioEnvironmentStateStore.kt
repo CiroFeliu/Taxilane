@@ -20,7 +20,6 @@ import java.net.ServerSocket
 import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -110,7 +109,7 @@ class NioEnvironmentStateStore(
         val file = stateFile(Path.of(adminDirectory))
         val state = readState(Path.of(adminDirectory))
         val updated = if (values.isEmpty()) JsonObject(state - field) else JsonObject(state + (field to JsonObject(values)))
-        if (updated.isEmpty()) Files.deleteIfExists(file) else writeAtomically(file, updated)
+        if (updated.isEmpty()) Files.deleteIfExists(file) else writeState(file, updated)
         Files.deleteIfExists(legacyStateFile(Path.of(adminDirectory)))
         val indexed = readIndex()
         val normalized = Path.of(adminDirectory).toAbsolutePath().normalize().toString()
@@ -164,7 +163,7 @@ class NioEnvironmentStateStore(
     private fun writeIndex(entries: Set<String>) {
         if (entries == readIndex()) return
         Files.createDirectories(machineDirectory)
-        writeAtomically(indexFile(), JsonObject(mapOf(WORKTREES_FIELD to JsonArray(entries.sorted().map(::JsonPrimitive)))))
+        writeState(indexFile(), JsonObject(mapOf(WORKTREES_FIELD to JsonArray(entries.sorted().map(::JsonPrimitive)))))
     }
 
     private fun readObject(file: Path): JsonObject {
@@ -176,10 +175,8 @@ class NioEnvironmentStateStore(
         }
     }
 
-    private fun writeAtomically(file: Path, content: JsonObject) {
-        val tempFile = Files.createTempFile(file.parent, ".${file.fileName}", ".tmp")
-        Files.writeString(tempFile, json.encodeToString(JsonElement.serializer(), content) + "\n")
-        Files.move(tempFile, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+    private fun writeState(file: Path, content: JsonObject) {
+        writeAtomically(file, json.encodeToString(JsonElement.serializer(), content), createParent = false)
     }
 
     companion object {

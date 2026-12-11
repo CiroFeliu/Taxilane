@@ -33,9 +33,10 @@ class SystemHostEnvironment(
         val processFolders = split(variable("PATH"))
         if (os == HostOs.WINDOWS) return HostPath(processFolders, HostPathSource.PROCESS)
         val withUsualFolders = (processFolders + userBinFolders).distinct()
-        val executor = loginShell ?: return HostPath(withUsualFolders, HostPathSource.PROCESS)
+        val guessed = userBinFolders - processFolders.toSet()
+        val executor = loginShell ?: return HostPath(withUsualFolders, HostPathSource.PROCESS, guessed)
         val loginFolders = readLoginShell(executor)
-        if (loginFolders.isEmpty()) return HostPath(withUsualFolders, HostPathSource.FALLBACK)
+        if (loginFolders.isEmpty()) return HostPath(withUsualFolders, HostPathSource.FALLBACK, guessed)
         return HostPath((loginFolders + processFolders).distinct(), HostPathSource.LOGIN_SHELL)
     }
 

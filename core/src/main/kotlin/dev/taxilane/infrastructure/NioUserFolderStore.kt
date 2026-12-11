@@ -1,9 +1,7 @@
 package dev.taxilane.infrastructure
 
 import dev.taxilane.domain.io.UserFolderStore
-import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import kotlin.io.path.exists
 
 class NioUserFolderStore : UserFolderStore {
@@ -15,6 +13,6 @@ class NioUserFolderStore : UserFolderStore {
     }
 
     override fun move(from: String, to: String) {
-        Files.move(Path.of(from), Path.of(to), StandardCopyOption.ATOMIC_MOVE)
+        moveAtomically(Path.of(from), Path.of(to))
     }
 }

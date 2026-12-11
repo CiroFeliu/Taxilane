@@ -1,6 +1,7 @@
 package dev.taxilane.domain.usecase
 
 import dev.taxilane.domain.FakeKmpTestWiring
+import dev.taxilane.domain.InMemoryFileManager
 import dev.taxilane.domain.model.HooksInstallState
 import dev.taxilane.domain.model.InstallChannel
 import dev.taxilane.domain.model.LegacyLeftover
@@ -20,36 +21,33 @@ class MigrateLegacyLeftoversUseCaseTest {
         fixture.files.delete("/home/dev/.shogunai")
         Result.success(UserFolderMigration.Moved("/home/dev/.shogunai", "/home/dev/.taxilane"))
     }
-    private var replaceLauncher: suspend () -> Result<Unit> = {
+    private var restartNeeded = false
+    private var replaceLauncher: suspend () -> Result<CommandLineToolInstallation> = {
         fixture.launcher = null
-        Result.success(Unit)
+        Result.success(CommandLineToolInstallation("/usr/local/bin/taxilane", "/usr/local/bin", restartNeeded, folderOnPath = !restartNeeded))
     }
     private val registered = mutableListOf<String>()
     private val multirepoFolders = mutableListOf<String>()
     private var registryFailure: Exception? = null
     private var legacyAppRunning = false
 
-    private val migrate = MigrateLegacyLeftoversUseCase(
-        fixture.detect,
-        fixture.files,
-        fixture.hooks,
-        kmp,
-        LegacyMigrationSteps(
-            moveUserFolder = { moveUserFolder() },
-            replaceHerdrPlugin = {
-                fixture.herdrPlugin = false
-                Result.success(true)
-            },
-            replaceLauncher = { replaceLauncher() },
-            moveToTrash = {
-                trashed += it
-                fixture.files.delete(it)
-            },
-            registeredRepositories = { registryFailure?.let { throw it } ?: registered },
-            knownMultirepoFolders = { registryFailure?.let { throw it } ?: multirepoFolders },
-            legacyAppRunning = { legacyAppRunning },
-        ),
+    private val steps = LegacyMigrationSteps(
+        moveUserFolder = { moveUserFolder() },
+        replaceHerdrPlugin = {
+            fixture.herdrPlugin = false
+            Result.success(true)
+        },
+        replaceLauncher = { replaceLauncher() },
+        moveToTrash = {
+            trashed += it
+            fixture.files.delete(it)
+        },
+        registeredRepositories = { registryFailure?.let { throw it } ?: registered },
+        knownMultirepoFolders = { registryFailure?.let { throw it } ?: multirepoFolders },
+        legacyAppRunning = { legacyAppRunning },
     )
+
+    private val migrate = MigrateLegacyLeftoversUseCase(fixture.detect, fixture.files, fixture.hooks, kmp, steps)
 
     @Test
     fun `every leftover is cleaned and only the old package remains to the user`() = runTest {
@@ -191,6 +189,30 @@ class MigrateLegacyLeftoversUseCaseTest {
     }
 
     @Test
+    fun `the report says a restart is needed when replacing the launcher needs one`() = runTest {
+        fixture.launcher = "C:\\Users\\dev\\.shogunai\\bin"
+        restartNeeded = true
+
+        val report = migrate(fixture.workingDirectory)
+
+        assertTrue(report.restartNeeded)
+        assertEquals(listOf<LegacyLeftover>(LegacyLeftover.Launcher("C:\\Users\\dev\\.shogunai\\bin")), report.cleaned)
+    }
+
+    @Test
+    fun `the report needs no restart when the launcher is replaced on the PATH or fails`() = runTest {
+        fixture.launcher = "/usr/local/bin/shogun"
+        assertFalse(migrate(fixture.workingDirectory).restartNeeded)
+
+        fixture.launcher = "/usr/local/bin/shogun"
+        replaceLauncher = { Result.failure(CommandLineToolError.FolderNotOnPath("/home/dev/.local/bin")) }
+        val report = migrate(fixture.workingDirectory)
+
+        assertFalse(report.restartNeeded)
+        assertTrue(report.failed.single().reason.contains("/home/dev/.local/bin"))
+    }
+
+    @Test
     fun `other registered projects that still have the old file are listed`() = runTest {
         registered += listOf(fixture.repository, "/home/dev/projects/other-repo", "/home/dev/projects/clean-repo", "/home/dev/projects/third-repo")
         fixture.create("/home/dev/projects/other-repo/.shogunai.json", "/home/dev/projects/third-repo/.shogunai.json")
@@ -297,5 +319,36 @@ class MigrateLegacyLeftoversUseCaseTest {
     @Test
     fun `nothing is replaced at startup on a clean machine`() = runTest {
         assertEquals(emptyList(), migrate.replaceUserIntegrations())
+    }
+
+    @Test
+    fun `repository hooks already up to date when the migration reaches them are not listed to commit`() = runTest {
+        val detected = InMemoryFileManager()
+        detected.createDirectory("${fixture.repository}/.git")
+        detected.writeText(fixture.projectSettings, LEGACY_STOP_HOOK)
+        val detect = DetectLegacyLeftoversUseCase(fixture.locations, detected, ClaudeCodeHooks(detected), { null }, { false }, { InstallChannel.HOMEBREW })
+        val _ = fixture.hooks.install(fixture.projectSettings).getOrThrow()
+        val settings = fixture.files.readText(fixture.projectSettings)
+
+        val report = MigrateLegacyLeftoversUseCase(detect, fixture.files, fixture.hooks, kmp, steps)(fixture.workingDirectory)
+
+        assertEquals(listOf(LegacyLeftover.Hooks(fixture.projectSettings, inRepository = true)), report.cleaned)
+        assertEquals(emptyList(), report.changedFiles)
+        assertEquals(settings, fixture.files.readText(fixture.projectSettings))
+    }
+
+    @Test
+    fun `settings rewritten as user hooks are still listed when the home folder is a repository`() = runTest {
+        fixture.create("/home/dev/.git")
+        fixture.legacyHooks(fixture.userSettings)
+
+        val report = migrate("/home/dev")
+
+        assertEquals(HooksInstallState.INSTALLED, fixture.hooks.status(fixture.userSettings).getOrThrow().state)
+        assertEquals(listOf(fixture.userSettings), report.changedFiles)
+    }
+
+    private companion object {
+        const val LEGACY_STOP_HOOK = """{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"shogun hook stop"}]}]}}"""
     }
 }

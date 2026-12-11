@@ -118,6 +118,23 @@ object NoComments {
     }
 }
 
+object InvisibleCharacters {
+
+    private val separators = setOf(0x2028, 0x2029)
+
+    private fun isInvisible(codePoint: Int): Boolean =
+        Character.getType(codePoint) == Character.FORMAT.toInt() || codePoint in separators
+
+    fun violations(tree: SourceTree): List<String> = tree.allSources.flatMap { source ->
+        source.text.split('\n').withIndex().flatMap { (index, line) ->
+            line.codePoints().toArray().filter(::isInvisible)
+                .map { source.violation(index + 1, "invisible character U+${it.hex()}; remove it, or escape it in a string literal") }
+        }
+    }
+
+    private fun Int.hex(): String = toString(16).uppercase().padStart(4, '0')
+}
+
 object ArgvCommands {
 
     private val shell = Regex("""(sh|bash|zsh|fish|cmd|powershell|pwsh)(\.exe)?""")

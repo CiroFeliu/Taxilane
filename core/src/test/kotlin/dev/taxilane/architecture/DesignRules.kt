@@ -186,3 +186,17 @@ object LegacyFileManagerFake {
         }
     }
 }
+
+object AtomicMoves {
+
+    const val HELPER = "core/src/main/kotlin/dev/taxilane/infrastructure/AtomicWrite.kt"
+    private val atomicMove = Regex("""\bATOMIC_MOVE\b""")
+
+    fun violations(tree: SourceTree): List<String> = tree.kotlinSources
+        .filter { it.isProduction && it.path != HELPER }
+        .flatMap { source ->
+            source.scanned.code.withIndex()
+                .filter { (_, code) -> atomicMove.containsMatchIn(code) }
+                .map { (index, _) -> "${source.location(index + 1)}: moves a file atomically by hand; use writeAtomically or moveAtomically from AtomicWrite.kt" }
+        }
+}

@@ -28,6 +28,11 @@ class RepositoryArchitectureTest {
     }
 
     @Test
+    fun `sources have no invisible or bidirectional characters`() {
+        assertEquals(emptyList(), InvisibleCharacters.violations(tree))
+    }
+
+    @Test
     fun `commands are run as argv`() {
         assertEquals(emptyList(), ArgvCommands.violations(tree, ARGV_EXCEPTIONS))
     }
@@ -65,5 +70,10 @@ class RepositoryArchitectureTest {
     @Test
     fun `the legacy file manager fake only loses users`() {
         assertEquals(emptyList(), LegacyFileManagerFake.violations(tree, LEGACY_FILE_MANAGER_FAKE_USERS))
+    }
+
+    @Test
+    fun `files are moved atomically only in the shared helper`() {
+        assertEquals(emptyList(), AtomicMoves.violations(tree))
     }
 }
