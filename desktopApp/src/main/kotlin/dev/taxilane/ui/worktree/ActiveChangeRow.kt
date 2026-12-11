@@ -63,7 +63,7 @@ internal fun ActiveChangeRow(
         DataRow(
             modifier = Modifier.testTag(ActiveChangeTag),
             cells = listOfNotNull(
-                DataCell(BadgeColumn) { StateBadgeCell(StateBadge(group.state, group.state.label(strings))) },
+                DataCell(BadgeColumn) { StateBadgeCell(group.state.badge(strings)) },
                 if (showExecution) DataCell(ExecutionColumn) { compact -> agent?.let { AgentIndicator(it, compact = compact) } } else null,
                 DataCell(NameColumn) { ChangeNameCell(group, expanded) },
                 DataCell(GitColumn) {},

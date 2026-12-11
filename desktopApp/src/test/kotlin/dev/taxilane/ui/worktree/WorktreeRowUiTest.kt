@@ -14,6 +14,8 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -44,6 +46,8 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class WorktreeRowUiTest {
+
+    private val rowLabelWidth = 100.dp
 
     private val now = Instant.parse("2026-10-16T12:00:00Z")
 
@@ -83,13 +87,20 @@ class WorktreeRowUiTest {
     )
 
     @androidx.compose.runtime.Composable
-    private fun Row(model: WorktreeRowModel, compact: Boolean = false, showExecution: Boolean = true, onFocusAgent: () -> Unit = {}) {
+    private fun Row(
+        model: WorktreeRowModel,
+        compact: Boolean = false,
+        showExecution: Boolean = true,
+        stateLabelWidth: Dp? = null,
+        onFocusAgent: () -> Unit = {},
+    ) {
         WorktreeRow(
             model = model,
             selected = false,
             isCopied = false,
             compact = compact,
             showExecution = showExecution,
+            stateLabelWidth = stateLabelWidth,
             onSelect = {},
             onCopyLaunchCommand = {},
             onFocusAgent = onFocusAgent,
@@ -285,6 +296,62 @@ class WorktreeRowUiTest {
         setContent { MaterialTheme { Row(model("feature/TASK-1")) } }
 
         onNodeWithTag(NotPushedTag, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a row asked for its state label shows it next to the badge`() = runComposeUiTest {
+        setContent { MaterialTheme { Row(model("feature/TASK-1", status = status(changes = 2)), stateLabelWidth = rowLabelWidth) } }
+
+        onNodeWithTag(STATE_LABEL_TAG, useUnmergedTree = true).assertIsDisplayed()
+        onAllNodesWithText("Unfinished", useUnmergedTree = true).assertCountEquals(0)
+        onAllNodesWithContentDescription("Unfinished", useUnmergedTree = true).assertCountEquals(1)
+    }
+
+    @Test
+    fun `a row not asked for its state label shows only the badge`() = runComposeUiTest {
+        setContent { MaterialTheme { Row(model("feature/TASK-1", status = status(changes = 2))) } }
+
+        onNodeWithTag(STATE_LABEL_TAG, useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithContentDescription("Unfinished", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a narrow row drops the state label and keeps the badge`() = runComposeUiTest {
+        setContent { MaterialTheme { Column(Modifier.width(500.dp)) { Row(model("feature/TASK-1", status = status(changes = 2)), compact = true, stateLabelWidth = rowLabelWidth) } } }
+
+        onNodeWithTag(STATE_LABEL_TAG, useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithContentDescription("Unfinished", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `rows with state labels of different lengths start their branch at the same position`() = runComposeUiTest {
+        val merged = model("feature/TASK-1", status = status(mainBranch = Divergence(0, 5)))
+        val waiting = model("feature/TASK-2", agents = listOf(RunningAgent("claude", AgentState.BLOCKED)))
+        setContent {
+            MaterialTheme {
+                Column(Modifier.width(900.dp)) {
+                    Row(merged, stateLabelWidth = rowLabelWidth)
+                    Row(waiting, stateLabelWidth = rowLabelWidth)
+                }
+            }
+        }
+
+        onAllNodesWithTag(STATE_LABEL_TAG, useUnmergedTree = true).assertCountEquals(2)
+        val positions = onAllNodesWithTag(BranchTag, useUnmergedTree = true).fetchSemanticsNodes().map { it.positionInRoot.x }
+        assertEquals(2, positions.size)
+        assertEquals(positions[0], positions[1])
+    }
+
+    @Test
+    fun `the state label column fits the longest label`() {
+        assertEquals(82.dp, fitStateLabelColumnWidth(80.dp))
+        assertEquals(302.dp, fitStateLabelColumnWidth(300.dp))
+    }
+
+    @Test
+    fun `the state label shows only where the name cell keeps the width it had`() {
+        assertTrue(fitsStateLabel(listWidth = 900.dp, labelWidth = 100.dp))
+        assertFalse(fitsStateLabel(listWidth = 800.dp, labelWidth = 100.dp))
     }
 
     @Test

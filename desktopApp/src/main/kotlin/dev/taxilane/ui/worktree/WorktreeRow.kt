@@ -1,8 +1,6 @@
 package dev.taxilane.ui.worktree
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -11,29 +9,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DesktopMac
 import androidx.compose.material.icons.filled.DesktopWindows
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.FolderOff
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PhoneIphone
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.PriorityHigh
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,7 +48,6 @@ import dev.taxilane.ui.i18n.LocalStrings
 import dev.taxilane.ui.i18n.Strings
 import dev.taxilane.ui.theme.TaxilaneTheme
 import dev.taxilane.ui.theme.Status
-import androidx.compose.foundation.border
 
 @Composable
 fun WorktreeRow(
@@ -68,6 +56,7 @@ fun WorktreeRow(
     isCopied: Boolean,
     compact: Boolean = false,
     showExecution: Boolean = true,
+    stateLabelWidth: Dp? = null,
     aliasWidth: Dp = DefaultAliasColumnWidth,
     onSelect: () -> Unit,
     onCopyLaunchCommand: () -> Unit,
@@ -81,6 +70,7 @@ fun WorktreeRow(
             cells = listOfNotNull(
                 model.alias?.let { alias -> DataCell(ColumnSpec(width = aliasWidth)) { AliasCellView(alias) } },
                 DataCell(BadgeColumn) { StateBadgeCell(model.badge) },
+                stateLabelWidth?.let { width -> DataCell(stateLabelColumn(width)) { StateLabelCell(model.badge) } },
                 if (showExecution) DataCell(ExecutionColumn, Modifier.testTag(ExecutionTag)) { compact -> ExecutionCellView(model.execution, compact, onFocusAgent) } else null,
                 DataCell(NameColumn) { NameCellView(model.name, onOpenGroupTag) },
                 DataCell(GitColumn, Modifier.testTag(GitTag)) { GitCellView(model.git) },
@@ -106,9 +96,6 @@ fun WorktreeRow(
     }
 }
 
-private val BadgeSize = 20.dp
-private val BadgeIconSize = 12.dp
-private val BadgeOutlineWidth = 1.dp
 internal val RowActionSlotSize = 28.dp
 private val RowActionIconSize = 16.dp
 private val LineHeight = 18.dp
@@ -134,7 +121,6 @@ fun aliasColumnWidth(aliases: List<String>): Dp {
 }
 
 private val AliasColumnSlack = 2.dp
-internal val BadgeColumn = ColumnSpec(width = BadgeSize)
 internal val ExecutionColumn = ColumnSpec(width = 176.dp, compact = CompactBehavior.Shrink(44.dp))
 internal val NameColumn = ColumnSpec()
 internal val GitColumn = ColumnSpec(width = 76.dp, compact = CompactBehavior.Shrink(68.dp))
@@ -161,47 +147,6 @@ private fun AliasCellView(alias: String) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.testTag(AliasTag),
         )
-    }
-}
-
-@Composable
-internal fun StateBadgeKind.color(): Color = TaxilaneTheme.status.of(status).color
-
-@Composable
-private fun StateBadgeKind.onColor(): Color = if (outlined) color() else TaxilaneTheme.status.of(status).onColor
-
-internal fun StateBadgeKind.icon(): ImageVector = when (this) {
-    StateBadgeKind.WAITING_FOR_YOU -> Icons.Default.PriorityHigh
-    StateBadgeKind.UNFINISHED -> Icons.Default.Edit
-    StateBadgeKind.AGENT_WORKING -> Icons.Default.PlayArrow
-    StateBadgeKind.NEW -> Icons.Default.Add
-    StateBadgeKind.STOPPED -> Icons.Default.Pause
-    StateBadgeKind.MERGED -> Icons.Default.Check
-    StateBadgeKind.INACTIVE -> Icons.Default.Bedtime
-    StateBadgeKind.FOLDER_MISSING -> Icons.Default.FolderOff
-    StateBadgeKind.OTHER -> Icons.Default.Remove
-}
-
-@Composable
-internal fun StateBadgeCell(badge: StateBadge) {
-    WithTooltip(label = badge.label) {
-        Box(
-            modifier = Modifier.size(BadgeSize).then(
-                if (badge.kind.outlined) {
-                    Modifier.border(BadgeOutlineWidth, badge.kind.color(), CircleShape)
-                } else {
-                    Modifier.background(badge.kind.color(), CircleShape)
-                },
-            ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = badge.kind.icon(),
-                contentDescription = badge.label,
-                tint = badge.kind.onColor(),
-                modifier = Modifier.size(BadgeIconSize),
-            )
-        }
     }
 }
 
