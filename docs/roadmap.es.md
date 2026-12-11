@@ -156,7 +156,6 @@ Por orden:
 
 ### La app de Herdr, más allá de abrir worktrees
 
-- Enfocar el agente exacto que se pulsa cuando un worktree tiene varios agentes distintos en la app.
 - Que los avisos de la app sigan a los agentes que Taxilane arranca en ella.
 - Worktrees en las máquinas remotas de la app.
 
