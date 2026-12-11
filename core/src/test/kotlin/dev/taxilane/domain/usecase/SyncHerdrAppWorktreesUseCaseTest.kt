@@ -10,10 +10,14 @@ import dev.taxilane.domain.model.HerdrAppWorktrees
 import dev.taxilane.domain.model.Project
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.TaxilaneRemoval
+import dev.taxilane.domain.model.canonicalPath
 import kotlinx.coroutines.test.runTest
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.Path
 import java.time.Duration
 import java.time.Instant
+import kotlin.io.path.createDirectories
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -34,7 +38,7 @@ class SyncHerdrAppWorktreesUseCaseTest {
     private val actions = FakeActions()
 
     private fun sync(installed: Boolean = true) =
-        SyncHerdrAppWorktreesUseCase(FakeHerdrAppClient(installed = installed), config, store, files, actions) { now }
+        SyncHerdrAppWorktreesUseCase(FakeHerdrAppClient(installed = installed), config, store, files, actions)
 
     private fun checkout(path: String) {
         files.createDirectory(path)
@@ -179,15 +183,74 @@ class SyncHerdrAppWorktreesUseCaseTest {
 
     @Test
     fun `a checkout Taxilane removed keeps its branch and its record is used up`() = runTest {
-        val old = TaxilaneRemoval("/home/dev/projects/main-repo-worktrees/TASK-1", now.minus(Duration.ofDays(2)).toEpochMilli())
-        val recent = TaxilaneRemoval("/home/dev/projects/main-repo-worktrees/TASK-2", now.toEpochMilli())
-        known(recorded(login), removed = listOf(TaxilaneRemoval("$login/", now.toEpochMilli()), old, recent))
+        val listed = TaxilaneRemoval(crash, now.toEpochMilli())
+        val unmatched = TaxilaneRemoval("$root/main-repo/never-seen", now.toEpochMilli())
+        known(recorded(login), recorded(crash, branch = "fix/crash"), removed = listOf(TaxilaneRemoval("$login/", now.toEpochMilli()), listed, unmatched))
+        checkout(crash)
 
         val result = sync()().getOrThrow()
 
         assertTrue(actions.deleted.isEmpty())
         assertTrue(result.branches.isEmpty())
-        assertEquals(listOf(recent), store.state.removedByTaxilane)
+        assertEquals(listOf(listed), store.state.removedByTaxilane)
+    }
+
+    @Test
+    fun `with the setting off a checkout the app removed is forgotten and no branch is deleted`() = runTest {
+        known(recorded(login), recorded(crash, branch = "fix/crash"), removed = listOf(TaxilaneRemoval(crash, now.toEpochMilli())))
+        actions.deletesBranches = false
+
+        val result = sync()().getOrThrow()
+
+        assertTrue(actions.deleted.isEmpty())
+        assertTrue(result.branches.isEmpty())
+        assertFalse(result.changed)
+        assertTrue(store.state.checkouts.isEmpty())
+        assertTrue(store.state.removedByTaxilane.isEmpty())
+    }
+
+    @Test
+    fun `a branch kept by a removal from Taxilane days before the check is kept`() = runTest {
+        known(recorded(login))
+        recordTaxilaneRemoval(store, login, now.minus(Duration.ofDays(3)))
+        recordTaxilaneRemoval(store, crash, now.minus(Duration.ofHours(1)))
+
+        val result = sync()().getOrThrow()
+
+        assertTrue(actions.deleted.isEmpty())
+        assertTrue(result.branches.isEmpty())
+    }
+
+    @Test
+    fun `a branch kept by a removal from Taxilane through a symlinked folder is kept`() = runTest {
+        val temporary = Files.createTempDirectory("herdr-app-worktrees")
+        try {
+            val real = temporary.resolve("real").createDirectories().toRealPath().toString()
+            val link = Files.createSymbolicLink(temporary.resolve("link"), Path.of(real)).toString()
+            config.root = link
+            files.createDirectory(real)
+            store.state = HerdrAppWorktrees(real, listOf(recorded("$real/main-repo/feature-login")), emptyList(), emptyList())
+            recordTaxilaneRemoval(store, "$link/main-repo/feature-login", now)
+
+            sync()().getOrThrow()
+
+            assertTrue(actions.deleted.isEmpty())
+        } finally {
+            temporary.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `the checkouts of a repository folder that can't be listed don't count as removed`() = runTest {
+        known(recorded(login))
+        files.createDirectory("$root/main-repo")
+        files.unreadable += "$root/main-repo"
+
+        val result = sync()().getOrThrow()
+
+        assertTrue(actions.deleted.isEmpty())
+        assertTrue(result.branches.isEmpty())
+        assertEquals(listOf(recorded(login)), store.state.checkouts)
     }
 
     @Test
@@ -225,7 +288,7 @@ class SyncHerdrAppWorktreesUseCaseTest {
     @Test
     fun `a failed read of the state fails the check`() = runTest {
         known()
-        val failing = SyncHerdrAppWorktreesUseCase(FakeHerdrAppClient(), config, ThrowingStore, files, actions) { now }
+        val failing = SyncHerdrAppWorktreesUseCase(FakeHerdrAppClient(), config, ThrowingStore, files, actions)
 
         assertTrue(failing().isFailure)
     }
@@ -322,13 +385,27 @@ class SyncHerdrAppWorktreesUseCaseTest {
     }
 
     @Test
-    fun `a removal by Taxilane is recorded and old records are dropped`() {
-        val old = TaxilaneRemoval("/old", now.minus(Duration.ofDays(2)).toEpochMilli())
-        store.state = HerdrAppWorktrees.EMPTY.copy(removedByTaxilane = listOf(old))
+    fun `a removal by Taxilane of a tracked checkout is recorded once by its canonical path and kept`() {
+        val old = TaxilaneRemoval(canonicalPath(crash), now.minus(Duration.ofDays(30)).toEpochMilli())
+        store.state = HerdrAppWorktrees(root, listOf(recorded(login), recorded(crash)), emptyList(), listOf(old))
 
+        recordTaxilaneRemoval(store, "$login/", now)
         recordTaxilaneRemoval(store, login, now)
 
-        assertEquals(listOf(TaxilaneRemoval(login, now.toEpochMilli())), store.state.removedByTaxilane)
+        assertEquals(listOf(old, TaxilaneRemoval(canonicalPath(login), now.toEpochMilli())), store.state.removedByTaxilane)
+    }
+
+    @Test
+    fun `a removal of a checkout the watch doesn't track isn't recorded`() {
+        recordTaxilaneRemoval(store, login, now)
+
+        assertEquals(HerdrAppWorktrees.EMPTY, store.state)
+
+        store.state = HerdrAppWorktrees(root, listOf(recorded(login)), listOf(crash), emptyList())
+        recordTaxilaneRemoval(store, "/home/dev/projects/main-repo-worktrees/TASK-1", now)
+        recordTaxilaneRemoval(store, crash, now)
+
+        assertTrue(store.state.removedByTaxilane.isEmpty())
     }
 
     private object ThrowingStore : HerdrAppWorktreeStore {
@@ -348,8 +425,11 @@ class SyncHerdrAppWorktreesUseCaseTest {
         var describeFailure: Throwable? = null
         var markerFailure: Throwable? = null
         var deleteThrows: Throwable? = null
+        var deletesBranches = true
 
         override fun projects(): List<Project> = listOf(project)
+
+        override fun deletesMergedBranches(): Boolean = deletesBranches
 
         override fun isProvisioned(path: String): Boolean {
             markerFailure?.let { throw it }

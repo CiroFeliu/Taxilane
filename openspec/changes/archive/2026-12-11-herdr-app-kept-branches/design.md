@@ -27,13 +27,15 @@ The desktop app shows a checkbox in Settings → Tools, after the default runner
 
 Alternative rejected: keeping deletion on and only fixing the matching. The watch starts without the user doing anything, unlike Herdr in the terminal's plugin, and any future gap in the matching would delete a kept branch again. Off by default means the app's removals leave merged branches behind, as they did before 1.3.0.
 
-### Removal records last until a check uses them
-Records no longer expire. `recordTaxilaneRemoval` stores the canonical path and only records removals inside the folder the watch last saw (`state.folder`); with no folder yet, nothing is recorded, since the first check only takes a baseline. Each check keeps only the records that still match a recorded checkout that is still listed (or unknown, below): a record that matched a gone checkout is used up, and one that matches nothing (a pending checkout, a folder that moved) can never be used. This bounds the file by the removals of app checkouts done while the desktop app was closed.
+### Removal records last until a check uses them, and are written before the removal
+Records no longer expire. `recordTaxilaneRemoval` stores the canonical path, once, and only for a checkout the watch tracks (`state.checkouts`), the only ones a record can protect, so the file never holds more records than tracked checkouts, whether or not the desktop app is opened again. Each check keeps only the records that match a tracked checkout that is still listed (or unknown, below): a record that matched a gone checkout is used up.
+
+The removal engine now records before running `git worktree remove` (`CloseHerdrAppSpacesUseCase.beforeRemoving`), so a check that runs between the folder going and the record being written can't see the checkout gone without a record. A removal that fails leaves a record behind while its checkout stays, which can only keep a branch, never delete one. (`code-review high` finding.)
 
 Alternative rejected: a longer expiry (a week, a month). Any expiry reproduces the bug for a desktop app closed longer than it.
 
 ### Canonical paths for folders that no longer exist
-`canonicalPath(path)` resolves the deepest existing ancestor to its real path and appends the rest, so a removed `<link>/repo/branch` and a listed `<real>/repo/branch` compare equal. Records are stored with it, and the use case compares both sides with it (case-insensitively where the file system is), and checks "inside the last folder" with it too. `sameDirectory` keeps its behaviour, because changing it would change every other caller's comparison of paths that don't exist.
+`canonicalPath(path)` resolves the deepest existing ancestor to its real path and appends the rest, so a removed `<link>/repo/branch` and a listed `<real>/repo/branch` compare equal. Records are stored with it, and the use case compares both sides through `canonicalKey` (lower-cased where the file system ignores case), each path resolved once per check. A path Java can't resolve falls back to its text, so a check never fails halfway after deleting branches. `sameDirectory` keeps its behaviour, because changing it would change every other caller's comparison of paths that don't exist.
 
 ### An unreadable repository folder is unknown
 `checkoutsIn` returns the listed checkouts and the repository folders it couldn't list. A recorded checkout inside one of those is neither gone nor forgotten: it stays in the state, untouched, until the folder can be read again. An unreadable root folder already skips the whole check.
@@ -47,5 +49,8 @@ The preference port and adapter live in new files; the checkbox in a new `HerdrA
 ## Risks / Trade-offs
 
 - [The setting is off after upgrading] → 1.3.0 isn't released yet, so nobody relied on the deletion; the docs and the release notes say how to turn it on.
-- [A check that runs between the folder's removal and the record] → Pre-existing, a window of milliseconds against a 15-second interval; with the setting off it deletes nothing.
+- [A record that can't be written (unreadable or newer state file)] → Not reported, as before; with the setting on, that removal's merged branch can be deleted. Left for the change that surfaces the watch's failures.
+- [A worktree recreated at the same path before a check] → The old record protects the new checkout, so its merged branch is kept: the safe direction.
+- [The first check skips checkouts of a repository folder it can't read] → They're provisioned as new once readable. Provisioning is out of scope here.
+- [`canonicalPath` reads the real file system, not `FileManager`] → `SameDirectory.kt` already does so for `sameDirectory`; moving path resolution behind the port is a separate refactor.
 - [A checkout whose repository folder stays unreadable stays in the state] → It's acted on once the folder can be read; nothing is deleted meanwhile.

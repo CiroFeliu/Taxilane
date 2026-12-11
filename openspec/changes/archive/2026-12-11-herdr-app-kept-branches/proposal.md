@@ -12,7 +12,7 @@ No commits are lost (only merged branches are deleted), but the branch the user 
 
 ## What Changes
 
-- A removal by Taxilane is recorded with its canonical path and kept until a check of the app's folder uses it; only removals inside the folder the watch last saw are recorded, so the file doesn't grow for users who never open the desktop app.
+- A removal by Taxilane is recorded with its canonical path, before the folder goes, and kept until a check of the app's folder uses it; only removals of checkouts the watch tracks are recorded, so the file never grows past them.
 - Records and checkouts are compared by canonical path, also when the folder no longer exists.
 - A repository folder that can't be listed counts as unknown: its checkouts are neither treated as removed nor forgotten.
 - A new setting, **Delete merged branches of worktrees removed in the Herdr app** (Settings → Tools, shown when the Herdr app is installed, saved as `herdrAppDeletesMergedBranches` in `~/.taxilane/settings.json`), off by default. While it's off, a checkout the app removes is only forgotten; provisioning the app's new checkouts doesn't change.
