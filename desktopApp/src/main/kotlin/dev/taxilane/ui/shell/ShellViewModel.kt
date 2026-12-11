@@ -13,6 +13,7 @@ import dev.taxilane.domain.model.FetchChoiceNotSaved
 import dev.taxilane.domain.model.KnownMultirepos
 import dev.taxilane.domain.model.Multirepo
 import dev.taxilane.domain.model.Project
+import dev.taxilane.domain.model.ProjectsFileReplaced
 import dev.taxilane.domain.model.RecentWorktree
 import dev.taxilane.domain.model.SidebarOrder
 import dev.taxilane.domain.model.UnavailableMultirepo
@@ -27,11 +28,12 @@ class ShellViewModel(
     private val projectRepository: ProjectRepository,
     private val shellPreferences: ShellPreferenceRepository,
     private val readSettingsProblem: () -> WorktreeError.LocalFileUnreadable? = { null },
-    private val acknowledgeSettingsProblem: () -> Unit = {},
+    private val acknowledgeFileProblems: (List<Throwable>) -> Unit = {},
     val multirepoCatalog: MultirepoCatalog = MultirepoCatalog { KnownMultirepos() },
     private val registerWorkspaceProject: (Multirepo) -> Boolean = { false },
     private val forgetMultirepo: (String) -> Unit = {},
     private val catalogModifiedAt: () -> Long? = { null },
+    private val readProjectsReplaced: () -> ProjectsFileReplaced? = { null },
 ) : ViewModel() {
     var fileProblems by mutableStateOf<List<Throwable>>(emptyList())
         private set
@@ -374,8 +376,8 @@ class ShellViewModel(
         if (projects.isEmpty()) null else ShellDestination.Active
 
     fun dismissFileProblems() {
+        acknowledgeFileProblems(fileProblems)
         fileProblems = emptyList()
-        acknowledgeSettingsProblem()
     }
 
     private fun noteSettingsProblem() {
@@ -391,7 +393,7 @@ class ShellViewModel(
 
     private fun loadProjects(): List<Project> = try {
         fileProblems = fileProblems.filterNot(::isProjectsFileUnreadable)
-        projectRepository.list().sortedBy { it.name.lowercase() }
+        projectRepository.list().sortedBy { it.name.lowercase() }.also { readProjectsReplaced()?.let { replaced -> fileProblems += replaced } }
     } catch (problem: WorktreeError.LocalFileUnreadable) {
         fileProblems += problem
         emptyList()
@@ -399,7 +401,7 @@ class ShellViewModel(
 }
 
 private fun isProjectsFileUnreadable(problem: Throwable) =
-    problem is WorktreeError.LocalFileUnreadable && problem.path.endsWith(PROJECTS_FILE_NAME)
+    problem is ProjectsFileReplaced || problem is WorktreeError.LocalFileUnreadable && problem.path.endsWith(PROJECTS_FILE_NAME)
 
 data class AddMultirepoRequest(val folder: String?)
 

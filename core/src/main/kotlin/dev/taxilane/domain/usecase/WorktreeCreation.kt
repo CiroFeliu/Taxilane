@@ -218,6 +218,7 @@ internal fun applyProvisionedFiles(
     provisioned: ProvisionedFiles,
 ): AppliedProvisioning =
     runSuspendCatching {
+        runSuspendCatching { records.markProvisioned(worktreePath) }
         val previous = records.read(worktreePath)
         unlinkCopiedFolders(config, fileManager, worktreePath, provisioned)
         val removed = removeDeletedFolderFiles(fileManager, worktreePath, provisioned, previous)

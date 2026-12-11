@@ -171,7 +171,7 @@ Cada almacén muestra los problemas como le permite su puerto: `settings.json` s
 
 `JsonProjectRepository` guarda los proyectos en `~/.taxilane/projects.json` con `kotlinx.serialization` (`ignoreUnknownKeys`, para que se sigan cargando ficheros con campos de versiones anteriores). Es un [fichero versionado de la máquina](#ficheros-versionados-de-la-maquina-versionedjsonfile): cada escritura reemplaza el fichero completo de forma atómica, así un cierre inesperado nunca deja el catálogo a medio escribir, y conserva los campos de un proyecto que esta versión no conoce.
 
-- **Fichero ilegible**: un fichero que no se puede parsear se informa como `LocalFileUnreadable` en vez de tratarse como vacío. Antes de la siguiente escritura se aparta como `projects.json.unreadable-<yyyyMMdd-HHmmss>`, así que un catálogo corrupto nunca se sobrescribe en silencio.
+- **Fichero ilegible**: un fichero que no se puede parsear se informa como `LocalFileUnreadable` en vez de tratarse como vacío. Antes de la siguiente escritura se aparta como `projects.json.unreadable-<yyyyMMdd-HHmmss>`, así que un catálogo corrupto nunca se sobrescribe en silencio. Un `save` o `delete` que lo sustituye lanza `ProjectsFileReplaced` una vez escrito el fichero nuevo; la app de escritorio lo trata como una escritura hecha y lo muestra como aviso (ver [Capa de UI](ui.md)).
 - **Escrituras concurrentes**: cada lectura y cada lectura-modificación-escritura se hace bajo `LocalFileLock`, un lock sobre un fichero hermano `projects.json.lock` (`FileChannel.lock()`) detrás de un lock de hilo por fichero, compartido por la app de escritorio y el CLI, así que una escritura de uno no pierde la del otro.
 
 ## Preferencias de usuario (`settings.json`)

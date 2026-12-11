@@ -51,4 +51,6 @@ data class EnginePorts(
     val dyldCaches: DyldCacheSource = DyldCacheSource.NONE,
     val hostOs: HostOs = HostOs.MACOS,
     val herdrApp: HerdrAppClient = HerdrAppClient.NONE,
+    val herdrAppConfig: HerdrAppConfigSource = HerdrAppConfigSource.NONE,
+    val herdrAppWorktrees: HerdrAppWorktreeStore = HerdrAppWorktreeStore.NONE,
 )
