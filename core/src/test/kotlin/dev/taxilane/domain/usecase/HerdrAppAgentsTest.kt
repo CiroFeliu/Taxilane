@@ -43,7 +43,7 @@ class HerdrAppAgentsTest {
 
         val agents = detect(app)(listOf(AgentSearch(listOf("claude"), worktrees))).getOrThrow()
 
-        assertEquals(listOf(RunningAgent("claude", AgentState.BLOCKED, stateSource = AgentStateSource.HERDR_APP)), agents[task.path])
+        assertEquals(listOf(RunningAgent("claude", AgentState.BLOCKED, stateSource = AgentStateSource.HERDR_APP, herdrAppTerminal = "t1")), agents[task.path])
         assertEquals(null, agents[other.path])
     }
 
@@ -56,7 +56,10 @@ class HerdrAppAgentsTest {
         val agents = detect(app, processes("claude" to task.path))(listOf(AgentSearch(listOf("claude"), worktrees))).getOrThrow()
 
         assertEquals(
-            listOf(RunningAgent("claude", AgentState.DONE, stateSource = AgentStateSource.HERDR_APP), RunningAgent("agent", AgentState.IDLE, stateSource = AgentStateSource.HERDR_APP)),
+            listOf(
+                RunningAgent("claude", AgentState.DONE, stateSource = AgentStateSource.HERDR_APP, herdrAppTerminal = "t2"),
+                RunningAgent("agent", AgentState.IDLE, stateSource = AgentStateSource.HERDR_APP, herdrAppTerminal = "t3"),
+            ),
             agents[task.path],
         )
     }
@@ -72,6 +75,7 @@ class HerdrAppAgentsTest {
 
         assertEquals(AgentState.BLOCKED, agents[task.path]?.single()?.state)
         assertEquals(AgentStateSource.HERDR, agents[task.path]?.single()?.stateSource)
+        assertEquals("t1", agents[task.path]?.single()?.herdrAppTerminal)
     }
 
     @Test
@@ -81,7 +85,7 @@ class HerdrAppAgentsTest {
         val agents = detect(app, processes("claude" to task.path))(listOf(AgentSearch(listOf("claude"), worktrees))).getOrThrow()
 
         assertEquals(listOf(RunningAgent("claude")), agents[task.path])
-        assertEquals(listOf(RunningAgent("claude", AgentState.IDLE, stateSource = AgentStateSource.HERDR_APP)), agents[other.path])
+        assertEquals(listOf(RunningAgent("claude", AgentState.IDLE, stateSource = AgentStateSource.HERDR_APP, herdrAppTerminal = "t1")), agents[other.path])
     }
 
     @Test
@@ -169,6 +173,34 @@ class HerdrAppAgentsTest {
 
         val agents = detect(app)(listOf(AgentSearch.multirepoFolder(parent, "claude"))).getOrThrow()
 
-        assertEquals(listOf(RunningAgent("claude", AgentState.WORKING, stateSource = AgentStateSource.HERDR_APP)), agents[parent])
+        assertEquals(listOf(RunningAgent("claude", AgentState.WORKING, stateSource = AgentStateSource.HERDR_APP, herdrAppTerminal = "t2")), agents[parent])
+    }
+
+    @Test
+    fun `two agents in two terminals of one worktree each carry their own terminal`() = runTest {
+        val app = FakeHerdrAppClient(
+            terminals = listOf(terminal("t1", task.path, AgentState.WORKING), terminal("t2", task.path, AgentState.BLOCKED, agent = "codex")),
+        )
+
+        val agents = detect(app, processes("claude" to task.path))(listOf(AgentSearch(listOf("claude"), worktrees))).getOrThrow()
+
+        assertEquals(
+            listOf(
+                RunningAgent("claude", AgentState.WORKING, stateSource = AgentStateSource.HERDR_APP, herdrAppTerminal = "t1"),
+                RunningAgent("codex", AgentState.BLOCKED, stateSource = AgentStateSource.HERDR_APP, herdrAppTerminal = "t2"),
+            ),
+            agents[task.path],
+        )
+    }
+
+    @Test
+    fun `two terminals of the same agent point at the most urgent one`() = runTest {
+        val app = FakeHerdrAppClient(
+            terminals = listOf(terminal("t1", task.path, AgentState.WORKING, agent = "codex"), terminal("t2", task.path, AgentState.BLOCKED, agent = "codex")),
+        )
+
+        val agents = detect(app)(listOf(AgentSearch(listOf("claude"), worktrees))).getOrThrow()
+
+        assertEquals("t2", agents[task.path]?.single()?.herdrAppTerminal)
     }
 }

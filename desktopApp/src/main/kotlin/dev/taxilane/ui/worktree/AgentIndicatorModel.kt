@@ -9,7 +9,7 @@ import dev.taxilane.ui.components.AgentPhase
 import dev.taxilane.ui.i18n.Strings
 import java.time.Instant
 
-data class AgentFocusTarget(val agent: String, val runner: RunnerId, val herdrPaneId: String? = null)
+data class AgentFocusTarget(val agent: String, val runner: RunnerId, val herdrPaneId: String? = null, val herdrAppTerminal: String? = null)
 
 fun AgentState?.phase(): AgentPhase = if (this == null) AgentPhase.RUNNING else knownPhase(this)
 
@@ -24,13 +24,13 @@ private fun knownPhase(state: AgentState): AgentPhase = when (state) {
 fun RunningAgent.runner(): RunnerId? = when {
     herdrPaneId != null -> RunnerId.HERDR
     stateSource == AgentStateSource.ORCA -> RunnerId.ORCA
-    stateSource == AgentStateSource.HERDR_APP -> RunnerId.HERDR_APP
+    herdrAppTerminal != null -> RunnerId.HERDR_APP
     else -> null
 }
 
 fun agentFocusTarget(agents: List<RunningAgent>): AgentFocusTarget? =
     byUrgency(agents).firstNotNullOfOrNull { agent ->
-        agent.runner()?.let { AgentFocusTarget(agent.name, it, agent.herdrPaneId) }
+        agent.runner()?.let { AgentFocusTarget(agent.name, it, agent.herdrPaneId, agent.herdrAppTerminal) }
     }
 
 fun agentIndicator(
