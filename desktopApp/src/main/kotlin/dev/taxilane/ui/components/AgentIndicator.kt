@@ -34,6 +34,7 @@ enum class AgentPhase(val status: Status) {
 data class AgentIndicatorModel(
     val phase: AgentPhase,
     val label: String,
+    val phaseLabel: String,
     val moreCount: Int,
     val tooltip: String,
     val focusable: Boolean = false,

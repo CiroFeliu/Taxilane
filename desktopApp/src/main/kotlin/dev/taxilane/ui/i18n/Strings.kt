@@ -188,6 +188,15 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     val groupInactive: String
     val groupFolderMissing: String
     val groupOther: String
+    val stateLabelWaitingForYou: String
+    val stateLabelAgentWorking: String
+    val stateLabelUnfinished: String
+    val stateLabelNew: String
+    val stateLabelStopped: String
+    val stateLabelMerged: String
+    val stateLabelInactive: String
+    val stateLabelFolderMissing: String
+    val stateLabelOther: String
     val groupAgentWorkingHint: String
     val groupAgentWorkingCriterion: String
     val groupWaitingForYouHint: String

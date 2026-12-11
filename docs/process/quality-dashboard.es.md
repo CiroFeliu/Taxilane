@@ -10,7 +10,10 @@ Las cifras de calidad del código de Taxilane (cobertura, duplicación, compleji
 
 ## Qué muestra
 
-- **Cobertura por módulo** (`core`, `cli`, `desktopApp`), leída de los mismos informes XML de Kover que miden las reglas de cobertura, generados en la misma ejecución en macOS, el sistema en el que se comprueban esas reglas. El código que Kover deja fuera de sus reglas (los composables de la app de escritorio, el punto de entrada de `cli`) puede contar igualmente como líneas por cubrir en el panel, así que la cifra de un módulo allí puede ser menor que la de `koverVerify`.
+- **Cobertura por módulo** (`core`, `cli`, `desktopApp`), leída de los mismos informes XML de Kover que miden las reglas de cobertura, generados en la misma ejecución.
+  El análisis se ejecuta en Linux y las reglas de cobertura se comprueban en macOS: el código que depende del sistema operativo lo recibe como parámetro, así que la suite cubre los caminos de todos los sistemas en cualquiera de los dos.
+  Su comando de Gradle se ejecuta con una pantalla virtual (`xvfb-run`), así que las pruebas de extremo a extremo de la app de escritorio llegan al mismo código que en macOS, y los informes son iguales en ambos salvo las cuatro líneas de la app de escritorio que solo pasan a macOS sus manejadores de Acerca de, Ajustes y Salir y su escucha de reapertura, que Linux no tiene, y una rama de la app de escritorio cuya cobertura depende de los tiempos de las pruebas de extremo a extremo.
+  El código que Kover deja fuera de sus reglas (los composables de la app de escritorio, el punto de entrada de `cli`) puede contar igualmente como líneas por cubrir en el panel, así que la cifra de un módulo allí puede ser menor que la de `koverVerify`.
 - **Duplicación, complejidad y tamaño**, medidos por SonarQube Cloud sobre el código de producción.
 - **Issues** encontrados por el perfil de calidad de Kotlin del proyecto (ver [Perfil de calidad](#perfil-de-calidad)).
 
@@ -24,7 +27,8 @@ Siguen contando para el tamaño, los issues y la cobertura.
 
 El workflow `Quality` (`.github/workflows/quality.yml`) se ejecuta en cada push a `develop` (incluidos los merges de pull requests) y se puede lanzar a mano desde la pestaña Actions (**Quality** → **Run workflow**, sobre `develop`).
 
-- Un job de macOS descarga el historial completo (SonarQube Cloud lo necesita para el blame y el periodo de código nuevo) y ejecuta `./gradlew koverXmlReport sonar`: los tests, el informe XML de Kover de cada módulo y la subida a SonarQube Cloud.
+- Un job de Linux descarga el historial completo (SonarQube Cloud lo necesita para el blame y el periodo de código nuevo) y ejecuta `xvfb-run -a ./gradlew koverXmlReport sonar koverVerify --continue`: los tests, el informe XML de Kover de cada módulo, la subida a SonarQube Cloud y las reglas de cobertura.
+  Un módulo por debajo de sus reglas en Linux hace fallar la ejecución después de la subida, así que un camino exclusivo de macOS que no recibe el sistema como parámetro aparece como una ejecución roja de `Quality` en `develop`; como cualquier otro fallo de este workflow, nunca bloquea un cambio.
 - El scanner sube el informe y termina sin esperar al quality gate, así que un gate fallido no puede hacer fallar el job.
 - Si llega otro push mientras un análisis está en marcha, el que está en marcha se cancela y solo se analiza el último commit.
 - Nunca se ejecuta para pull requests, vengan de donde vengan, ni para otras ramas, así que ningún secreto del análisis queda al alcance de código de una pull request. Una ejecución lanzada a mano en otra rama se salta el job.
