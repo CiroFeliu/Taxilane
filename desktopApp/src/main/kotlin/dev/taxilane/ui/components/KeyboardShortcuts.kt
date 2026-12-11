@@ -9,7 +9,7 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import dev.taxilane.ui.isMacOs
+import dev.taxilane.ui.isShortcutModifier
 
 fun Modifier.onEnterKey(enabled: Boolean = true, action: () -> Unit): Modifier =
     onPreviewKeyEvent { event ->
@@ -23,7 +23,7 @@ fun Modifier.onEnterKey(enabled: Boolean = true, action: () -> Unit): Modifier =
 
 fun Modifier.onNewItemShortcut(enabled: Boolean = true, action: () -> Unit): Modifier =
     onPreviewKeyEvent { event ->
-        val shortcutModifierPressed = if (isMacOs) event.isMetaPressed else event.isCtrlPressed
+        val shortcutModifierPressed = isShortcutModifier(meta = event.isMetaPressed, ctrl = event.isCtrlPressed)
         if (enabled && event.type == KeyEventType.KeyDown && event.key == Key.N && shortcutModifierPressed && !event.isShiftPressed) {
             action()
             true

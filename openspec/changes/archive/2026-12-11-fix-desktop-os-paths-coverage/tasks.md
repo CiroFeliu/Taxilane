@@ -20,4 +20,4 @@
 
 - [x] 4.1 Add the `SystemBranches` architecture rule with its exceptions and tests; document it in `docs/architecture/overview.md` and `overview.es.md`.
 - [x] 4.2 Compare the reports again on macOS and Linux; record the figures in this design.
-- [ ] 4.3 Merge `origin/develop`, run `./gradlew test koverVerify detekt detektBaselineCheck` and the ratchet against `origin/develop`. Verify: all pass.
+- [x] 4.3 Merge `origin/develop`, run `./gradlew test koverVerify detekt detektBaselineCheck` and the ratchet against `origin/develop`. Verify: all pass.

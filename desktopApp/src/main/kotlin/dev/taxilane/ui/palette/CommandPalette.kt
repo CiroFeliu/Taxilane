@@ -72,7 +72,7 @@ import dev.taxilane.ui.components.rememberControlledTextFieldState
 import dev.taxilane.ui.components.trackTextInputFocus
 import dev.taxilane.ui.i18n.LocalStrings
 import dev.taxilane.ui.i18n.Strings
-import dev.taxilane.ui.isMacOs
+import dev.taxilane.ui.isShortcutModifier
 import dev.taxilane.ui.components.OpenMenus
 import dev.taxilane.ui.machine.icon
 import dev.taxilane.ui.theme.TaxilaneTheme
@@ -86,7 +86,6 @@ private const val VisibleResults = 8
 private val KindIconSize = 16.dp
 private val IndicatorDotSize = 8.dp
 private val ContextMaxWidth = 200.dp
-private val SecondaryShortcutLabel = if (isMacOs) "⌘↵" else "Ctrl+↵"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -158,7 +157,7 @@ fun CommandPalette(
                                         true
                                     }
                                     Key.Enter, Key.NumPadEnter -> {
-                                        run(secondary = if (isMacOs) event.isMetaPressed else event.isCtrlPressed)
+                                        run(secondary = isShortcutModifier(meta = event.isMetaPressed, ctrl = event.isCtrlPressed))
                                         true
                                     }
                                     else -> false
@@ -189,7 +188,7 @@ fun CommandPalette(
                 results.getOrNull(highlighted)?.let { item ->
                     HorizontalDivider()
                     Text(
-                        paletteFooter(item, strings, SecondaryShortcutLabel),
+                        paletteFooter(item, strings, platformShortcutLabel("↵", shift = false)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md, vertical = Spacing.sm),

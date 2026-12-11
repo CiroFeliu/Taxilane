@@ -155,12 +155,11 @@ import dev.taxilane.domain.usecase.RepairWorktreesUseCase
 import dev.taxilane.domain.usecase.ResolveMainBranchUseCase
 import dev.taxilane.domain.usecase.ProjectRegistration
 import dev.taxilane.domain.usecase.RegisterProjectUseCase
-import dev.taxilane.ui.isMacOs
 import dev.taxilane.ui.projectconfig.ProjectConfigViewModel
 import dev.taxilane.ui.projectconfig.RepositoryInspection
 import dev.taxilane.domain.usecase.WorktreeEnvironmentCache
 import dev.taxilane.domain.usecase.ResolveRefreshCadenceUseCase
-import dev.taxilane.domain.io.PowerSource
+import dev.taxilane.domain.model.RepositoryProviders
 import dev.taxilane.domain.model.RefreshCadence
 import dev.taxilane.infrastructure.AwtClipboardWriter
 import dev.taxilane.infrastructure.FileKmpTestWiring
@@ -347,8 +346,8 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         }
 
     val simulatorSetup = object : SimulatorSetup {
-        override fun isAvailable(repositoryPath: String): Boolean = appleSimulators.isSupported() &&
-            runCatching { repositoryProvisioningSource.read(repositoryPath).providers.iosSimulator != null }.getOrDefault(false)
+        override fun isAvailable(repositoryPath: String): Boolean =
+            declaresSupportedProvider(appleSimulators.isSupported(), repositoryProvisioningSource, repositoryPath, RepositoryProviders::iosSimulator)
 
         override suspend fun runtimes(): Result<List<SimulatorRuntime>> = runCatching { appleSimulators.runtimes() }
 
@@ -406,7 +405,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
     private val resolveRefreshCadence = ResolveRefreshCadenceUseCase(
         resourceLimitsRepository,
         ports.machineCapacity,
-        if (isMacOs) PmsetPowerSource(shellCommandExecutor) else PowerSource.UNKNOWN,
+        hostPowerSource(hostEnvironment.os, PmsetPowerSource(shellCommandExecutor)),
     )
 
     suspend fun refreshCadence(): RefreshCadence = withContext(Dispatchers.IO) { resolveRefreshCadence() }
@@ -724,8 +723,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         headlessApp = HeadlessAppUseCases(
             declared = {
                 withContext(Dispatchers.IO) {
-                    headlessAppWindows.isSupported &&
-                        runCatching { repositoryProvisioningSource.read(config.baseRepositoryPath).providers.desktopApp != null }.getOrDefault(false)
+                    declaresSupportedProvider(headlessAppWindows.isSupported, repositoryProvisioningSource, config.baseRepositoryPath, RepositoryProviders::desktopApp)
                 }
             },
             read = { worktreePath -> withContext(Dispatchers.IO) { readHeadlessApp.process(worktreePath) } },

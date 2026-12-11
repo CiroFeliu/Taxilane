@@ -142,3 +142,8 @@ val ENGLISH_TEXT_EXCEPTIONS: Map<String, Map<String, String>> = mapOf(
 )
 
 const val LEGACY_FILE_MANAGER_FAKE_USERS = 99
+
+val SYSTEM_BRANCH_EXCEPTIONS: Map<String, Int> = mapOf(
+    desktop("ui/shell/PreferencesWindow.kt") to 1,
+    desktop("ui/tray/TrayIcons.kt") to 1,
+)
