@@ -30,8 +30,8 @@ internal class WorktreeFolderRemoval(
         releasePhysicalDevices?.onWorktreeRemoved(path)
         val poolReleaseFailures = releaseCustomPools?.let { runSuspendCatching { it.onWorktreeRemoved(path) }.getOrDefault(emptyList()) }.orEmpty()
         val pendingAvds = if (removeAvds == null) PendingAvdDeletion() else removeAvds.beforeRemoving(config, path)
+        closeHerdrAppSpaces.beforeRemoving(path)
         val closing = removeFolder(path, force, workspaceId, hasOrcaTerminals, appHolders)
-        closeHerdrAppSpaces.afterRemoving(path)
         val avds = if (removeAvds == null) AvdDeletion() else removeAvds.delete(config, pendingAvds)
         return closing.copy(headlessAppFailure = headlessAppFailure, poolReleaseFailures = poolReleaseFailures, avds = avds)
     }

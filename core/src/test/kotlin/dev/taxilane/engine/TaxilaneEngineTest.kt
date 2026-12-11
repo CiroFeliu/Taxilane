@@ -3,6 +3,7 @@ package dev.taxilane.engine
 import dev.taxilane.domain.ScriptedShellCommandExecutor
 import dev.taxilane.domain.model.Project
 import dev.taxilane.domain.model.HerdrAppWorktrees
+import dev.taxilane.domain.model.canonicalPath
 import dev.taxilane.domain.FakeHerdrAppConfigSource
 import dev.taxilane.domain.FakeHerdrAppClient
 import dev.taxilane.domain.FakeProjectRepository
@@ -187,10 +188,10 @@ class TaxilaneEngineTest {
         val engine = TaxilaneEngine(ports, EngineOptions(clock = { Instant.parse("2026-12-10T12:00:00Z") }))
 
         val sync = engine.syncHerdrAppWorktrees().getOrThrow()
-        engine.closeHerdrAppSpaces.afterRemoving(task)
+        engine.closeHerdrAppSpaces.beforeRemoving(checkout)
 
         assertEquals(listOf(checkout), sync.provisioned, sync.failures.joinToString { it.error.toString() })
         assertTrue(records.isProvisioned(checkout))
-        assertEquals(listOf(task), store.state.removedByTaxilane.map { it.path })
+        assertEquals(listOf(canonicalPath(checkout)), store.state.removedByTaxilane.map { it.path })
     }
 }

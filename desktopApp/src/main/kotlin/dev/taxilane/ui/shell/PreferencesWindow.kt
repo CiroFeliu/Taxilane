@@ -148,6 +148,7 @@ fun ToolsSection(tools: ToolsPreferences) {
         noneFound = strings.noRunnerFound,
         isDetected = tools.detected != null,
     )
+    if (tools.herdrAppInstalled) HerdrAppBranchesChoice(tools.herdrApp)
     ToolChoice(
         title = strings.terminalToolLabel,
         options = tools.availableTerminals,

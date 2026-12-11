@@ -25,9 +25,10 @@ class HerdrAppWorktreeGitActionsTest {
     private val records = FakeProvisioningRecordStore()
     private val provisioned = mutableListOf<Pair<ProjectConfig, String>>()
     private var provisionFailure: Throwable? = null
+    private var deletesBranches = false
 
     private fun actions(executor: FakeShellCommandExecutor, projects: ProjectRepository = FakeProjectRepository(listOf(project))) =
-        HerdrAppWorktreeGitActions(executor, projects, records, ResolveRepositoryUseCase(executor)) { config, at ->
+        HerdrAppWorktreeGitActions(executor, projects, records, ResolveRepositoryUseCase(executor), { deletesBranches }) { config, at ->
             provisioned += config to at
             provisionFailure?.let { Result.failure(it) } ?: Result.success("done")
         }
@@ -38,6 +39,15 @@ class HerdrAppWorktreeGitActionsTest {
             "--git-common-dir" in command -> success(command, "$repository/.git\nfalse\n")
             else -> success(command)
         }
+    }
+
+    @Test
+    fun `branches are deleted only while the setting is on`() {
+        val actions = actions(gitRepository("feature/login"))
+
+        assertFalse(actions.deletesMergedBranches())
+        deletesBranches = true
+        assertTrue(actions.deletesMergedBranches())
     }
 
     @Test
