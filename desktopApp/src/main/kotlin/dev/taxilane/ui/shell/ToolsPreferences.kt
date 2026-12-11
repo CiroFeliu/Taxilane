@@ -16,6 +16,7 @@ class ToolsPreferences(
     private val repository: ToolPreferenceRepository,
     private val detector: ToolDetector,
     val android: AndroidCliPreferences = AndroidCliPreferences.NONE,
+    val herdrApp: HerdrAppPreferences = HerdrAppPreferences.NONE,
 ) {
     var detected by mutableStateOf<DetectedTools?>(null)
         private set
@@ -31,6 +32,8 @@ class ToolsPreferences(
 
     val defaultRunner: RunnerId?
         get() = (chosenRunner ?: RunnerId.HERDR).takeIf { it in installedRunners } ?: installedRunners.firstOrNull()
+
+    val herdrAppInstalled: Boolean get() = detected?.runners?.contains(RunnerId.HERDR_APP) == true
 
     val availableTerminals: List<TerminalId> get() = detected?.terminals.orEmpty()
     val availableEditors: List<EditorId> get() = detected?.editors.orEmpty()

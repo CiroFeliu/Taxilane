@@ -790,6 +790,8 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
     override fun androidCliFound(version: String?, location: String) = if (version == null) "En $location" else "$version en $location"
     override val androidCliMetrics = "Enviar sus métricas de uso a Google"
     override val androidCliMetricsHint = "Si está desactivado, Taxilane pasa --no-metrics y pide a los agentes que también lo pasen"
+    override val herdrAppDeletesMergedBranches = "Borrar las ramas fusionadas de los worktrees eliminados en la app de Herdr"
+    override val herdrAppDeletesMergedBranchesHint = "Cuando un worktree de la carpeta de la app de Herdr se elimina fuera de Taxilane, su rama se borra si está fusionada en la rama principal. Las ramas que conservas al eliminar desde Taxilane nunca se borran"
     override fun openInTool(name: String) = "Abrir en $name"
     override val claudeDesktopName = "Claude Desktop"
     override val openFolder = "Abrir carpeta"
