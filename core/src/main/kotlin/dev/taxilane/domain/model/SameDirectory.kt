@@ -14,6 +14,8 @@ internal fun isInsideDirectory(directory: String, root: String): Boolean {
 
 internal fun canonicalDirectory(path: String): String = resolvedPath(path)
 
+internal fun resolveAgainst(directory: String, path: String): String = Path.of(directory).resolve(path).toString()
+
 private fun resolvedPath(path: String): String =
     normalizePath(runCatching { Path.of(path).toRealPath().toString() }.getOrDefault(path))
 

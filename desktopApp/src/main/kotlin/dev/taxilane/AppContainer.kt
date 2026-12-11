@@ -7,6 +7,7 @@ import dev.taxilane.ui.shell.LegacyLeftoversActions
 import dev.taxilane.ui.shell.LegacyLeftoversState
 import dev.taxilane.domain.io.AgentRunner
 import dev.taxilane.domain.model.RunnerId
+import dev.taxilane.domain.usecase.HerdrAppFolder
 import dev.taxilane.domain.usecase.HerdrAgentRunner
 import dev.taxilane.engine.EngineOptions
 import dev.taxilane.engine.TaxilaneEngine
@@ -120,11 +121,8 @@ import dev.taxilane.domain.usecase.COMPOSE_PROJECT_NAME
 import dev.taxilane.domain.usecase.worktreeComposeProjectName
 import dev.taxilane.domain.usecase.ClaudeSessionNaming
 import dev.taxilane.domain.usecase.OpenWorktreeInOrcaUseCase
-import dev.taxilane.domain.usecase.OrcaOrigins
 import dev.taxilane.domain.usecase.OrcaSyncItem
 import dev.taxilane.domain.usecase.OrcaWorktreeSync
-import dev.taxilane.domain.model.ObservedPort
-import dev.taxilane.domain.model.OrcaOpening
 import dev.taxilane.domain.usecase.CopyWorktreeLaunchCommandUseCase
 import dev.taxilane.domain.usecase.CreateWorktreeFromBranchUseCase
 import dev.taxilane.domain.usecase.CreateWorktreeUseCase
@@ -451,6 +449,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
     private val headlessAppWindows = ports.appWindows
     private val stopHeadlessApp = engine.stopHeadlessApp
     private val readHeadlessApp = engine.readHeadlessApp
+    val herdrAppWorktrees = herdrAppWorktreeWatch(engine, diagnosticsLog)
     val desktopTurn = DesktopTurnWatch(
         read = { withContext(Dispatchers.IO) { engine.readDesktopTurn() } },
         forceRelease = { withContext(Dispatchers.IO) { engine.releaseDesktopTurn.force() } },
@@ -780,6 +779,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         herdrApp = HerdrAppUseCases(
             open = { worktree, agent -> OpenWorktreeInHerdrAppUseCase(config, resolveEnvironment, herdrAppLauncher)(worktree, agent) },
             withHolders = { paths -> withContext(Dispatchers.IO) { engine.closeHerdrAppSpaces.holders(paths).keys } },
+            folder = { herdrAppFolder(ports.herdrAppConfig, ports.herdrApp, tools.defaultRunner) },
         ),
         gradle = GradleUseCases(
             provider = {
@@ -969,20 +969,10 @@ data class HerdrUseCases(
     }
 }
 
-data class OrcaUseCases(
-    val open: suspend (Worktree, AgentLaunchConfig) -> Result<OrcaOpening>,
-    val withTerminals: suspend (List<String>) -> Set<String> = { emptySet() },
-    val origins: () -> OrcaOrigins? = { null },
-    val ports: (List<Worktree>) -> Map<String, List<ObservedPort>>? = { null },
-) {
-    companion object {
-        val NONE = OrcaUseCases(open = { _, _ -> Result.failure(WorktreeError.OrcaNotInstalled) })
-    }
-}
-
 data class HerdrAppUseCases(
     val open: suspend (Worktree, AgentLaunchConfig) -> Result<RunnerOpening>,
     val withHolders: suspend (List<String>) -> Set<String> = { emptySet() },
+    val folder: suspend () -> HerdrAppFolder? = { null },
 ) {
     companion object {
         val NONE = HerdrAppUseCases(open = { _, _ -> Result.failure(HerdrAppError.NotInstalled) })

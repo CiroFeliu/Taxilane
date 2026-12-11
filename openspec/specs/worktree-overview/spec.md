@@ -6,7 +6,7 @@ Gives the user a full picture of a project's worktrees, whoever created them: wh
 ## Requirements
 
 ### Requirement: Show where each worktree comes from
-The system SHALL classify every non-main worktree by origin and show it next to the folder name in its row and in its detail: created by Claude Code when its path is inside a `.claude/worktrees/` folder, created by Herdr when it is inside Herdr's worktrees folder, created by Orca when Orca created it, created by Taxilane when it is inside the project's worktrees folder, and "other location" otherwise. The main worktree has no origin label.
+The system SHALL classify every non-main worktree by origin and show it next to the folder name in its row and in its detail: created by Claude Code when its path is inside a `.claude/worktrees/` folder, created by Herdr or by the Herdr app when it is inside that one's worktrees folder, created by Orca when Orca created it, created by Taxilane when it is inside the project's worktrees folder, and "other location" otherwise. The main worktree has no origin label.
 
 #### Scenario: Claude Code worktree
 - **WHEN** a worktree's path is inside `<repository>/.claude/worktrees/`
@@ -19,6 +19,10 @@ The system SHALL classify every non-main worktree by origin and show it next to 
 #### Scenario: Herdr configuration unreadable
 - **WHEN** Herdr's configuration file is missing or can't be parsed
 - **THEN** `~/.herdr/worktrees` is used as Herdr's worktrees folder and the classification of other worktrees is unaffected
+
+#### Scenario: Herdr app worktree
+- **WHEN** a worktree's path is inside the Herdr app's worktrees folder and not inside Herdr's
+- **THEN** its row and detail show it was created by the Herdr app
 
 #### Scenario: Orca worktree
 - **WHEN** Orca lists a worktree among the ones it created, not among the external worktrees it shows
@@ -33,11 +37,11 @@ The system SHALL classify every non-main worktree by origin and show it next to 
 - **THEN** its row and detail still show it was created by Taxilane
 
 #### Scenario: Taxilane worktree
-- **WHEN** a worktree's path is inside the project's worktrees folder and not inside `.claude/worktrees/` or Herdr's worktrees folder, and Orca didn't create it
+- **WHEN** a worktree's path is inside the project's worktrees folder and not inside `.claude/worktrees/`, Herdr's or the Herdr app's worktrees folder, and Orca didn't create it
 - **THEN** its row and detail show it was created by Taxilane
 
 #### Scenario: Other location
-- **WHEN** a worktree's path is neither inside `.claude/worktrees/`, Herdr's worktrees folder nor the project's worktrees folder, and Orca didn't create it
+- **WHEN** a worktree's path is neither inside `.claude/worktrees/`, Herdr's or the Herdr app's worktrees folder nor the project's worktrees folder, and Orca didn't create it
 - **THEN** its row and detail show it is in another location
 
 ### Requirement: Show the AI agents running in each worktree
@@ -289,3 +293,10 @@ An agent process SHALL belong to the worktree with the longest path that contain
 #### Scenario: Nested repository
 - **WHEN** a `claude` process has its working directory inside `~/projects/product/product-docs`, a separate Git repository inside the folder of the repository `~/projects/product`
 - **THEN** no agent is shown on `~/projects/product`'s main worktree
+
+### Requirement: Tell Herdr's and the Herdr app's worktrees apart in a shared folder
+When a worktree is inside both Herdr's and the Herdr app's worktrees folders, the system SHALL classify it as created by the Herdr app if the Herdr app is the runner in use, and as created by Herdr otherwise.
+
+#### Scenario: Folder shared by Herdr and the Herdr app
+- **WHEN** Herdr and the Herdr app both use `~/.herdr/worktrees` and a worktree is inside it
+- **THEN** its row and detail show the Herdr app when the Herdr app is the runner in use, and Herdr otherwise
