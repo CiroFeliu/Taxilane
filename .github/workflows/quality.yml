@@ -17,7 +17,7 @@ jobs:
   analysis:
     name: SonarQube Cloud analysis
     if: github.repository == 'CiroFeliu/Taxilane' && github.ref == 'refs/heads/develop'
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       HAS_SONAR_TOKEN: ${{ secrets.SONAR_TOKEN != '' }}
@@ -47,4 +47,4 @@ jobs:
         shell: bash
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: ./gradlew koverXmlReport sonar
+        run: xvfb-run -a ./gradlew koverXmlReport sonar koverVerify --continue

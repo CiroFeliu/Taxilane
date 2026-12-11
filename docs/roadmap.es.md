@@ -292,6 +292,7 @@ Seguimiento de los pools que un repositorio declara en `.taxilane.json`:
 - Reservar el nombre de una sesión de Claude mientras `taxilane open` la arranca, para que dos aperturas del mismo checkout a la vez (dos `--new`, por ejemplo) no puedan elegir ambas el mismo nombre `-2`.
 - Comprobar en un Herdr real que `herdr agent focus` trae al frente la pestaña de un panel que está en otra pestaña, ya que las sesiones abiertas con `taxilane open --new` viven en pestañas propias; enfocar antes la pestaña si no lo hace.
 - Importar los informes de detekt al [panel de calidad](process/quality-dashboard.md) cuando detekt esté en `develop`: ejecutar sus tareas antes de `sonar` en el workflow `Quality` y pasar los informes de cada módulo en `sonar.kotlin.detekt.reportPaths`.
+- Ejecutar el job de Linux del workflow `Tests` con una pantalla virtual (`xvfb-run`), para que las pruebas de escritorio que necesitan pantalla también se ejecuten en Linux en las pull requests y no solo en el análisis de `Quality` en `develop`.
 - Mostrar en Limpiar de la app de escritorio los emuladores que no pudo parar, como ya hace eliminar un worktree, y que la liberación de recursos de un borrado siga viva cuando se sustituye el holder de su proyecto a mitad.
 
 ## Más adelante

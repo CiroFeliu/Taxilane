@@ -21,6 +21,7 @@ None.
 ### Modified Capabilities
 
 - `quality-dashboard`: the coverage requirement states that the published coverage is the one the coverage rules measure, whatever system the analysis runs on.
+- `quality-dashboard`: a new requirement that the analysis checks the coverage rules on its own reports after publishing them, failing the workflow without blocking any change.
 
 ## Impact
 

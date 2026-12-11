@@ -12,8 +12,8 @@
 
 ## 3. Integration
 
-- [ ] 3.1 Run `./gradlew test koverVerify detekt detektBaselineCheck` and the ratchet against `origin/develop`, and verify all pass
-- [ ] 3.2 Run the `Sonar configuration` check's command locally and verify it passes
+- [x] 3.1 Run `./gradlew test koverVerify detekt detektBaselineCheck` and the ratchet against `origin/develop`, and verify all pass
+- [x] 3.2 Run the `Sonar configuration` check's command locally and verify it passes
 
 ## Workflow follow-up
 
