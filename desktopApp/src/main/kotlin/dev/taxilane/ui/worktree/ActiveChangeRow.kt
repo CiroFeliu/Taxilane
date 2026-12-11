@@ -64,7 +64,7 @@ internal fun ActiveChangeRow(
             modifier = Modifier.testTag(ActiveChangeTag),
             cells = listOfNotNull(
                 DataCell(BadgeColumn) { StateBadgeCell(StateBadge(group.state, group.state.label(strings))) },
-                if (showExecution) DataCell(ExecutionColumn) { compact -> agent?.let { AgentIndicator(it, compact = compact) } } else null,
+                if (showExecution) DataCell(ExecutionColumn) { compact -> if (compact) ExecutionCellView(ExecutionCell(agent, device = null), compact = true, onFocusAgent = null) else agent?.let { AgentIndicator(it) } } else null,
                 DataCell(NameColumn) { ChangeNameCell(group, expanded) },
                 DataCell(GitColumn) {},
                 DataCell(TimeColumn) { if (isBusy) InlineProgress(size = ProgressSize.Small) },

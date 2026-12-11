@@ -49,6 +49,7 @@ fun agentIndicator(
     return AgentIndicatorModel(
         phase = urgent.state.phase(),
         label = strings.agentLabel(displayName(urgent.name), urgent.state.phase()),
+        phaseLabel = strings.agentPhaseName(urgent.state.phase()),
         moreCount = agents.size - 1,
         tooltip = lines.joinToString("\n"),
         focusable = target != null,
