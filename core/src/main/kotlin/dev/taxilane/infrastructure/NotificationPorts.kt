@@ -35,5 +35,8 @@ fun notificationPorts(
     val herdr = HerdrConfigFile(environment::variable, environment.home, if (environment.os == HostOs.WINDOWS) "Windows" else "")
     val orca = OrcaNotificationSettings(executor, environment::variable, environment.home, environment.os)
     val images = RenderedNotificationImages(files.notificationImages)
-    return NotificationPorts(notifier, CachedRunnerNotifications(herdr::notifiesOnDesktop, orca::notifiedStates), images)
+    val herdrApp = CliHerdrAppClient(executor, { ExecutableLocator(environment).find(it) }, environment.home, environment::variable, environment.os.name)
+    val herdrAppSettings = HerdrAppSettingsFile(environment::variable, environment.home)
+    val runners = CachedRunnerNotifications(herdr::notifiesOnDesktop, orca::notifiedStates, herdrApp::windowRunning, herdrAppSettings::alertsOn)
+    return NotificationPorts(notifier, runners, images)
 }

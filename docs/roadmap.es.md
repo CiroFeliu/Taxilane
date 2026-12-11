@@ -156,7 +156,7 @@ Por orden:
 
 ### La app de Herdr, más allá de abrir worktrees
 
-- Que los avisos de la app sigan a los agentes que Taxilane arranca en ella.
+- Comprobar que desactivar las alertas de la app oculta también su aviso, como supone Taxilane cuando notifica por los agentes de la app.
 - Worktrees en las máquinas remotas de la app.
 
 ### Provisionado y recursos de los stacks móviles

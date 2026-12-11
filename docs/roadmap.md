@@ -156,7 +156,7 @@ In order:
 
 ### The Herdr app, beyond opening worktrees
 
-- That the app's notifications follow the agents Taxilane starts in it.
+- Checking that turning the app's alerts off also hides its toast, as Taxilane assumes when it notifies for the app's agents.
 - Worktrees on the app's remote machines.
 
 ### Provisioning and resources of mobile stacks
