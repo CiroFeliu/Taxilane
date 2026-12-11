@@ -184,6 +184,10 @@ While Taxilane's desktop app runs and the Herdr app is installed, Taxilane SHALL
 - **WHEN** a checkout appears in the app's folder that Herdr TUI's hook, `taxilane new` or `taxilane provision` already provisioned
 - **THEN** it isn't provisioned again and its post-creation commands don't run twice
 
+#### Scenario: Earlier provisioning failed partway
+- **WHEN** a checkout appears in the app's folder whose provisioning by Herdr TUI's hook or `taxilane provision` failed partway before Taxilane checked the checkout
+- **THEN** it is provisioned as a new checkout
+
 #### Scenario: Created while Taxilane was closed
 - **WHEN** the app creates a checkout while Taxilane's desktop app isn't running
 - **THEN** it is provisioned after Taxilane's desktop app next starts
