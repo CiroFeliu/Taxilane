@@ -24,6 +24,7 @@ class CommandLineToolTest {
         path: List<String> = listOf("/usr/bin", "/usr/local/bin"),
         found: String? = null,
         transition: String? = null,
+        confirmedPath: List<String> = path,
     ) = CommandLineTool(
         os = HostOs.MACOS,
         appLauncher = launcher,
@@ -34,6 +35,7 @@ class CommandLineToolTest {
         files = files,
         userPath = userPath,
         transitionCommand = transition,
+        confirmedPathFolders = { confirmedPath },
     )
 
     private fun windows(
@@ -362,6 +364,57 @@ class CommandLineToolTest {
     }
 
     @Test
+    fun `the shogun link is kept when the new taxilane link isn't on the PATH`() = runTest {
+        val legacyTarget = "/Applications/ShogunAi.app/Contents/MacOS/ShogunAi"
+        files.links["/usr/local/bin/shogun"] = legacyTarget
+        val transition = "/Applications/Taxilane.app/Contents/app/resources/shogun"
+
+        val error = unix(transition = transition).replaceLegacyLauncher().exceptionOrNull()
+
+        assertIs<CommandLineToolError.FolderNotOnPath>(error)
+        assertEquals("/home/dev/.local/bin", error.folder)
+        assertTrue(error.message.orEmpty().contains("/home/dev/.local/bin"))
+        assertEquals(legacyTarget, files.links["/usr/local/bin/shogun"])
+        assertEquals("/Applications/Taxilane.app/Contents/MacOS/Taxilane", files.links["/home/dev/.local/bin/taxilane"])
+    }
+
+    @Test
+    fun `a folder only guessed to be on the PATH doesn't count for replacing the shogun link`() = runTest {
+        val legacyTarget = "/Applications/ShogunAi.app/Contents/MacOS/ShogunAi"
+        files.links["/usr/local/bin/shogun"] = legacyTarget
+        files.writable += "/home/dev/.local/bin"
+        val guessedPath = listOf("/usr/bin", "/usr/local/bin", "/home/dev/.local/bin")
+
+        val error = unix(path = guessedPath, confirmedPath = listOf("/usr/bin", "/usr/local/bin")).replaceLegacyLauncher().exceptionOrNull()
+
+        assertIs<CommandLineToolError.FolderNotOnPath>(error)
+        assertEquals(legacyTarget, files.links["/usr/local/bin/shogun"])
+    }
+
+    @Test
+    fun `replacing prefers a writable folder confirmed on the PATH over a guessed one`() = runTest {
+        files.links["/usr/local/bin/shogun"] = "/Applications/ShogunAi.app/Contents/MacOS/ShogunAi"
+        files.writable += listOf("/home/dev/.local/bin", "/home/dev/.cargo/bin")
+        val guessedPath = listOf("/usr/bin", "/usr/local/bin", "/home/dev/.local/bin", "/home/dev/.cargo/bin")
+
+        val tool = unix(path = guessedPath, confirmedPath = listOf("/usr/bin", "/usr/local/bin", "/home/dev/.cargo/bin"))
+        val installation = tool.replaceLegacyLauncher().getOrThrow()
+
+        assertEquals("/home/dev/.cargo/bin/taxilane", installation.launcher)
+        assertNull(files.links["/usr/local/bin/shogun"])
+    }
+
+    @Test
+    fun `a shogun link off the PATH is replaced even when taxilane isn't on the PATH`() = runTest {
+        files.links["/home/dev/.local/bin/shogun"] = "/opt/shogunai/bin/ShogunAi"
+
+        unix(launcher = "/opt/taxilane/bin/Taxilane").replaceLegacyLauncher().getOrThrow()
+
+        assertNull(files.links["/home/dev/.local/bin/shogun"])
+        assertEquals("/opt/taxilane/bin/Taxilane", files.links["/home/dev/.local/bin/taxilane"])
+    }
+
+    @Test
     fun `a shogun link that isn't ShogunAi's or the transition command isn't legacy`() = runTest {
         files.links["/usr/local/bin/shogun"] = "/opt/other/runner"
 
@@ -372,7 +425,7 @@ class CommandLineToolTest {
     fun `on Linux without the transition command the old link is only removed`() = runTest {
         files.links["/home/dev/.local/bin/shogun"] = "/opt/shogunai/bin/ShogunAi"
 
-        unix(launcher = "/opt/taxilane/bin/Taxilane").replaceLegacyLauncher().getOrThrow()
+        unix(launcher = "/opt/taxilane/bin/Taxilane", path = listOf("/usr/bin", "/home/dev/.local/bin")).replaceLegacyLauncher().getOrThrow()
 
         assertNull(files.links["/home/dev/.local/bin/shogun"])
         assertEquals("/opt/taxilane/bin/Taxilane", files.links["/home/dev/.local/bin/taxilane"])
@@ -414,6 +467,24 @@ class CommandLineToolTest {
     }
 
     @Test
+    fun `replacing on Windows needs a restart until the process sees the new folder`() = runTest {
+        userPath.entries += "C:\\Users\\dev\\.shogunai\\bin"
+
+        assertTrue(windows().replaceLegacyLauncher().getOrThrow().restartNeeded)
+        assertFalse(windows(path = listOf("C:\\Windows", "C:\\Users\\dev\\.taxilane\\bin")).replaceLegacyLauncher().getOrThrow().restartNeeded)
+    }
+
+    @Test
+    fun `replacing on macOS with taxilane on the PATH needs no restart`() = runTest {
+        files.writable += "/usr/local/bin"
+
+        val installation = unix().replaceLegacyLauncher().getOrThrow()
+
+        assertFalse(installation.restartNeeded)
+        assertEquals("/usr/local/bin/taxilane", installation.launcher)
+    }
+
+    @Test
     fun `replacing on a Windows machine without leftovers only installs taxilane`() = runTest {
         windows().replaceLegacyLauncher().getOrThrow()
 
@@ -425,5 +496,48 @@ class CommandLineToolTest {
         files.texts["C:\\Users\\dev\\.taxilane\\bin\\shogun.cmd"] = "@echo transition"
 
         assertNull(windows().legacyLauncher())
+    }
+
+    @Test
+    fun `built for the host, it checks guessed folders apart and links the transition command from the resources`() = runTest {
+        files.links["/usr/local/bin/shogun"] = "/Applications/ShogunAi.app/Contents/MacOS/ShogunAi"
+        files.writable += "/home/dev/.local/bin"
+        val environment = SystemHostEnvironment(HostOs.MACOS, mapOf("PATH" to "/usr/bin:/usr/local/bin"), "/home/dev", loginShell = null)
+        val tool = CommandLineTool.forHost(
+            environment,
+            AppPackage("/Applications/Taxilane.app/Contents/MacOS/Taxilane", "/Applications/Taxilane.app/Contents/app/resources"),
+            findExecutable = { "/usr/bin/$it" },
+            files = files,
+            userPath = userPath,
+        )
+
+        assertEquals("/usr/bin/taxilane", tool.status().launcher)
+        assertIs<CommandLineToolError.FolderNotOnPath>(tool.replaceLegacyLauncher().exceptionOrNull())
+
+        files.writable += "/usr/local/bin"
+        tool.replaceLegacyLauncher().getOrThrow()
+        assertEquals("/Applications/Taxilane.app/Contents/app/resources/shogun", files.links["/usr/local/bin/shogun"])
+    }
+
+    @Test
+    fun `built for a Windows host without resources, it has no transition command`() = runTest {
+        val shim = "C:\\Users\\dev\\.taxilane\\bin\\shogun.cmd"
+        files.texts[shim] = "@java -cp app app.luxion.shogunai.MainKt %*"
+        val environment = SystemHostEnvironment(HostOs.WINDOWS, mapOf("PATH" to "C:\\Windows"), "C:\\Users\\dev", loginShell = null)
+        val tool = CommandLineTool.forHost(environment, AppPackage("C:\\Taxilane\\Taxilane.exe"), { null }, files, userPath)
+
+        assertTrue(tool.replaceLegacyLauncher().getOrThrow().restartNeeded)
+        assertNull(files.texts[shim])
+    }
+
+    @Test
+    fun `built for a Windows host with resources, it writes the transition shim`() = runTest {
+        files.texts["C:\\Taxilane\\app\\resources\\shogun.cmd"] = "@echo transition"
+        val environment = SystemHostEnvironment(HostOs.WINDOWS, mapOf("PATH" to "C:\\Windows"), "C:\\Users\\dev", loginShell = null)
+        val tool = CommandLineTool.forHost(environment, AppPackage("C:\\Taxilane\\Taxilane.exe", "C:\\Taxilane\\app\\resources"), { null }, files, userPath)
+
+        tool.replaceLegacyLauncher().getOrThrow()
+
+        assertEquals("@echo transition", files.texts["C:\\Users\\dev\\.taxilane\\bin\\shogun.cmd"])
     }
 }
