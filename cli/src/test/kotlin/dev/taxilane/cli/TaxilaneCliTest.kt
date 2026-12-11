@@ -38,6 +38,7 @@ import dev.taxilane.domain.FakeFileManager
 import dev.taxilane.domain.model.UnavailableReason
 import dev.taxilane.domain.FakeHerdrClient
 import dev.taxilane.domain.FakeHerdrAppClient
+import dev.taxilane.domain.FakeHerdrAppConfigSource
 import dev.taxilane.domain.io.HerdrClient
 import dev.taxilane.domain.model.HerdrPlugin
 import dev.taxilane.domain.model.HerdrPluginStep
@@ -211,6 +212,7 @@ class TaxilaneCliTest {
         packageCaches: PackageCacheSizes = PackageCacheSizes(),
         orca: FakeOrcaClient = FakeOrcaClient(installed = false),
         herdrApp: FakeHerdrAppClient = FakeHerdrAppClient(installed = false),
+        herdrAppWorktreesRoot: String? = null,
         gitHub: FakeGitHubClient = FakeGitHubClient(),
         orcaWorkspaces: OrcaWorkspaceStore = OrcaWorkspaceStore.NONE,
         runner: dev.taxilane.domain.io.ToolPreferenceRepository = FakeToolPreferenceRepository(),
@@ -235,6 +237,7 @@ class TaxilaneCliTest {
                 herdrConfig = FakeHerdrConfigSource(herdrWorktreesRoot),
                 orca = orca,
                 herdrApp = herdrApp,
+                herdrAppConfig = FakeHerdrAppConfigSource(herdrAppWorktreesRoot),
                 gitHub = gitHub,
                 orcaWorkspaces = orcaWorkspaces,
                 workingDirectory = workingDirectory,
@@ -2043,6 +2046,36 @@ class TaxilaneCliTest {
 
         assertEquals(0, exitCode, err.toString())
         assertTrue(out.lines().contains("$merged  feature/TASK-1  origin=herdr  changes=0  base-ahead=0 base-behind=3 of main  merged"), out.toString())
+    }
+
+    @Test
+    fun `status shows worktrees inside the Herdr app's folder as created by the Herdr app`() {
+        val app = FakeHerdrAppClient(installed = true)
+        val exitCode = cli(repositoryExecutor(), herdrWorktreesRoot = "/home/dev/tui", herdrAppWorktreesRoot = worktreesRoot, herdrApp = app).run(listOf("status"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(out.lines().contains("$merged  feature/TASK-1  origin=herdr-app  changes=0  base-ahead=0 base-behind=3 of main  merged"), out.toString())
+    }
+
+    @Test
+    fun `status ignores the Herdr app's folder when the app isn't installed`() {
+        val exitCode = cli(repositoryExecutor(), herdrWorktreesRoot = "/home/dev/tui", herdrAppWorktreesRoot = worktreesRoot).run(listOf("status"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertFalse(out.toString().contains("origin=herdr-app"), out.toString())
+    }
+
+    @Test
+    fun `status json follows the runner in use when Herdr and the Herdr app share the folder`() {
+        val herdrApp = FakeHerdrAppClient(installed = true)
+        val runner = FakeToolPreferenceRepository(runner = RunnerId.HERDR_APP)
+
+        val exitCode = cli(repositoryExecutor(), herdrWorktreesRoot = worktreesRoot, herdrAppWorktreesRoot = worktreesRoot, herdrApp = herdrApp, runner = runner)
+            .run(listOf("status", "--json"))
+
+        assertEquals(0, exitCode, err.toString())
+        val worktrees = Json.parseToJsonElement(out.toString()).jsonObject.getValue("worktrees").jsonArray.map { it.jsonObject }
+        assertEquals(JsonPrimitive("herdr-app"), worktrees.first { it.getValue("path") == JsonPrimitive(merged) }.getValue("origin"))
     }
 
     private fun claudeProcessExecutor() = repositoryExecutor { command, _ ->

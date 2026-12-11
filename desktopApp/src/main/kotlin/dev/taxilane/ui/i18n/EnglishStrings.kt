@@ -371,6 +371,7 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
     override val originTaxilane = "Taxilane"
     override val originClaudeCode = "Claude Code"
     override val originHerdr = "Herdr"
+    override val originHerdrApp = "Herdr app"
     override val originOrca = "Orca"
     override val originOther = "other location"
     override fun worktreesSummary(count: Int, totalSize: String) =

@@ -135,6 +135,7 @@ internal fun originLabel(origin: WorktreeOrigin, strings: Strings): String = whe
     WorktreeOrigin.TAXILANE -> strings.originTaxilane
     WorktreeOrigin.CLAUDE_CODE -> strings.originClaudeCode
     WorktreeOrigin.HERDR -> strings.originHerdr
+    WorktreeOrigin.HERDR_APP -> strings.originHerdrApp
     WorktreeOrigin.ORCA -> strings.originOrca
     WorktreeOrigin.OTHER -> strings.originOther
 }

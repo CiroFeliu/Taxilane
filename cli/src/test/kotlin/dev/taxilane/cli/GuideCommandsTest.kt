@@ -570,9 +570,10 @@ class GuideCommandsTest {
         val exitCode = cli(declaring(providers), input = """{"cwd": "$linked"}""").run(listOf("hook", "session-start"))
 
         assertEquals(0, exitCode, err.toString())
-        assertTrue(out.contains("`taxilane emulator start` and then `flutter run -d \"\$ANDROID_SERIAL\"`"), out.toString())
-        assertTrue(out.contains("`taxilane simulator start` and then `flutter run -d \"\$IOS_SIMULATOR_UDID\"`"), out.toString())
+        assertTrue(out.contains("`taxilane emulator start`") && out.contains("`taxilane simulator start`"), out.toString())
+        assertTrue(out.contains("`-d \"\$ANDROID_SERIAL\"` or `-d \"\$IOS_SIMULATOR_UDID\"` to `flutter`"), out.toString())
         assertTrue(out.contains("`flutter emulators --launch`"), out.toString())
+        assertTrue(out.contains("`flutter pub get` after `pubspec.yaml` or `pubspec.lock` change"), out.toString())
     }
 
     @Test
@@ -698,9 +699,9 @@ class GuideCommandsTest {
             .run(listOf("hook", "session-start"))
 
         assertEquals(0, exitCode, err.toString())
-        assertTrue(out.contains("pass `--device \"\$ANDROID_SERIAL\"` to `android run`"), out.toString())
-        assertTrue(out.contains("`android emulator start`"), out.toString())
-        assertTrue(out.contains("`--no-metrics`"), out.toString())
+        assertTrue(out.contains("`--device \"\$ANDROID_SERIAL\"` to `android`"), out.toString())
+        assertTrue(out.contains("pass `--no-metrics` to every `android` command"), out.toString())
+        assertTrue(out.contains("never start emulators with `android emulator`"), out.toString())
         assertEquals(emptyList(), androidCli.versionReads)
     }
 
@@ -715,7 +716,7 @@ class GuideCommandsTest {
             androidCliPreferences = FakeAndroidCliPreferences(metricsAllowed = true),
         ).run(listOf("hook", "session-start"))
 
-        assertTrue(out.contains("`android run`"), out.toString())
+        assertTrue(out.contains("`--device \"\$ANDROID_SERIAL\"` to `android`"), out.toString())
         assertFalse(out.contains("--no-metrics"), out.toString())
     }
 
@@ -723,7 +724,7 @@ class GuideCommandsTest {
     fun `session-start without the android cli says nothing about it`() {
         cli(declaring(RepositoryProviders(emulator = EmulatorProvider())), input = """{"cwd": "$linked"}""").run(listOf("hook", "session-start"))
 
-        assertFalse(out.contains("android run"), out.toString())
+        assertFalse(out.contains("to `android`"), out.toString())
     }
 
     @Test
@@ -732,7 +733,7 @@ class GuideCommandsTest {
 
         cli(declaring(), input = """{"cwd": "$linked"}""", androidCli = androidCli).run(listOf("hook", "session-start"))
 
-        assertFalse(out.contains("android run"), out.toString())
+        assertFalse(out.contains("to `android`"), out.toString())
     }
 
     @Test

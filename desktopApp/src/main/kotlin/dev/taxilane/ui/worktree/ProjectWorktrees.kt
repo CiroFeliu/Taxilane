@@ -282,10 +282,6 @@ class ProjectWorktrees(
         get() = pendingRemoval?.requiresForce ?: false
     val pendingRemovalLock: WorktreeError.WorktreeLocked?
         get() = pendingRemoval?.lock
-    val pendingRemovalOpenInHerdr: Boolean
-        get() = pendingRemoval?.let { it.worktree.path in openInHerdrPaths } == true
-    val pendingRemovalHasOrcaTerminals: Boolean
-        get() = pendingRemoval?.let { it.worktree.path in orcaTerminalPaths } == true
 
     fun refresh(remeasureSizes: Boolean = false) {
         if (isCreating) return
@@ -470,6 +466,7 @@ class ProjectWorktrees(
         val listedPaths = listed.map { it.path }.toSet()
         sizes = sizes.filterKeys { it in listedPaths }
         scope.launch { herdrWorktreesRoot = useCases.herdr.worktreesRoot() }
+        herdrApp.readFolder()
         scope.launch {
             val detected = useCases.detectAgents(listed).getOrNull()
             if (generation == listGeneration) {

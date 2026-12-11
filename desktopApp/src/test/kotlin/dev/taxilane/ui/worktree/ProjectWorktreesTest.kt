@@ -7,6 +7,7 @@ import dev.taxilane.domain.model.HerdrAppTerminal
 import dev.taxilane.domain.model.RunnerOpening
 import dev.taxilane.domain.model.RunnerOutcome
 import dev.taxilane.domain.model.RunnerId
+import dev.taxilane.domain.usecase.HerdrAppFolder
 import dev.taxilane.domain.usecase.CloseHerdrAppSpacesUseCase
 import dev.taxilane.HerdrAppUseCases
 import dev.taxilane.ui.i18n.SpanishStrings
@@ -3291,6 +3292,15 @@ class ProjectWorktreesTest {
     }
 
     @Test
+    fun `the Herdr app's worktrees folder is loaded with the list to classify origins`() = runTest(dispatcher) {
+        val folder = HerdrAppFolder("/home/dev/.herdr/worktrees", inUse = true)
+        val viewModel = projectWorktrees(useCases(listingResponder()).copy(herdrApp = HerdrAppUseCases.NONE.copy(folder = { folder })))
+        advanceUntilIdle()
+
+        assertEquals(folder, viewModel.herdrApp.folder)
+    }
+
+    @Test
     fun `opening in Herdr passes the worktree and reports the opening`() = runTest(dispatcher) {
         val calls = mutableListOf<Worktree>()
         val herdr = HerdrUseCases.NONE.copy(open = { target, _ -> calls += target; Result.success(HerdrOpening(HerdrOutcome.OPENED, "w1:p1", "Claude")) })
@@ -3990,7 +4000,7 @@ class ProjectWorktreesTest {
 
     private fun withHerdrApp(responder: (List<String>) -> CommandResult, app: FakeHerdrAppClient): WorktreeUseCases {
         val executor = FakeShellCommandExecutor(responder)
-        val close = CloseHerdrAppSpacesUseCase(app) { path, root -> path == root || path.startsWith("$root/") }
+        val close = CloseHerdrAppSpacesUseCase(app, {}) { path, root -> path == root || path.startsWith("$root/") }
         return useCasesWith(executor).copy(
             remove = RemoveWorktreeUseCase(config, executor, closeHerdrAppSpaces = close),
             cleanUp = CleanUpWorktreesUseCase(config, executor, closeHerdrAppSpaces = close),

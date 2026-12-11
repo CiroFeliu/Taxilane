@@ -180,9 +180,8 @@ object WorkflowRules {
                 "The adb server is shared with other worktrees' agents: never run 'adb kill-server' or 'adb start-server', " +
                 "and don't pass -s, -e or -d to adb, so every command goes to ANDROID_SERIAL.",
             WorkflowCondition.EMULATOR_PROVIDER,
-            inSessionStart = true,
         ),
-        WorkflowRule(ANDROID_CLI_RULE_ID, WorkflowTopic.RESOURCES, androidCliRuleText(false), WorkflowCondition.ANDROID_CLI, inSessionStart = true),
+        WorkflowRule(ANDROID_CLI_RULE_ID, WorkflowTopic.RESOURCES, androidCliRuleText(false), WorkflowCondition.ANDROID_CLI),
         WorkflowRule(
             "resources.simulator",
             WorkflowTopic.RESOURCES,
@@ -191,7 +190,6 @@ object WorkflowRules {
                 "If it fails because the simulator pool is full, retry with `taxilane simulator start --wait` run in the background, " +
                 "since it can wait up to 30 minutes for one.",
             WorkflowCondition.SIMULATOR_PROVIDER,
-            inSessionStart = true,
         ),
         WorkflowRule(
             "resources.physical-device",
@@ -208,10 +206,9 @@ object WorkflowRules {
             WorkflowTopic.RESOURCES,
             flutterRuleText(usesFvm = false, android = true, ios = true),
             WorkflowCondition.FLUTTER_PROVIDER,
-            inSessionStart = true,
         ),
-        WorkflowRule(NODE_RULE_ID, WorkflowTopic.RESOURCES, nodeRuleText(null), WorkflowCondition.NODE_PROVIDER, inSessionStart = true),
-        WorkflowRule(PYTHON_RULE_ID, WorkflowTopic.RESOURCES, pythonRuleText(null), WorkflowCondition.PYTHON_PROVIDER, inSessionStart = true),
+        WorkflowRule(NODE_RULE_ID, WorkflowTopic.RESOURCES, nodeRuleText(null), WorkflowCondition.NODE_PROVIDER),
+        WorkflowRule(PYTHON_RULE_ID, WorkflowTopic.RESOURCES, pythonRuleText(null), WorkflowCondition.PYTHON_PROVIDER),
         WorkflowRule(
             CUSTOM_POOLS_RULE_ID,
             WorkflowTopic.RESOURCES,
@@ -337,8 +334,11 @@ object WorkflowRules {
         ).joinToString(" ")
     }
 
-    fun sessionStartRules(context: WorkflowContext): List<WorkflowRule> =
-        rulesFor(context).applicable.filter { it.inSessionStart }
+    fun sessionStartRules(context: WorkflowContext): List<WorkflowRule> {
+        val rules = rulesFor(context).applicable.filter { it.inSessionStart }
+        val beforeResources = rules.takeWhile { it.topic < WorkflowTopic.RESOURCES }
+        return beforeResources + SessionStartDigest.rules(context) + rules.drop(beforeResources.size)
+    }
 
     fun sessionStartLines(context: WorkflowContext): List<String> =
         listOf(PRECEDENCE) + sessionStartRules(context).map { it.sessionStartText ?: it.text } + GUIDE_POINTER
