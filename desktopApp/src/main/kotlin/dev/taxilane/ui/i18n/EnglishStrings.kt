@@ -493,6 +493,8 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
     override fun gradleDaemonLabel(version: String?) = listOfNotNull("Gradle", version).joinToString(" ")
     override val kotlinDaemonLabel = "Kotlin compiler"
     override val daemonBusy = "busy"
+    override val daemonHeld = "held"
+    override val daemonHeldSessionEnded = "its session ended, the next trim stops it"
     override fun daemonIdle(since: String) = "idle · $since"
     override val daemonStateUnknown = "state unknown"
     override fun daemonBuild(tasks: String?, started: String?, session: String?) =
@@ -659,9 +661,10 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
     override val overLimitChip = "Over the limit"
     override val overLimitBuildsRunningChip = "Over the limit: builds running"
     override val overLimitBuildsRunning = "over the limit: builds running"
-    override fun overLimitNothingIdle(busy: Int, unknown: Int): String {
+    override fun overLimitNothingIdle(busy: Int, held: Int, unknown: Int): String {
         val reasons = listOfNotNull(
             busy.takeIf { it > 0 }?.let { if (it == 1) "1 is running a build" else "$it are running a build" },
+            held.takeIf { it > 0 }?.let { if (it == 1) "1 is held by a task that never ends" else "$it are held by a task that never ends" },
             unknown.takeIf { it > 0 }?.let { if (it == 1) "1 has an unknown state" else "$it have an unknown state" },
         )
         return "None can be stopped now: ${reasons.joinToString(" and ")}. " +
@@ -1149,6 +1152,7 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
     }
     override val cleanUpBlockedReview = "Trust the multirepo before cleaning it up"
     override val daemonStopBlockedBusy = "Only idle daemons can be stopped, and this one is busy"
+    override val daemonStopBlockedHeld = "It's held by a task that never ends; the next trim stops it once its session ends"
     override val daemonStopBlockedUnknown = "Its state is unknown, so it isn't stopped"
     override val daemonStopBlockedGradleBusy = "Kotlin daemons are stopped only when no Gradle daemon is busy"
     override val stopIdleBlockedStopping = "Daemons are being stopped"
@@ -1158,6 +1162,11 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
         if (count == 1) "Its state is unknown, it can't be stopped safely" else "The state of all $count is unknown, none can be stopped safely"
     override fun stopIdleBusyAndUnknown(busy: Int, unknown: Int) =
         (if (busy == 1) "1 is busy" else "$busy are busy") + " and the state of $unknown is unknown, none is idle"
+    override fun stopIdleWithHeld(busy: Int, held: Int, unknown: Int) = listOfNotNull(
+        busy.takeIf { it > 0 }?.let { if (it == 1) "1 is busy" else "$it are busy" },
+        if (held == 1) "1 is held by a task that never ends" else "$held are held by a task that never ends",
+        unknown.takeIf { it > 0 }?.let { "the state of $it is unknown" },
+    ).joinToString(" and ") + ", none is idle"
     override fun gradleBuildCacheOffIn(projects: Int) =
         "Gradle's build cache is off in $projects projects: add org.gradle.caching=true to their gradle.properties so a new worktree reuses what other worktrees already built."
     override val ownerUnknown = "unknown"

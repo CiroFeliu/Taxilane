@@ -108,7 +108,7 @@ private fun LoadedDaemons(daemons: List<MachineDaemon>, machine: MachineResource
         )
         daemon.process.holder?.let { holder ->
             MachineSecondaryText(
-                holdingBuildText(holder, strings),
+                holdingBuildText(holder, strings, sessionEnded = (daemon.process.state as? DaemonState.Held)?.sessionEnded == true),
                 Modifier.padding(start = Spacing.smd).testTag("daemon-build-${daemon.process.pid}"),
             )
         }
@@ -154,32 +154,34 @@ private fun daemonTitle(daemon: MachineDaemon, strings: Strings): String = when 
     DaemonKind.KOTLIN -> strings.kotlinDaemonLabel
 } + " · PID ${daemon.process.pid}"
 
-fun holdingBuildText(holder: HoldingBuild, strings: Strings, now: Instant = Instant.now()): String = strings.daemonBuild(
+fun holdingBuildText(holder: HoldingBuild, strings: Strings, now: Instant = Instant.now(), sessionEnded: Boolean = false): String = strings.daemonBuild(
     tasks = holder.client?.let { client -> client.tasks.takeIf { it.isNotEmpty() }?.joinToString(" ") },
     started = holder.startedAt?.let { relativeTime(it, now, strings) },
     session = holder.client?.session?.let { "${it.agent} ${it.sessionId.take(SESSION_ID_SHOWN)}" },
-)
+) + if (sessionEnded) " · ${strings.daemonHeldSessionEnded}" else ""
 
 private const val SESSION_ID_SHOWN = 8
 
 fun daemonStateText(daemon: MachineDaemon, strings: Strings, now: Instant = Instant.now()): String =
     when (val state = daemon.process.state) {
         DaemonState.Busy -> strings.daemonBusy
+        is DaemonState.Held -> strings.daemonHeld
         is DaemonState.Idle -> strings.daemonIdle(relativeTime(state.since, now, strings))
         DaemonState.Unknown -> strings.daemonStateUnknown
         DaemonState.Untracked -> ""
     }
 
-enum class DaemonStopBlock { STOPPING, BUSY, STATE_UNKNOWN, GRADLE_BUSY, NONE_IDLE }
+enum class DaemonStopBlock { STOPPING, BUSY, HELD, STATE_UNKNOWN, GRADLE_BUSY, NONE_IDLE }
 
 fun MachineDaemon.stopBlock(all: List<MachineDaemon>, stopping: Boolean = false): DaemonStopBlock? = when {
     stopping -> DaemonStopBlock.STOPPING
-    process.kind == DaemonKind.GRADLE -> when (process.state) {
+    process.kind == DaemonKind.GRADLE -> when (val state = process.state) {
         is DaemonState.Idle -> null
         DaemonState.Busy -> DaemonStopBlock.BUSY
+        is DaemonState.Held -> DaemonStopBlock.HELD.takeUnless { state.sessionEnded }
         DaemonState.Unknown, DaemonState.Untracked -> DaemonStopBlock.STATE_UNKNOWN
     }
-    all.any { it.process.kind == DaemonKind.GRADLE && it.process.state !is DaemonState.Idle } -> DaemonStopBlock.GRADLE_BUSY
+    all.any { it.process.kind == DaemonKind.GRADLE && it.process.state.isRunningBuild } -> DaemonStopBlock.GRADLE_BUSY
     else -> null
 }
 
@@ -192,7 +194,7 @@ fun stopIdleBlock(daemons: List<MachineDaemon>, stopping: Boolean): DaemonStopBl
 }
 
 fun showsDaemonState(daemons: List<MachineDaemon>): Boolean =
-    daemons.any { it.process.state == DaemonState.Busy || it.process.state is DaemonState.Idle }
+    daemons.any { it.process.state == DaemonState.Busy || it.process.state is DaemonState.Idle || it.process.state is DaemonState.Held }
 
 fun stopIdleReason(daemons: List<MachineDaemon>, block: DaemonStopBlock, strings: Strings): String {
     if (block != DaemonStopBlock.NONE_IDLE) return block.describe(strings)
@@ -213,6 +215,7 @@ fun buildCacheNotice(projectNames: List<String>, strings: Strings): BuildCacheNo
 fun DaemonStopBlock.describe(strings: Strings): String = when (this) {
     DaemonStopBlock.STOPPING -> strings.stopIdleBlockedStopping
     DaemonStopBlock.BUSY -> strings.daemonStopBlockedBusy
+    DaemonStopBlock.HELD -> strings.daemonStopBlockedHeld
     DaemonStopBlock.STATE_UNKNOWN -> strings.daemonStopBlockedUnknown
     DaemonStopBlock.GRADLE_BUSY -> strings.daemonStopBlockedGradleBusy
     DaemonStopBlock.NONE_IDLE -> strings.stopIdleBlockedNoneIdle

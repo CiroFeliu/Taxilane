@@ -30,14 +30,15 @@ class ProcessGradleDaemonSource(
         if (!result.isSuccess) throw WorktreeError.ProcessListingFailed(result.command, result.exitCode)
         val processTable = ProcessTableReader()
         return parseDaemonProcesses(result.stdout).map { process ->
-            if (process.kind != DaemonKind.GRADLE || process.gradleVersion == null) return@map process
+            if (process.kind == DaemonKind.KOTLIN) return@map process.copy(connectedDaemons = kotlinClientsOf(process.pid))
+            if (process.gradleVersion == null) return@map process
             val log = readLogTail(daemonLogPath(process.gradleVersion, process.pid), LOG_TAIL_BYTES)
                 ?: return@map process.copy(state = DaemonState.Unknown)
             val record = parseDaemonLog(log)
             val holder = record.latestBuild?.takeIf { record.state == DaemonState.Busy }?.let { build ->
                 HoldingBuild(build.directory, build.startedAt, build.clientPort?.let { clientOf(process.pid, it, processTable) })
             }
-            process.copy(state = record.state, lastBuildDirectory = record.lastBuildDirectory, holder = holder)
+            process.copy(state = heldOrRecorded(record.state, holder?.client), lastBuildDirectory = record.lastBuildDirectory, holder = holder)
         }
     }
 
@@ -48,8 +49,15 @@ class ProcessGradleDaemonSource(
         val arguments = entry.command.split(WHITESPACE)
         val entryPoint = arguments.indexOfLast { it in GRADLE_CLIENT_MAIN_CLASSES || it.endsWith(GRADLE_WRAPPER_JAR) }
             .takeIf { it >= 0 } ?: return@optional null
-        GradleClient(pid, arguments.drop(entryPoint + 1), ancestorsOf(pid, table))
+        GradleClient(pid, arguments.drop(entryPoint + 1), ancestorsOf(pid, table), orphaned = entry.parentPid == INIT_PID)
     }
+
+    private suspend fun kotlinClientsOf(kotlinPid: Long): List<Long> = optional {
+        val listening = executor.executeWithin(listeningCommand(kotlinPid), CommandTimeouts.LISTING)
+        if (!listening.isSuccess) return@optional null
+        val port = parseListeningPort(listening.stdout) ?: return@optional null
+        connectedProcesses(port).filter { it != kotlinPid }.distinct()
+    }.orEmpty()
 
     private suspend fun connectedProcesses(port: Int): List<Long> {
         val result = executor.executeWithin(lsofCommand(port), CommandTimeouts.LISTING)
@@ -86,6 +94,7 @@ class ProcessGradleDaemonSource(
         private val PS_COMMAND = listOf("ps", "-A", "-ww", "-o", "pid=,rss=,command=")
         private val PROCESS_TABLE_COMMAND = listOf("ps", "-A", "-ww", "-o", "pid=,ppid=,command=")
         private fun lsofCommand(port: Int) = listOf("lsof", "-nP", "-iTCP:$port", "-sTCP:ESTABLISHED", "-Fpc")
+        private fun listeningCommand(pid: Long) = listOf("lsof", "-nP", "-a", "-p", pid.toString(), "-iTCP", "-sTCP:LISTEN", "-Fn")
         const val LOG_TAIL_BYTES = 1L shl 20
     }
 }
@@ -125,6 +134,7 @@ private const val EXECUTING_MARKER = "Starting executing command: Build{"
 private const val CONNECTION_MARKER = "} with connection: "
 private const val CLIENT_END_MARKER = " to /"
 private const val MAX_ANCESTORS = 64
+private const val INIT_PID = 1L
 private val GRADLE_CLIENT_MAIN_CLASSES = setOf("org.gradle.wrapper.GradleWrapperMain", "org.gradle.launcher.GradleMain")
 private const val GRADLE_WRAPPER_JAR = "gradle-wrapper.jar"
 private val LOG_TIMESTAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSZ")

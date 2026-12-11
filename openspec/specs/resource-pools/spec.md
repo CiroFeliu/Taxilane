@@ -6,7 +6,7 @@ Defines the pools of limited-capacity machine resources that worktrees share (An
 ## Requirements
 
 ### Requirement: One pool per resource kind
-The system SHALL keep one pool per resource kind on the machine: Android emulators, iOS simulators and Gradle daemons, shared by every repository and worktree. A worktree holds an emulator while it has a console port reserved, a simulator while it has one recorded, and a Gradle daemon is held by the worktree of its last build. Kotlin daemons SHALL NOT count against any pool.
+The system SHALL keep one pool per resource kind on the machine: Android emulators, iOS simulators and Gradle daemons, shared by every repository and worktree. A worktree holds an emulator while it has a console port reserved, a simulator while it has one recorded, and a Gradle daemon is held by the worktree of its last build. Kotlin compile daemons SHALL count in the Gradle daemon pool, each as one daemon.
 
 #### Scenario: Shared across repositories
 - **WHEN** a worktree of `main-repo` and a worktree of `api` each hold an emulator
@@ -14,7 +14,7 @@ The system SHALL keep one pool per resource kind on the machine: Android emulato
 
 #### Scenario: Kotlin daemons
 - **WHEN** three Gradle daemons and two Kotlin daemons are running
-- **THEN** the Gradle daemon pool counts three
+- **THEN** the Gradle daemon pool counts five
 
 ### Requirement: Limits come from the machine, not the repository
 Pool limits SHALL be machine settings stored with the app's settings and SHALL NOT be read from `.taxilane.json`. The desktop app and the `taxilane` command SHALL apply the same limits. A repository SHALL only declare which providers it needs. The only exception SHALL be the custom pools a repository declares itself, whose limit is their declared `max`.
@@ -32,7 +32,7 @@ Pool limits SHALL be machine settings stored with the app's settings and SHALL N
 - **THEN** pool `db` has a limit of 3, and the emulator, simulator and Gradle daemon limits are not changed
 
 ### Requirement: Capacity profiles
-The limits SHALL follow one capacity profile: Automatic (the default), Light (1 emulator, 1 simulator, 2 Gradle daemons, 1 build at once), Balanced (2, 2, 4 and 2), One per worktree (no limit) or Custom (a limit per kind and a number of builds at once, each a positive number or no limit). Changing the profile SHALL apply to the next acquisition without stopping anything already running.
+The limits SHALL follow one capacity profile: Automatic (the default), Light (1 emulator, 1 simulator, 3 Gradle daemons, 1 build at once), Balanced (2, 2, 5 and 2), One per worktree (no limit) or Custom (a limit per kind and a number of builds at once, each a positive number or no limit). Changing the profile SHALL apply to the next acquisition without stopping anything already running.
 
 #### Scenario: Default profile
 - **WHEN** the app settings have never stored a profile
@@ -47,15 +47,15 @@ The limits SHALL follow one capacity profile: Automatic (the default), Light (1 
 - **THEN** none is stopped, and the next emulator acquisition finds the pool full
 
 ### Requirement: Automatic limits from the machine
-The Automatic profile SHALL derive each limit from the machine's physical memory and processor cores: devices (emulators, and simulators separately) one per 8 GB above the first 8 GB, at most one per 4 cores, between 1 and 4; Gradle daemons one per 8 GB, between 2 and 8. When memory or cores can't be read, it SHALL use the Light limits.
+The Automatic profile SHALL derive each limit from the machine's physical memory and processor cores: devices (emulators, and simulators separately) one per 8 GB above the first 8 GB, at most one per 4 cores, between 1 and 4; Gradle daemons one per 8 GB plus one for the Kotlin daemon, between 3 and 9. When memory or cores can't be read, it SHALL use the Light limits.
 
 #### Scenario: 16 GB laptop
 - **WHEN** the machine has 16 GB and 8 cores
-- **THEN** the Automatic limits are 1 emulator, 1 simulator and 2 Gradle daemons
+- **THEN** the Automatic limits are 1 emulator, 1 simulator and 3 Gradle daemons
 
 #### Scenario: 32 GB workstation
 - **WHEN** the machine has 32 GB and 12 cores
-- **THEN** the Automatic limits are 3 emulators, 3 simulators and 4 Gradle daemons
+- **THEN** the Automatic limits are 3 emulators, 3 simulators and 5 Gradle daemons
 
 #### Scenario: Machine information unavailable
 - **WHEN** the machine's memory can't be read
@@ -122,7 +122,7 @@ The system SHALL record, with each worktree's reservations, when its emulator or
 - **THEN** its emulator counts as acquired and, when idle, is released before any emulator with a recorded start
 
 ### Requirement: Keep Gradle daemons within their limit
-When more Gradle daemons are running than the Gradle daemon pool's limit, the system SHALL stop idle Gradle daemons, longest idle first, following the existing stop rules, until the count is within the limit or no idle one is left. Busy daemons and daemons of unknown state SHALL never be stopped to honour the limit.
+When more daemons are counted in the Gradle daemon pool than its limit, the system SHALL stop, until the count is within the limit or nothing stoppable is left and following the existing stop rules: first held daemons whose session ended, then idle Kotlin daemons while no build is running, then idle Gradle daemons, longest idle first. Busy daemons, held daemons whose session is open and daemons of unknown state SHALL never be stopped to honour the limit.
 
 #### Scenario: Over the limit
 - **WHEN** the limit is 2 and four Gradle daemons run, two idle since 10:00 and 11:00 and two busy
@@ -131,6 +131,18 @@ When more Gradle daemons are running than the Gradle daemon pool's limit, the sy
 #### Scenario: Only busy daemons
 - **WHEN** the limit is 2 and three busy daemons run
 - **THEN** nothing is stopped and the pool reports 3 of 2 in use
+
+#### Scenario: Held daemon of an ended session
+- **WHEN** the limit is 2 and three Gradle daemons run: one busy, one idle since 10:00 and one held by `hotMcpServer` whose session ended
+- **THEN** the held one is stopped and the idle and busy ones keep running
+
+#### Scenario: Idle Kotlin daemon with only held daemons
+- **WHEN** the limit is 2 and two held Gradle daemons with open sessions and one idle Kotlin daemon run
+- **THEN** the Kotlin daemon is stopped and the pool reports 2 of 2 in use
+
+#### Scenario: Kotlin daemon during a build
+- **WHEN** the limit is 2, one Gradle daemon is busy, one is idle and one Kotlin daemon runs
+- **THEN** the idle Gradle daemon is stopped and the Kotlin daemon keeps running
 
 ### Requirement: DerivedData disk quota as a machine setting
 The machine settings SHALL include a DerivedData disk quota in one of three modes: Automatic, a fixed positive whole number of gigabytes, or no quota, with Automatic as the default. It SHALL be independent of the capacity profile, applied by the desktop app and the `taxilane` command alike, and SHALL NOT be read from `.taxilane.json`. Changing it SHALL NOT delete anything by itself.
@@ -356,3 +368,32 @@ When the Custom profile is chosen, Preferences > Resources SHALL show a "Builds 
 #### Scenario: Invalid number
 - **WHEN** the user enters 0 in "Builds at once"
 - **THEN** the field shows that it must be a positive number or no limit and the stored number doesn't change
+
+### Requirement: Every trim releases held daemons of ended sessions
+A trim SHALL stop every held daemon whose session ended even when the pool is within its limit or has none, since nothing else would release it.
+
+#### Scenario: Ended session within the limit
+- **WHEN** the limit is 5, or there is no limit, and two Gradle daemons run: one idle and one held by `hotMcpServer` whose session ended
+- **THEN** a trim stops the held daemon and its client, and keeps the idle one
+
+### Requirement: Custom Gradle limit keeps its room for builds
+A Custom Gradle daemon limit stored before Kotlin daemons counted in the pool SHALL be raised by one, once, the first time the settings are read after the update, so the same number of Gradle daemons fits as before. A limit of no limit SHALL stay so, and a limit stored after the update SHALL never be raised.
+
+#### Scenario: Custom limit from before the update
+- **WHEN** the stored Custom profile has 4 Gradle daemons and was saved before the update
+- **THEN** after the update the Gradle daemon limit is 5, and reading the settings again keeps 5
+
+#### Scenario: Custom limit saved after the update
+- **WHEN** the user sets the Custom Gradle limit to 4 after the update
+- **THEN** the limit is 4
+
+#### Scenario: No limit
+- **WHEN** the stored Custom profile has no limit for Gradle daemons
+- **THEN** it still has no limit after the update
+
+### Requirement: Memory of the Gradle daemon pool
+The Gradle daemon pool's usage SHALL include the resident memory of every daemon it counts, Kotlin daemons included, and `taxilane pool status` SHALL show that total next to the pool's usage and each counted daemon with its kind and state, held ones as held.
+
+#### Scenario: Pool status
+- **WHEN** three Gradle daemons (one held, one busy, one idle) and one Kotlin daemon use 3.3 GB together, and the limit is 6
+- **THEN** `taxilane pool status` reads `gradle daemons 4/6` with 3.3 GB, and lists the daemons as held, busy, idle and the Kotlin one as Kotlin, idle

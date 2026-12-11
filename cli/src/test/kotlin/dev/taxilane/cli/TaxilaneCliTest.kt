@@ -1057,6 +1057,23 @@ class TaxilaneCliTest {
         )
     }
 
+    @Test
+    fun `gradle names the worktrees a Kotlin daemon compiles for and whether a held daemon's session ended`() {
+        val daemons = FakeGradleDaemonSource(
+            listOf(
+                gradleDaemon(10, DaemonState.Held(sessionEnded = true), lastBuildDirectory = merged, memoryBytes = 1_073_741_824),
+                kotlinDaemon(12, memoryBytes = 536_870_912).copy(connectedDaemons = listOf(10)),
+            ),
+        )
+
+        val exitCode = cli(repositoryExecutor(), fileManager = FakeFileManager(existing = listOf(base, merged)), daemons = daemons).run(listOf("gradle"))
+
+        assertEquals(0, exitCode, err.toString())
+        val lines = out.lines()
+        assertTrue(lines.contains("10  gradle 9.6.1  memory=1.0 GB  state=held  session=ended  worktree=$merged"), out.toString())
+        assertTrue(lines.contains("12  kotlin  memory=512.0 MB  worktree=$merged"), out.toString())
+    }
+
     private val apps = "/home/dev/projects/worktrees/apps/task-123"
 
     private fun heldDaemons(client: GradleClient?) = FakeGradleDaemonSource(

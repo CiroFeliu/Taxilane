@@ -413,6 +413,8 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     fun gradleDaemonLabel(version: String?): String
     val kotlinDaemonLabel: String
     val daemonBusy: String
+    val daemonHeld: String
+    val daemonHeldSessionEnded: String
     fun daemonIdle(since: String): String
     val daemonStateUnknown: String
     fun daemonBuild(tasks: String?, started: String?, session: String?): String
@@ -529,7 +531,7 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     val overLimitChip: String
     val overLimitBuildsRunningChip: String
     val overLimitBuildsRunning: String
-    fun overLimitNothingIdle(busy: Int, unknown: Int): String
+    fun overLimitNothingIdle(busy: Int, held: Int, unknown: Int): String
     val changeInPreferences: String
     fun releasedNotice(kind: ResourceKind, released: String, forWorktree: String): String
     fun trimmedNotice(count: Int, limit: Int?, trims: Int, lastTime: String): String
@@ -938,6 +940,7 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     fun cleanUpBlockedAgentRunning(worktrees: List<String>, agents: List<String>): String
     val cleanUpBlockedReview: String
     val daemonStopBlockedBusy: String
+    val daemonStopBlockedHeld: String
     val daemonStopBlockedUnknown: String
     val daemonStopBlockedGradleBusy: String
     val stopIdleBlockedStopping: String
@@ -945,6 +948,7 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     fun stopIdleAllBusy(count: Int): String
     fun stopIdleAllUnknown(count: Int): String
     fun stopIdleBusyAndUnknown(busy: Int, unknown: Int): String
+    fun stopIdleWithHeld(busy: Int, held: Int, unknown: Int): String
     fun gradleBuildCacheOffIn(projects: Int): String
     val ownerUnknown: String
     val machineOverviewTooltip: String

@@ -44,7 +44,7 @@ class StopMavenDaemonsUseCase(
 
     private fun keptReason(state: DaemonState): DaemonKeptReason? = when (state) {
         is DaemonState.Idle -> null
-        DaemonState.Busy -> DaemonKeptReason.BUSY
+        DaemonState.Busy, is DaemonState.Held -> DaemonKeptReason.BUSY
         DaemonState.Unknown, DaemonState.Untracked -> DaemonKeptReason.STATE_UNKNOWN
     }
 }

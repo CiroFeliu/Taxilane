@@ -7,6 +7,8 @@ import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.model.AvdFailure
 import dev.taxilane.domain.model.AvdProblem
 import dev.taxilane.domain.model.CustomPoolFailure
+import dev.taxilane.domain.model.HotMcpLaunchFailure
+import dev.taxilane.domain.model.HotMcpLaunchProblem
 import dev.taxilane.domain.model.FetchChoiceNotSaved
 import dev.taxilane.domain.model.ProjectsFileReplaced
 import dev.taxilane.domain.model.SimulatorRuntimeFailure
@@ -240,6 +242,11 @@ private fun englishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
         is SimulatorRuntimeProblem.Refused -> ErrorTexts("The simulator runtime is in use and wasn't deleted.", "Its users are listed in the simulator storage; free it and try again.")
         is SimulatorRuntimeProblem.NotFound -> ErrorTexts("The simulator runtime isn't installed anymore.", "The list of runtimes has been read again.")
         is SimulatorRuntimeProblem.Ambiguous -> ErrorTexts("Several simulator runtimes match.", "Delete it by its identifier.")
+    }
+    is HotMcpLaunchFailure -> when (val problem = error.problem) {
+        HotMcpLaunchProblem.ModuleRequired -> ErrorTexts("No module was given for the Hot Reload MCP server.", "Name the module, or declare the desktop-app provider in .taxilane.json.")
+        is HotMcpLaunchProblem.GradleFailed -> ErrorTexts("Gradle couldn't read the Hot Reload MCP server of ${problem.module}.", "Check that the module applies Compose Hot Reload; the MCP declaration falls back to Gradle meanwhile.")
+        is HotMcpLaunchProblem.Unreadable -> ErrorTexts("The launch of the Hot Reload MCP server of ${problem.module} couldn't be read.", "Run the command again to read it through Gradle once more.")
     }
     is CustomPoolFailure -> englishCustomPoolTexts(error.problem)
     is ProjectsFileReplaced -> ErrorTexts(

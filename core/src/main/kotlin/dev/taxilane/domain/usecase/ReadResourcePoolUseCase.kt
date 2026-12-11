@@ -122,24 +122,32 @@ class ReadResourcePoolUseCase(
 
     suspend fun gradleDaemons(worktrees: List<Worktree>?, listed: List<DaemonProcess>? = null): PoolUsage {
         val daemons = listGradleDaemons?.invoke(worktrees, listed = listed)?.getOrDefault(emptyList()).orEmpty()
-            .filter { it.process.kind == DaemonKind.GRADLE }
+        val buildRunning = daemons.any { it.process.kind == DaemonKind.GRADLE && it.process.state.isRunningBuild }
         val holders = daemons.map { daemon ->
             val state = daemon.process.state
             PoolHolder(
                 kind = ResourceKind.GRADLE_DAEMON,
                 worktreePath = (daemon.owner as? DaemonOwner.Worktree)?.path,
                 adminDirectory = null,
-                state = when (state) {
-                    DaemonState.Busy -> PoolHolderState.BUSY
-                    is DaemonState.Idle -> PoolHolderState.IDLE
-                    DaemonState.Unknown, DaemonState.Untracked -> PoolHolderState.UNKNOWN
-                },
-                idle = state is DaemonState.Idle,
+                state = holderStateOf(daemon.process.kind, state, buildRunning),
+                idle = state is DaemonState.Idle || (daemon.process.kind == DaemonKind.KOTLIN && !buildRunning),
                 lastUsed = (state as? DaemonState.Idle)?.since,
                 reference = daemon.pid.toString(),
+                daemonKind = daemon.process.kind,
+                memoryBytes = daemon.process.residentMemoryBytes,
             )
         }
         return usage(ResourceKind.GRADLE_DAEMON, holders)
+    }
+
+    private fun holderStateOf(kind: DaemonKind, state: DaemonState, buildRunning: Boolean): PoolHolderState = when {
+        kind == DaemonKind.KOTLIN -> if (buildRunning) PoolHolderState.BUSY else PoolHolderState.IDLE
+        else -> when (state) {
+            DaemonState.Busy -> PoolHolderState.BUSY
+            is DaemonState.Held -> PoolHolderState.HELD
+            is DaemonState.Idle -> PoolHolderState.IDLE
+            DaemonState.Unknown, DaemonState.Untracked -> PoolHolderState.UNKNOWN
+        }
     }
 
     suspend fun of(

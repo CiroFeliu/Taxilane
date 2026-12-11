@@ -493,6 +493,8 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
     override fun gradleDaemonLabel(version: String?) = listOfNotNull("Gradle", version).joinToString(" ")
     override val kotlinDaemonLabel = "Compilador de Kotlin"
     override val daemonBusy = "ocupado"
+    override val daemonHeld = "retenido"
+    override val daemonHeldSessionEnded = "su sesión terminó, el próximo recorte lo para"
     override fun daemonIdle(since: String) = "ocioso · $since"
     override val daemonStateUnknown = "estado desconocido"
     override fun daemonBuild(tasks: String?, started: String?, session: String?) =
@@ -649,9 +651,10 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
     override val overLimitChip = "Por encima del límite"
     override val overLimitBuildsRunningChip = "Por encima del límite: builds en curso"
     override val overLimitBuildsRunning = "por encima del límite: builds en curso"
-    override fun overLimitNothingIdle(busy: Int, unknown: Int): String {
+    override fun overLimitNothingIdle(busy: Int, held: Int, unknown: Int): String {
         val reasons = listOfNotNull(
             busy.takeIf { it > 0 }?.let { if (it == 1) "1 tiene un build en curso" else "$it tienen un build en curso" },
+            held.takeIf { it > 0 }?.let { if (it == 1) "1 está retenido por una tarea que no termina" else "$it están retenidos por una tarea que no termina" },
             unknown.takeIf { it > 0 }?.let { if (it == 1) "1 tiene un estado desconocido" else "$it tienen un estado desconocido" },
         )
         return "Ninguno se puede parar ahora: ${reasons.joinToString(" y ")}. " +
@@ -1148,6 +1151,7 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
     }
     override val cleanUpBlockedReview = "Confía en el multirepo antes de limpiarlo"
     override val daemonStopBlockedBusy = "Solo se pueden parar los daemons inactivos, y este está ocupado"
+    override val daemonStopBlockedHeld = "Lo retiene una tarea que no termina; el próximo recorte lo para cuando su sesión termine"
     override val daemonStopBlockedUnknown = "No se conoce su estado, así que no se para"
     override val daemonStopBlockedGradleBusy = "Los daemons de Kotlin solo se paran cuando ningún daemon de Gradle está ocupado"
     override val stopIdleBlockedStopping = "Se están parando los daemons"
@@ -1157,6 +1161,11 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
         if (count == 1) "Su estado es desconocido, no se puede parar con seguridad" else "El estado de los $count es desconocido, ninguno se puede parar con seguridad"
     override fun stopIdleBusyAndUnknown(busy: Int, unknown: Int) =
         (if (busy == 1) "1 está ocupado" else "$busy están ocupados") + " y el estado de $unknown es desconocido, ninguno está inactivo"
+    override fun stopIdleWithHeld(busy: Int, held: Int, unknown: Int) = listOfNotNull(
+        busy.takeIf { it > 0 }?.let { if (it == 1) "1 está ocupado" else "$it están ocupados" },
+        if (held == 1) "1 está retenido por una tarea que no termina" else "$held están retenidos por una tarea que no termina",
+        unknown.takeIf { it > 0 }?.let { "el estado de $it es desconocido" },
+    ).joinToString(" y ") + ", ninguno está inactivo"
     override fun gradleBuildCacheOffIn(projects: Int) =
         "La caché de build de Gradle está desactivada en $projects proyectos: añade org.gradle.caching=true a su gradle.properties para que un worktree nuevo reutilice lo que otros worktrees ya compilaron."
     override val ownerUnknown = "desconocido"

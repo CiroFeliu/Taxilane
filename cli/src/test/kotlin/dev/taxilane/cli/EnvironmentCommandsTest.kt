@@ -864,6 +864,31 @@ class EnvironmentCommandsTest {
     }
 
     @Test
+    fun `pool status shows held and Kotlin daemons with the memory they use`() {
+        resourceLimits.settings = ResourceSettings(CapacityProfile.CUSTOM, ResourceLimits(emulators = null, simulators = null, gradleDaemons = 5))
+        daemons.daemons = listOf(
+            FakeGradleDaemonSource.gradleDaemon(11, DaemonState.Held(sessionEnded = true)),
+            FakeGradleDaemonSource.kotlinDaemon(12, memoryBytes = 536_870_912),
+        )
+
+        assertEquals(0, cli(withEmulator()).run(listOf("pool", "status")), err.toString())
+
+        val lines = out.lines()
+        assertTrue(lines.any { it.startsWith("gradle daemons 2/5  memory=1.4 GB") }, out.toString())
+        assertTrue(lines.contains("  pid 11 - held"), out.toString())
+        assertTrue(lines.contains("  pid 12 kotlin - idle"), out.toString())
+        out.clear()
+
+        assertEquals(0, cli(withEmulator()).run(listOf("pool", "status", "--json")), err.toString())
+
+        val gradle = (jsonOut().getValue("pools") as kotlinx.serialization.json.JsonArray).last() as kotlinx.serialization.json.JsonObject
+        assertEquals("1536870912", gradle.getValue("memoryBytes").toString())
+        val holders = (gradle.getValue("holders") as kotlinx.serialization.json.JsonArray).map { it as kotlinx.serialization.json.JsonObject }
+        assertEquals(listOf("held", "idle"), holders.map { it.text("state") })
+        assertEquals(listOf("gradle", "kotlin"), holders.map { it.text("daemonKind") })
+    }
+
+    @Test
     fun `pool needs an action and accepts only status or trim`() {
         assertEquals(2, cli(withEmulator()).run(listOf("pool")))
         assertEquals(2, cli(withEmulator()).run(listOf("pool", "grow")))
@@ -1040,7 +1065,7 @@ class EnvironmentCommandsTest {
         assertTrue(out.lines().contains("emulators 2/1  over the limit"), out.toString())
         assertFalse(out.contains("simulators"), out.toString())
         assertTrue(out.lines().any { it.startsWith("  pid 11 ") && !it.startsWith("  pid 11 - ") }, out.toString())
-        assertTrue(out.lines().any { it.startsWith("gradle daemons ") && it.endsWith("/no limit") }, out.toString())
+        assertTrue(out.lines().any { it.startsWith("gradle daemons ") && it.contains("/no limit  memory=") }, out.toString())
     }
 
     @Test

@@ -157,7 +157,7 @@ class ProcessGradleDaemonSourceTest {
         assertEquals("/home/dev/projects/worktrees/api/task-123", holder?.directory)
         assertEquals(Instant.parse("2026-10-16T19:02:00Z"), holder?.startedAt)
         assertEquals(GradleClient(81234, listOf("benchRun"), listOf(81200, 700, 500)), holder?.client)
-        assertEquals(listOf(listOf("lsof", "-nP", "-iTCP:61048", "-sTCP:ESTABLISHED", "-Fpc")), lsofCalls)
+        assertEquals(listOf("lsof", "-nP", "-iTCP:61048", "-sTCP:ESTABLISHED", "-Fpc"), lsofCalls.first())
     }
 
     @Test
@@ -189,6 +189,50 @@ class ProcessGradleDaemonSourceTest {
         val holder = heldSource(connection, processTable = "  81234   700 /usr/bin/nc localhost 61047\n").list()[0].holder
 
         assertNull(holder?.client)
+    }
+
+    @Test
+    fun `a kotlin daemon lists the processes connected to its listening port`() = runTest {
+        writeLog(IDLE_LOG)
+        val source = ProcessGradleDaemonSource(
+            FakeShellCommandExecutor { command ->
+                when {
+                    command.contains("-sTCP:LISTEN") -> FakeShellCommandExecutor.success(command, "p36475\nf23\nn127.0.0.1:17898\n")
+                    command.contains("-iTCP:17898") -> FakeShellCommandExecutor.success(command, "p36475\ncjava\nf25\np36474\ncjava\nf452\nf462\n")
+                    else -> FakeShellCommandExecutor.success(command, PS_OUTPUT)
+                }
+            },
+            gradleUserHome.toString(),
+        )
+
+        assertEquals(listOf(36474L), source.list()[1].connectedDaemons)
+    }
+
+    @Test
+    fun `a kotlin daemon whose sockets can't be read has no connected daemons`() = runTest {
+        writeLog(IDLE_LOG)
+        val failing = ProcessGradleDaemonSource(
+            FakeShellCommandExecutor { command ->
+                if (command.first() == "lsof") FakeShellCommandExecutor.failure(command) else FakeShellCommandExecutor.success(command, PS_OUTPUT)
+            },
+            gradleUserHome.toString(),
+        )
+        val throwing = ProcessGradleDaemonSource(
+            FakeShellCommandExecutor { command ->
+                if (command.first() == "lsof") throw IOException("lsof: not found") else FakeShellCommandExecutor.success(command, PS_OUTPUT)
+            },
+            gradleUserHome.toString(),
+        )
+
+        assertEquals(emptyList(), failing.list()[1].connectedDaemons)
+        assertEquals(emptyList(), throwing.list()[1].connectedDaemons)
+    }
+
+    @Test
+    fun `the listening port is read from the first name line`() {
+        assertEquals(17898, parseListeningPort("p1\nf23\nn127.0.0.1:17898\nn*:5\n"))
+        assertNull(parseListeningPort("p1\nf23\n"))
+        assertNull(parseListeningPort("n127.0.0.1:port\n"))
     }
 
     @Test
