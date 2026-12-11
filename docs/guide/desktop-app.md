@@ -158,7 +158,7 @@ Preferences (the gear at the bottom of the sidebar, or Cmd+Comma on macOS and Ct
 
 Taxilane shows a system notification when an agent stops working because it needs you, and, if you turn it on, when it is done. The **Notifications** section of Preferences has one switch for each, **When an agent needs you** (on by default) and **When an agent is done** (off by default). A notification waits a few seconds so an agent that goes straight back to work doesn't notify, names the agent, the worktree and the project, and opens that worktree when clicked. Agents that change together make one notification. It stays silent for the agent whose Herdr pane is focused, and for agents whose runner already notifies them (Herdr with its desktop notifications on, Orca with its agent notifications on). While the window is hidden or closed to the menu bar, Taxilane keeps watching the agents for this; with both switches off it doesn't.
 
-On macOS the first notification asks for permission for "Taxilane"; you can change it later in System Settings, under Notifications. On Linux notifications need `notify-send`. While the app is closed, Claude Code's hooks still notify through `taxilane` on macOS (with the app installed) and Linux. See [Agent notifications](../architecture/notifications.md) for how it works.
+On macOS the first notification asks for permission for "Taxilane"; you can change it later in System Settings, under Notifications. On Linux notifications need `notify-send`. While the app is closed, Claude Code's hooks still notify through `taxilane` on macOS (with the app installed) and Linux. When macOS doesn't show them, Help › Check Installation… (or `taxilane doctor`) checks the helper that posts them, and the [diagnostics log](#diagnostics) records why the last ones failed. See [Agent notifications](../architecture/notifications.md) for how it works.
 
 ## Menu bar and system tray icon
 
@@ -200,7 +200,7 @@ The only request the app makes on its own is an anonymous `GET` to `https://api.
 
 ## Diagnostics
 
-The app keeps a local diagnostics log in `~/.taxilane/logs/diagnostics.log` (rotated at 1 MB, three files at most). It records errors nothing handled, errors shown in the app and freezes of the interface (when it stops responding for 2 seconds or more, with how long it lasted and what it was doing). Before anything is written, absolute paths, your user name, the names of your saved projects and the branches of their worktrees are replaced by placeholders such as `<path>` or `<project>`.
+The app keeps a local diagnostics log in `~/.taxilane/logs/diagnostics.log` (rotated at 1 MB, three files at most). It records errors nothing handled, errors shown in the app, freezes of the interface (when it stops responding for 2 seconds or more, with how long it lasted and what it was doing) and macOS notifications that couldn't be posted, also those `taxilane` posts for Claude Code's hooks while the app is closed (with the helper's exit code: 3 means notifications aren't allowed for Taxilane). Before anything is written, absolute paths, your user name, the names of your saved projects and the branches of their worktrees are replaced by placeholders such as `<path>` or `<project>`.
 
 If the Preferences or About window hits an unexpected error, only that window closes: the error is recorded in the log and the main window shows a message, so the rest of the app and your work keep running.
 

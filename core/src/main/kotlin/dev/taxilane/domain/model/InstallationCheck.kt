@@ -147,6 +147,10 @@ sealed interface InstallationFinding {
         override val id: String get() = "provider:$project:${tool.id}"
     }
 
+    data class NotificationHelper(val executable: String?, val runnable: Boolean) : InstallationFinding {
+        override val id: String get() = "notification-helper"
+    }
+
     data class AndroidSkill(val folders: List<String>) : InstallationFinding {
         override val id: String get() = "android-cli-skill"
     }
