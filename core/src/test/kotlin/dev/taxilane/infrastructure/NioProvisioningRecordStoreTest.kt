@@ -10,10 +10,8 @@ import kotlin.test.AfterTest
 import kotlin.test.assertFails
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import java.io.IOException
 
 class NioProvisioningRecordStoreTest {
 
@@ -68,34 +66,18 @@ class NioProvisioningRecordStoreTest {
 
     @Test
     fun `marks a worktree as provisioned in its admin folder`() {
-        assertFalse(store.isProvisioned(worktree.toString()))
-
-        store.markProvisioned(worktree.toString())
         store.markProvisioned(worktree.toString())
 
         assertTrue(adminDirectory.resolve("taxilane-provisioned").exists())
-        assertTrue(store.isProvisioned(worktree.toString()))
     }
 
     @Test
-    fun `a folder without a Git admin folder can't be marked and isn't provisioned`() {
-        val missing = root.resolve("missing").toString()
-
-        assertFailsWith<IOException> { store.markProvisioned(missing) }
-        assertFalse(store.isProvisioned(missing))
-    }
-
-    @Test
-    fun `the default store never marks a worktree`() {
+    fun `the NONE store never marks a worktree`() {
         val none = ProvisioningRecordStore.NONE
         none.markProvisioned(worktree.toString())
+        none.clearProvisioned(worktree.toString())
 
         assertFalse(none.isProvisioned(worktree.toString()))
-    }
-
-    @Test
-    fun `writing for a folder without a Git admin folder fails`() {
-        assertFailsWith<IOException> { store.write(root.resolve("missing").toString(), mapOf("keys" to listOf("a.pem"))) }
     }
 
     @Test

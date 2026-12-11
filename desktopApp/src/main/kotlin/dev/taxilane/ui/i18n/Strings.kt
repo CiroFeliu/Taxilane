@@ -663,6 +663,8 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     fun androidCliFound(version: String?, location: String): String
     val androidCliMetrics: String
     val androidCliMetricsHint: String
+    val herdrAppDeletesMergedBranches: String
+    val herdrAppDeletesMergedBranchesHint: String
     fun openInTool(name: String): String
     val claudeDesktopName: String
     val openFolder: String

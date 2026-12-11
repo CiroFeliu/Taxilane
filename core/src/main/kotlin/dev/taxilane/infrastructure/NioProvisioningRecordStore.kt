@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.IOException
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -44,8 +45,14 @@ class NioProvisioningRecordStore : ProvisioningRecordStore {
 
     override fun markProvisioned(worktreePath: String) {
         val admin = adminDirectory(worktreePath) ?: throw IOException("$worktreePath has no Git admin folder")
-        val marker = admin.resolve(PROVISIONED_MARKER)
-        if (!Files.exists(marker)) Files.createFile(marker)
+        try {
+            Files.createFile(admin.resolve(PROVISIONED_MARKER))
+        } catch (_: FileAlreadyExistsException) {
+        }
+    }
+
+    override fun clearProvisioned(worktreePath: String) {
+        adminDirectory(worktreePath)?.let { Files.deleteIfExists(it.resolve(PROVISIONED_MARKER)) }
     }
 
     override fun isProvisioned(worktreePath: String): Boolean {

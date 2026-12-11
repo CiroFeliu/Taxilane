@@ -158,6 +158,7 @@ In order:
 
 - Checking that turning the app's alerts off also hides its toast, as Taxilane assumes when it notifies for the app's agents.
 - Worktrees on the app's remote machines.
+- Running the watch of the app's worktrees folder outside the window's composables, and telling the user about its failures beyond the diagnostics log.
 
 ### Provisioning and resources of mobile stacks
 

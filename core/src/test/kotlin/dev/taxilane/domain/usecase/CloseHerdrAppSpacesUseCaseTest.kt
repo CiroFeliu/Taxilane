@@ -62,17 +62,20 @@ class CloseHerdrAppSpacesUseCaseTest {
     }
 
     @Test
-    fun `every removal by Taxilane is recorded once the folder is gone`() = runTest {
-        val recorded = mutableListOf<String>()
-        val close = CloseHerdrAppSpacesUseCase(HerdrAppClient.NONE, recordRemoval = { recorded += it })
+    fun `a removal by Taxilane is recorded before its folder goes so no check sees it gone unrecorded`() = runTest {
+        val executor = FakeShellCommandExecutor { success(it) }
+        val removedWhenRecorded = mutableListOf<Boolean>()
+        val close = CloseHerdrAppSpacesUseCase(HerdrAppClient.NONE, recordRemoval = {
+            removedWhenRecorded += executor.executedCommands.any { command -> command.take(3) == listOf("git", "worktree", "remove") }
+        })
 
-        RemoveWorktreeUseCase(config, FakeShellCommandExecutor { success(it) }, closeHerdrAppSpaces = close)(path).getOrThrow()
+        RemoveWorktreeUseCase(config, executor, closeHerdrAppSpaces = close)(path).getOrThrow()
 
-        assertEquals(listOf(path), recorded)
+        assertEquals(listOf(false), removedWhenRecorded)
     }
 
     @Test
-    fun `a removal that fails isn't recorded`() = runTest {
+    fun `a removal that fails is still recorded, which only keeps its branch`() = runTest {
         val recorded = mutableListOf<String>()
         val close = CloseHerdrAppSpacesUseCase(HerdrAppClient.NONE, recordRemoval = { recorded += it })
         val executor = FakeShellCommandExecutor { if (it.take(3) == listOf("git", "worktree", "remove")) failure(it, stderr = "fatal: contains modified files") else success(it) }
@@ -80,7 +83,7 @@ class CloseHerdrAppSpacesUseCaseTest {
         val result = RemoveWorktreeUseCase(config, executor, closeHerdrAppSpaces = close)(path)
 
         assertTrue(result.isFailure)
-        assertTrue(recorded.isEmpty())
+        assertEquals(listOf(path), recorded)
     }
 
     @Test
