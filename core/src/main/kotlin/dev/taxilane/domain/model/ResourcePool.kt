@@ -27,8 +27,8 @@ data class ResourceLimits(
 
     companion object {
         val UNLIMITED = ResourceLimits(buildSlots = null)
-        val LIGHT = ResourceLimits(emulators = 1, simulators = 1, gradleDaemons = 2, buildSlots = 1)
-        val BALANCED = ResourceLimits(emulators = 2, simulators = 2, gradleDaemons = 4, buildSlots = 2)
+        val LIGHT = ResourceLimits(emulators = 1, simulators = 1, gradleDaemons = 3, buildSlots = 1)
+        val BALANCED = ResourceLimits(emulators = 2, simulators = 2, gradleDaemons = 5, buildSlots = 2)
     }
 }
 
@@ -63,7 +63,7 @@ const val DEFAULT_DESKTOP_TURN_MINUTES = 10
 
 const val BYTES_PER_GIGABYTE = 1024L * 1024 * 1024
 
-enum class PoolHolderState { STOPPED, BOOTING, RUNNING, UNRESPONSIVE, SHUTDOWN, BOOTED, BUSY, IDLE, UNKNOWN }
+enum class PoolHolderState { STOPPED, BOOTING, RUNNING, UNRESPONSIVE, SHUTDOWN, BOOTED, BUSY, HELD, IDLE, UNKNOWN }
 
 enum class HolderProtection { AGENT_WORKING, LEASED }
 
@@ -82,6 +82,8 @@ data class PoolHolder(
     val leaseExpiresAt: Instant? = null,
     val agentState: AgentState? = null,
     val releaseRank: Int? = null,
+    val daemonKind: DaemonKind? = null,
+    val memoryBytes: Long? = null,
 ) {
     val protection: HolderProtection?
         get() = when {
@@ -101,6 +103,7 @@ data class PoolUsage(
     val holders: List<PoolHolder>,
 ) {
     val inUse: Int get() = holders.size
+    val memoryBytes: Long? get() = holders.mapNotNull { it.memoryBytes }.takeIf { it.isNotEmpty() }?.sum()
     val isOverLimit: Boolean get() = effectiveLimit != null && inUse > effectiveLimit
 }
 

@@ -30,6 +30,7 @@ class JsonSettingsFile(
             encodeDefaults = true
         },
         empty = Settings(),
+        schema = JsonSchema(migrations = SettingsMigrations.all),
     )
 
     @Volatile

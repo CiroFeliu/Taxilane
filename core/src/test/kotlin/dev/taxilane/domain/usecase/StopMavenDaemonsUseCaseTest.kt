@@ -31,12 +31,12 @@ class StopMavenDaemonsUseCaseTest {
 
     @Test
     fun `keeps busy and unknown daemons`() = runTest {
-        val source = FakeMavenDaemonSource(listOf(daemon(1, DaemonState.Busy), daemon(2, DaemonState.Unknown)))
+        val source = FakeMavenDaemonSource(listOf(daemon(1, DaemonState.Busy), daemon(2, DaemonState.Unknown), daemon(3, DaemonState.Held(false))))
 
-        val report = StopMavenDaemonsUseCase(source, executor)(listOf(1, 2)).getOrThrow()
+        val report = StopMavenDaemonsUseCase(source, executor)(listOf(1, 2, 3)).getOrThrow()
 
         assertEquals(
-            listOf(KeptMavenDaemon(1, DaemonKeptReason.BUSY), KeptMavenDaemon(2, DaemonKeptReason.STATE_UNKNOWN)),
+            listOf(KeptMavenDaemon(1, DaemonKeptReason.BUSY), KeptMavenDaemon(2, DaemonKeptReason.STATE_UNKNOWN), KeptMavenDaemon(3, DaemonKeptReason.BUSY)),
             report.kept,
         )
         assertTrue(executor.executedCommands.isEmpty())

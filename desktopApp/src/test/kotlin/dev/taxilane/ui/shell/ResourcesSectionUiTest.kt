@@ -51,7 +51,7 @@ class ResourcesSectionUiTest {
         show(preferences())
 
         onAllNodesWithText("Automatic")[0].assertIsDisplayed()
-        onAllNodesWithText("1 emulator · 1 iOS simulator · 2 Gradle daemons", substring = true)[0].assertIsDisplayed()
+        onAllNodesWithText("1 emulator · 1 iOS simulator · 3 Gradle daemons", substring = true)[0].assertIsDisplayed()
         onNode(isSelectable() and isSelected() and hasText("Automatic") and hasText("Gradle daemons", substring = true)).assertIsDisplayed()
     }
 
@@ -59,7 +59,7 @@ class ResourcesSectionUiTest {
     fun `the iOS simulator line only appears on macOS`() = runComposeUiTest {
         show(preferences(showsSimulators = false))
 
-        onAllNodesWithText("1 emulator · 2 Gradle daemons", substring = true)[0].assertIsDisplayed()
+        onAllNodesWithText("1 emulator · 3 Gradle daemons", substring = true)[0].assertIsDisplayed()
         assertEquals(0, onAllNodesWithText("iOS simulator", substring = true).fetchSemanticsNodes().size)
     }
 
@@ -111,7 +111,7 @@ class ResourcesSectionUiTest {
     fun `every profile names its builds at once`() = runComposeUiTest {
         show(preferences())
 
-        onNodeWithText("2 emulators · 2 iOS simulators · 4 Gradle daemons · 2 builds at once").assertIsDisplayed()
+        onNodeWithText("2 emulators · 2 iOS simulators · 5 Gradle daemons · 2 builds at once").assertIsDisplayed()
         onNodeWithText("builds: no limit", substring = true).assertIsDisplayed()
         onAllNodesWithText("1 build at once", substring = true)[0].assertIsDisplayed()
     }

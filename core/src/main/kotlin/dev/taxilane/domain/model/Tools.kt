@@ -9,6 +9,8 @@ enum class HostOs {
 
     val isWindows: Boolean get() = this == WINDOWS
 
+    val pathSeparator: String get() = if (isWindows) ";" else ":"
+
     companion object {
         fun of(osName: String): HostOs = when {
             osName.startsWith("Mac", ignoreCase = true) -> MACOS

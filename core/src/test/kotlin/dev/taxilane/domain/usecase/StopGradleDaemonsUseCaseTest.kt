@@ -7,11 +7,14 @@ import dev.taxilane.domain.FakeShellCommandExecutor
 import dev.taxilane.domain.model.DaemonKeptReason
 import dev.taxilane.domain.model.DaemonKind
 import dev.taxilane.domain.model.DaemonState
+import dev.taxilane.domain.model.GradleClient
+import dev.taxilane.domain.model.HoldingBuild
 import dev.taxilane.domain.model.KeptDaemon
 import kotlinx.coroutines.test.runTest
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class StopGradleDaemonsUseCaseTest {
@@ -119,5 +122,58 @@ class StopGradleDaemonsUseCaseTest {
 
         assertEquals(DaemonKeptReason.STATE_UNKNOWN, report.kept.single().reason)
         assertEquals("exit code 3", report.failures.single().detail)
+    }
+
+    private fun held(pid: Long, clientPid: Long, sessionEnded: Boolean) =
+        gradleDaemon(pid, DaemonState.Held(sessionEnded)).copy(
+            holder = HoldingBuild("/home/dev/projects/main-repo", null, GradleClient(clientPid, listOf("-q", ":desktopApp:hotMcpServer"), orphaned = sessionEnded)),
+        )
+
+    @Test
+    fun `stops a kotlin daemon while the only non-idle gradle daemons are held`() = runTest {
+        val source = FakeGradleDaemonSource(listOf(held(1, 11, sessionEnded = false), kotlinDaemon(2)))
+
+        val report = StopGradleDaemonsUseCase(source, executor)(listOf(2)).getOrThrow()
+
+        assertEquals(listOf(2L), report.stopped.map { it.pid })
+    }
+
+    @Test
+    fun `keeps a held daemon whose session is still open`() = runTest {
+        val source = FakeGradleDaemonSource(listOf(held(1, 11, sessionEnded = false)))
+
+        val report = StopGradleDaemonsUseCase(source, executor)(listOf(1)).getOrThrow()
+
+        assertEquals(KeptDaemon(1, DaemonKind.GRADLE, DaemonKeptReason.HELD), report.kept.single())
+        assertTrue(executor.executedCommands.isEmpty())
+    }
+
+    @Test
+    fun `ends the client of a held daemon whose session ended and then stops the daemon`() = runTest {
+        val source = FakeGradleDaemonSource(listOf(held(1, 11, sessionEnded = true)))
+
+        val report = StopGradleDaemonsUseCase(source, executor)(listOf(1)).getOrThrow()
+
+        assertEquals(listOf(1L), report.stopped.map { it.pid })
+        assertEquals(listOf(listOf("kill", "11"), listOf("kill", "1")), executor.executedCommands)
+    }
+
+    @Test
+    fun `a held daemon without a known client is stopped without ending any client`() = runTest {
+        val source = FakeGradleDaemonSource(listOf(gradleDaemon(1, DaemonState.Held(sessionEnded = true))))
+
+        StopGradleDaemonsUseCase(source, executor)(listOf(1)).getOrThrow()
+
+        assertEquals(listOf(listOf("kill", "1")), executor.executedCommands)
+        assertFalse(executor.executed("kill", "11"))
+    }
+
+    @Test
+    fun `a held daemon whose build has no known client is stopped alone`() = runTest {
+        val daemon = gradleDaemon(1, DaemonState.Held(sessionEnded = true)).copy(holder = HoldingBuild("/home/dev/projects/main-repo", null, null))
+
+        StopGradleDaemonsUseCase(FakeGradleDaemonSource(listOf(daemon)), executor)(listOf(1)).getOrThrow()
+
+        assertEquals(listOf(listOf("kill", "1")), executor.executedCommands)
     }
 }

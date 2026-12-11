@@ -25,8 +25,12 @@ class ListGradleDaemonsUseCase(
     ): Result<List<GradleDaemon>> = runSuspendCatching {
         val processes = listed ?: source.list()
         val sessions = if (processes.any { it.holder?.client?.ancestors.orEmpty().isNotEmpty() }) sessionsByPid(sessionWorktrees()) else emptyMap()
-        processes.map { process ->
-            GradleDaemon(withSession(process, sessions), worktrees?.let { ownerOf(process, it) })
+        val gradle = processes.map { process -> GradleDaemon(withSession(process, sessions), worktrees?.let { ownerOf(process, it) }) }
+        val ownerByPid = gradle.associate { it.pid to it.owner }
+        gradle.map { daemon ->
+            if (daemon.process.kind != DaemonKind.KOTLIN) return@map daemon
+            val shared = daemon.process.connectedDaemons.mapNotNull { (ownerByPid[it] as? DaemonOwner.Worktree)?.path }.distinct()
+            daemon.copy(owner = shared.firstOrNull()?.let(DaemonOwner::Worktree), sharedOwners = shared)
         }
     }
 
@@ -59,14 +63,23 @@ fun idleDaemonsOfRemovedWorktrees(
     removedPaths: List<String>,
 ): List<Long> {
     val removed = removedPaths.map(::normalizePath).toSet()
-    return daemons
+    val gradle = daemons
         .filter { it.process.kind == DaemonKind.GRADLE && it.process.state is DaemonState.Idle }
         .filter { daemon ->
             val directory = daemon.process.lastBuildDirectory ?: return@filter false
             val owner = owningWorktree(directory, worktreesBeforeCleanup) ?: return@filter false
             normalizePath(owner.path) in removed
         }
-        .map { it.pid }
+    val buildRunning = daemons.any { it.process.kind == DaemonKind.GRADLE && it.process.state.isRunningBuild }
+    val kotlin = if (buildRunning) {
+        emptyList()
+    } else {
+        daemons.filter { daemon ->
+            daemon.process.kind == DaemonKind.KOTLIN && daemon.sharedOwners.isNotEmpty() &&
+                daemon.sharedOwners.all { normalizePath(it) in removed }
+        }
+    }
+    return (gradle + kotlin).map { it.pid }
 }
 
 fun totalResidentMemory(daemons: List<GradleDaemon>): Long = daemons.sumOf { it.process.residentMemoryBytes }

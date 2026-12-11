@@ -1,8 +1,11 @@
 {
   "mcpServers": {
     "compose-hot-reload": {
-      "command": "./gradlew",
-      "args": ["-q", ":desktopApp:hotMcpServer"]
+      "command": "sh",
+      "args": [
+        "-c",
+        "l=$(taxilane mcp hot-reload :desktopApp) && j=$(printf '%s\\n' \"$l\" | sed -n 1p) && a=$(printf '%s\\n' \"$l\" | sed -n 2p) && exec \"$j\" \"@$a\"; exec ./gradlew -q :desktopApp:hotMcpServer"
+      ]
     }
   }
 }

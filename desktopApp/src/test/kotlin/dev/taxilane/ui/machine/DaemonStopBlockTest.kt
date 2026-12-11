@@ -131,4 +131,24 @@ class DaemonStopBlockTest {
         assertEquals(true, grouped?.message?.startsWith("Gradle's build cache is off in 3 projects"))
         assertEquals(true, buildCacheNotice(listOf("api", "web"), SpanishStrings)?.message?.startsWith("La caché de build de Gradle está desactivada en 2 proyectos"))
     }
+
+    @Test
+    fun `a held Gradle daemon says so, shows its state and doesn't keep Kotlin daemons running`() {
+        val held = daemon(1, DaemonState.Held(sessionEnded = false))
+        val kotlin = daemon(2, DaemonState.Untracked, DaemonKind.KOTLIN)
+        val daemons = listOf(held, kotlin)
+
+        assertEquals(DaemonStopBlock.HELD, held.stopBlock(daemons))
+        assertNull(kotlin.stopBlock(daemons))
+        assertEquals(true, showsDaemonState(listOf(held)))
+        assertEquals("held", daemonStateText(held, EnglishStrings))
+        assertEquals("retenido", daemonStateText(held, SpanishStrings))
+    }
+
+    @Test
+    fun `a held daemon whose session ended can be stopped`() {
+        val ended = daemon(1, DaemonState.Held(sessionEnded = true))
+
+        assertNull(ended.stopBlock(listOf(ended)))
+    }
 }

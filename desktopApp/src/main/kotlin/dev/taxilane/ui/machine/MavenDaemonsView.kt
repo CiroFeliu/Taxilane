@@ -92,7 +92,7 @@ private fun MavenDaemonStopMessage(report: MavenDaemonStopReport, onDismiss: () 
 }
 
 fun mavenDaemonStateText(state: DaemonState, strings: Strings, now: Instant = Instant.now()): String = when (state) {
-    DaemonState.Busy -> strings.daemonBusy
+    DaemonState.Busy, is DaemonState.Held -> strings.daemonBusy
     is DaemonState.Idle -> strings.daemonIdle(relativeTime(state.since, now, strings))
     DaemonState.Unknown, DaemonState.Untracked -> strings.daemonStateUnknown
 }

@@ -70,7 +70,7 @@ class JsonResourceLimitsRepositoryTest {
     fun `custom limits saved before builds at once allow one build`() {
         storagePath.writeText("""{"resources":{"profile":"CUSTOM","custom":{"emulators":3,"simulators":null,"gradleDaemons":6}}}""")
 
-        assertEquals(ResourceLimits(emulators = 3, simulators = null, gradleDaemons = 6, buildSlots = 1), repository.load().custom)
+        assertEquals(ResourceLimits(emulators = 3, simulators = null, gradleDaemons = 7, buildSlots = 1), repository.load().custom)
     }
 
     @Test

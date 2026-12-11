@@ -22,9 +22,11 @@ fun ListActionReason(block: ListActionBlock?, tag: String, button: @Composable (
 
 fun noneIdleReason(states: List<DaemonState>, strings: Strings): String {
     val busy = states.count { it == DaemonState.Busy }
-    val unknown = states.size - busy
+    val held = states.count { it is DaemonState.Held }
+    val unknown = states.size - busy - held
     return when {
         states.isEmpty() -> strings.stopIdleBlockedNoneIdle
+        held > 0 -> strings.stopIdleWithHeld(busy, held, unknown)
         unknown == 0 -> strings.stopIdleAllBusy(busy)
         busy == 0 -> strings.stopIdleAllUnknown(unknown)
         else -> strings.stopIdleBusyAndUnknown(busy, unknown)

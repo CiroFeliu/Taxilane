@@ -760,17 +760,34 @@ class StringsTest {
     fun `over the limit with nothing idle explains why`() {
         assertEquals(
             "None can be stopped now: 4 are running a build and 1 has an unknown state. Idle ones are stopped automatically while over the limit.",
-            EnglishStrings.overLimitNothingIdle(4, 1),
+            EnglishStrings.overLimitNothingIdle(4, 0, 1),
         )
         assertEquals(
             "Ninguno se puede parar ahora: 4 tienen un build en curso y 1 tiene un estado desconocido. " +
                 "Los que queden inactivos se paran automáticamente mientras se supere el límite.",
-            SpanishStrings.overLimitNothingIdle(4, 1),
+            SpanishStrings.overLimitNothingIdle(4, 0, 1),
         )
         assertEquals(
             "None can be stopped now: 1 is running a build. Idle ones are stopped automatically while over the limit.",
-            EnglishStrings.overLimitNothingIdle(1, 0),
+            EnglishStrings.overLimitNothingIdle(1, 0, 0),
         )
+        assertEquals(
+            "None can be stopped now: 1 is running a build and 3 are held by a task that never ends. Idle ones are stopped automatically while over the limit.",
+            EnglishStrings.overLimitNothingIdle(1, 3, 0),
+        )
+        assertEquals(
+            "Ninguno se puede parar ahora: 1 está retenido por una tarea que no termina. " +
+                "Los que queden inactivos se paran automáticamente mientras se supere el límite.",
+            SpanishStrings.overLimitNothingIdle(0, 1, 0),
+        )
+    }
+
+    @Test
+    fun `stopping idle daemons explains the held ones`() {
+        assertEquals("1 is busy and 4 are held by a task that never ends, none is idle", EnglishStrings.stopIdleWithHeld(1, 4, 0))
+        assertEquals("1 is held by a task that never ends and the state of 2 is unknown, none is idle", EnglishStrings.stopIdleWithHeld(0, 1, 2))
+        assertEquals("2 están ocupados y 1 está retenido por una tarea que no termina, ninguno está inactivo", SpanishStrings.stopIdleWithHeld(2, 1, 0))
+        assertEquals("1 está ocupado y 3 están retenidos por una tarea que no termina y el estado de 1 es desconocido, ninguno está inactivo", SpanishStrings.stopIdleWithHeld(1, 3, 1))
     }
 
     @Test
