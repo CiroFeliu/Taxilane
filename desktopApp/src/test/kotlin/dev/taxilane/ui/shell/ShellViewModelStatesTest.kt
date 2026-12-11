@@ -10,6 +10,7 @@ import dev.taxilane.domain.model.MultirepoDeclaration
 import dev.taxilane.domain.model.MultirepoUnavailability
 import dev.taxilane.domain.model.Project
 import dev.taxilane.domain.model.ProjectConfig
+import dev.taxilane.domain.model.ProjectsFileReplaced
 import dev.taxilane.domain.model.SidebarOrder
 import dev.taxilane.domain.model.UnavailableMultirepo
 import dev.taxilane.domain.model.WorktreeError
@@ -266,6 +267,33 @@ class ShellViewModelStatesTest {
         assertEquals("mobile", reported.projectName)
         assertEquals(failure, reported.cause)
         assertFalse(viewModel.projects.single { it.id == "mobile" }.config.fetchBeforeCreate)
+    }
+
+    @Test
+    fun `a projects file replaced by a save is shown once and the recent projects are kept`() {
+        val replaced = ProjectsFileReplaced("~/.taxilane/projects.json", "unexpected token")
+        preferences.saveRecentProjects(listOf("api", "mobile"))
+        var pending: ProjectsFileReplaced? = null
+        val acknowledged = mutableListOf<List<Throwable>>()
+        val viewModel = ShellViewModel(
+            repository,
+            preferences,
+            readProjectsReplaced = { pending },
+            acknowledgeFileProblems = { acknowledged += it },
+        )
+
+        repository.delete("api")
+        pending = replaced
+        viewModel.rememberFetchBeforeCreate("mobile", fetch = true)
+        viewModel.refresh()
+
+        assertEquals(listOf<Throwable>(replaced), viewModel.fileProblems)
+        assertEquals(listOf("api", "mobile"), viewModel.recentProjects)
+
+        viewModel.dismissFileProblems()
+
+        assertEquals(listOf(listOf<Throwable>(replaced)), acknowledged)
+        assertEquals(emptyList(), viewModel.fileProblems)
     }
 
     @Test

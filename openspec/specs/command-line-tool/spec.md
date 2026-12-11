@@ -79,7 +79,7 @@ Every command SHALL work on the Git repository that contains the current directo
 - **THEN** nothing is copied and the command exits with code 1 explaining why
 
 ### Requirement: Show worktree status from the command line
-`taxilane status` SHALL print one line per worktree of the repository with its path, branch (or detached), origin (Taxilane, Claude Code, Herdr or other), uncommitted changes, divergence from its upstream and from its base, and whether it's merged into its base or the main branch, the same information the desktop app shows.
+`taxilane status` SHALL print one line per worktree of the repository with its path, branch (or detached), origin (Taxilane, Claude Code, Herdr, Herdr app, Orca or other), uncommitted changes, divergence from its upstream and from its base, and whether it's merged into its base or the main branch, the same information the desktop app shows.
 
 #### Scenario: Several worktrees
 - **WHEN** the repository has the main worktree, a merged worktree and one with uncommitted changes
@@ -92,6 +92,10 @@ Every command SHALL work on the Git repository that contains the current directo
 #### Scenario: Worktree created by Herdr
 - **WHEN** a worktree is inside Herdr's worktrees folder
 - **THEN** its line shows `origin=herdr`
+
+#### Scenario: Worktree created by the Herdr app
+- **WHEN** a worktree is inside the Herdr app's worktrees folder and the origin rules classify it as the Herdr app's
+- **THEN** its line shows `origin=herdr-app` and its JSON entry has `origin` `herdr-app`
 
 #### Scenario: JSON output
 - **WHEN** the user runs `taxilane status --json` in a repository with the main worktree, a merged worktree and one with two uncommitted changes

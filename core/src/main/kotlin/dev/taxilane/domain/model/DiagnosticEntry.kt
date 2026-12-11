@@ -2,7 +2,7 @@ package dev.taxilane.domain.model
 
 import java.time.Instant
 
-enum class DiagnosticKind { UNHANDLED_ERROR, SHOWN_ERROR, FREEZE, NOTIFICATION_FAILED }
+enum class DiagnosticKind { UNHANDLED_ERROR, SHOWN_ERROR, FREEZE, NOTIFICATION_FAILED, BACKGROUND_TASK }
 
 data class DiagnosticEntry(
     val timestamp: Instant,

@@ -126,6 +126,7 @@ import dev.taxilane.domain.usecase.herdrDetail
 import dev.taxilane.domain.usecase.ClaudeSessionNaming
 import dev.taxilane.domain.usecase.OrcaAgentRunner
 import dev.taxilane.domain.usecase.ResourceAcquisition
+import dev.taxilane.domain.usecase.HerdrAppFolder
 import dev.taxilane.domain.usecase.classifyOrigin
 import dev.taxilane.domain.usecase.formatEnvironment
 import dev.taxilane.domain.usecase.idleDaemonsOfRemovedWorktrees
@@ -1113,6 +1114,7 @@ class TaxilaneCli(
         val worktrees = engine.project(config).listWorktrees().getOrThrow()
         val readStatus = engine.readWorktreeStatus
         val herdrWorktreesRoot = herdrConfig.worktreesRoot()
+        val herdrApp = ports.herdrAppConfig.worktreesRoot()?.takeIf { ports.herdrApp.isInstalled() }?.let { HerdrAppFolder(it, inUse = runnerInUse() == RunnerId.HERDR_APP) }
         val (mainBranch, entries) = coroutineScope {
             val mainBranchRead = async { engine.project(config).resolveMainBranch().getOrNull() }
             val agentsRead = async {
@@ -1142,7 +1144,7 @@ class TaxilaneCli(
                 WorktreeEntry(
                     worktree,
                     read?.getOrNull(),
-                    classifyOrigin(worktree, config, herdrWorktreesRoot, orcaReader.origins()),
+                    classifyOrigin(worktree, config, herdrWorktreesRoot, orcaReader.origins(), herdrApp),
                     read?.exceptionOrNull()?.let(::failureReason),
                     agents[worktree.path].orEmpty(),
                     desktop,

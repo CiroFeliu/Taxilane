@@ -72,6 +72,8 @@ fun hostEnginePorts(
         dyldCaches = MacDyldCacheSource(executor),
         hostOs = environment.os,
         herdrApp = CliHerdrAppClient(executor, findExecutable, home, environment::variable, environment.os.name),
+        herdrAppConfig = HerdrAppSettingsFile(environment::variable, home),
+        herdrAppWorktrees = JsonHerdrAppWorktreeStore(files.herdrAppWorktrees),
     )
 }
 
