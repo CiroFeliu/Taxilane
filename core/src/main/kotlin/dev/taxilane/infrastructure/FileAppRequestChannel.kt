@@ -5,7 +5,6 @@ import dev.taxilane.domain.model.AppRequest
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import java.util.UUID
 import kotlin.io.path.deleteIfExists
 import kotlin.io.path.extension
@@ -17,11 +16,8 @@ class FileAppRequestChannel(
 ) : AppRequestChannel {
 
     override fun send(request: AppRequest) {
-        Files.createDirectories(directory)
         val name = "%013d-%s".format(request.createdAt, UUID.randomUUID())
-        val temporary = Files.createTempFile(directory, name, ".tmp")
-        Files.writeString(temporary, request.toJson())
-        Files.move(temporary, directory.resolve("$name.json"), StandardCopyOption.ATOMIC_MOVE)
+        writeAtomically(directory.resolve("$name.json"), request.toJson())
     }
 
     override fun receive(nowMillis: Long): List<AppRequest> {

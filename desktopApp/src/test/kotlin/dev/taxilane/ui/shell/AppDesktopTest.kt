@@ -1,19 +1,13 @@
 package dev.taxilane.ui.shell
 
 import java.awt.Desktop
-import java.awt.GraphicsEnvironment
-import java.awt.desktop.AboutEvent
 import java.awt.desktop.AboutHandler
-import java.awt.desktop.AppReopenedEvent
 import java.awt.desktop.AppReopenedListener
-import java.awt.desktop.PreferencesEvent
 import java.awt.desktop.PreferencesHandler
-import java.awt.desktop.QuitEvent
 import java.awt.desktop.QuitHandler
 import java.awt.desktop.QuitResponse
 import java.awt.desktop.SystemEventListener
 import java.net.URI
-import org.junit.Assume.assumeFalse
 import org.junit.Assume.assumeTrue
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -87,17 +81,16 @@ class AppDesktopTest {
 
     @Test
     fun `the app menu's about, settings, quit and reopening reach the app, and quitting asks it first`() {
-        assumeFalse(GraphicsEnvironment.isHeadless())
         val desktop = FakeDesktop(
             setOf(Desktop.Action.APP_ABOUT, Desktop.Action.APP_PREFERENCES, Desktop.Action.APP_QUIT_HANDLER, Desktop.Action.APP_EVENT_REOPENED),
         )
         val response = RecordingQuitResponse()
 
         install(desktop)
-        desktop.about!!.handleAbout(AboutEvent())
-        desktop.preferences!!.handlePreferences(PreferencesEvent())
-        desktop.quit!!.handleQuitRequestWith(QuitEvent(), response)
-        (desktop.listeners.single() as AppReopenedListener).appReopened(AppReopenedEvent())
+        desktop.about!!.handleAbout(null)
+        desktop.preferences!!.handlePreferences(null)
+        desktop.quit!!.handleQuitRequestWith(null, response)
+        (desktop.listeners.single() as AppReopenedListener).appReopened(null)
 
         assertEquals(listOf("about", "preferences", "quit", "reopen"), calls)
         assertTrue(response.cancelled)
@@ -124,8 +117,6 @@ class AppDesktopTest {
 
     @Test
     fun `the app menu handlers go to the system desktop by default`() {
-        assumeTrue(Desktop.isDesktopSupported())
-
         installMacAppMenuHandlers(onAbout = {}, onPreferences = {}, onQuit = {}, onReopen = {})
 
         assertTrue(calls.isEmpty())

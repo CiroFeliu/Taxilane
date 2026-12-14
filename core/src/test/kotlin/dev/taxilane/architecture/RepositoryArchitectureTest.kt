@@ -28,6 +28,11 @@ class RepositoryArchitectureTest {
     }
 
     @Test
+    fun `sources have no invisible or bidirectional characters`() {
+        assertEquals(emptyList(), InvisibleCharacters.violations(tree))
+    }
+
+    @Test
     fun `commands are run as argv`() {
         assertEquals(emptyList(), ArgvCommands.violations(tree, ARGV_EXCEPTIONS))
     }
@@ -35,5 +40,45 @@ class RepositoryArchitectureTest {
     @Test
     fun `production files stay under their length cap`() {
         assertEquals(emptyList(), FileLength.violations(tree, FILE_LENGTH_CAPS, FILE_LENGTH_EXEMPT_FOLDERS))
+    }
+
+    @Test
+    fun `worktree models name no runner or platform`() {
+        assertEquals(emptyList(), ModelVocabulary.violations(tree, MODEL_VOCABULARY_EXCEPTIONS))
+    }
+
+    @Test
+    fun `runners are constructed only in the engine`() {
+        assertEquals(emptyList(), RunnerConstruction.violations(tree, RUNNER_CONSTRUCTION_EXCEPTIONS))
+    }
+
+    @Test
+    fun `use case constructors have no defaults`() {
+        assertEquals(emptyList(), UseCaseDefaults.violations(tree, USE_CASE_DEFAULT_EXCEPTIONS))
+    }
+
+    @Test
+    fun `use cases throw only typed errors`() {
+        assertEquals(emptyList(), TypedThrows.violations(tree, TYPED_THROW_EXCEPTIONS))
+    }
+
+    @Test
+    fun `code text is in English`() {
+        assertEquals(emptyList(), EnglishText.violations(tree, FILE_LENGTH_EXEMPT_FOLDERS.keys, ENGLISH_TEXT_EXCEPTIONS))
+    }
+
+    @Test
+    fun `the legacy file manager fake only loses users`() {
+        assertEquals(emptyList(), LegacyFileManagerFake.violations(tree, LEGACY_FILE_MANAGER_FAKE_USERS))
+    }
+
+    @Test
+    fun `files are moved atomically only in the shared helper`() {
+        assertEquals(emptyList(), AtomicMoves.violations(tree))
+    }
+
+    @Test
+    fun `the desktop app takes the system as a parameter instead of branching on it`() {
+        assertEquals(emptyList(), SystemBranches.violations(tree, SYSTEM_BRANCH_EXCEPTIONS))
     }
 }

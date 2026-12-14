@@ -188,6 +188,15 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     val groupInactive: String
     val groupFolderMissing: String
     val groupOther: String
+    val stateLabelWaitingForYou: String
+    val stateLabelAgentWorking: String
+    val stateLabelUnfinished: String
+    val stateLabelNew: String
+    val stateLabelStopped: String
+    val stateLabelMerged: String
+    val stateLabelInactive: String
+    val stateLabelFolderMissing: String
+    val stateLabelOther: String
     val groupAgentWorkingHint: String
     val groupAgentWorkingCriterion: String
     val groupWaitingForYouHint: String
@@ -311,6 +320,7 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     val originTaxilane: String
     val originClaudeCode: String
     val originHerdr: String
+    val originHerdrApp: String
     val originOrca: String
     val originOther: String
     fun worktreesSummary(count: Int, totalSize: String): String
@@ -520,6 +530,7 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     fun headlessAppLog(path: String): String
     val stopHeadlessApp: String
     fun headlessStopFailed(path: String, detail: String): String
+    fun resourceReleaseFailed(path: String, detail: String): String
     fun releasedFor(worktree: String, time: String): String
     val notAcquired: String
     fun poolUsage(inUse: Int, limit: Int?): String
@@ -652,6 +663,8 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     fun androidCliFound(version: String?, location: String): String
     val androidCliMetrics: String
     val androidCliMetricsHint: String
+    val herdrAppDeletesMergedBranches: String
+    val herdrAppDeletesMergedBranchesHint: String
     fun openInTool(name: String): String
     val claudeDesktopName: String
     val openFolder: String

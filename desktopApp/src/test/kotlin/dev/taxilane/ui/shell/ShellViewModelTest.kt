@@ -600,9 +600,9 @@ class ShellViewModelTest {
         val viewModel = ShellViewModel(failing, preferences)
 
         assertTrue(viewModel.projects.isEmpty())
-        assertEquals(listOf(unreadable), viewModel.unreadableFiles)
-        viewModel.dismissUnreadableFiles()
-        assertTrue(viewModel.unreadableFiles.isEmpty())
+        assertEquals(listOf(unreadable), viewModel.fileProblems)
+        viewModel.dismissFileProblems()
+        assertTrue(viewModel.fileProblems.isEmpty())
     }
 
     @Test
@@ -612,8 +612,8 @@ class ShellViewModelTest {
 
         val viewModel = ShellViewModel(repository, preferences, { pending }, { pending = null })
 
-        assertEquals(listOf(problem), viewModel.unreadableFiles)
-        viewModel.dismissUnreadableFiles()
+        assertEquals(listOf(problem), viewModel.fileProblems)
+        viewModel.dismissFileProblems()
         assertNull(pending)
     }
 

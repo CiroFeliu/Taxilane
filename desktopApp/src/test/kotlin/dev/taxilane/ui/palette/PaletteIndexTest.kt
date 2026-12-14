@@ -191,4 +191,12 @@ class PaletteIndexTest {
 
         assertTrue(entries.none { it.title.contains("Orca") })
     }
+
+    @Test
+    fun `shortcut labels use the command key on macOS and Ctrl elsewhere`() {
+        assertEquals("⇧⌘O", platformShortcutLabel("O", shift = true, mac = true))
+        assertEquals("⌘↵", platformShortcutLabel("↵", shift = false, mac = true))
+        assertEquals("Ctrl+Shift+O", platformShortcutLabel("O", shift = true, mac = false))
+        assertEquals("Ctrl+↵", platformShortcutLabel("↵", shift = false, mac = false))
+    }
 }

@@ -3,6 +3,7 @@ package dev.taxilane.cli
 import dev.taxilane.domain.model.BuildSlot
 import dev.taxilane.domain.model.BuildTurnState
 import dev.taxilane.domain.model.BuildWaitProgress
+import dev.taxilane.domain.model.UnwrappedBuild
 import dev.taxilane.domain.model.WaitTicket
 import dev.taxilane.domain.model.repositoryPath
 import dev.taxilane.domain.model.toLocalClockTime
@@ -58,9 +59,9 @@ internal fun worktreeBuildJson(state: BuildTurnState, worktreePath: String): Jso
     }
 }
 
-internal fun buildTurnDenial(builds: List<String>): String =
+internal fun buildTurnDenial(builds: List<UnwrappedBuild>): String =
     "Heavy builds share the machine's build slots. Run it through the build turn instead: " +
-        builds.joinToString("; ") { "`taxilane build run -- $it`" } +
+        builds.joinToString("; ") { build -> "`" + (build.assignments + "taxilane build run -- ${build.command}").joinToString(" ") + "`" } +
         ", in the background or with a long enough shell timeout, since it can wait up to 30 minutes for a slot."
 
 private fun runningJson(slot: BuildSlot): JsonObject = buildJsonObject {

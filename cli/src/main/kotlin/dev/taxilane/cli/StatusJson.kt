@@ -40,6 +40,7 @@ val WorktreeOrigin.label: String
         WorktreeOrigin.TAXILANE -> "taxilane"
         WorktreeOrigin.CLAUDE_CODE -> "claude-code"
         WorktreeOrigin.HERDR -> "herdr"
+        WorktreeOrigin.HERDR_APP -> "herdr-app"
         WorktreeOrigin.ORCA -> "orca"
         WorktreeOrigin.OTHER -> "other"
     }

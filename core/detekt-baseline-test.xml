@@ -1,0 +1,114 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:KotlinSourceScanner.kt:KotlinSourceScanner$private fun string</ID>
+    <ID>CyclomaticComplexMethod:WindowsArgumentsTest.kt:WindowsArgumentsTest$private fun parseCommandLine: List&lt;String&gt;</ID>
+    <ID>InjectDispatcher:MacDerivedDataSourceTest.kt:MacDerivedDataSourceTest$IO</ID>
+    <ID>InjectDispatcher:ProcessBuilderForegroundCommandRunnerTest.kt:ProcessBuilderForegroundCommandRunnerTest$Default</ID>
+    <ID>InjectDispatcher:ProcessBuilderShellCommandExecutorTest.kt:ProcessBuilderShellCommandExecutorTest$Default</ID>
+    <ID>LargeClass:CreateWorktreeUseCaseTest.kt:CreateWorktreeUseCaseTest</ID>
+    <ID>LargeClass:DetectRunningAgentsUseCaseTest.kt:DetectRunningAgentsUseCaseTest</ID>
+    <ID>LargeClass:RepositoryProvisioningFilesTest.kt:RepositoryProvisioningFilesTest</ID>
+    <ID>LongParameterList:CheckGradleBuildJavaTest.kt:CheckGradleBuildJavaTest.Build</ID>
+    <ID>LongParameterList:CheckInstallationUseCaseTest.kt:CheckInstallationUseCaseTest$private fun check: InstallationReport</ID>
+    <ID>LongParameterList:CheckProviderToolsUseCaseTest.kt:CheckProviderToolsUseCaseTest$private suspend fun check: List&lt;InstallationCheck&gt;</ID>
+    <ID>LongParameterList:CliHerdrAppClientTest.kt:CliHerdrAppClientTest$private fun client</ID>
+    <ID>LongParameterList:CustomPoolUseCasesTest.kt:CustomPoolUseCasesTest$private fun lease</ID>
+    <ID>LongParameterList:DetectMobileSecretsUseCaseTest.kt:DetectMobileSecretsUseCaseTest$private suspend fun detect: MobileSecretsReport</ID>
+    <ID>LongParameterList:JavaInstallationsTest.kt:JavaInstallationsTest$private fun search: JavaSearch</ID>
+    <ID>LongParameterList:LocalAndroidSdkTest.kt:LocalAndroidSdkTest$private fun sdk</ID>
+    <ID>LongParameterList:LocalToolDetectorTest.kt:LocalToolDetectorTest$private fun detector: LocalToolDetector</ID>
+    <ID>LongParameterList:OpenWorktreeInOrcaUseCaseTest.kt:OpenWorktreeInOrcaUseCaseTest$private fun useCase</ID>
+    <ID>LongParameterList:PoolHarness.kt:PoolHarness</ID>
+    <ID>LoopWithTooManyJumpStatements:KotlinSourceScanner.kt:KotlinSourceScanner$while</ID>
+    <ID>MapGetWithNotNullAssertionOperator:WorkspaceRepositoryTest.kt:WorkspaceRepositoryTest$world.source.declarations[world.folder]!!</ID>
+    <ID>NoNameShadowing:JsonSettingsFileTest.kt:JsonSettingsFileTest${ it.copy(sidebarCollapsed = true) }</ID>
+    <ID>NoNameShadowing:JsonSettingsFileTest.kt:JsonSettingsFileTest${ it.copy(themeMode = ThemeMode.DARK) }</ID>
+    <ID>ReturnCount:CancellationSourceTest.kt:CancellationSourceTest$private fun followsCancellationCatch: Boolean</ID>
+    <ID>ThrowsCount:NioFileManagerTest.kt:NioFileManagerTest$@Test fun `a file system without symbolic links or without the privilege reports them unsupported`</ID>
+    <ID>ThrowsCount:NioFileManagerTest.kt:NioFileManagerTest$@Test fun `links that Windows refuses for lack of privilege aren't supported and other failures pass through`</ID>
+    <ID>TopLevelPropertyNaming:MacDerivedDataSourceTest.kt:private const val FreeSpaceDrift = 64L * 1024 * 1024</ID>
+    <ID>UnnecessaryApply:MacDerivedDataSourceTest.kt:MacDerivedDataSourceTest$apply { writePlist(this, "/home/dev/other-project/App.xcodeproj") }</ID>
+    <ID>UnnecessaryApply:MacDerivedDataSourceTest.kt:MacDerivedDataSourceTest$apply { writePlist(this, "/home/dev/projects/main-repo/App.xcodeproj") }</ID>
+    <ID>UnnecessaryApply:MacDerivedDataSourceTest.kt:MacDerivedDataSourceTest$apply { writePlist(this, "/home/dev/projects/main-repo/iosApp/iosApp.xcodeproj") }</ID>
+    <ID>UnnecessaryApply:MacDerivedDataSourceTest.kt:MacDerivedDataSourceTest$apply { writePlist(this, gone) }</ID>
+    <ID>UnnecessaryApply:MacDerivedDataSourceTest.kt:MacDerivedDataSourceTest$apply { writePlist(this, link.resolve("main-repo/App.xcodeproj").toString()) }</ID>
+    <ID>UnusedImport:ClaudeSessionNamingTest.kt:import kotlin.test.assertNull</ID>
+    <ID>UnusedImport:DeviceCapacityWaitTest.kt:import dev.taxilane.domain.executor.ShellCommandExecutor</ID>
+    <ID>UnusedImport:JsonSettingsFileTest.kt:import kotlinx.serialization.encodeToString</ID>
+    <ID>UnusedImport:MavenAndComposeContributionsTest.kt:import dev.taxilane.domain.executor.ShellCommandExecutor</ID>
+    <ID>UnusedImport:MultirepoTest.kt:import kotlinx.serialization.encodeToString</ID>
+    <ID>UnusedImport:OpenWorktreeInHerdrUseCaseTest.kt:import dev.taxilane.domain.executor.ShellCommandExecutor</ID>
+    <ID>UnusedImport:OpenWorktreeInOrcaUseCaseTest.kt:import dev.taxilane.domain.executor.ShellCommandExecutor</ID>
+    <ID>UnusedImport:OpenWorktreeInTerminalUseCaseTest.kt:import dev.taxilane.domain.executor.ShellCommandExecutor</ID>
+    <ID>UnusedImport:ReadWorktreeStatusUseCaseTest.kt:import dev.taxilane.domain.executor.ShellCommandExecutor</ID>
+    <ID>UnusedImport:ReleaseWorktreeResourcesUseCaseTest.kt:import dev.taxilane.domain.executor.ShellCommandExecutor</ID>
+    <ID>UnusedImport:ResolveWorktreeEnvironmentUseCaseTest.kt:import dev.taxilane.domain.executor.ShellCommandExecutor</ID>
+    <ID>UnusedImport:ResourceLeasesTest.kt:import dev.taxilane.domain.FakePhysicalDeviceInventoryStore</ID>
+    <ID>UnusedImport:ResourceLeasesTest.kt:import dev.taxilane.domain.executor.ShellCommandExecutor</ID>
+    <ID>UnusedImport:ResourceLeasesTest.kt:import dev.taxilane.domain.model.RecordedDevice</ID>
+    <ID>UnusedImport:ResourcePoolUseCasesTest.kt:import dev.taxilane.domain.executor.ShellCommandExecutor</ID>
+    <ID>UnusedImport:SerializableModelsTest.kt:import kotlinx.serialization.encodeToString</ID>
+    <ID>UnusedImport:SharedEnvironmentResolutionTest.kt:import dev.taxilane.domain.executor.ShellCommandExecutor</ID>
+    <ID>UnusedImport:SimulatorSettingsLookupTest.kt:import dev.taxilane.domain.io.EnginePorts</ID>
+    <ID>UnusedImport:StoredFilesSerializationTest.kt:import kotlinx.serialization.encodeToString</ID>
+    <ID>UnusedImport:TaxilaneEngineTest.kt:import dev.taxilane.domain.io.EnginePorts</ID>
+    <ID>UnusedImport:WorktreeEmulatorUseCasesTest.kt:import dev.taxilane.domain.executor.ShellCommandExecutor</ID>
+    <ID>UnusedImport:WorktreeSimulatorUseCasesTest.kt:import dev.taxilane.domain.executor.ShellCommandExecutor</ID>
+    <ID>UnusedPrivateProperty:ListDerivedDataUseCaseTest.kt:ListDerivedDataUseCaseTest$private val siblingProject = "/home/dev/projects/TASK-123/iosApp/iosApp.xcodeproj"</ID>
+    <ID>UseCheckOrError:BuildTurnUseCasesTest.kt:BuildTurnUseCasesTest.&lt;no name provided&gt;$throw IllegalStateException("unreadable")</ID>
+    <ID>UseCheckOrError:CheckInstallationUseCaseTest.kt:CheckInstallationUseCaseTest$throw IllegalStateException()</ID>
+    <ID>UseCheckOrError:CheckInstallationUseCaseTest.kt:CheckInstallationUseCaseTest.&lt;no name provided&gt;$throw IllegalStateException("unreadable")</ID>
+    <ID>UseCheckOrError:CleanUpWorktreesUseCaseTest.kt:CleanUpWorktreesUseCaseTest.&lt;no name provided&gt;$throw IllegalStateException("unreadable")</ID>
+    <ID>UseCheckOrError:CloseHerdrWorkspacesUseCaseTest.kt:CloseHerdrWorkspacesUseCaseTest.&lt;no name provided&gt;$throw IllegalStateException("pane is gone")</ID>
+    <ID>UseCheckOrError:ComposeProjectUseCasesTest.kt:ComposeProjectUseCasesTest.&lt;no name provided&gt;$throw IllegalStateException("unreadable")</ID>
+    <ID>UseCheckOrError:CustomPoolUseCasesTest.kt:CustomPoolUseCasesTest.&lt;no name provided&gt;$throw IllegalStateException("disk full")</ID>
+    <ID>UseCheckOrError:DeleteOrphanedDerivedDataUseCaseTest.kt:DeleteOrphanedDerivedDataUseCaseTest.&lt;no name provided&gt;$throw IllegalStateException()</ID>
+    <ID>UseCheckOrError:ListGradleDaemonsUseCaseTest.kt:ListGradleDaemonsUseCaseTest.&lt;no name provided&gt;$throw IllegalStateException("unreadable")</ID>
+    <ID>UseCheckOrError:MachineUninstallTest.kt:MachineUninstallTest.&lt;no name provided&gt;$throw IllegalStateException()</ID>
+    <ID>UseCheckOrError:MeasureDerivedDataUseCaseTest.kt:MeasureDerivedDataUseCaseTest.&lt;no name provided&gt;$throw IllegalStateException("unreadable")</ID>
+    <ID>UseCheckOrError:MultirepoSharedEnvironmentTest.kt:MultirepoSharedEnvironmentTest.&lt;no name provided&gt;$throw IllegalStateException()</ID>
+    <ID>UseCheckOrError:OrcaWorktreeReaderTest.kt:OrcaWorktreeReaderTest.&lt;no name provided&gt;$throw IllegalStateException("unreadable")</ID>
+    <ID>UseCheckOrError:OrcaWorktreeSyncTest.kt:OrcaWorktreeSyncTest.&lt;no name provided&gt;$throw IllegalStateException("unreadable")</ID>
+    <ID>UseCheckOrError:ReleaseWorktreeResourcesUseCaseTest.kt:ReleaseWorktreeResourcesUseCaseTest.&lt;no name provided&gt;$throw IllegalStateException("jps failed")</ID>
+    <ID>UseCheckOrError:ReleaseWorktreeResourcesUseCaseTest.kt:ReleaseWorktreeResourcesUseCaseTest.&lt;no name provided&gt;$throw IllegalStateException("simctl failed")</ID>
+    <ID>UseCheckOrError:ResolveDerivedDataQuotaUseCaseTest.kt:ResolveDerivedDataQuotaUseCaseTest.&lt;no name provided&gt;$throw IllegalStateException("statfs failed")</ID>
+    <ID>UseCheckOrError:ResolveFlutterPackagesUseCaseTest.kt:ResolveFlutterPackagesUseCaseTest.&lt;no name provided&gt;$throw IllegalStateException()</ID>
+    <ID>UseCheckOrError:ResolveResourceLimitsUseCaseTest.kt:ResolveResourceLimitsUseCaseTest.&lt;no name provided&gt;$throw IllegalStateException("unreadable")</ID>
+    <ID>UseCheckOrError:ResolveStartPointUseCaseTest.kt:ResolveStartPointUseCaseTest$throw IllegalStateException("timed out")</ID>
+    <ID>UseCheckOrError:ResourcePoolUseCasesTest.kt:ResourcePoolUseCasesTest.&lt;no name provided&gt;$throw IllegalStateException("jps failed")</ID>
+    <ID>UseCheckOrError:ResourcePoolUseCasesTest.kt:ResourcePoolUseCasesTest.&lt;no name provided&gt;$throw IllegalStateException("simctl failed")</ID>
+    <ID>UseCheckOrError:SharedEnvironmentResolutionTest.kt:SharedEnvironmentResolutionTest.&lt;no name provided&gt;$throw IllegalStateException()</ID>
+    <ID>UseCheckOrError:SwiftBuildFoldersTest.kt:SwiftBuildFoldersTest.&lt;no name provided&gt;$throw IllegalStateException()</ID>
+    <ID>UseCheckOrError:TrimDerivedDataUseCaseTest.kt:TrimDerivedDataUseCaseTest.&lt;no name provided&gt;$throw IllegalStateException()</ID>
+    <ID>UseCheckOrError:WorktreeAvdRemovalTest.kt:WorktreeAvdRemovalTest.&lt;no name provided&gt;$throw IllegalStateException("adb is gone")</ID>
+    <ID>UseCheckOrError:WorktreeAvdRemovalTest.kt:WorktreeAvdRemovalTest.&lt;no name provided&gt;$throw IllegalStateException("unreadable folder")</ID>
+    <ID>UseCheckOrError:WorktreeSimulatorUseCasesTest.kt:WorktreeSimulatorUseCasesTest.&lt;no name provided&gt;$throw IllegalStateException("simctl failed")</ID>
+    <ID>UseEmptyCounterpart:HostNotificationSetupTest.kt:HostNotificationSetupTest$listOf&lt;PendingSession&gt;()</ID>
+    <ID>UseEmptyCounterpart:PendingAgentNotificationsTest.kt:PendingAgentNotificationsTest$setOf&lt;Long&gt;()</ID>
+    <ID>UseEmptyCounterpart:ReadAgentActivityUseCaseTest.kt:ReadAgentActivityUseCaseTest$mapOf&lt;String, Long&gt;()</ID>
+    <ID>UselessCallOnNotNull:DesktopTurnUseCasesTest.kt:DesktopTurnUseCasesTest$error.message.orEmpty()</ID>
+    <ID>UselessCallOnNotNull:DeviceCapacityWaitTest.kt:DeviceCapacityWaitTest$error.message.orEmpty()</ID>
+    <ID>UselessCallOnNotNull:EditorLaunchersTest.kt:EditorLaunchersTest$error.message.orEmpty()</ID>
+    <ID>UselessCallOnNotNull:RepositoryProvisioningFilesTest.kt:RepositoryProvisioningFilesTest$error.message.orEmpty()</ID>
+    <ID>UselessCallOnNotNull:ResourceLeasesTest.kt:ResourceLeasesTest$error.message.orEmpty()</ID>
+    <ID>UselessCallOnNotNull:SharedEnvironmentTest.kt:SharedEnvironmentTest$assertFailsWith&lt;InvalidSharedEnvironment&gt; { parse(text) }.message.orEmpty()</ID>
+    <ID>UselessCallOnNotNull:TerminalLaunchersTest.kt:TerminalLaunchersTest$error.message.orEmpty()</ID>
+    <ID>UselessCallOnNotNull:WorktreeEnvironmentTest.kt:WorktreeEnvironmentTest$error.message.orEmpty()</ID>
+    <ID>UselessCallOnNotNull:WorktreeEnvironmentTest.kt:WorktreeEnvironmentTest$unknown.message.orEmpty()</ID>
+    <ID>UselessCallOnNotNull:WorktreeErrorTest.kt:WorktreeErrorTest$WorktreeError.AppNotAvailable.message.orEmpty()</ID>
+    <ID>UselessCallOnNotNull:WorktreeErrorTest.kt:WorktreeErrorTest$WorktreeError.DesktopTurnWaitTimedOut(Duration.ofSeconds(5), null).message.orEmpty()</ID>
+    <ID>UselessCallOnNotNull:WorktreeErrorTest.kt:WorktreeErrorTest$WorktreeError.DesktopTurnWaitTimedOut(Duration.ofSeconds(5), turn).message.orEmpty()</ID>
+    <ID>UselessCallOnNotNull:WorktreeErrorTest.kt:WorktreeErrorTest$WorktreeError.HeadlessAppHasNoWindow.message.orEmpty()</ID>
+    <ID>UselessCallOnNotNull:WorktreeErrorTest.kt:WorktreeErrorTest$WorktreeError.RepositoryHasNoCommits.message.orEmpty()</ID>
+    <ID>UselessCallOnNotNull:WorktreeErrorTest.kt:WorktreeErrorTest$WorktreeError.ResourcePoolFull(ResourceKind.EMULATOR, 1, listOf(holder), waiting = 3).message.orEmpty()</ID>
+    <ID>UselessCallOnNotNull:WorktreeErrorTest.kt:WorktreeErrorTest$WorktreeError.ResourcePoolFull(ResourceKind.EMULATOR, 3, listOf(base, working, leased)).message.orEmpty()</ID>
+    <ID>UselessCallOnNotNull:WorktreeErrorTest.kt:WorktreeErrorTest$detailed.message.orEmpty()</ID>
+    <ID>UselessCallOnNotNull:WorktreeErrorTest.kt:WorktreeErrorTest$emulator.message.orEmpty()</ID>
+    <ID>UselessCallOnNotNull:WorktreeErrorTest.kt:WorktreeErrorTest$plain.message.orEmpty()</ID>
+    <ID>UselessCallOnNotNull:WorktreeErrorTest.kt:WorktreeErrorTest$simulator.message.orEmpty()</ID>
+    <ID>UselessCallOnNotNull:WorktreeHeadlessAppUseCasesTest.kt:WorktreeHeadlessAppUseCasesTest$error.message.orEmpty()</ID>
+    <ID>VarCouldBeVal:ReadAgentActivityUseCaseTest.kt:ReadAgentActivityUseCaseTest$private var alive = setOf(10L, 11L)</ID>
+  </CurrentIssues>
+</SmellBaseline>

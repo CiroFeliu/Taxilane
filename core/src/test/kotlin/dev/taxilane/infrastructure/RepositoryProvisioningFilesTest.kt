@@ -24,6 +24,7 @@ import kotlin.io.path.readText
 import kotlin.io.path.writeText
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertFails
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -1006,5 +1007,15 @@ class RepositoryProvisioningFilesTest {
 
         assertFalse(legacyConfigFile.exists())
         assertEquals(listOf(".env", "*.jks"), written().getValue("copy").jsonArray.map { it.jsonPrimitive.content })
+    }
+
+    @Test
+    fun `writing to a repository that was removed fails without recreating it`() {
+        val fingerprint = files.fingerprint(repository.toString())
+        repository.toFile().deleteRecursively()
+
+        assertFails { files.write(repository.toString(), edit(providers = RepositoryProviders(gradle = GradleProvider())), fingerprint) }
+
+        assertFalse(repository.exists())
     }
 }

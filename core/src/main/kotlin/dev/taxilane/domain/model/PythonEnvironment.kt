@@ -59,12 +59,13 @@ sealed interface PythonEnvironmentFailure {
     data class Unexpected(val message: String) : PythonEnvironmentFailure
 }
 
-fun pythonRuleText(project: PythonProject?): String {
-    val sync = if (project == null) "the repository's install command after its dependency files change" else syncText(project)
-    return "This worktree has its own Python virtual environment in $VIRTUAL_ENVIRONMENT: run $sync, " +
+fun pythonSyncClause(project: PythonProject?): String =
+    if (project == null) "the repository's install command after its dependency files change" else syncText(project)
+
+fun pythonRuleText(project: PythonProject?): String =
+    "This worktree has its own Python virtual environment in $VIRTUAL_ENVIRONMENT: run ${pythonSyncClause(project)}, " +
         "and never link or copy $VIRTUAL_ENVIRONMENT from another worktree, since it holds absolute paths into the folder that created it. " +
         "Give dev servers the port of a variable declared with `\${port}` in .taxilane.json's env instead of a fixed port."
-}
 
 private fun syncText(project: PythonProject): String = when (project.tool) {
     PythonTool.UV -> "`uv sync` after `$PYPROJECT_TOML` or `${PythonTool.UV.file}` change"

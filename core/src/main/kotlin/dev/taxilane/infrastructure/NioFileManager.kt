@@ -144,12 +144,7 @@ class NioFileManager(
     }
 
     override fun writeText(path: String, text: String) {
-        val file = Path.of(path)
-        val parent = file.toAbsolutePath().parent
-        Files.createDirectories(parent)
-        val tempFile = Files.createTempFile(parent, ".${file.fileName}", ".tmp")
-        Files.writeString(tempFile, text)
-        Files.move(tempFile, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        writeAtomically(Path.of(path)) { Files.writeString(it, text) }
     }
 
     override fun readText(path: String): String? = runCatching {

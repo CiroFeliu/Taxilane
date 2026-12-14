@@ -9,7 +9,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import kotlin.io.path.exists
 import kotlin.io.path.readText
 
@@ -36,11 +35,8 @@ class NioCustomPoolLeaseStore(
             Files.deleteIfExists(file)
             return
         }
-        Files.createDirectories(machineDirectory)
         val content = LeaseFile(leases.leases.map { it.toEntry() }, leases.losses.map { it.toEntry() })
-        val tempFile = Files.createTempFile(machineDirectory, ".$LEASE_FILE_NAME", ".tmp")
-        Files.writeString(tempFile, json.encodeToString(LeaseFile.serializer(), content) + "\n")
-        Files.move(tempFile, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        writeAtomically(file, json.encodeToString(LeaseFile.serializer(), content))
     }
 
     @Serializable

@@ -16,6 +16,8 @@ import dev.taxilane.domain.model.WorktreeSimulator
 import dev.taxilane.domain.model.WorktreeStatus
 import dev.taxilane.domain.model.toLocalClockTime
 import dev.taxilane.ui.i18n.EnglishStrings
+import dev.taxilane.ui.i18n.SpanishStrings
+import dev.taxilane.ui.i18n.Strings
 import dev.taxilane.ui.theme.Status
 import java.time.Duration
 import java.time.Instant
@@ -63,8 +65,9 @@ class WorktreeRowModelTest {
         inactiveAfter: Duration = Duration.ofDays(3),
         desktopTurn: WorktreeDesktopTurn? = null,
         headlessApp: HeadlessAppProcess? = null,
+        strings: Strings = EnglishStrings,
     ) = worktreeRowModel(
-        worktree, status, mainBranchName, agents, emulator, simulator, origin, projectName, inactiveAfter, now, EnglishStrings,
+        worktree, status, mainBranchName, agents, emulator, simulator, origin, projectName, inactiveAfter, now, strings,
         desktopTurn = desktopTurn,
         headlessApp = headlessApp,
     )
@@ -78,6 +81,27 @@ class WorktreeRowModelTest {
 
         assertEquals(BranchParts(null, "main-repo"), model.name.branchParts)
         assertEquals("feature/TASK-123", model.name.branchTooltip)
+    }
+
+    @Test
+    fun `a merged row is labelled in the singular while its tooltip keeps the heading`() {
+        val merged = WorktreeStatusState.Loaded(status(mainBranch = Divergence(0, 5)))
+
+        val english = model(status = merged).badge
+        val spanish = model(status = merged, strings = SpanishStrings).badge
+
+        assertEquals("Merged", english.rowLabel)
+        assertEquals("Fusionado", spanish.rowLabel)
+        assertEquals("Fusionados", spanish.label)
+    }
+
+    @Test
+    fun `every state has a row label of its own in every language`() {
+        listOf(EnglishStrings, SpanishStrings).forEach { strings ->
+            val labels = StateBadgeKind.entries.map { it.rowLabel(strings) }
+            assertTrue(labels.none { it.isBlank() })
+            assertEquals(labels.size, labels.toSet().size)
+        }
     }
 
     @Test
@@ -433,6 +457,7 @@ class WorktreeRowModelTest {
                 EnglishStrings.originTaxilane,
                 EnglishStrings.originClaudeCode,
                 EnglishStrings.originHerdr,
+                EnglishStrings.originHerdrApp,
                 EnglishStrings.originOrca,
                 EnglishStrings.originOther,
             ),

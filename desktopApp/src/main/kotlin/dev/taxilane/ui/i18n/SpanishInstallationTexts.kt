@@ -76,6 +76,11 @@ internal fun spanishInstallationSummary(check: InstallationCheck): String = when
         else -> "${finding.project}: ${spanishFiles(finding.checked)} ${if (finding.checked == 1) "disponible" else "disponibles"}"
     }
     is InstallationFinding.ProviderTool -> spanishProviderSummary(finding)
+    is InstallationFinding.NotificationHelper -> when {
+        finding.executable == null -> "El asistente de notificaciones no está instalado, así que no se muestran las notificaciones de macOS"
+        finding.runnable -> "El asistente de notificaciones está en ${finding.executable}"
+        else -> "El asistente de notificaciones de ${finding.executable} no se puede ejecutar, así que no se muestran las notificaciones de macOS"
+    }
     is InstallationFinding.AndroidSkill ->
         if (finding.folders.isEmpty()) "La skill android-cli de Google no está instalada"
         else "La skill android-cli de Google está instalada en ${finding.folders.joinToString()}; gestiona los emuladores fuera del pool de Taxilane"
@@ -110,6 +115,9 @@ internal fun spanishInstallationFix(check: InstallationCheck): String? {
             else -> (finding.unavailable.map(::spanishLocalFileProblem) + spanishLocalFilesFix(finding.unavailable)).joinToString("\n")
         }
         is InstallationFinding.ProviderTool -> finding.problem?.let { spanishProviderFix(finding.tool, it) }
+        is InstallationFinding.NotificationHelper ->
+            if (finding.executable == null) "Reinstala Taxilane para recibir notificaciones: esta copia no tiene asistente de notificaciones."
+            else "Ejecuta chmod +x \"${finding.executable}\" en una terminal, o reinstala Taxilane (brew reinstall --cask taxilane si lo instalaste con Homebrew)."
         is InstallationFinding.AndroidSkill ->
             "En los repositorios con el proveedor de emulador mandan las reglas de sesión de Taxilane. Para quitarla, ejecuta android --no-metrics skills remove android-cli."
         is InstallationFinding.MultirepoCheck -> finding.problems.takeIf { it.isNotEmpty() }?.joinToString("\n") { spanishMultirepoFix(finding, it) }

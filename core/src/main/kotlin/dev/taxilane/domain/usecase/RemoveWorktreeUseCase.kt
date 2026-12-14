@@ -33,7 +33,7 @@ class RemoveWorktreeUseCase(
     removeAvds: WorktreeAvdRemoval? = null,
     composeProjects: ComposeProjectSource? = null,
     composeRegistry: ComposeProjectRegistry? = null,
-    private val closeHerdrAppSpaces: CloseHerdrAppSpacesUseCase = CloseHerdrAppSpacesUseCase(HerdrAppClient.NONE),
+    private val closeHerdrAppSpaces: CloseHerdrAppSpacesUseCase = CloseHerdrAppSpacesUseCase(HerdrAppClient.NONE, recordRemoval = {}),
 ) {
     private val folderRemoval = WorktreeFolderRemoval(
         config, executor, fileManager, closeHerdrWorkspaces, stopHeadlessApp, releaseDesktopTurn, closeOrcaTerminals, releasePhysicalDevices, releaseCustomPools,

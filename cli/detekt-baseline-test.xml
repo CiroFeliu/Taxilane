@@ -1,0 +1,30 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:OverlapCommandTest.kt:OverlapCommandTest.RepositoryGit$override suspend fun respond: CommandResult</ID>
+    <ID>CyclomaticComplexMethod:TaxilaneCliTest.kt:TaxilaneCliTest$private fun repositoryExecutor</ID>
+    <ID>LargeClass:EnvironmentCommandsTest.kt:EnvironmentCommandsTest</ID>
+    <ID>LargeClass:HookCommandsTest.kt:HookCommandsTest</ID>
+    <ID>LargeClass:MultirepoCommandsTest.kt:MultirepoCommandsTest</ID>
+    <ID>LargeClass:TaxilaneCliTest.kt:TaxilaneCliTest</ID>
+    <ID>LongParameterList:DoctorCommandTest.kt:DoctorCommandTest$private fun cli: TaxilaneCli</ID>
+    <ID>LongParameterList:EnvironmentCommandsTest.kt:EnvironmentCommandsTest$private fun cli</ID>
+    <ID>LongParameterList:GuideCommandsTest.kt:GuideCommandsTest$private fun cli</ID>
+    <ID>LongParameterList:HookCommandsTest.kt:HookCommandsTest$private fun cli</ID>
+    <ID>LongParameterList:MultirepoCommandsTest.kt:MultirepoCommandsTest$private fun cli</ID>
+    <ID>LongParameterList:ProjectAndAppCommandsTest.kt:ProjectAndAppCommandsTest$private fun cli</ID>
+    <ID>LongParameterList:TaxilaneCliTest.kt:TaxilaneCliTest$private fun cli</ID>
+    <ID>LongParameterList:TestEnginePorts.kt:fun cliEnginePorts</ID>
+    <ID>MapGetWithNotNullAssertionOperator:MultirepoCommandsTest.kt:MultirepoCommandsTest$store.records[folder]!!</ID>
+    <ID>ReturnCount:HookCommandsTest.kt:HookCommandsTest.Executor$override suspend fun respond: CommandResult</ID>
+    <ID>ReturnCount:OverlapCommandTest.kt:OverlapCommandTest.RepositoryGit$override suspend fun respond: CommandResult</ID>
+    <ID>ReturnCount:PoolSlotCommandsTest.kt:PoolSlotCommandsTest.&lt;no name provided&gt;$override suspend fun respond: CommandResult</ID>
+    <ID>UnnecessaryBracesAroundTrailingLambda:LegacyCliTest.kt:LegacyCliTest$LegacyLeftovers</ID>
+    <ID>UnusedImport:MultirepoCommandsTest.kt:import kotlinx.serialization.json.JsonArray</ID>
+    <ID>UnusedPrivateProperty:OverlapCommandTest.kt:OverlapCommandTest$private val common = "$base/.git"</ID>
+    <ID>UseCheckOrError:BuildCommandsTest.kt:BuildCommandsTest.&lt;no name provided&gt;$throw IllegalStateException("unreadable")</ID>
+    <ID>UseCheckOrError:TaxilaneCliTest.kt:TaxilaneCliTest.&lt;no name provided&gt;$throw IllegalStateException("settings are unreadable")</ID>
+    <ID>UselessCallOnNotNull:DoctorCommandTest.kt:DoctorCommandTest$CliHelp.forCommand("doctor").orEmpty()</ID>
+  </CurrentIssues>
+</SmellBaseline>

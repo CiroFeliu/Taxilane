@@ -91,6 +91,7 @@ plugins:
             Multirepos and groups: Multirepos y grupos
             Desktop app in the background: App de escritorio en segundo plano
             Release: Proceso de release
+            Quality dashboard: Panel de calidad
             Idle cost benchmark: Benchmark del coste en reposo
             Changelog: Historial de cambios
 
@@ -117,6 +118,7 @@ nav:
       - Branches: process/branching.md
       - OpenSpec: process/openspec.md
       - Release: process/release.md
+      - Quality dashboard: process/quality-dashboard.md
       - Idle cost benchmark: process/benchmark.md
       - Clean account rehearsal: process/clean-account-rehearsal.md
   - Design decisions: decisions/index.md

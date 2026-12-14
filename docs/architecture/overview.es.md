@@ -73,12 +73,38 @@ Los tests de `core/src/test/kotlin/dev/taxilane/architecture/` leen los fuentes 
 - **El dominio no toca el sistema**: nada de `java.io.File`, `java.nio.file`, `kotlin.io.path`, `System.getProperty`, `ProcessBuilder` ni `Runtime` en `domain/`.
 - **Raíces de composición**: en la app de escritorio, solo `main.kt` y `AppContainer.kt` usan infraestructura, y `runTaxilane` es lo único que usa de la CLI; en la CLI, solo `Main.kt` y `TaxilaneCli.kt` usan infraestructura.
 - **Sin comentarios** en ningún fuente Kotlin ni script de Gradle.
+- **Sin caracteres invisibles**: ningún carácter de formato literal (categoría Unicode Cf: controles bidireccionales como U+202E, caracteres de anchura cero, la marca de orden de bytes, caracteres de etiqueta) ni separador de línea o de párrafo (U+2028, U+2029) en ningún fuente Kotlin ni script de Gradle; los tests que necesitan uno lo escriben como escape (`\u202E`), para que un diff muestre lo que dice el código.
 - **Comandos como argv**: nada de `Runtime.exec`, y ningún intérprete de shell nombrado como comando.
 - **Longitud de fichero**: ningún fichero de producción de más de 400 líneas, salvo los que están directamente en una carpeta exenta entera porque solo contiene datos que crecen con cada funcionalidad (las tablas de traducción de la app de escritorio en `ui/i18n`).
+- **Los modelos de worktree no nombran runners ni plataformas**: `Worktree`, `WorktreeRemoval`, `ProvisionedFiles` y `CleanupReport` no tienen ninguna propiedad que nombre un runner, un proveedor o la plataforma que hay detrás, ni en su nombre ni en su tipo. Las palabras salen de los propios enums de runners, proveedores y stacks del dominio, así que un runner nuevo queda comprobado sin tocar la regla.
+- **Los runners se construyen en el motor**: una clase que implementa el puerto `AgentRunner` solo se construye en el paquete `engine` de `core`.
+- **Los constructores de los casos de uso no tienen valores por defecto**: una dependencia olvidada es un error de compilación, no una función desactivada en silencio.
+- **Los casos de uso solo lanzan errores tipados**: un `throw` que construye una excepción construye un miembro de una jerarquía de errores sellada de `core`, y ningún caso de uso llama a `error`, `check` ni `require`.
+- **El texto del código está en inglés**: nada de texto en español en los literales de cadena del código de producción y de los fixtures de test, fuera de las tablas de traducción.
+- **El fake antiguo del gestor de ficheros solo pierde usuarios**: el número de tests que usan `FakeFileManager` tiene un tope que solo baja; los tests nuevos usan `InMemoryFileManager`.
+- **Movimientos atómicos solo en el helper compartido**: ningún código de producción usa `ATOMIC_MOVE` fuera de `AtomicWrite.kt`, así que toda escritura atómica limpia su fichero temporal tras un fallo de la misma forma. La regla no tiene lista de excepciones.
+- **El sistema como parámetro**: el código de producción de la app de escritorio solo lee `isMacOs` como valor por defecto de un parámetro o como argumento; una función que depende del sistema lo recibe como parámetro con `isMacOs` por defecto, así que los tests cubren el camino de cada sistema y el informe de cobertura es el mismo en macOS y en Linux. Las excepciones son composables, que la cobertura no cuenta, listadas con su número de líneas en `SYSTEM_BRANCH_EXCEPTIONS`.
 
-Parte del código existente aún no cumple las reglas del sistema, las shells y la longitud. Cada caso está en una lista de excepciones en `ArchitectureExceptions.kt`, que debe coincidir exactamente con el código: un caso nuevo falla, y también una entrada que ya no corresponde a nada, así que las listas solo pueden encoger.
+Parte del código existente aún no cumple las reglas del sistema, las shells, la longitud, los modelos de worktree, los runners, los valores por defecto de los casos de uso y los errores tipados. Cada caso está en una lista de excepciones en `ArchitectureExceptions.kt`, que debe coincidir exactamente con el código: un caso nuevo falla, y también una entrada que ya no corresponde a nada, así que las listas solo pueden encoger.
 Un fichero por encima del límite de longitud tiene un tope igual a su longitud, y ese tope nunca se sube: un cambio que necesita sitio en él mueve antes código a ficheros nuevos.
+Un fichero con tope que queda más de 10 líneas por debajo de él falla hasta que el tope se baja a su longitud, así que los topes siguen a los ficheros hacia abajo.
+En una pull request, una comprobación compara los topes con los de la rama base y falla cuando uno se ha subido o añadido.
+La misma comprobación falla cuando crece el número de parámetros con valor por defecto de un caso de uso o el tope de usuarios del fake antiguo.
 Una carpeta exenta falla en cuanto ninguno de sus ficheros pasa del límite.
+
+## Análisis estático
+
+detekt analiza todos los módulos con resolución de tipos en el job `Static analysis` del workflow Tests, en Linux, con la configuración de `config/detekt/detekt.yml`.
+Los hallazgos que existían al adoptarlo están en una baseline por módulo y source set (`<módulo>/detekt-baseline-<sourceSet>.xml`).
+Un hallazgo nuevo hace fallar el build, y también una entrada de la baseline que ya no corresponde a ningún hallazgo, así que las baselines describen exactamente el código actual.
+En una pull request, la misma comprobación que la de los topes falla cuando una baseline ha ganado una entrada: las baselines solo pueden encoger.
+El formato no se comprueba.
+
+## Fakes comprobados contra los adaptadores reales
+
+Un fake en el que se apoyan los tests del dominio pasa la misma batería de contrato que el adaptador al que sustituye, en `core/src/test/kotlin/dev/taxilane/contract/`.
+`InMemoryFileManager` y `NioFileManager` sobre una carpeta temporal pasan los mismos escenarios del gestor de ficheros, y `FakeGitRepositories` y git real en un repositorio temporal dan las mismas respuestas a los comandos de git que el fake modela.
+El fake guarda un único árbol de carpetas, ficheros y enlaces, así que un test no puede montar un estado que el disco nunca podría tener, y el fake de git falla ante un comando que no modela en lugar de responder éxito.
 
 Ver el detalle de cada capa:
 

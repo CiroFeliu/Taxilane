@@ -145,6 +145,7 @@ fun AppShell(
         snapshotFlow { appContainer.resources.settings }.drop(1).collectLatest { machine.applyResourceSettings() }
     }
     LaunchedEffect(viewModel) { viewModel.watchCatalog(CatalogCheckInterval) }
+    LaunchedEffect(appContainer) { appContainer.herdrAppWorktrees.run({ appContainer.refreshCadence().unfocusedCheck }, board::refreshShown) }
     LaunchedEffect(viewModel.destination, board.isCatalogLoaded) {
         val destination = viewModel.destination as? ShellDestination.Machine
         machine.show(destination?.resource)
@@ -240,7 +241,7 @@ fun AppShell(
                             ShellContent(appContainer, viewModel, board, machine)
                         }
                         AppMessagesHost(messages, modifier = Modifier.align(Alignment.BottomCenter))
-                        UnreadableFilesNotices(viewModel, Modifier.align(Alignment.TopCenter).padding(Spacing.md))
+                        FileProblemNotices(viewModel, Modifier.align(Alignment.TopCenter).padding(Spacing.md))
                     }
                 }
             }

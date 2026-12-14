@@ -4,6 +4,7 @@ import dev.taxilane.domain.model.AgentLaunchConfig
 import dev.taxilane.domain.model.EditorId
 import dev.taxilane.domain.model.EmulatorSettings
 import dev.taxilane.domain.model.Project
+import dev.taxilane.domain.model.ProjectsFileReplaced
 import dev.taxilane.domain.model.newProject
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -201,14 +202,26 @@ class JsonProjectRepositoryTest {
     }
 
     @Test
-    fun `keeps the unreadable file before saving over it`() {
+    fun `keeps the unreadable file before saving over it and reports it`() {
         Files.writeString(storagePath, "{ not json")
 
-        repository.save(project("project-1"))
+        val error = assertFailsWith<ProjectsFileReplaced> { repository.save(project("project-1")) }
 
+        assertEquals(storagePath.toString(), error.path)
         val kept = tempDir.listDirectoryEntries().single { it.name.startsWith("projects.json.unreadable-") }
         assertEquals("{ not json", Files.readString(kept))
         assertEquals(listOf("project-1"), repository.list().map { it.id })
+    }
+
+    @Test
+    fun `removing a project over an unreadable file keeps the file and reports it`() {
+        Files.writeString(storagePath, "{ not json")
+
+        val error = assertFailsWith<ProjectsFileReplaced> { repository.delete("project-1") }
+
+        assertEquals(storagePath.toString(), error.path)
+        assertTrue(tempDir.listDirectoryEntries().any { it.name.startsWith("projects.json.unreadable-") })
+        assertEquals(emptyList(), repository.list())
     }
 
     @Test

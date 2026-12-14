@@ -16,7 +16,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import java.security.MessageDigest
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import kotlin.io.path.exists
 import kotlin.io.path.readLines
 import kotlin.io.path.readText
@@ -90,7 +89,7 @@ class RepositoryProvisioningFiles : RepositoryProvisioningSource {
     private fun legacyPathOf(repositoryPath: String): Path = Path.of(repositoryPath).resolve(LegacyNames.REPOSITORY_CONFIG)
 
     private fun writeConfig(repositoryPath: String, content: String) {
-        writeAtomically(currentPathOf(repositoryPath), content)
+        writeAtomically(currentPathOf(repositoryPath), content, createParent = false)
         Files.deleteIfExists(legacyPathOf(repositoryPath))
     }
 
@@ -142,12 +141,6 @@ class RepositoryProvisioningFiles : RepositoryProvisioningSource {
         return path.readLines()
             .map { it.trim() }
             .filter { it.isNotEmpty() && !it.startsWith("#") }
-    }
-
-    private fun writeAtomically(path: Path, content: String) {
-        val tempFile = Files.createTempFile(path.parent, ".taxilane", ".json.tmp")
-        Files.writeString(tempFile, content)
-        Files.move(tempFile, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
     }
 
     private companion object {

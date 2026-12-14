@@ -9,6 +9,7 @@ import kotlin.io.path.writeText
 import kotlin.io.path.deleteIfExists
 import kotlin.io.path.exists
 import kotlin.test.assertFalse
+import kotlin.test.assertFails
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -95,5 +96,14 @@ class JsonComposeProjectRegistryTest {
         storage.createDirectories()
         assertEquals(emptyList(), registry.entries(repository))
         assertEquals(emptyList(), registry.entries("${home}/gone"))
+    }
+
+    @Test
+    fun `a failed write leaves no temporary file behind`() {
+        blockWithNonEmptyFolder(storage)
+
+        assertFails { registry.record(repository, task9) }
+
+        assertEquals(emptyList(), temporaryFilesIn(storage.parent))
     }
 }

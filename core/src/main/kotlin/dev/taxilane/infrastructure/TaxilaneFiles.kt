@@ -10,6 +10,7 @@ class TaxilaneFiles(home: String) {
     val multirepos: Path = folder.resolve("multirepos.json")
     val composeProjects: Path = folder.resolve("compose-projects.json")
     val orcaWorkspaces: Path = folder.resolve("orca.json")
+    val herdrAppWorktrees: Path = folder.resolve("herdr-app-worktrees.json")
     val derivedDataSizes: Path = folder.resolve("derived-data-sizes.json")
     val agentSessions: Path = folder.resolve("agent-sessions")
     val appRequests: Path = folder.resolve("app-requests")

@@ -19,17 +19,23 @@ fun classifyOrigin(
     config: ProjectConfig,
     herdrWorktreesRoot: String? = null,
     orca: OrcaOrigins? = null,
+    herdrApp: HerdrAppFolder? = null,
 ): WorktreeOrigin? {
     if (worktree.isMain) return null
     val path = normalizePath(worktree.path)
+    val inHerdr = herdrWorktreesRoot != null && isInside(path, normalizePath(herdrWorktreesRoot))
+    val inHerdrApp = herdrApp != null && isInside(path, normalizePath(herdrApp.worktreesRoot))
     return when {
         CLAUDE_CODE_WORKTREES in "$path/" -> WorktreeOrigin.CLAUDE_CODE
-        herdrWorktreesRoot != null && isInside(path, normalizePath(herdrWorktreesRoot)) -> WorktreeOrigin.HERDR
+        inHerdrApp && (!inHerdr || herdrApp.inUse) -> WorktreeOrigin.HERDR_APP
+        inHerdr -> WorktreeOrigin.HERDR
         orca != null && orca.createdByOrca(worktree.path) -> WorktreeOrigin.ORCA
         isInside(path, normalizePath(config.worktreesRoot)) -> WorktreeOrigin.TAXILANE
         else -> WorktreeOrigin.OTHER
     }
 }
+
+data class HerdrAppFolder(val worktreesRoot: String, val inUse: Boolean)
 
 enum class ActivityKind { COMMIT, CREATED }
 

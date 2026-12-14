@@ -59,6 +59,9 @@ expect_report "$REPORT" '.hooks.state' INSTALLED
 expect_report "$REPORT" '.tour.reached' OPEN_AGENT
 expect_report "$REPORT" '.tour.toolStepShown' false
 expect_report "$REPORT" '.worktree.copiedFiles | join(",")' '.env.local,config/local.json'
+DOCTOR="$WORK/out/doctor.json"
+"$HOMEBREW_BIN/taxilane" doctor --json > "$DOCTOR" || true
+expect_report "$DOCTOR" '.checks[] | select(.id == "notification-helper") | .state' passed
 finish_report "$REPORT"
 
 echo "Running taxilane new from a new login shell ($LOGIN_SHELL)."

@@ -249,6 +249,17 @@ fun HeadlessStopFailures(failures: List<CleanupFailure>, onDismiss: () -> Unit) 
 }
 
 @Composable
+fun ResourceReleaseFailures(failures: List<ResourceReleaseFailure>, onDismiss: () -> Unit) {
+    val strings = LocalStrings.current
+    Notice(
+        kind = NoticeKind.WARNING,
+        message = resourceReleaseLines(failures, strings).joinToString("\n"),
+        onDismiss = onDismiss,
+        modifier = Modifier.padding(top = Spacing.sm),
+    )
+}
+
+@Composable
 fun KeptBranchNotice(notice: ProjectWorktrees.KeptBranchNotice, onDelete: () -> Unit, onDismiss: () -> Unit) {
     val strings = LocalStrings.current
     Notice(

@@ -104,6 +104,31 @@ class ArchitectureRulesTest {
     }
 
     @Test
+    fun `invisible and bidirectional characters fail in any source set and in gradle scripts`() {
+        val override = Char(0x202E)
+        val isolate = Char(0x2066)
+        val zeroWidth = Char(0x200B)
+        val tag = String(Character.toChars(0xE0049))
+        val separator = Char(0x2028)
+        val test = KotlinSource("core/src/test/kotlin/ATest.kt", "core", "test", "val a = 1\nval name = \"product${override}ipa\"\n")
+        val production = main("cli/src/main/kotlin/A.kt", "val b = \"${isolate}x$zeroWidth$tag$separator\"\n")
+        val script = KotlinSource("build.gradle.kts", "root", "gradle", "${Char(0xFEFF)}val c = 1\n")
+        val clean = main("core/src/main/kotlin/B.kt", "val name = \"product\\u202Eipa \u00f1 \uD83D\uDE80\"\n")
+        val message = "; remove it, or escape it in a string literal"
+        assertEquals(
+            listOf(
+                "core/src/test/kotlin/ATest.kt:2: invisible character U+202E$message",
+                "cli/src/main/kotlin/A.kt:1: invisible character U+2066$message",
+                "cli/src/main/kotlin/A.kt:1: invisible character U+200B$message",
+                "cli/src/main/kotlin/A.kt:1: invisible character U+E0049$message",
+                "cli/src/main/kotlin/A.kt:1: invisible character U+2028$message",
+                "build.gradle.kts:1: invisible character U+FEFF$message",
+            ),
+            InvisibleCharacters.violations(SourceTree(listOf(test, production, clean), listOf(script))),
+        )
+    }
+
+    @Test
     fun `shells outside the list and Runtime exec fail, and a stale entry fails too`() {
         val useCase = core("domain/usecase/U.kt", "dev.taxilane.domain.usecase", "val c = listOf(\"bash\", \"-c\", script)", "val p = Runtime.getRuntime().exec(line)")
         val listed = core("infrastructure/Editor.kt", "dev.taxilane.infrastructure", "val c = listOf(\"sh\", \"-c\", detached)")
@@ -137,6 +162,18 @@ class ArchitectureRulesTest {
                 "core/src/main/kotlin/Gone.kt: no longer exists, remove it from the file length caps",
             ),
             FileLength.violations(tree(large, grown, capped, shrunk, test), caps),
+        )
+    }
+
+    @Test
+    fun `a cap more than the margin over its file fails asking to lower it`() {
+        fun lines(count: Int) = "val a = 1\n".repeat(count)
+        val loose = main("core/src/main/kotlin/Loose.kt", lines(489))
+        val close = main("core/src/main/kotlin/Close.kt", lines(490))
+        val caps = mapOf(loose.path to 500, close.path to 500)
+        assertEquals(
+            listOf("core/src/main/kotlin/Loose.kt: has 489 lines, more than 10 under its cap of 500; lower the cap to 489"),
+            FileLength.violations(tree(loose, close), caps),
         )
     }
 

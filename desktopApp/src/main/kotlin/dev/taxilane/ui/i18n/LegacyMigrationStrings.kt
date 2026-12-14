@@ -17,4 +17,5 @@ interface LegacyMigrationStrings {
     fun leftoversCommitRemoved(removed: String): String
     fun leftoversCommitBoth(changed: String, removed: String): String
     val leftoversComplete: String
+    val leftoversRestart: String
 }

@@ -6,6 +6,7 @@ import dev.taxilane.domain.io.HerdrClient
 import dev.taxilane.domain.io.NotificationSetup
 import dev.taxilane.domain.io.ProjectRepository
 import dev.taxilane.domain.model.AgentState
+import dev.taxilane.domain.model.HerdrAppTerminal
 import dev.taxilane.domain.model.NotifiedWorktree
 import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.model.runSuspendCatching
@@ -22,6 +23,7 @@ class AgentNotificationHook(
     private val now: () -> Long,
     private val sameDirectory: (String, String) -> Boolean,
     private val hasBackgroundShells: suspend (Long) -> Boolean,
+    private val herdrAppTerminals: suspend () -> List<HerdrAppTerminal>,
 ) {
 
     fun before(owner: Pair<String, Worktree>?, sessionId: String): (AgentState?) -> Unit {
@@ -65,6 +67,7 @@ class AgentNotificationHook(
             appRunning = appLock::isHeldByAnyInstance,
             now = now,
             hasBackgroundShells = hasBackgroundShells,
+            herdrAppTerminals = herdrAppTerminals,
         )
 
     private companion object {

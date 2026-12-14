@@ -12,16 +12,17 @@ class NodeWorkflowRuleTest {
     fun `a repository that declares node gets the rule with its manager at session start`() {
         val context = worktree.copy(nodeProvider = true, nodeProject = NodeProject(NodePackageManager.PNPM, "pnpm-lock.yaml"))
 
-        val rule = WorkflowRules.sessionStartRules(context).single { it.id == "resources.node" }
+        val rule = WorkflowRules.sessionStartRules(context).single { it.id == "resources.dependencies" }
 
         assertEquals(WorkflowTopic.RESOURCES, rule.topic)
         assertTrue("`pnpm install` after `package.json` or `pnpm-lock.yaml` change" in rule.text)
+        assertTrue("`pnpm install` after `package.json` or `pnpm-lock.yaml` change" in WorkflowRules.rulesFor(context).applicable.single { it.id == "resources.node" }.text)
     }
 
     @Test
     fun `the rule applies only with the provider`() {
         assertTrue("resources.node" in WorkflowRules.rulesFor(worktree).inapplicable.map { it.id })
-        assertTrue("resources.node" !in WorkflowRules.sessionStartRules(worktree).map { it.id })
+        assertTrue("resources.dependencies" !in WorkflowRules.sessionStartRules(worktree).map { it.id })
     }
 
     @Test

@@ -1,6 +1,6 @@
 package dev.taxilane.domain.model
 
-enum class WorktreeOrigin { TAXILANE, CLAUDE_CODE, HERDR, ORCA, OTHER }
+enum class WorktreeOrigin { TAXILANE, CLAUDE_CODE, HERDR, HERDR_APP, ORCA, OTHER }
 
 enum class AgentState { WORKING, BLOCKED, DONE, IDLE, BACKGROUND }
 
@@ -15,6 +15,7 @@ data class RunningAgent(
     val activity: AgentActivity? = null,
     val focusedInRunner: Boolean = false,
     val backgroundShells: List<BackgroundShell> = emptyList(),
+    val herdrAppTerminal: String? = null,
 )
 
 data class BackgroundShell(val command: String?)

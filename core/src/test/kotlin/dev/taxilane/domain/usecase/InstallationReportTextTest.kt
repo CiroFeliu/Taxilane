@@ -434,4 +434,20 @@ class InstallationReportTextTest {
         assertTrue("take precedence" in skillFix && "android --no-metrics skills remove android-cli" in skillFix, skillFix)
         assertTrue("android init" !in skillFix, skillFix)
     }
+
+    @Test
+    fun `notification helper texts`() {
+        val executable = "/Applications/Taxilane.app/Contents/app/resources/Taxilane Notifications.app/Contents/MacOS/taxilane-notifier"
+        val ready = InstallationFinding.NotificationHelper(executable, runnable = true)
+        assertEquals("Notification helper at $executable", summary(CheckState.PASSED, ready))
+        assertNull(fix(CheckState.PASSED, ready))
+
+        val broken = InstallationFinding.NotificationHelper(executable, runnable = false)
+        assertEquals("Notification helper at $executable isn't executable, so macOS notifications aren't shown", summary(CheckState.FAILED, broken))
+        assertEquals("Run chmod +x \"$executable\", or reinstall Taxilane (brew reinstall --cask taxilane if you installed it with Homebrew)", fix(CheckState.FAILED, broken))
+
+        val missing = InstallationFinding.NotificationHelper(null, runnable = false)
+        assertEquals("Notification helper not found, so macOS notifications aren't shown", summary(CheckState.WARNING, missing))
+        assertEquals("Install the Taxilane desktop app in /Applications or ~/Applications to get notifications", fix(CheckState.WARNING, missing))
+    }
 }

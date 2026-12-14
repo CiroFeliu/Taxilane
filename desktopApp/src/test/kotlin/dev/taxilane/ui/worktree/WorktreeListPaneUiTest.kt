@@ -11,6 +11,8 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
@@ -171,6 +173,28 @@ class WorktreeListPaneUiTest {
         waitForText(strings.cleanUp)
         onAllNodesWithText(strings.cleanUp).onLast().performClick()
         waitUntil { board.isCleanupDialogOpen }
+    }
+
+    @Test
+    fun `rows show their state label only when the view isn't grouped by state`() = runComposeUiTest {
+        val board = uiBoard(listOf(app, api))
+        board.updateGrouping(Grouping.BY_PROJECT)
+        show(board)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag(STATE_LABEL_TAG, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+
+        runOnIdle { board.updateGrouping(Grouping.BY_STATE) }
+        waitForIdle()
+        onAllNodesWithTag(STATE_LABEL_TAG, useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `a list too narrow for the state label leaves it out while grouped by project`() = runComposeUiTest {
+        val board = uiBoard(listOf(app, api))
+        board.updateGrouping(Grouping.BY_PROJECT)
+        show(board, width = 800.dp)
+        waitForText("feature/")
+
+        onAllNodesWithTag(STATE_LABEL_TAG, useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test

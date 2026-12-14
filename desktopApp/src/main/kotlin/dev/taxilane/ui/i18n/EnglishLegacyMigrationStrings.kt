@@ -45,4 +45,5 @@ object EnglishLegacyMigrationStrings : LegacyMigrationStrings {
     override fun leftoversCommitRemoved(removed: String) = "Commit the removal of $removed."
     override fun leftoversCommitBoth(changed: String, removed: String) = "Commit $changed and the removal of $removed."
     override val leftoversComplete = "The migration from ${LegacyNames.PRODUCT} is complete."
+    override val leftoversRestart = "Restart your terminal and Claude Code so they pick up the taxilane command."
 }

@@ -24,6 +24,7 @@ import dev.taxilane.ui.i18n.EnglishStrings
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class ActiveChangeRowUiTest {
@@ -111,5 +112,54 @@ class ActiveChangeRowUiTest {
 
         onNodeWithText("TASK-1").assertIsDisplayed()
         assertEquals("feature/TASK-1 · ", changeDetail(group))
+    }
+
+    @Test
+    fun `a compact change row shows its agents' state under the icon`() = runComposeUiTest {
+        val agents = listOf(RunningAgent("claude", AgentState.BLOCKED), RunningAgent("codex", AgentState.WORKING))
+        val agent = agentIndicator(agents, null, Instant.parse("2026-10-16T12:00:00Z"), EnglishStrings)
+        setContent {
+            MaterialTheme {
+                ActiveChangeRow(
+                    group = group,
+                    expanded = false,
+                    agent = agent,
+                    menu = { emptyList() },
+                    isBusy = false,
+                    compact = true,
+                    showExecution = true,
+                    onToggle = {},
+                )
+            }
+        }
+
+        val icon = onNodeWithContentDescription("Claude · needs you +1", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val phase = onNodeWithText("needs you", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue(phase.top >= icon.bottom)
+        onNodeWithText("+1", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a wide change row keeps its agent centered in the row`() = runComposeUiTest {
+        val agent = agentIndicator(listOf(RunningAgent("claude", AgentState.BLOCKED)), null, Instant.parse("2026-10-16T12:00:00Z"), EnglishStrings)
+        setContent {
+            MaterialTheme {
+                ActiveChangeRow(
+                    group = group,
+                    expanded = false,
+                    agent = agent,
+                    menu = { emptyList() },
+                    isBusy = false,
+                    compact = false,
+                    showExecution = true,
+                    onToggle = {},
+                )
+            }
+        }
+
+        val row = onNodeWithTag(ActiveChangeTag).fetchSemanticsNode().boundsInRoot
+        val indicator = onNodeWithContentDescription("Claude · needs you", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals(row.center.y, indicator.center.y, 1f)
+        onNodeWithText("needs you", useUnmergedTree = true).assertDoesNotExist()
     }
 }

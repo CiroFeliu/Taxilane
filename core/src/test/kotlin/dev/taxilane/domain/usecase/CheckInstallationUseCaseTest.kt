@@ -92,6 +92,7 @@ class CheckInstallationUseCaseTest {
             if (gitOutput == null) FakeShellCommandExecutor.failure(command) else FakeShellCommandExecutor.success(command, gitOutput)
         },
         androidSkillFolders: () -> List<String> = { emptyList() },
+        notificationHelper: suspend () -> InstallationFinding.NotificationHelper? = { null },
     ): InstallationReport {
         settingsText?.let { fileManager.writtenTexts[settings] = it }
         return runBlocking {
@@ -105,6 +106,7 @@ class CheckInstallationUseCaseTest {
                 hooksSettingsPath = settings,
                 herdrLocation = herdr,
                 orcaLocation = orca,
+                notificationHelper = notificationHelper,
                 projects = projectRepository,
                 fileManager = fileManager,
                 provisioningSource = provisioning,
@@ -399,6 +401,7 @@ class CheckInstallationUseCaseTest {
                 hooksSettingsPath = root.resolve(".claude/settings.json").toString(),
                 herdrLocation = { null },
                 orcaLocation = { null },
+                notificationHelper = { null },
                 projects = FakeProjectRepository(listOf(project)),
                 fileManager = NioFileManager(),
                 provisioningSource = RepositoryProvisioningFiles(),
@@ -624,5 +627,34 @@ class CheckInstallationUseCaseTest {
         )
 
         assertEquals(CheckState.PASSED, report.single<InstallationFinding.AndroidSkill>().state)
+    }
+
+    @Test
+    fun `the notification helper passes when it is executable and comes right after the agent tools`() {
+        val helper = InstallationFinding.NotificationHelper("/Applications/Taxilane.app/Contents/MacOS/taxilane-notifier", runnable = true)
+
+        val report = check(notificationHelper = { helper })
+
+        val index = report.checks.indexOfFirst { it.finding is InstallationFinding.NotificationHelper }
+        assertEquals(InstallationCheck(CheckState.PASSED, helper), report.checks[index])
+        assertEquals(InstallationFinding.AgentTool(AgentToolId.ORCA, null), report.checks[index - 1].finding)
+        assertEquals("notification-helper", helper.id)
+    }
+
+    @Test
+    fun `a notification helper that isn't executable fails and a missing one warns`() {
+        val broken = check(notificationHelper = { InstallationFinding.NotificationHelper("/Applications/helper", runnable = false) })
+        val missing = check(notificationHelper = { InstallationFinding.NotificationHelper(null, runnable = false) })
+
+        assertEquals(CheckState.FAILED, broken.single<InstallationFinding.NotificationHelper>().state)
+        assertTrue(broken.failed)
+        assertEquals(CheckState.WARNING, missing.single<InstallationFinding.NotificationHelper>().state)
+        assertFalse(missing.failed)
+    }
+
+    @Test
+    fun `no notification helper check off macOS or when looking for it fails`() {
+        assertTrue(check().checks.none { it.finding is InstallationFinding.NotificationHelper })
+        assertTrue(check(notificationHelper = { error("unreadable") }).checks.none { it.finding is InstallationFinding.NotificationHelper })
     }
 }

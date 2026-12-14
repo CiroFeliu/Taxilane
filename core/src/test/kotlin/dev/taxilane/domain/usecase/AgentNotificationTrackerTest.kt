@@ -158,6 +158,17 @@ class AgentNotificationTrackerTest {
     }
 
     @Test
+    fun `the Herdr app silences its agents only while it notifies by itself`() {
+        val appNotifies = bothOn.copy(runners = RunnerNotifications(herdrApp = RunnerNotifications.STOPPED_STATES))
+        fun confirm(runner: AgentRunner?, policy: NotificationPolicy) =
+            step(step(working(), 1_000, agent(AgentState.BLOCKED, runner = runner)).state, 1_000 + grace, agent(AgentState.BLOCKED, runner = runner), policy = policy).notification
+
+        assertNull(confirm(AgentRunner.HERDR_APP, appNotifies))
+        assertEquals(1, confirm(AgentRunner.HERDR_APP, bothOn)?.items?.size)
+        assertEquals(1, confirm(AgentRunner.HERDR, appNotifies)?.items?.size)
+    }
+
+    @Test
     fun `changes confirmed together make one notification with blocked agents first`() {
         val start = working(agent(AgentState.WORKING), agent(AgentState.WORKING, search), agent(AgentState.WORKING, search, "codex"))
         val changed = step(start, 1_000, agent(AgentState.DONE), agent(AgentState.BLOCKED, search), agent(AgentState.BLOCKED, search, "codex"))

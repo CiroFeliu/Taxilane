@@ -15,6 +15,8 @@ import dev.taxilane.domain.model.AgentState
 import dev.taxilane.domain.model.AppLanguage
 import dev.taxilane.domain.model.AppRequest
 import dev.taxilane.domain.model.HerdrAgent
+import dev.taxilane.domain.model.HerdrAppTerminal
+import dev.taxilane.domain.model.insideFolder
 import dev.taxilane.domain.model.NotificationPolicy
 import dev.taxilane.domain.model.NotificationPreferences
 import dev.taxilane.domain.model.NotifiedWorktree
@@ -38,6 +40,7 @@ class PendingAgentNotifications(
     private val appRunning: () -> Boolean,
     private val now: () -> Long,
     private val hasBackgroundShells: suspend (claudePid: Long) -> Boolean = { false },
+    private val herdrAppTerminals: suspend () -> List<HerdrAppTerminal> = { emptyList() },
 ) {
 
     fun shouldSchedule(previous: AgentState?, next: AgentState?): Boolean =
@@ -53,8 +56,9 @@ class PendingAgentNotifications(
         val due = (pending.minOfOrNull { it.sinceMillis } ?: return null) + AgentNotificationTracker.GRACE_MILLIS
         if (now() < due) return due
         val herdr = runSuspendCatching { herdrAgents() }.getOrDefault(emptyList())
+        val app = runSuspendCatching { herdrAppTerminals() }.getOrDefault(emptyList())
         val policy = NotificationPolicy(preferences(), runners.read())
-        val observed = pending.mapNotNull { observe(it, herdr) }
+        val observed = pending.mapNotNull { observe(it, herdr, app) }
         val (notification, next) = store.update { current ->
             val step = AgentNotificationTracker.advance(
                 state = TrackerState(pendingSince = current.associate { it.key() to it.sinceMillis }),
@@ -69,17 +73,18 @@ class PendingAgentNotifications(
         return next
     }
 
-    private suspend fun observe(session: PendingSession, herdr: List<HerdrAgent>): ObservedAgent? {
+    private suspend fun observe(session: PendingSession, herdr: List<HerdrAgent>, app: List<HerdrAppTerminal>): ObservedAgent? {
         val record = sessions.list(session.worktree.worktreePath).firstOrNull { it.sessionId == session.sessionId } ?: return null
         val state = inBackground(session, record, sessionState(record))
         val worktree = listOf(Worktree(path = session.worktree.worktreePath, branch = null))
         val inHerdr = herdr.filter { it.name == record.agent && owningWorktree(it.directory, worktree) != null }
+        val inApp = app.any { it.agent == record.agent && it.state == state && insideFolder(it.folder, session.worktree.worktreePath) }
         return ObservedAgent(
             worktree = session.worktree,
             agentId = session.sessionId,
             agentName = agentDisplayName(record.agent),
             state = state,
-            runner = AgentRunner.HERDR.takeIf { inHerdr.isNotEmpty() },
+            runner = if (inHerdr.isNotEmpty()) AgentRunner.HERDR else AgentRunner.HERDR_APP.takeIf { inApp },
             focused = inHerdr.any { it.focused },
         )
     }

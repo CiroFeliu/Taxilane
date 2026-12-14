@@ -113,6 +113,19 @@ class AgentIndicatorModelTest {
     }
 
     @Test
+    fun `several agents in the Herdr app focus the one that needs you`() {
+        val agents = listOf(
+            RunningAgent("claude", AgentState.WORKING, stateSource = AgentStateSource.HERDR_APP, herdrAppTerminal = "t1"),
+            RunningAgent("codex", AgentState.BLOCKED, stateSource = AgentStateSource.HERDR_APP, herdrAppTerminal = "t2"),
+        )
+
+        val model = agentIndicator(agents, null, now, EnglishStrings, clickToFocus = true)!!
+
+        assertEquals(AgentFocusTarget("codex", RunnerId.HERDR_APP, herdrAppTerminal = "t2"), agentFocusTarget(agents))
+        assertEquals(listOf("Codex"), model.tooltip.lines().filter { "click to focus" in it }.map { it.substringBefore(" ·") })
+    }
+
+    @Test
     fun `no agent in a known runner means no focus target`() {
         assertNull(agentFocusTarget(listOf(RunningAgent("claude"))))
         assertNull(agentFocusTarget(emptyList()))

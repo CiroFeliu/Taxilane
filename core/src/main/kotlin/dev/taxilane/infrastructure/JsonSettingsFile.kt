@@ -87,6 +87,7 @@ class JsonSettingsFile(
         val notifyBlocked: Boolean = true,
         val notifyDone: Boolean = false,
         val androidCliMetrics: Boolean = false,
+        val herdrAppDeletesMergedBranches: Boolean = false,
     )
 
     @Serializable

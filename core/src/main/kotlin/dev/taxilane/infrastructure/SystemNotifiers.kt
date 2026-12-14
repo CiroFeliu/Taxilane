@@ -1,11 +1,18 @@
 package dev.taxilane.infrastructure
 
+import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.executor.ShellCommandExecutor
+import dev.taxilane.domain.io.DiagnosticsLog
 import dev.taxilane.domain.io.NoSystemNotifier
 import dev.taxilane.domain.io.SystemNotification
 import dev.taxilane.domain.io.SystemNotifier
+import dev.taxilane.domain.model.DiagnosticEntry
+import dev.taxilane.domain.model.DiagnosticKind
 import dev.taxilane.domain.model.HostOs
+import dev.taxilane.domain.model.InstallationFinding
 import kotlinx.coroutines.CancellationException
+import java.io.File
+import java.time.Instant
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 
@@ -40,6 +47,15 @@ object NotificationHelperLocator {
         return (listOfNotNull(fromResources) + installed).firstOrNull { isFile(it.executable) }
     }
 
+    fun inspect(os: HostOs, helper: NotificationHelper?, isExecutable: (String) -> Boolean): InstallationFinding.NotificationHelper? = when {
+        os != HostOs.MACOS -> null
+        helper == null -> InstallationFinding.NotificationHelper(null, false)
+        else -> InstallationFinding.NotificationHelper(helper.executable, isExecutable(helper.executable))
+    }
+
+    fun installed(os: HostOs, resourcesDirectory: String?, javaHome: String, userHome: String): InstallationFinding.NotificationHelper? =
+        inspect(os, locate(resourcesDirectory, javaHome, userHome) { File(it).isFile }) { File(it).canExecute() }
+
     private fun macPath(base: String, vararg parts: String): String =
         (listOf(base.replace('\\', '/').trimEnd('/')) + parts).joinToString("/")
 
@@ -53,6 +69,8 @@ class MacHelperNotifier(
     private val executor: ShellCommandExecutor,
     private val helper: NotificationHelper,
     private val requestsDirectory: String,
+    private val diagnostics: DiagnosticsLog,
+    private val now: () -> Instant,
 ) : SystemNotifier {
 
     override suspend fun show(notification: SystemNotification, onClick: () -> Unit) {
@@ -64,11 +82,33 @@ class MacHelperNotifier(
             "--requests-dir", requestsDirectory,
         ) + listOfNotNull(helper.taxilaneApp).flatMap { listOf("--app", it) } +
             listOfNotNull(notification.image).flatMap { listOf("--image", it) }
-        runQuietly { executor.executeWithin(command, POST_TIMEOUT) }
+        val result = try {
+            executor.executeWithin(command, POST_TIMEOUT)
+        } catch (error: CommandExecutionException.TimedOut) {
+            record("Notification helper didn't finish within ${error.limit}", null)
+            return
+        } catch (error: CommandExecutionException) {
+            val reason = error.cause.message ?: error.cause::class.simpleName
+            record("Notification helper couldn't be started: $reason", error.cause.stackTraceToString())
+            return
+        }
+        if (!result.isSuccess) record(exitMessage(result.exitCode, result.stderr.trim()), null)
+    }
+
+    private fun exitMessage(code: Int, stderr: String): String {
+        val meaning = EXIT_MEANINGS[code] ?: stderr.takeIf { it.isNotEmpty() }
+        return "Notification helper exited with $code" + meaning?.let { ": $it" }.orEmpty()
+    }
+
+    private fun record(message: String, stackTrace: String?) {
+        val last = diagnostics.recent(1).lastOrNull()
+        if (last?.kind == DiagnosticKind.NOTIFICATION_FAILED && last.message == message) return
+        diagnostics.record(DiagnosticEntry(now(), DiagnosticKind.NOTIFICATION_FAILED, message, stackTrace))
     }
 
     private companion object {
-        val POST_TIMEOUT = 30.seconds
+        private val POST_TIMEOUT = 30.seconds
+        private val EXIT_MEANINGS = mapOf(2 to "wrong arguments", 3 to "notification permission denied", 4 to "posting failed")
     }
 }
 

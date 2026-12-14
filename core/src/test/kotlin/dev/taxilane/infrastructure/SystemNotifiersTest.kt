@@ -2,24 +2,46 @@ package dev.taxilane.infrastructure
 
 import dev.taxilane.domain.FakeShellCommandExecutor
 import dev.taxilane.domain.executor.CommandExecutionException
+import dev.taxilane.domain.io.DiagnosticsLog
 import dev.taxilane.domain.io.NoSystemNotifier
 import dev.taxilane.domain.io.SystemNotification
 import dev.taxilane.domain.io.SystemNotifier
 import dev.taxilane.domain.model.AppRequest
+import dev.taxilane.domain.model.DiagnosticEntry
+import dev.taxilane.domain.model.DiagnosticKind
 import dev.taxilane.domain.model.HostOs
+import dev.taxilane.domain.model.InstallationFinding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
+import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.time.Instant
+import kotlin.time.Duration.Companion.seconds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class SystemNotifiersTest {
     private val click = AppRequest.openWorktree(createdAt = 0, projectId = "api", worktreePath = "/home/dev/projects/TASK-1")
     private val notification = SystemNotification("Claude needs you", "feature/login · api", "Open", click)
     private val helperExecutable = "/Applications/Taxilane.app/Contents/app/resources/Taxilane Notifications.app/Contents/MacOS/taxilane-notifier"
+    private val now = Instant.parse("2026-12-10T10:00:00Z")
+    private val log = RecordingLog()
+
+    private class RecordingLog : DiagnosticsLog {
+        val entries = mutableListOf<DiagnosticEntry>()
+        override fun record(entry: DiagnosticEntry) {
+            entries += entry
+        }
+        override fun recent(limit: Int): List<DiagnosticEntry> = entries.takeLast(limit)
+    }
+
+    private fun macNotifier(executor: FakeShellCommandExecutor, helper: NotificationHelper = NotificationHelper(helperExecutable, null), requests: String = "/requests") =
+        MacHelperNotifier(executor, helper, requests, log) { now }
 
     private class Named(val name: String) : SystemNotifier {
         override suspend fun show(notification: SystemNotification, onClick: () -> Unit) = Unit
@@ -70,10 +92,39 @@ class SystemNotifiersTest {
     }
 
     @Test
+    fun `the helper check is only made on macOS and says whether the helper can run`() {
+        val helper = NotificationHelper(helperExecutable, "/Applications/Taxilane.app")
+
+        assertNull(NotificationHelperLocator.inspect(HostOs.LINUX, helper) { true })
+        assertEquals(InstallationFinding.NotificationHelper(null, false), NotificationHelperLocator.inspect(HostOs.MACOS, null) { true })
+        assertEquals(InstallationFinding.NotificationHelper(helperExecutable, true), NotificationHelperLocator.inspect(HostOs.MACOS, helper) { it == helperExecutable })
+        assertEquals(InstallationFinding.NotificationHelper(helperExecutable, false), NotificationHelperLocator.inspect(HostOs.MACOS, helper) { false })
+    }
+
+    @Test
+    fun `the installed helper is looked for on disk`() {
+        val resources = Files.createTempDirectory("installed-helper").toFile()
+        try {
+            val executable = File(resources, "Taxilane Notifications.app/Contents/MacOS/taxilane-notifier")
+            executable.parentFile.mkdirs()
+            executable.writeText("")
+            executable.setExecutable(true)
+
+            assertEquals(
+                InstallationFinding.NotificationHelper(executable.path.replace('\\', '/'), true),
+                NotificationHelperLocator.installed(HostOs.MACOS, resources.path, "/opt/jdk", "/home/dev"),
+            )
+            assertNull(NotificationHelperLocator.installed(HostOs.LINUX, resources.path, "/opt/jdk", "/home/dev"))
+        } finally {
+            resources.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `the helper posts with the click request and opens the app it belongs to`() = runTest {
         val executor = FakeShellCommandExecutor()
 
-        MacHelperNotifier(executor, NotificationHelper(helperExecutable, "/Applications/Taxilane.app"), "/home/dev/.taxilane/app-requests").show(notification) {}
+        macNotifier(executor, NotificationHelper(helperExecutable, "/Applications/Taxilane.app"), "/home/dev/.taxilane/app-requests").show(notification) {}
 
         assertEquals(
             listOf(
@@ -94,7 +145,7 @@ class SystemNotifiersTest {
         val helper = FakeShellCommandExecutor()
         val notifySend = FakeShellCommandExecutor()
 
-        MacHelperNotifier(helper, NotificationHelper(helperExecutable, null), "/requests").show(withImage) {}
+        macNotifier(helper).show(withImage) {}
         NotifySendNotifier(notifySend, "notify-send", waitForClick = false).show(withImage) {}
 
         assertEquals(listOf("--image", "/home/dev/.taxilane/notifications/images/needs-you-c.png"), helper.executedCommands.single().takeLast(2))
@@ -102,12 +153,87 @@ class SystemNotifiersTest {
     }
 
     @Test
-    fun `a helper outside an app bundle opens nothing and a failing helper is quiet`() = runTest {
-        val executor = FakeShellCommandExecutor { _: List<String> -> throw CommandExecutionException(listOf("helper"), IOException("gone")) }
+    fun `a helper outside an app bundle opens nothing and a helper that posts records nothing`() = runTest {
+        val executor = FakeShellCommandExecutor()
 
-        MacHelperNotifier(executor, NotificationHelper("/dev/helper", null), "/requests").show(notification) {}
+        macNotifier(executor, NotificationHelper("/dev/helper", null)).show(notification) {}
 
         assertEquals("/requests", executor.executedCommands.single().last())
+        assertEquals(emptyList(), log.entries)
+    }
+
+    @Test
+    fun `a helper that can't be started is recorded without failing the notification`() = runTest {
+        val executor = FakeShellCommandExecutor { command: List<String> -> throw CommandExecutionException(command, IOException("error=13, Permission denied")) }
+
+        macNotifier(executor).show(notification) {}
+
+        val entry = log.entries.single()
+        assertEquals(DiagnosticKind.NOTIFICATION_FAILED, entry.kind)
+        assertEquals(now, entry.timestamp)
+        assertEquals("Notification helper couldn't be started: error=13, Permission denied", entry.message)
+        assertTrue("feature/login" !in entry.message + entry.stackTrace, entry.stackTrace)
+    }
+
+    @Test
+    fun `a helper that exits with a known code is recorded with its meaning`() = runTest {
+        val meanings = mapOf(2 to "wrong arguments", 3 to "notification permission denied", 4 to "posting failed")
+
+        meanings.forEach { (code, _) -> macNotifier(FakeShellCommandExecutor { FakeShellCommandExecutor.failure(it, code, "") }).show(notification) {} }
+
+        assertEquals(
+            meanings.map { (code, meaning) -> "Notification helper exited with $code: $meaning" },
+            log.entries.map { it.message },
+        )
+        assertTrue(log.entries.all { it.kind == DiagnosticKind.NOTIFICATION_FAILED && it.stackTrace == null })
+    }
+
+    @Test
+    fun `a helper that exits with another code is recorded with its error output`() = runTest {
+        macNotifier(FakeShellCommandExecutor { FakeShellCommandExecutor.failure(it, 126, "  bad CPU type in executable\n") }).show(notification) {}
+        macNotifier(FakeShellCommandExecutor { FakeShellCommandExecutor.failure(it, 1, " ") }).show(notification) {}
+
+        assertEquals(
+            listOf("Notification helper exited with 126: bad CPU type in executable", "Notification helper exited with 1"),
+            log.entries.map { it.message },
+        )
+    }
+
+    @Test
+    fun `a helper that hangs or fails without a reason says so`() = runTest {
+        macNotifier(FakeShellCommandExecutor { command: List<String> -> throw CommandExecutionException.TimedOut(command, 30.seconds) }).show(notification) {}
+        macNotifier(FakeShellCommandExecutor { command: List<String> -> throw CommandExecutionException(command, IOException()) }).show(notification) {}
+
+        assertEquals(
+            listOf("Notification helper didn't finish within 30s", "Notification helper couldn't be started: IOException"),
+            log.entries.map { it.message },
+        )
+    }
+
+    @Test
+    fun `a failure repeated right after itself is recorded once`() = runTest {
+        val denied = FakeShellCommandExecutor { FakeShellCommandExecutor.failure(it, 3, "") }
+        val failed = FakeShellCommandExecutor { FakeShellCommandExecutor.failure(it, 4, "") }
+
+        listOf(denied, denied, failed, denied).forEach { macNotifier(it).show(notification) {} }
+        log.record(DiagnosticEntry(now, DiagnosticKind.FREEZE, "Notification helper exited with 3: notification permission denied"))
+        macNotifier(denied).show(notification) {}
+
+        val deniedMessage = "Notification helper exited with 3: notification permission denied"
+        val failedMessage = "Notification helper exited with 4: posting failed"
+        val failure = DiagnosticKind.NOTIFICATION_FAILED
+        assertEquals(
+            listOf(failure to deniedMessage, failure to failedMessage, failure to deniedMessage, DiagnosticKind.FREEZE to deniedMessage, failure to deniedMessage),
+            log.entries.map { it.kind to it.message },
+        )
+    }
+
+    @Test
+    fun `cancelling a post isn't recorded`() = runTest {
+        val executor = FakeShellCommandExecutor { _: List<String> -> throw CancellationException("stop") }
+
+        assertFailsWith<CancellationException> { macNotifier(executor).show(notification) {} }
+        assertEquals(emptyList(), log.entries)
     }
 
     @Test

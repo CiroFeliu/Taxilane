@@ -259,8 +259,8 @@ class EnvironmentCommandsTest {
         assertEquals("export IOS_SIMULATOR_UDID='UDID-1'\n", envFile.readText())
         assertEquals("Taxilane environment of worktree TASK-123: IOS_SIMULATOR_UDID", out.lines().first())
         assertTrue(out.contains("`taxilane simulator start`"), out.toString())
-        assertTrue(out.contains("`taxilane simulator start --wait` run in the background"), out.toString())
-        assertTrue(out.contains("xcodebuild -destination \"id=\$IOS_SIMULATOR_UDID\""), out.toString())
+        assertTrue(out.contains("with `--wait` in the background when the pool is full"), out.toString())
+        assertTrue(out.contains("`-destination \"id=\$IOS_SIMULATOR_UDID\"` to xcodebuild"), out.toString())
     }
 
     @Test
@@ -492,9 +492,9 @@ class EnvironmentCommandsTest {
         assertEquals("Taxilane environment of worktree TASK-123: ANDROID_SERIAL", out.lines().first())
         assertFalse(out.contains("emulator-5554"), out.toString())
         assertTrue(out.contains("`taxilane emulator start`"), out.toString())
-        assertTrue(out.contains("`taxilane emulator start --wait` run in the background"), out.toString())
-        assertTrue(out.contains("may have been released to another worktree"), out.toString())
-        assertTrue(out.contains("never run 'adb kill-server' or 'adb start-server'"), out.toString())
+        assertTrue(out.contains("with `--wait` in the background when the pool is full"), out.toString())
+        assertTrue(out.contains("may have been released"), out.toString())
+        assertTrue(out.contains("never run `adb kill-server` or `adb start-server`"), out.toString())
         assertEquals(0, androidSdk.locates)
     }
 
@@ -744,7 +744,7 @@ class EnvironmentCommandsTest {
         assertEquals(0, exitCode, err.toString())
         assertFalse(out.contains("ANDROID_SERIAL="), out.toString())
         assertTrue(out.contains("`taxilane emulator start`"), out.toString())
-        assertTrue(out.contains("never run 'adb kill-server' or 'adb start-server'"), out.toString())
+        assertTrue(out.contains("never run `adb kill-server` or `adb start-server`"), out.toString())
         assertEquals("", envFile.readText())
         assertTrue(store.portsByAdminDirectory.isEmpty())
     }

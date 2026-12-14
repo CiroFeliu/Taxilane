@@ -13,7 +13,6 @@ import java.awt.geom.RoundRectangle2D
 import java.awt.image.BufferedImage
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import javax.imageio.ImageIO
 
 data class NotificationBadge(val label: String, val needsYou: Boolean) {
@@ -47,10 +46,7 @@ class RenderedNotificationImages(
     }
 
     private fun write(badge: NotificationBadge, file: Path) {
-        Files.createDirectories(directory)
-        val temporary = Files.createTempFile(directory, badge.fileName, ".tmp")
-        ImageIO.write(render(badge), "png", temporary.toFile())
-        Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        writeAtomically(file) { ImageIO.write(render(badge), "png", it.toFile()) }
     }
 }
 

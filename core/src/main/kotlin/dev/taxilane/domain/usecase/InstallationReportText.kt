@@ -52,6 +52,7 @@ object InstallationReportText {
             if (finding.location != null) "${finding.tool.displayName} at ${finding.location}" else "${finding.tool.displayName} not found"
         is InstallationFinding.ProjectFiles -> projectSummary(finding)
         is InstallationFinding.ProviderTool -> providerSummary(finding)
+        is InstallationFinding.NotificationHelper -> NotificationHelperReportText.summary(finding)
         is InstallationFinding.AndroidSkill -> androidSkillSummary(finding)
         is InstallationFinding.MultirepoCheck -> multirepoSummary(finding)
     }
@@ -79,6 +80,7 @@ object InstallationReportText {
                 else -> finding.unavailable.joinToString("\n") { "${it.path}: ${it.problemText()}, ${it.removalText()}" }
             }
             is InstallationFinding.ProviderTool -> if (finding.problem != null) providerFix(finding.tool, finding.problem) else null
+            is InstallationFinding.NotificationHelper -> NotificationHelperReportText.fix(finding)
             is InstallationFinding.AndroidSkill -> ANDROID_SKILL_FIX
             is InstallationFinding.MultirepoCheck -> finding.problems.joinToString("\n") { multirepoFix(finding, it) }
         }

@@ -46,7 +46,9 @@ enum class StateBadgeKind(val status: Status, val outlined: Boolean = false) {
     OTHER(Status.NEUTRAL),
 }
 
-data class StateBadge(val kind: StateBadgeKind, val label: String)
+data class StateBadge(val kind: StateBadgeKind, val label: String, val rowLabel: String)
+
+fun StateBadgeKind.badge(strings: Strings): StateBadge = StateBadge(this, label(strings), rowLabel(strings))
 
 enum class SecondLineKind { DESKTOP_HOLDER, DESKTOP_WAITING, EMULATOR, SIMULATOR, HEADLESS_APP }
 
@@ -119,6 +121,18 @@ fun StateBadgeKind.label(strings: Strings): String = when (this) {
     StateBadgeKind.OTHER -> strings.groupOther
 }
 
+fun StateBadgeKind.rowLabel(strings: Strings): String = when (this) {
+    StateBadgeKind.WAITING_FOR_YOU -> strings.stateLabelWaitingForYou
+    StateBadgeKind.AGENT_WORKING -> strings.stateLabelAgentWorking
+    StateBadgeKind.UNFINISHED -> strings.stateLabelUnfinished
+    StateBadgeKind.NEW -> strings.stateLabelNew
+    StateBadgeKind.STOPPED -> strings.stateLabelStopped
+    StateBadgeKind.MERGED -> strings.stateLabelMerged
+    StateBadgeKind.INACTIVE -> strings.stateLabelInactive
+    StateBadgeKind.FOLDER_MISSING -> strings.stateLabelFolderMissing
+    StateBadgeKind.OTHER -> strings.stateLabelOther
+}
+
 fun Activity.badgeKind(): StateBadgeKind = when (this) {
     Activity.WaitingForYou -> StateBadgeKind.WAITING_FOR_YOU
     Activity.AgentWorking -> StateBadgeKind.AGENT_WORKING
@@ -135,6 +149,7 @@ internal fun originLabel(origin: WorktreeOrigin, strings: Strings): String = whe
     WorktreeOrigin.TAXILANE -> strings.originTaxilane
     WorktreeOrigin.CLAUDE_CODE -> strings.originClaudeCode
     WorktreeOrigin.HERDR -> strings.originHerdr
+    WorktreeOrigin.HERDR_APP -> strings.originHerdrApp
     WorktreeOrigin.ORCA -> strings.originOrca
     WorktreeOrigin.OTHER -> strings.originOther
 }
@@ -166,7 +181,7 @@ fun worktreeRowModel(
     val loaded = (status as? WorktreeStatusState.Loaded)?.status
     val kind = worktreeActivity(worktree, loaded, agents, now, inactiveAfter).badgeKind()
     return WorktreeRowModel(
-        badge = StateBadge(kind, kind.label(strings)),
+        badge = kind.badge(strings),
         execution = executionCell(agents, agentsReadAt, now, desktopTurn, emulator, simulator, headlessApp, strings, clickToFocus = true),
         name = nameCell(worktree, origin, projectName, strings).copy(groupTag = groupTag, label = label),
         git = gitCell(status, loaded, mainBranchName, strings),

@@ -28,6 +28,7 @@ import dev.taxilane.domain.io.GradleDaemonSource
 import dev.taxilane.domain.io.HeadlessAppLauncher
 import dev.taxilane.domain.io.HerdrClient
 import dev.taxilane.domain.io.HerdrAppClient
+import dev.taxilane.domain.io.HerdrAppConfigSource
 import dev.taxilane.domain.io.HerdrConfigSource
 import dev.taxilane.domain.io.HostEnvironment
 import dev.taxilane.domain.io.KmpTestWiring
@@ -128,6 +129,7 @@ fun cliEnginePorts(
     androidCliPreferences: AndroidCliPreferenceRepository = JsonAndroidCliPreferenceRepository(JsonSettingsFile(files.settings)),
     dyldCaches: DyldCacheSource = DyldCacheSource.NONE,
     herdrApp: HerdrAppClient = HerdrAppClient.NONE,
+    herdrAppConfig: HerdrAppConfigSource = HerdrAppConfigSource.NONE,
     claudeSessions: ClaudeSessionRegistry = FileClaudeSessionRegistry(
         claudeSessionsDirectory(environment.variable("CLAUDE_CONFIG_DIR"), environment.home),
     ),
@@ -178,4 +180,5 @@ fun cliEnginePorts(
     androidCliPreferences = androidCliPreferences,
     dyldCaches = dyldCaches,
     herdrApp = herdrApp,
+    herdrAppConfig = herdrAppConfig,
 )

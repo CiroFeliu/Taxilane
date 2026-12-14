@@ -41,11 +41,11 @@ An agent's state SHALL be shown with one of six words, whatever tool reported it
 - **THEN** the agent is shown as "Claude · done"
 
 ### Requirement: Dot, name and state
-An agent SHALL be shown as the agent icon in its state's status color (warning for needs you, info for working, in background and running, success for done, neutral for idle), followed by its name and its state in the interface font, not the monospaced font. The same icon SHALL be used for every agent and every state. In a compact place only the icon SHALL be shown, at the same size and in the same color, and the name and state SHALL stay in its tooltip and accessible name.
+An agent SHALL be shown as the agent icon in its state's status color (warning for needs you, info for working, in background and running, success for done, neutral for idle), followed by its name and its state in the interface font, not the monospaced font. The same icon SHALL be used for every agent and every state. In a compact place the indicator SHALL show only the icon, at the same size and in the same color, with the name and state in its tooltip and accessible name.
 
 #### Scenario: Compact row
 - **WHEN** the worktree list is narrow and Claude needs the user
-- **THEN** the row shows only the agent icon in the warning color, and hovering it says Claude needs you
+- **THEN** the row shows the agent icon in the warning color without Claude's name next to it, and hovering it says Claude needs you
 
 #### Scenario: Same icon for every agent
 - **WHEN** Claude is working in one worktree and Codex is done in another
@@ -129,3 +129,44 @@ Where an agent indicator offers to focus its agent, and one of its agents runs i
 #### Scenario: No known runner
 - **WHEN** only Claude's process was found
 - **THEN** the indicator shows no hand pointer, has no "click to focus" hint and clicking it does nothing
+
+### Requirement: State under the icon in compact rows
+In a compact row of the worktree list or of a change, the line under the agent icon SHALL show the state in short text, without the agent's name, followed by +N for the other agents, cut with an ellipsis when it doesn't fit; the longest state SHALL fit whole. A device icon, when there is one, SHALL be shown next to the agent icon. Wide rows SHALL NOT show this line.
+
+#### Scenario: State under the icon
+- **WHEN** the worktree list is narrow and Claude needs the user
+- **THEN** the row shows "needs you" under the agent icon
+
+#### Scenario: Device next to the agent
+- **WHEN** the worktree list is narrow, Claude works in a worktree and its emulator runs
+- **THEN** the row shows the emulator icon next to the agent icon and "working" under them
+
+#### Scenario: Several agents
+- **WHEN** the worktree list is narrow, Claude needs the user and Codex works in the same worktree
+- **THEN** the row shows "needs you" and "+1" under the agent icon
+
+#### Scenario: Longest state
+- **WHEN** the worktree list is narrow, the interface is in Spanish and Claude runs in background
+- **THEN** the row shows "en segundo plano" whole under the agent icon
+
+#### Scenario: Wide row
+- **WHEN** the worktree list is wide and Claude works in a worktree
+- **THEN** the row shows the agent icon followed by "Claude · working" and no separate state line
+
+### Requirement: Compact state acts as the icon
+Clicking the state under the agent icon SHALL do what clicking the icon does, and assistive technologies SHALL NOT read the state a second time.
+
+#### Scenario: Click the state
+- **WHEN** the worktree list is narrow, Claude needs the user in Herdr and the user clicks "needs you" under the icon
+- **THEN** Herdr focuses Claude's pane
+
+### Requirement: Focus the exact Herdr app terminal
+When the agent an indicator click focuses runs in the Herdr app, the click SHALL focus the terminal that agent runs in, even when other agents run in other terminals of the same worktree. "Open in Herdr app" in the desktop app SHALL likewise focus the terminal of the worktree's Herdr app agent the indicator would focus, the most urgent one first.
+
+#### Scenario: Several agents in the Herdr app
+- **WHEN** a worktree runs Claude, working, and Codex, needing the user, in two terminals of the Herdr app
+- **THEN** only Codex's line says "click to focus", and clicking the indicator focuses Codex's terminal in the Herdr app
+
+#### Scenario: Open in Herdr app with several agents
+- **WHEN** the same worktree is opened with "Open in Herdr app"
+- **THEN** Codex's terminal is focused

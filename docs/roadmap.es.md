@@ -156,12 +156,9 @@ Por orden:
 
 ### La app de Herdr, más allá de abrir worktrees
 
-- Provisionar los worktrees que crea el «New worktree» de la propia app, y borrar sus ramas fusionadas cuando la app los elimina.
-  Un mod de Taxilane para la app lo hacía, pero la app solo ejecuta los mods colocados en una disposición personal, así que con la de serie nunca llegaba a ejecutarse.
-  Las opciones son documentar una disposición personal con el mod, o que la app de escritorio de Taxilane vigile ella misma la carpeta de worktrees de la app.
-- Enfocar el agente exacto que se pulsa cuando un worktree tiene varios agentes distintos en la app.
-- Que los avisos de la app sigan a los agentes que Taxilane arranca en ella.
+- Comprobar que desactivar las alertas de la app oculta también su aviso, como supone Taxilane cuando notifica por los agentes de la app.
 - Worktrees en las máquinas remotas de la app.
+- Ejecutar la vigilancia de la carpeta de worktrees de la app fuera de los composables de la ventana, y avisar al usuario de sus fallos más allá del registro de diagnóstico.
 
 ### Provisionado y recursos de los stacks móviles
 
@@ -287,10 +284,17 @@ Seguimiento de los pools que un repositorio declara en `.taxilane.json`:
 - Quitar Cmd/Ctrl+E, que se mantiene una versión como alias de Cmd/Ctrl+O desde que el atajo pasó al runner por defecto.
 - Escribir en la fuente de la interfaz los textos de estado que quedan en las vistas de Máquina: la vista de Compose aún escribe el título de los restos y un worktree eliminado como dueño en la fuente de datos.
 - Sacar el sistema del dominio: los 13 ficheros del dominio de la lista de excepciones de los tests de arquitectura aún usan `java.io.File`, `java.nio.file` o `System.getProperty` directamente, en vez de un puerto o un parámetro `osName`.
+- Vaciar las listas de excepciones de las reglas de diseño: runners montados una sola vez en el motor, resultados de worktree que no ganan un campo por cada runner o plataforma, constructores de casos de uso sin valores por defecto y casos de uso que solo lanzan errores tipados.
+- Enseñar a `FakeGitRepositories` los patrones de ignorados de `git ls-files`, con sus escenarios en la batería de contrato de git, y pasar los tests que usan `FakeFileManager` a `InMemoryFileManager`.
+- Ir pagando las baselines de detekt módulo a módulo.
+- Limpiar `~/.taxilane/notifications/pending.json`: una entrada cuyo registro de sesión de Claude ya no existe no se vuelve a observar, así que se queda en el fichero para siempre.
 - Un bloqueo de estado de la máquina que se pueda esperar sin ocupar un hilo, para que cancelar la adquisición de un dispositivo llegue al trabajo hecho con el bloqueo tomado.
 - Dejar pasar las cancelaciones en la herramienta de línea de comandos y en la app de escritorio como ya hace `core`, donde `runCatching` aún convierte una en un fallo corriente.
 - Reservar el nombre de una sesión de Claude mientras `taxilane open` la arranca, para que dos aperturas del mismo checkout a la vez (dos `--new`, por ejemplo) no puedan elegir ambas el mismo nombre `-2`.
 - Comprobar en un Herdr real que `herdr agent focus` trae al frente la pestaña de un panel que está en otra pestaña, ya que las sesiones abiertas con `taxilane open --new` viven en pestañas propias; enfocar antes la pestaña si no lo hace.
+- Importar los informes de detekt al [panel de calidad](process/quality-dashboard.md) cuando detekt esté en `develop`: ejecutar sus tareas antes de `sonar` en el workflow `Quality` y pasar los informes de cada módulo en `sonar.kotlin.detekt.reportPaths`.
+- Ejecutar el job de Linux del workflow `Tests` con una pantalla virtual (`xvfb-run`), para que las pruebas de escritorio que necesitan pantalla también se ejecuten en Linux en las pull requests y no solo en el análisis de `Quality` en `develop`.
+- Mostrar en Limpiar de la app de escritorio los emuladores que no pudo parar, como ya hace eliminar un worktree, y que la liberación de recursos de un borrado siga viva cuando se sustituye el holder de su proyecto a mitad.
 
 ## Más adelante
 

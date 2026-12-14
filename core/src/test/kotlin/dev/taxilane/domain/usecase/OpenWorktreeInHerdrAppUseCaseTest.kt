@@ -166,6 +166,47 @@ class OpenWorktreeInHerdrAppUseCaseTest {
     }
 
     @Test
+    fun `the terminal asked for is focused over the first live one`() = runTest {
+        val app = FakeHerdrAppClient(terminals = listOf(agentIn("t8"), agentIn("t9", agent = "codex")))
+
+        val opening = useCase(app)(task, terminal = "t9").getOrThrow()
+
+        assertEquals(RunnerOpening(RunnerId.HERDR_APP, RunnerOutcome.FOCUSED, "t9", "codex"), opening)
+        assertEquals(listOf("t9"), app.focused)
+        assertTrue(app.launched.isEmpty())
+    }
+
+    @Test
+    fun `a terminal asked for that is gone falls back to another live agent`() = runTest {
+        val elsewhere = agentIn("t9", "/home/dev/projects/worktrees/TASK-80", agent = "codex")
+        val app = FakeHerdrAppClient(terminals = listOf(agentIn("t8"), elsewhere))
+
+        val opening = useCase(app)(task, terminal = "t9").getOrThrow()
+
+        assertEquals(RunnerOpening(RunnerId.HERDR_APP, RunnerOutcome.FOCUSED, "t8", "claude"), opening)
+        assertEquals(listOf("t8"), app.focused)
+    }
+
+    @Test
+    fun `a terminal asked for that is gone, with no live agent, opens the worktree with its agent`() = runTest {
+        val app = FakeHerdrAppClient(terminals = listOf(agentIn("t9", state = null)))
+
+        val opening = useCase(app)(task, terminal = "t9").getOrThrow()
+
+        assertEquals(RunnerOutcome.OPENED, opening.outcome)
+        assertTrue(app.focused.isEmpty())
+        assertEquals(listOf("/bin/sh", "-c", "claude -n main-repo-task-8"), app.launched.single().argv)
+    }
+
+    @Test
+    fun `a single Claude asked for by its terminal reports its session`() = runTest {
+        val app = FakeHerdrAppClient(terminals = listOf(agentIn("t8")))
+        val registry = FakeClaudeSessionRegistry(listOf(ClaudeSession(42, task.path, "main-repo-task-8")))
+
+        assertEquals("main-repo-task-8", useCase(app, registry = registry)(task, terminal = "t8").getOrThrow().sessionName)
+    }
+
+    @Test
     fun `agents elsewhere or not shown in the app aren't focused`() = runTest {
         val hidden = HerdrAppTerminal("t3", task.path, AgentState.WORKING, shownAs = null, agent = "claude")
         val app = FakeHerdrAppClient(terminals = listOf(hidden, agentIn("t4", "/home/dev/projects/worktrees/TASK-80")))

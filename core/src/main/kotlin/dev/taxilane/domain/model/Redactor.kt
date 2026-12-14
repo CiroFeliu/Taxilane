@@ -1,4 +1,4 @@
-package dev.taxilane.domain.usecase
+package dev.taxilane.domain.model
 
 class Redactor(
     private val home: String,

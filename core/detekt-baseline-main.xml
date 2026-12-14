@@ -1,0 +1,473 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:CliOrcaClient.kt:CliOrcaClient$!result.isSuccess || ok == false || response?.get("error").let { it != null &amp;&amp; it !is JsonNull }</ID>
+    <ID>ComplexCondition:FileKmpTestWiring.kt:FileKmpTestWiring.&lt;no name provided&gt;$attrs.isRegularFile &amp;&amp; (file.name.endsWith(".gradle.kts") || file.name.endsWith(".gradle")) &amp;&amp; matches(runCatching { file.readText() }.getOrDefault(""))</ID>
+    <ID>ComplexCondition:WindowsArguments.kt:WindowsArguments$argument.isNotEmpty() &amp;&amp; argument.none { it == ' ' || it == '\t' || it == '"' }</ID>
+    <ID>ComplexCondition:WorktreeOverview.kt:worktree.isMain || status == null || !status.hasOwnCommits || status.isMerged</ID>
+    <ID>CyclomaticComplexMethod:CleanUpWorktreesUseCase.kt:CleanUpWorktreesUseCase$suspend operator fun invoke: Result&lt;CleanupReport&gt;</ID>
+    <ID>CyclomaticComplexMethod:DevicectlPhysicalDevices.kt:private fun JsonObject.toPhysicalDevice: PhysicalDevice?</ID>
+    <ID>CyclomaticComplexMethod:InstallationReportText.kt:InstallationReportText$fun fix: String?</ID>
+    <ID>CyclomaticComplexMethod:InstallationReportText.kt:InstallationReportText$fun summary: String</ID>
+    <ID>CyclomaticComplexMethod:InstallationReportText.kt:InstallationReportText$private fun installFix: String</ID>
+    <ID>CyclomaticComplexMethod:InstallationReportText.kt:InstallationReportText$private fun providerFix: String</ID>
+    <ID>CyclomaticComplexMethod:InstallationReportText.kt:InstallationReportText$private fun providerSummary: String</ID>
+    <ID>CyclomaticComplexMethod:OrcaWorktreeSync.kt:fun orcaComment: String?</ID>
+    <ID>CyclomaticComplexMethod:ProviderDeclarations.kt:internal fun providersOf: RepositoryProviders</ID>
+    <ID>CyclomaticComplexMethod:ResolveMultirepoUseCase.kt:ResolveMultirepoUseCase$suspend fun validateDeclaration</ID>
+    <ID>CyclomaticComplexMethod:ShellCommandSplitter.kt:ShellLexer$private fun step</ID>
+    <ID>CyclomaticComplexMethod:TrimDerivedDataUseCase.kt:TrimDerivedDataUseCase$suspend operator fun invoke: Result&lt;DerivedDataTrim&gt;</ID>
+    <ID>CyclomaticComplexMethod:Update.kt:fun InstallChannel.updateAction: UpdateAction</ID>
+    <ID>CyclomaticComplexMethod:WorkflowRules.kt:WorkflowContext$fun holds: Boolean</ID>
+    <ID>CyclomaticComplexMethod:WorktreeFolderRemoval.kt:WorktreeFolderRemoval$private suspend fun removeFolder: HolderClosing</ID>
+    <ID>FunctionOnlyReturningConstant:ToolCatalog.kt:ToolCatalog$fun windowsTerminalExecutable: String</ID>
+    <ID>ImplicitDefaultLocale:FileAppRequestChannel.kt:FileAppRequestChannel$"%013d-%s".format(request.createdAt, UUID.randomUUID())</ID>
+    <ID>InjectDispatcher:AcquireWorktreeResourceUseCase.kt:AcquireWorktreeResourceUseCase$IO</ID>
+    <ID>InjectDispatcher:BuildTurnUseCases.kt:BuildTurnLedger$IO</ID>
+    <ID>InjectDispatcher:CustomPoolUseCases.kt:CustomPoolLedger$IO</ID>
+    <ID>InjectDispatcher:DesktopTurnUseCases.kt:DesktopTurnLedger$IO</ID>
+    <ID>InjectDispatcher:FileSwiftBuildSource.kt:FileSwiftBuildSource$IO</ID>
+    <ID>InjectDispatcher:GitHubReleaseSource.kt:GitHubReleaseSource$IO</ID>
+    <ID>InjectDispatcher:GradleHeadlessAppLauncher.kt:GradleHeadlessAppLauncher$IO</ID>
+    <ID>InjectDispatcher:MacAppWindowService.kt:MacAppWindowService$IO</ID>
+    <ID>InjectDispatcher:MacDerivedDataSource.kt:MacDerivedDataSource$IO</ID>
+    <ID>InjectDispatcher:MacDyldCacheSource.kt:MacDyldCacheSource$IO</ID>
+    <ID>InjectDispatcher:MacPackageCacheSource.kt:MacPackageCacheSource$IO</ID>
+    <ID>InjectDispatcher:PhysicalDeviceUseCases.kt:PhysicalDeviceLedger$IO</ID>
+    <ID>InjectDispatcher:ProcessBuilderForegroundCommandRunner.kt:ProcessBuilderForegroundCommandRunner$IO</ID>
+    <ID>InjectDispatcher:WaitInLine.kt:WaitInLine$IO</ID>
+    <ID>InjectDispatcher:XcodeWorkspaceFinder.kt:FileSystemXcodeWorkspaceFinder$IO</ID>
+    <ID>InstanceOfCheckForException:DetectRunningAgentsUseCase.kt:DetectRunningAgentsUseCase$error is TimeoutCancellationException</ID>
+    <ID>InstanceOfCheckForException:HerdrAppAgentReader.kt:HerdrAppAgentReader$error is TimeoutCancellationException</ID>
+    <ID>InstanceOfCheckForException:OrcaWorktreeReader.kt:OrcaWorktreeReader$error is TimeoutCancellationException</ID>
+    <ID>LongMethod:CleanUpWorktreesUseCase.kt:CleanUpWorktreesUseCase$suspend operator fun invoke: Result&lt;CleanupReport&gt;</ID>
+    <ID>LongMethod:HostEnginePorts.kt:fun hostEnginePorts: EnginePorts</ID>
+    <ID>LongMethod:TourScript.kt:TourScript$fun agentInstructions: String</ID>
+    <ID>LongParameterList:AcquireWorktreeResourceUseCase.kt:AcquireWorktreeResourceUseCase</ID>
+    <ID>LongParameterList:BuildTurnUseCases.kt:BuildTurnLedger</ID>
+    <ID>LongParameterList:CheckInstallationUseCase.kt:CheckInstallationUseCase</ID>
+    <ID>LongParameterList:CheckProviderToolsUseCase.kt:CheckProviderToolsUseCase</ID>
+    <ID>LongParameterList:CheckProviderToolsUseCase.kt:CheckProviderToolsUseCase.BuildTool</ID>
+    <ID>LongParameterList:CleanUpWorktreesUseCase.kt:CleanUpWorktreesUseCase</ID>
+    <ID>LongParameterList:CliHerdrAppClient.kt:CliHerdrAppClient</ID>
+    <ID>LongParameterList:CommandLineTool.kt:CommandLineTool</ID>
+    <ID>LongParameterList:CreateGroupUseCase.kt:CreateGroupUseCase</ID>
+    <ID>LongParameterList:CreateWorktreeFromBranchUseCase.kt:CreateWorktreeFromBranchUseCase</ID>
+    <ID>LongParameterList:CreateWorktreeUseCase.kt:CreateWorktreeUseCase</ID>
+    <ID>LongParameterList:CustomPoolUseCases.kt:CustomPoolLedger</ID>
+    <ID>LongParameterList:DesktopTurnUseCases.kt:DesktopTurnLedger</ID>
+    <ID>LongParameterList:DetectRunningAgentsUseCase.kt:DetectRunningAgentsUseCase</ID>
+    <ID>LongParameterList:ExecutableLocator.kt:ExecutableLocator</ID>
+    <ID>LongParameterList:HerdrAgentLauncher.kt:HerdrAgentLauncher$suspend fun launch: HerdrOpening</ID>
+    <ID>LongParameterList:HerdrAppAgentLauncher.kt:HerdrAppAgentLauncher</ID>
+    <ID>LongParameterList:HerdrAppAgentLauncher.kt:HerdrAppAgentLauncher$suspend fun start: RunnerOpening</ID>
+    <ID>LongParameterList:IosSimulatorContribution.kt:MachineProviderContributions</ID>
+    <ID>LongParameterList:LegacyLeftovers.kt:LegacyLeftovers</ID>
+    <ID>LongParameterList:LocalAndroidSdk.kt:LocalAndroidSdk</ID>
+    <ID>LongParameterList:LocalToolDetector.kt:LocalToolDetector</ID>
+    <ID>LongParameterList:MigrateLegacyLeftoversUseCase.kt:LegacyMigrationSteps</ID>
+    <ID>LongParameterList:NotificationPorts.kt:fun notificationPorts: NotificationPorts</ID>
+    <ID>LongParameterList:OpenGroupInOrcaUseCase.kt:OpenGroupInOrcaUseCase</ID>
+    <ID>LongParameterList:OpenWorktreeInOrcaUseCase.kt:OpenWorktreeInOrcaUseCase</ID>
+    <ID>LongParameterList:OrcaAgentLauncher.kt:OrcaAgentLauncher$suspend fun start: OrcaOpening</ID>
+    <ID>LongParameterList:OrcaAgentRunner.kt:OrcaAgentRunner</ID>
+    <ID>LongParameterList:OrcaWorktreeSync.kt:OrcaWorktreeSync$private suspend fun updateFor: OrcaWorktreeUpdate</ID>
+    <ID>LongParameterList:PendingAgentNotifications.kt:PendingAgentNotifications</ID>
+    <ID>LongParameterList:PhysicalDeviceUseCases.kt:PhysicalDeviceLedger</ID>
+    <ID>LongParameterList:ProvisionWorktreeUseCase.kt:ProvisionWorktreeUseCase</ID>
+    <ID>LongParameterList:ReadResourcePoolUseCase.kt:ReadResourcePoolUseCase</ID>
+    <ID>LongParameterList:ReadResourcePoolUseCase.kt:ReadResourcePoolUseCase$private fun holder: PoolHolder</ID>
+    <ID>LongParameterList:ReleaseWorktreeResourcesUseCase.kt:ReleaseWorktreeResourcesUseCase</ID>
+    <ID>LongParameterList:RemoveWorktreeUseCase.kt:RemoveWorktreeUseCase</ID>
+    <ID>LongParameterList:RemoveWorktreeUseCase.kt:RemoveWorktreeUseCase$suspend operator fun invoke: Result&lt;WorktreeRemoval&gt;</ID>
+    <ID>LongParameterList:ResolveWorktreeEnvironmentUseCase.kt:ResolveWorktreeEnvironmentUseCase</ID>
+    <ID>LongParameterList:SystemHostEnvironment.kt:SystemHostEnvironment</ID>
+    <ID>LongParameterList:TrimDerivedDataUseCase.kt:TrimDerivedDataUseCase$suspend operator fun invoke: Result&lt;DerivedDataTrim&gt;</ID>
+    <ID>LongParameterList:VersionedJsonFile.kt:VersionedJsonFile</ID>
+    <ID>LongParameterList:WaitInLine.kt:WaitInLine$suspend fun &lt;T, B : Any&gt; await: Waited&lt;T&gt;</ID>
+    <ID>LongParameterList:WorktreeAvdRemoval.kt:WorktreeAvdRemoval</ID>
+    <ID>LongParameterList:WorktreeCreation.kt:internal suspend fun addWorktreeAndCopySecrets: Worktree</ID>
+    <ID>LongParameterList:WorktreeCreation.kt:private suspend fun copySecretsOrRollback</ID>
+    <ID>LongParameterList:WorktreeCreation.kt:private suspend fun recordBaseBranchOrRollback</ID>
+    <ID>LongParameterList:WorktreeEmulatorUseCases.kt:StartWorktreeEmulatorUseCase</ID>
+    <ID>LongParameterList:WorktreeEmulatorUseCases.kt:StartWorktreeEmulatorUseCase$suspend operator fun invoke: Result&lt;DeviceStart&lt;WorktreeEmulator&gt;&gt;</ID>
+    <ID>LongParameterList:WorktreeFolderRemoval.kt:WorktreeFolderRemoval</ID>
+    <ID>LongParameterList:WorktreeHeadlessAppUseCases.kt:StartHeadlessAppUseCase</ID>
+    <ID>LongParameterList:WorktreeSimulatorUseCases.kt:StartWorktreeSimulatorUseCase</ID>
+    <ID>LoopWithTooManyJumpStatements:TrimDerivedDataUseCase.kt:TrimDerivedDataUseCase$for</ID>
+    <ID>MagicNumber:DockerComposeProjectSource.kt:3</ID>
+    <ID>MagicNumber:GitHubReleaseSource.kt:GitHubReleaseSource$10</ID>
+    <ID>MagicNumber:GitHubReleaseSource.kt:GitHubReleaseSource$200</ID>
+    <ID>MagicNumber:NioFileManager.kt:NioFileManager$200</ID>
+    <ID>MagicNumber:ProcessGradleDaemonSource.kt:3</ID>
+    <ID>MagicNumber:ProcessMavenDaemonSource.kt:3</ID>
+    <ID>MagicNumber:RenderedNotificationImages.kt:11</ID>
+    <ID>MagicNumber:RenderedNotificationImages.kt:15</ID>
+    <ID>MagicNumber:RenderedNotificationImages.kt:16</ID>
+    <ID>MagicNumber:RenderedNotificationImages.kt:17</ID>
+    <ID>MagicNumber:RenderedNotificationImages.kt:18</ID>
+    <ID>MagicNumber:RenderedNotificationImages.kt:4</ID>
+    <ID>MagicNumber:RotatingFileDiagnosticsLog.kt:RotatingFileDiagnosticsLog$3</ID>
+    <ID>MagicNumber:ShellCommandSplitter.kt:ShellLexer$3</ID>
+    <ID>MagicNumber:ToolVersions.kt:JavaCompatibility$11</ID>
+    <ID>MagicNumber:ToolVersions.kt:JavaCompatibility$17</ID>
+    <ID>MagicNumber:ToolVersions.kt:JavaCompatibility$7</ID>
+    <ID>MagicNumber:ToolVersions.kt:JavaCompatibility$8</ID>
+    <ID>MagicNumber:TourScript.kt:TourScript$3</ID>
+    <ID>MagicNumber:TourScript.kt:TourScript$4</ID>
+    <ID>MagicNumber:TourScript.kt:TourScript$5</ID>
+    <ID>MagicNumber:TourScript.kt:TourScript$6</ID>
+    <ID>MagicNumber:TourScript.kt:TourScript$7</ID>
+    <ID>MagicNumber:TourScript.kt:TourScript$8</ID>
+    <ID>MagicNumber:WorktreeEmulatorUseCases.kt:StartWorktreeEmulatorUseCase$1000</ID>
+    <ID>MagicNumber:WorktreeHeadlessAppUseCases.kt:StartHeadlessAppUseCase$1000</ID>
+    <ID>MagicNumber:WorktreeSimulatorUseCases.kt:StartWorktreeSimulatorUseCase$1000</ID>
+    <ID>MatchingDeclarationName:AgentSession.kt:AgentSessionRecord</ID>
+    <ID>MatchingDeclarationName:IosSimulatorContribution.kt:MachineProviderContributions : ProviderContributions</ID>
+    <ID>MatchingDeclarationName:ToolCommands.kt:ToolCommandFailed : Exception</ID>
+    <ID>MayBeConstant:TourScript.kt:TourScript$val claudeInstructions: String = "@AGENTS.md\n"</ID>
+    <ID>NoNameShadowing:HerdrPluginHealth.kt:HerdrPluginHealth${ it.id == HerdrPlugin.TAXILANE_PLUGIN_ID }</ID>
+    <ID>ObjectExtendsThrowable:HerdrAppError.kt:HerdrAppError$NotInstalled : HerdrAppError</ID>
+    <ID>ObjectExtendsThrowable:HerdrAppError.kt:HerdrAppError$NotStarted : HerdrAppError</ID>
+    <ID>ObjectExtendsThrowable:WorktreeError.kt:WorktreeError$AppNotAvailable : WorktreeError</ID>
+    <ID>ObjectExtendsThrowable:WorktreeError.kt:WorktreeError$DesktopAppProviderNotDeclared : WorktreeError</ID>
+    <ID>ObjectExtendsThrowable:WorktreeError.kt:WorktreeError$EmulatorProviderNotDeclared : WorktreeError</ID>
+    <ID>ObjectExtendsThrowable:WorktreeError.kt:WorktreeError$GitLfsNotFound : WorktreeError</ID>
+    <ID>ObjectExtendsThrowable:WorktreeError.kt:WorktreeError$HeadlessAppHasNoWindow : WorktreeError</ID>
+    <ID>ObjectExtendsThrowable:WorktreeError.kt:WorktreeError$HeadlessAppNotRunning : WorktreeError</ID>
+    <ID>ObjectExtendsThrowable:WorktreeError.kt:WorktreeError$HeadlessAppsNotSupported : WorktreeError</ID>
+    <ID>ObjectExtendsThrowable:WorktreeError.kt:WorktreeError$HerdrNotInstalled : WorktreeError</ID>
+    <ID>ObjectExtendsThrowable:WorktreeError.kt:WorktreeError$IosSimulatorProviderNotDeclared : WorktreeError</ID>
+    <ID>ObjectExtendsThrowable:WorktreeError.kt:WorktreeError$IosSimulatorsNotSupported : WorktreeError</ID>
+    <ID>ObjectExtendsThrowable:WorktreeError.kt:WorktreeError$NoAvdAvailable : WorktreeError</ID>
+    <ID>ObjectExtendsThrowable:WorktreeError.kt:WorktreeError$NoIosRuntime : WorktreeError</ID>
+    <ID>ObjectExtendsThrowable:WorktreeError.kt:WorktreeError$OrcaNotInstalled : WorktreeError</ID>
+    <ID>ObjectExtendsThrowable:WorktreeError.kt:WorktreeError$OrcaNotStarted : WorktreeError</ID>
+    <ID>ObjectExtendsThrowable:WorktreeError.kt:WorktreeError$PhysicalDevicePlatformRequired : WorktreeError</ID>
+    <ID>ObjectExtendsThrowable:WorktreeError.kt:WorktreeError$RepositoryHasNoCommits : WorktreeError</ID>
+    <ID>RedundantSuspendModifier:CheckInstallationUseCase.kt:CheckInstallationUseCase$suspend</ID>
+    <ID>RedundantSuspendModifier:CopyWorktreeLaunchCommandUseCase.kt:CopyWorktreeLaunchCommandUseCase$suspend</ID>
+    <ID>RedundantSuspendModifier:MigrateLegacyLeftoversUseCase.kt:MigrateLegacyLeftoversUseCase$suspend</ID>
+    <ID>RedundantSuspendModifier:WorktreeComposeTeardown.kt:WorktreeComposeTeardown$suspend</ID>
+    <ID>RedundantSuspendModifier:WorktreeHeadlessAppUseCases.kt:HeadlessAppWorktrees$suspend</ID>
+    <ID>ReturnCount:AdbPhysicalDevices.kt:AdbPhysicalDevices$private suspend fun probe: Probe</ID>
+    <ID>ReturnCount:CheckInstallationUseCase.kt:CheckInstallationUseCase$private suspend fun git: InstallationCheck</ID>
+    <ID>ReturnCount:CheckInstallationUseCase.kt:CheckInstallationUseCase$private suspend fun projectProviders: List&lt;InstallationCheck&gt;</ID>
+    <ID>ReturnCount:CheckMultireposUseCase.kt:CheckMultireposUseCase$private suspend fun check: InstallationCheck</ID>
+    <ID>ReturnCount:CheckProviderToolsUseCase.kt:CheckProviderToolsUseCase$private fun compatibility: ProviderToolProblem?</ID>
+    <ID>ReturnCount:CheckProviderToolsUseCase.kt:CheckProviderToolsUseCase$private suspend fun daemonJava: DaemonJava?</ID>
+    <ID>ReturnCount:CheckProviderToolsUseCase.kt:CheckProviderToolsUseCase$private suspend fun java: Located</ID>
+    <ID>ReturnCount:CheckProviderToolsUseCase.kt:CheckProviderToolsUseCase$private suspend fun measure: Located</ID>
+    <ID>ReturnCount:CheckProviderToolsUseCase.kt:CheckProviderToolsUseCase$private suspend fun propertyJava: DaemonJava</ID>
+    <ID>ReturnCount:CheckProviderToolsUseCase.kt:CheckProviderToolsUseCase$private suspend fun runs: Located</ID>
+    <ID>ReturnCount:ClaudeBackgroundShells.kt:ClaudeBackgroundShells$suspend fun of: Map&lt;Long, List&lt;BackgroundShell&gt;&gt;</ID>
+    <ID>ReturnCount:ClaudeSession.kt:ClaudeSession$private fun ranATurn: Boolean</ID>
+    <ID>ReturnCount:ClaudeSessionName.kt:fun namedClaudeCommand: String?</ID>
+    <ID>ReturnCount:ClaudeSessionNaming.kt:internal fun isLiveClaudeProcess: Boolean</ID>
+    <ID>ReturnCount:CliAndroidCli.kt:CliAndroidCli$override suspend fun version: String?</ID>
+    <ID>ReturnCount:CliGitHubClient.kt:CliGitHubClient$private suspend fun run: JsonElement?</ID>
+    <ID>ReturnCount:CliHerdrAppClient.kt:CliHerdrAppClient$override suspend fun coreRunning: Boolean</ID>
+    <ID>ReturnCount:CliHerdrAppClient.kt:CliHerdrAppClient$private fun terminal: HerdrAppTerminal?</ID>
+    <ID>ReturnCount:CliHerdrClient.kt:CliHerdrClient$override suspend fun paneProcesses: HerdrPaneProcesses?</ID>
+    <ID>ReturnCount:CliHerdrClient.kt:CliHerdrClient$private fun plugin: HerdrPlugin?</ID>
+    <ID>ReturnCount:CliOrcaClient.kt:CliOrcaClient$private fun port: OrcaPort?</ID>
+    <ID>ReturnCount:CliOrcaClient.kt:CliOrcaClient$private fun repo: OrcaRepo?</ID>
+    <ID>ReturnCount:CloseHerdrWorkspacesUseCase.kt:CloseHerdrWorkspacesUseCase$suspend fun openWorkspaces: Map&lt;String, String&gt;</ID>
+    <ID>ReturnCount:CloseOrcaTerminalsUseCase.kt:CloseOrcaTerminalsUseCase$suspend fun withTerminals: Set&lt;String&gt;</ID>
+    <ID>ReturnCount:CommandLineTool.kt:CommandLineTool$suspend fun status: CommandLineToolStatus</ID>
+    <ID>ReturnCount:CreateGroupUseCase.kt:CreateGroupUseCase$private suspend fun plan: MemberPlan</ID>
+    <ID>ReturnCount:CustomPoolSlotUseCases.kt:ReleaseCustomPoolUseCase$private suspend fun release: List&lt;WorktreeError&gt;</ID>
+    <ID>ReturnCount:CustomPoolSlotUseCases.kt:ReleaseCustomPoolUseCase$suspend fun onWorktreeRemoved: List&lt;WorktreeError&gt;</ID>
+    <ID>ReturnCount:CustomPoolUseCases.kt:CustomPoolLedger$internal suspend fun run: CustomPoolProblem.CommandFailed?</ID>
+    <ID>ReturnCount:DetectMobileSecretsUseCase.kt:DetectMobileSecretsUseCase$private suspend fun reference: KeystoreReference?</ID>
+    <ID>ReturnCount:DetectRunningAgentsUseCase.kt:DetectRunningAgentsUseCase$private fun attributedWorktree: Worktree?</ID>
+    <ID>ReturnCount:DetectRunningAgentsUseCase.kt:DetectRunningAgentsUseCase$private fun withClaudeSessions: Map&lt;String, List&lt;RunningAgent&gt;&gt;</ID>
+    <ID>ReturnCount:DetectRunningAgentsUseCase.kt:DetectRunningAgentsUseCase$private fun withOrcaState: RunningAgent</ID>
+    <ID>ReturnCount:DetectRunningAgentsUseCase.kt:DetectRunningAgentsUseCase$private suspend fun readHerdrAgents: List&lt;HerdrAgent&gt;</ID>
+    <ID>ReturnCount:DeviceReservationPlanner.kt:DeviceReservationPlanner$fun reserve: DeviceReservation</ID>
+    <ID>ReturnCount:DevicectlPhysicalDevices.kt:DevicectlPhysicalDevices$override suspend fun list: PhysicalDeviceListing</ID>
+    <ID>ReturnCount:DevicectlPhysicalDevices.kt:private fun JsonObject.toPhysicalDevice: PhysicalDevice?</ID>
+    <ID>ReturnCount:EditorExecutableResolver.kt:EditorExecutableResolver$private fun inToolbox: String?</ID>
+    <ID>ReturnCount:EditorExecutableResolver.kt:EditorExecutableResolver$suspend fun find: String?</ID>
+    <ID>ReturnCount:FileAgentSessionStore.kt:FileAgentSessionStore$private fun decode: AgentSessionRecord?</ID>
+    <ID>ReturnCount:FileAgentSessionStore.kt:FileAgentSessionStore$private fun sessionsDirectory: Path?</ID>
+    <ID>ReturnCount:FileAppInstanceLock.kt:FileAppInstanceLock$@Synchronized override fun acquire: Boolean</ID>
+    <ID>ReturnCount:FileAppInstanceLock.kt:FileAppInstanceLock$@Synchronized override fun isHeldByAnyInstance: Boolean</ID>
+    <ID>ReturnCount:FileClaudeSessionRegistry.kt:FileClaudeSessionRegistry$private fun read: ClaudeSession?</ID>
+    <ID>ReturnCount:GitFailureCause.kt:fun classifyGitFailure: GitFailureCause</ID>
+    <ID>ReturnCount:GitHubReleaseSource.kt:GitHubReleaseSource$private fun JsonObject.toPublishedRelease: PublishedRelease?</ID>
+    <ID>ReturnCount:HerdrAgentLauncher.kt:HerdrAgentLauncher$private suspend fun sessionPane: Pair&lt;HerdrPane, String?&gt;?</ID>
+    <ID>ReturnCount:HerdrAgentLauncher.kt:HerdrAgentLauncher$suspend fun paneForAgent: HerdrPaneChoice</ID>
+    <ID>ReturnCount:HerdrPluginHealth.kt:HerdrPluginHealth$suspend fun status: HerdrPluginStatus?</ID>
+    <ID>ReturnCount:IosSimulator.kt:fun chooseSimulator: SimulatorChoice?</ID>
+    <ID>ReturnCount:JsonComposeProjectRegistry.kt:JsonComposeProjectRegistry$private fun read: Store</ID>
+    <ID>ReturnCount:JsonDerivedDataSizeStore.kt:JsonDerivedDataSizeStore$@Synchronized override fun load: Map&lt;String, RememberedSize&gt;</ID>
+    <ID>ReturnCount:JsonMultirepoSource.kt:JsonMultirepoSource$override fun read: MultirepoDeclaration?</ID>
+    <ID>ReturnCount:JsonOrcaWorkspaceStore.kt:JsonOrcaWorkspaceStore$private fun read: Store</ID>
+    <ID>ReturnCount:JsonPendingNotificationStore.kt:JsonPendingNotificationStore$private fun sessionOf: PendingSession?</ID>
+    <ID>ReturnCount:ListGradleDaemonsUseCase.kt:ListGradleDaemonsUseCase$private fun ownerOf: DaemonOwner?</ID>
+    <ID>ReturnCount:ListGradleDaemonsUseCase.kt:ListGradleDaemonsUseCase$private fun withSession: DaemonProcess</ID>
+    <ID>ReturnCount:ListMavenDaemonsUseCase.kt:ListMavenDaemonsUseCase$private fun ownerOf: DaemonOwner?</ID>
+    <ID>ReturnCount:LocalAndroidSdk.kt:LocalAndroidSdk$private suspend fun probeBoot: EmulatorState</ID>
+    <ID>ReturnCount:MacDerivedDataSource.kt:MacDerivedDataSource$private fun plistEntry: PlistEntry?</ID>
+    <ID>ReturnCount:MacDerivedDataSource.kt:MacDerivedDataSource$private suspend fun location: String</ID>
+    <ID>ReturnCount:MachineUninstall.kt:MachineUninstall$private suspend fun launcher: UninstallItem?</ID>
+    <ID>ReturnCount:MergedChanges.kt:internal suspend fun holdsChangesOf: Boolean</ID>
+    <ID>ReturnCount:MigrateUserFolderUseCase.kt:MigrateUserFolderUseCase$operator fun invoke: Result&lt;UserFolderMigration&gt;</ID>
+    <ID>ReturnCount:Multirepo.kt:fun relativeMultirepoPath: String</ID>
+    <ID>ReturnCount:NioCustomPoolLeaseStore.kt:NioCustomPoolLeaseStore$override fun read: CustomPoolLeases</ID>
+    <ID>ReturnCount:NioDeviceWaitQueue.kt:ProcessHandleLiveness$internal fun isAlive: Boolean</ID>
+    <ID>ReturnCount:NioFileManager.kt:NioFileManager$override fun readProperties: Map&lt;String, String&gt;</ID>
+    <ID>ReturnCount:NioPhysicalDeviceStores.kt:NioPhysicalDeviceLeaseStore.LossEntry$fun toLoss: DeviceLoss?</ID>
+    <ID>ReturnCount:NioProvisioningRecordStore.kt:NioProvisioningRecordStore$private fun adminDirectory: Path?</ID>
+    <ID>ReturnCount:OrcaAgentLauncher.kt:OrcaAgentLauncher$private suspend fun focusUnreportedClaude: OrcaOpening?</ID>
+    <ID>ReturnCount:OrcaAgentLauncher.kt:OrcaAgentLauncher$private suspend fun started: Boolean</ID>
+    <ID>ReturnCount:OrcaComputerUse.kt:OrcaComputerUse$private fun segmentDrivesDesktop: Boolean</ID>
+    <ID>ReturnCount:OrcaNotificationSettings.kt:OrcaNotificationSettings$suspend fun notifiedStates: Set&lt;AgentState&gt;</ID>
+    <ID>ReturnCount:OrcaWorktreeReader.kt:OrcaWorktreeReader$suspend fun read: List&lt;OrcaWorktree&gt;?</ID>
+    <ID>ReturnCount:OrcaWorktreeSync.kt:OrcaWorktreeSync$private suspend fun links: Pair&lt;Int?, Int?&gt;</ID>
+    <ID>ReturnCount:OrcaWorktreeSync.kt:fun issueNumberOf: Int?</ID>
+    <ID>ReturnCount:OverlapDeclaration.kt:internal fun overlapIgnoreOf: List&lt;String&gt;</ID>
+    <ID>ReturnCount:PendingAgentNotifications.kt:PendingAgentNotifications$suspend fun notifyDue: Long?</ID>
+    <ID>ReturnCount:PhysicalDeviceUseCases.kt:PhysicalDeviceLedger$suspend fun connectedAndroidSerial: String?</ID>
+    <ID>ReturnCount:PhysicalDeviceUseCases.kt:PhysicalDeviceLedger$suspend fun variablesFor: List&lt;Pair&lt;String, String&gt;&gt;</ID>
+    <ID>ReturnCount:PrepareCocoaPodsUseCase.kt:PrepareCocoaPodsUseCase$private suspend fun clonePods: PodsInstallReason?</ID>
+    <ID>ReturnCount:PrepareNodeDependenciesUseCase.kt:PrepareNodeDependenciesUseCase$private fun baseInstallMatches: Boolean</ID>
+    <ID>ReturnCount:PrepareNodeDependenciesUseCase.kt:PrepareNodeDependenciesUseCase$private suspend fun cloneFromBase: NodeDependencies?</ID>
+    <ID>ReturnCount:PrepareNodeDependenciesUseCase.kt:PrepareNodeDependenciesUseCase$private suspend fun dependencies: NodeDependencies</ID>
+    <ID>ReturnCount:PrepareNodeDependenciesUseCase.kt:PrepareNodeDependenciesUseCase$private suspend fun install: NodeDependencies</ID>
+    <ID>ReturnCount:PreparePythonEnvironmentUseCase.kt:PreparePythonEnvironmentUseCase$private suspend fun environment: PythonEnvironment</ID>
+    <ID>ReturnCount:PreparePythonEnvironmentUseCase.kt:PreparePythonEnvironmentUseCase$private suspend fun install: PythonEnvironmentFailure?</ID>
+    <ID>ReturnCount:ProcessGradleDaemonSource.kt:private fun loggedBuildOf: LoggedBuild?</ID>
+    <ID>ReturnCount:ProcessGradleDaemonSource.kt:private fun parseDaemonProcess: DaemonProcess?</ID>
+    <ID>ReturnCount:ProcessGradleDaemonSource.kt:private fun stateOf: DaemonState</ID>
+    <ID>ReturnCount:ProcessMavenDaemonSource.kt:ProcessMavenDaemonSource$private fun readState: DaemonState?</ID>
+    <ID>ReturnCount:ProviderDeclarations.kt:internal fun providersOf: RepositoryProviders</ID>
+    <ID>ReturnCount:ProvisioningPatterns.kt:internal fun postCreateCommandsOf: List&lt;List&lt;String&gt;&gt;</ID>
+    <ID>ReturnCount:ProvisioningPatterns.kt:private fun patternsOf: List&lt;String&gt;</ID>
+    <ID>ReturnCount:ReadGroupsUseCase.kt:private fun keptReason: GroupKeptReason?</ID>
+    <ID>ReturnCount:ReadReleaseRecordUseCase.kt:ReadReleaseRecordUseCase$suspend operator fun invoke: ReleaseRecord?</ID>
+    <ID>ReturnCount:ReadWorktreeOverlapUseCase.kt:ReadWorktreeOverlapUseCase$private suspend fun changesOf: WorktreeChanges</ID>
+    <ID>ReturnCount:ReadWorktreeStatusUseCase.kt:ReadWorktreeStatusUseCase$private fun createdAt: Instant?</ID>
+    <ID>ReturnCount:ReadWorktreeStatusUseCase.kt:ReadWorktreeStatusUseCase$private suspend fun branchNeverCommitted: Boolean</ID>
+    <ID>ReturnCount:ReleaseWorktreeResourcesUseCase.kt:ReleaseWorktreeResourcesUseCase$suspend fun plan: WorktreeResourcePlan</ID>
+    <ID>ReturnCount:RemoveWorktreeUseCase.kt:RemoveWorktreeUseCase$private suspend fun deleteBranch: BranchDeletion</ID>
+    <ID>ReturnCount:RepairWorktreesUseCase.kt:RepairWorktreesUseCase$private fun relocatedPath: String?</ID>
+    <ID>ReturnCount:RepositoryConfigRules.kt:RepositoryConfigRules$fun isInsideWorktree: Boolean</ID>
+    <ID>ReturnCount:RepositoryProvisioningFiles.kt:RepositoryProvisioningFiles$private fun readConfig: JsonObject?</ID>
+    <ID>ReturnCount:ResolveBaseBranchUseCase.kt:ResolveBaseBranchUseCase$suspend operator fun invoke: String?</ID>
+    <ID>ReturnCount:ResolveFlutterPackagesUseCase.kt:ResolveFlutterPackagesUseCase$private suspend fun pubGet: FlutterPubGet</ID>
+    <ID>ReturnCount:ResolveRefreshCadenceUseCase.kt:ResolveRefreshCadenceUseCase$private suspend fun automatic: RefreshCadence</ID>
+    <ID>ReturnCount:ResolveWorktreeEnvironmentUseCase.kt:ResolveWorktreeEnvironmentUseCase$private suspend fun resolve: WorktreeEnvironment</ID>
+    <ID>ReturnCount:ResolveWorktreeEnvironmentUseCase.kt:ResolveWorktreeEnvironmentUseCase$private suspend fun sharedVariables: SharedResolution</ID>
+    <ID>ReturnCount:ResolveWorktreeEnvironmentUseCase.kt:ResolveWorktreeEnvironmentUseCase.ReferencedPorts.Read$override fun portOf: ReferencedPort</ID>
+    <ID>ReturnCount:ResourcePool.kt:fun releaseRank: Int?</ID>
+    <ID>ReturnCount:SharedEnvironment.kt:MultirepoSharedEnvironment$override suspend fun forWorktree: SharedEnvironment?</ID>
+    <ID>ReturnCount:ShowEmulatorInOrcaUseCase.kt:ShowEmulatorInOrcaUseCase$private suspend fun show: OrcaEmulatorView</ID>
+    <ID>ReturnCount:SystemHostEnvironment.kt:SystemHostEnvironment$private fun readLoginShell: List&lt;String&gt;</ID>
+    <ID>ReturnCount:SystemHostEnvironment.kt:SystemHostEnvironment$private fun resolve: HostPath</ID>
+    <ID>ReturnCount:TrimDerivedDataUseCase.kt:TrimDerivedDataUseCase$private suspend fun stillReleasable: Boolean</ID>
+    <ID>ReturnCount:Update.kt:AppVersion.Companion$fun parse: AppVersion?</ID>
+    <ID>ReturnCount:VersionedJsonFile.kt:VersionedJsonFile$private fun stored: Stored?</ID>
+    <ID>ReturnCount:VersionedJsonFile.kt:VersionedJsonFile$private fun updateLocked: WorktreeError.LocalFileUnreadable?</ID>
+    <ID>ReturnCount:WorktreeAvdRemoval.kt:WorktreeAvdRemoval$suspend fun delete: AvdDeletion</ID>
+    <ID>ReturnCount:WorktreeComposeTeardown.kt:WorktreeComposeTeardown$suspend operator fun invoke: ComposeTeardown?</ID>
+    <ID>ReturnCount:WorktreeCreation.kt:internal suspend fun settleApproval: Boolean</ID>
+    <ID>ReturnCount:WorktreeFolderRemoval.kt:WorktreeFolderRemoval$private suspend fun removeFolder: HolderClosing</ID>
+    <ID>ReturnCount:WorktreeOverview.kt:fun activityDate: ActivityDate?</ID>
+    <ID>ReturnCount:WorktreeOverview.kt:fun isInactive: Boolean</ID>
+    <ID>ReturnCount:WorktreeOverview.kt:fun worktreeActivity: Activity</ID>
+    <ID>SpreadOperator:ReadWorktreeOverlapUseCase.kt:ReadWorktreeOverlapUseCase$(worktree, "diff", "--name-only", "--no-renames", "-z", mergeBase.stdout.trim(), *pathspecs.toTypedArray())</ID>
+    <ID>SpreadOperator:ReadWorktreeOverlapUseCase.kt:ReadWorktreeOverlapUseCase$(worktree, "ls-files", "--others", "--exclude-standard", "-z", *pathspecs.toTypedArray())</ID>
+    <ID>SwallowedException:AdbPhysicalDevices.kt:AdbPhysicalDevices$error: CommandExecutionException.TimedOut</ID>
+    <ID>SwallowedException:AvdFolders.kt:AvdFolders$error: CommandExecutionException</ID>
+    <ID>SwallowedException:AvdFolders.kt:AvdFolders$error: IOException</ID>
+    <ID>SwallowedException:AvdFolders.kt:AvdFolders$error: UncheckedIOException</ID>
+    <ID>SwallowedException:CheckMultireposUseCase.kt:CheckMultireposUseCase$error: Exception</ID>
+    <ID>SwallowedException:ClaudeCodeHooks.kt:ClaudeCodeHooks$error: SerializationException</ID>
+    <ID>SwallowedException:ClaudeSessionNaming.kt:ClaudeSessionNaming$error: Exception</ID>
+    <ID>SwallowedException:CliAndroidCli.kt:CliAndroidCli$error: CommandExecutionException</ID>
+    <ID>SwallowedException:CliGitHubClient.kt:CliGitHubClient$error: CommandExecutionException</ID>
+    <ID>SwallowedException:CliHerdrAppClient.kt:CliHerdrAppClient$error: CommandExecutionException</ID>
+    <ID>SwallowedException:CliHerdrAppClient.kt:CliHerdrAppClient$error: CommandExecutionException.TimedOut</ID>
+    <ID>SwallowedException:CliHerdrAppClient.kt:CliHerdrAppClient$error: IOException</ID>
+    <ID>SwallowedException:CliHerdrClient.kt:CliHerdrClient$error: CommandExecutionException</ID>
+    <ID>SwallowedException:CliHerdrClient.kt:CliHerdrClient$error: CommandExecutionException.TimedOut</ID>
+    <ID>SwallowedException:CliHerdrClient.kt:CliHerdrClient$error: WorktreeError</ID>
+    <ID>SwallowedException:CliOrcaClient.kt:CliOrcaClient$error: CommandExecutionException</ID>
+    <ID>SwallowedException:CliOrcaClient.kt:CliOrcaClient$error: CommandExecutionException.TimedOut</ID>
+    <ID>SwallowedException:CloseHerdrAppSpacesUseCase.kt:CloseHerdrAppSpacesUseCase$error: Exception</ID>
+    <ID>SwallowedException:CloseHerdrWorkspacesUseCase.kt:CloseHerdrWorkspacesUseCase$error: Exception</ID>
+    <ID>SwallowedException:CloseOrcaTerminalsUseCase.kt:CloseOrcaTerminalsUseCase$error: Exception</ID>
+    <ID>SwallowedException:ConfigureMultirepoUseCase.kt:ConfigureMultirepoUseCase$error: InvalidSharedEnvironment</ID>
+    <ID>SwallowedException:CreateGroupUseCase.kt:CreateGroupUseCase$error: Exception</ID>
+    <ID>SwallowedException:CustomPoolDeclarations.kt:CustomPoolDeclarations$error: InvalidPoolTemplate</ID>
+    <ID>SwallowedException:DetectRunningAgentsUseCase.kt:DetectRunningAgentsUseCase$error: Exception</ID>
+    <ID>SwallowedException:DevicectlPhysicalDevices.kt:DevicectlPhysicalDevices$error: java.io.IOException</ID>
+    <ID>SwallowedException:DockerComposeProjectSource.kt:DockerComposeProjectSource$error: CommandExecutionException</ID>
+    <ID>SwallowedException:DockerComposeProjectSource.kt:error: SerializationException</ID>
+    <ID>SwallowedException:EditorLaunchers.kt:CommandEditorLauncher$executableFailure: ToolCommandFailed</ID>
+    <ID>SwallowedException:EditorLaunchers.kt:MacClaudeDesktopLauncher$failure: ToolCommandFailed</ID>
+    <ID>SwallowedException:EditorLaunchers.kt:SystemFolderLauncher$failure: ToolCommandFailed</ID>
+    <ID>SwallowedException:EnvironmentDeclarations.kt:error: InvalidEnvironmentTemplate</ID>
+    <ID>SwallowedException:HerdrAppAgentReader.kt:HerdrAppAgentReader$error: Exception</ID>
+    <ID>SwallowedException:HerdrAppProcesses.kt:error: Exception</ID>
+    <ID>SwallowedException:LocalAndroidSdk.kt:LocalAndroidSdk$error: CommandExecutionException.TimedOut</ID>
+    <ID>SwallowedException:LocalFileLock.kt:LocalFileLock$error: IOException</ID>
+    <ID>SwallowedException:MacDerivedDataSource.kt:MacDerivedDataSource$error: IOException</ID>
+    <ID>SwallowedException:MacTerminalLauncher.kt:MacTerminalLauncher$failure: ToolCommandFailed</ID>
+    <ID>SwallowedException:MeasureDerivedDataUseCase.kt:MeasureDerivedDataUseCase$error: Exception</ID>
+    <ID>SwallowedException:MultiplexerTerminalLaunchers.kt:TmuxTerminalLauncher$failure: ToolCommandFailed</ID>
+    <ID>SwallowedException:MultiplexerTerminalLaunchers.kt:ZellijTerminalLauncher$failure: ToolCommandFailed</ID>
+    <ID>SwallowedException:Multirepo.kt:error: InvalidEnvironmentTemplate</ID>
+    <ID>SwallowedException:NioEnvironmentStateStore.kt:NioEnvironmentStateStore$error: SerializationException</ID>
+    <ID>SwallowedException:NioEnvironmentStateStore.kt:SocketPortProbe$error: IOException</ID>
+    <ID>SwallowedException:NioFileManager.kt:NioFileManager$error: AccessDeniedException</ID>
+    <ID>SwallowedException:NioFileManager.kt:NioFileManager$error: IOException</ID>
+    <ID>SwallowedException:OrcaAgentLauncher.kt:OrcaAgentLauncher$error: Exception</ID>
+    <ID>SwallowedException:OrcaWorktreeReader.kt:OrcaWorktreeReader$error: Exception</ID>
+    <ID>SwallowedException:PrepareNodeDependenciesUseCase.kt:PrepareNodeDependenciesUseCase$error: CommandExecutionException</ID>
+    <ID>SwallowedException:PreparePythonEnvironmentUseCase.kt:PreparePythonEnvironmentUseCase$error: CommandExecutionException</ID>
+    <ID>SwallowedException:ProcessGradleDaemonSource.kt:ProcessGradleDaemonSource$error: Exception</ID>
+    <ID>SwallowedException:ProcessGradleDaemonSource.kt:error: IOException</ID>
+    <ID>SwallowedException:ProcessMavenDaemonSource.kt:ProcessMavenDaemonSource$error: IOException</ID>
+    <ID>SwallowedException:ProcessMavenDaemonSource.kt:ProcessMavenDaemonSource$error: InvalidPathException</ID>
+    <ID>SwallowedException:ResolveFlutterPackagesUseCase.kt:ResolveFlutterPackagesUseCase$error: CommandExecutionException</ID>
+    <ID>SwallowedException:ShowEmulatorInOrcaUseCase.kt:ShowEmulatorInOrcaUseCase$error: Exception</ID>
+    <ID>SwallowedException:ShowEmulatorInOrcaUseCase.kt:ShowEmulatorInOrcaUseCase$error: TimeoutCancellationException</ID>
+    <ID>SwallowedException:SystemProcessEnvironmentReader.kt:SystemProcessEnvironmentReader$error: Exception</ID>
+    <ID>SwallowedException:ToolCommands.kt:error: CommandExecutionException</ID>
+    <ID>SwallowedException:TourUseCases.kt:CreateTourUseCase.SampleBuilder$error: CommandExecutionException</ID>
+    <ID>SwallowedException:VersionedJsonFile.kt:VersionedJsonFile$error: IOException</ID>
+    <ID>SwallowedException:WindowsTerminalLauncher.kt:WindowsTerminalLauncher$failure: ToolCommandFailed</ID>
+    <ID>SwallowedException:WorktreeCreation.kt:error: CommandExecutionException</ID>
+    <ID>SwallowedException:WorktreeCreation.kt:unsupported: SymbolicLinksNotSupported</ID>
+    <ID>SwallowedException:WorktreeFolderRemoval.kt:WorktreeFolderRemoval$error: IOException</ID>
+    <ID>ThrowsCount:AvdFolders.kt:AvdFolders$suspend fun clone: String</ID>
+    <ID>ThrowsCount:ClaudeCodeHooks.kt:ClaudeCodeHooks$private fun readSettings: JsonObject</ID>
+    <ID>ThrowsCount:CliHerdrClient.kt:CliHerdrClient$private suspend fun run: JsonObject?</ID>
+    <ID>ThrowsCount:CliOrcaClient.kt:CliOrcaClient$override suspend fun start</ID>
+    <ID>ThrowsCount:CliOrcaClient.kt:CliOrcaClient$private suspend fun run: JsonObject?</ID>
+    <ID>ThrowsCount:CreateGroupUseCase.kt:CreateGroupUseCase$private suspend fun create: GroupRepositoryResult</ID>
+    <ID>ThrowsCount:CustomPoolDeclarations.kt:CustomPoolDeclarations$private fun commandOf: List&lt;PoolTemplate&gt;?</ID>
+    <ID>ThrowsCount:CustomPoolDeclarations.kt:CustomPoolDeclarations$private fun poolOf: CustomPool</ID>
+    <ID>ThrowsCount:CustomPoolDeclarations.kt:CustomPoolDeclarations$private fun variablesOf: List&lt;CustomPoolVariable&gt;</ID>
+    <ID>ThrowsCount:DockerComposeProjectSource.kt:DockerComposeProjectSource$override suspend fun list: List&lt;ComposeProject&gt;</ID>
+    <ID>ThrowsCount:EnvironmentDeclarations.kt:internal fun environmentOf: EnvironmentDeclaration</ID>
+    <ID>ThrowsCount:Multirepo.kt:fun parseSharedEnvironment: Map&lt;String, List&lt;EnvironmentVariable&gt;&gt;</ID>
+    <ID>ThrowsCount:NioFileManager.kt:NioFileManager$override fun createSymbolicLink</ID>
+    <ID>ThrowsCount:OverlapDeclaration.kt:internal fun overlapIgnoreOf: List&lt;String&gt;</ID>
+    <ID>ThrowsCount:ProviderDeclarations.kt:private fun portVariablesOf: List&lt;String&gt;</ID>
+    <ID>ThrowsCount:ProvisioningPatterns.kt:internal fun postCreateCommandsOf: List&lt;List&lt;String&gt;&gt;</ID>
+    <ID>ThrowsCount:WorktreeCreation.kt:internal suspend fun addWorktreeAndCopySecrets: Worktree</ID>
+    <ID>ThrowsCount:WorktreeEnvironment.kt:private fun parseTemplate: EnvironmentVariable</ID>
+    <ID>ThrowsCount:WorktreeEnvironment.kt:private fun sharedPlaceholder: TemplatePart</ID>
+    <ID>ThrowsCount:WorktreeFolderRemoval.kt:WorktreeFolderRemoval$private suspend fun finishLeftover</ID>
+    <ID>ThrowsCount:WorktreeFolderRemoval.kt:WorktreeFolderRemoval$private suspend fun removeFolder: HolderClosing</ID>
+    <ID>TooGenericExceptionCaught:AcquireWorktreeResourceUseCase.kt:AcquireWorktreeResourceUseCase$error: Throwable</ID>
+    <ID>TooGenericExceptionCaught:CheckMultireposUseCase.kt:CheckMultireposUseCase$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:CheckProviderToolsUseCase.kt:CheckProviderToolsUseCase$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:ClaudeSessionNaming.kt:ClaudeSessionNaming$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:CloseHerdrAppSpacesUseCase.kt:CloseHerdrAppSpacesUseCase$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:CloseHerdrWorkspacesUseCase.kt:CloseHerdrWorkspacesUseCase$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:CloseOrcaTerminalsUseCase.kt:CloseOrcaTerminalsUseCase$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:CreateGroupUseCase.kt:CreateGroupUseCase$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:DeleteOrphanedDerivedDataUseCase.kt:DeleteOrphanedDerivedDataUseCase$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:DeleteUnusedSwiftBuildsUseCase.kt:DeleteUnusedSwiftBuildsUseCase$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:DetectRunningAgentsUseCase.kt:DetectRunningAgentsUseCase$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:DiagnosticReport.kt:DiagnosticReport$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:HerdrAppAgentReader.kt:HerdrAppAgentReader$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:HerdrAppProcesses.kt:error: Exception</ID>
+    <ID>TooGenericExceptionCaught:HerdrPluginHealth.kt:HerdrPluginHealth$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:MeasureDerivedDataUseCase.kt:MeasureDerivedDataUseCase$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:MigrateUserFolderUseCase.kt:MigrateUserFolderUseCase$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:OrcaAgentLauncher.kt:OrcaAgentLauncher$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:OrcaWorktreeReader.kt:OrcaWorktreeReader$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:OrcaWorktreeSync.kt:OrcaWorktreeSync$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:PrepareCocoaPodsUseCase.kt:PrepareCocoaPodsUseCase$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:PrepareNodeDependenciesUseCase.kt:PrepareNodeDependenciesUseCase$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:PreparePythonEnvironmentUseCase.kt:PreparePythonEnvironmentUseCase$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:ProcessGradleDaemonSource.kt:ProcessGradleDaemonSource$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:ResolveFlutterPackagesUseCase.kt:ResolveFlutterPackagesUseCase$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:ShowEmulatorInOrcaUseCase.kt:ShowEmulatorInOrcaUseCase$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:SystemProcessEnvironmentReader.kt:SystemProcessEnvironmentReader$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:TourUseCases.kt:CreateTourUseCase$error: Throwable</ID>
+    <ID>TooGenericExceptionCaught:TrimDerivedDataUseCase.kt:TrimDerivedDataUseCase$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:WorktreeCreation.kt:error: Exception</ID>
+    <ID>TooManyFunctions:AcquireWorktreeResourceUseCase.kt:AcquireWorktreeResourceUseCase</ID>
+    <ID>TooManyFunctions:AndroidSdk.kt:AndroidSdk</ID>
+    <ID>TooManyFunctions:AvdFolders.kt:AvdFolders</ID>
+    <ID>TooManyFunctions:CheckInstallationUseCase.kt:CheckInstallationUseCase</ID>
+    <ID>TooManyFunctions:CheckProviderToolsUseCase.kt:CheckProviderToolsUseCase</ID>
+    <ID>TooManyFunctions:ClaudeCodeHooks.kt:ClaudeCodeHooks</ID>
+    <ID>TooManyFunctions:CliHerdrAppClient.kt:CliHerdrAppClient : HerdrAppClient</ID>
+    <ID>TooManyFunctions:CliHerdrClient.kt:CliHerdrClient : HerdrClient</ID>
+    <ID>TooManyFunctions:CliOrcaClient.kt:CliOrcaClient : OrcaClient</ID>
+    <ID>TooManyFunctions:CommandLineTool.kt:CommandLineTool</ID>
+    <ID>TooManyFunctions:ConfigureMultirepoUseCase.kt:ConfigureMultirepoUseCase</ID>
+    <ID>TooManyFunctions:CustomPoolUseCases.kt:CustomPoolLedger</ID>
+    <ID>TooManyFunctions:DetectRunningAgentsUseCase.kt:DetectRunningAgentsUseCase</ID>
+    <ID>TooManyFunctions:EnvironmentStateStore.kt:EnvironmentStateStore</ID>
+    <ID>TooManyFunctions:FileAgentSessionStore.kt:FileAgentSessionStore : AgentSessionStore</ID>
+    <ID>TooManyFunctions:FileManager.kt:FileManager</ID>
+    <ID>TooManyFunctions:HerdrAppClient.kt:HerdrAppClient</ID>
+    <ID>TooManyFunctions:HerdrClient.kt:HerdrClient</ID>
+    <ID>TooManyFunctions:InstallationReportText.kt:InstallationReportText</ID>
+    <ID>TooManyFunctions:JsonMultirepoSource.kt:JsonMultirepoSource : MultirepoSource</ID>
+    <ID>TooManyFunctions:JsonShellPreferenceRepository.kt:JsonShellPreferenceRepository : ShellPreferenceRepository</ID>
+    <ID>TooManyFunctions:LocalAndroidSdk.kt:LocalAndroidSdk : AndroidSdk</ID>
+    <ID>TooManyFunctions:MacDerivedDataSource.kt:MacDerivedDataSource : DerivedDataSource</ID>
+    <ID>TooManyFunctions:MigrateLegacyLeftoversUseCase.kt:MigrateLegacyLeftoversUseCase</ID>
+    <ID>TooManyFunctions:Multirepo.kt:dev.taxilane.domain.model.Multirepo.kt</ID>
+    <ID>TooManyFunctions:NioEnvironmentStateStore.kt:NioEnvironmentStateStore : EnvironmentStateStore</ID>
+    <ID>TooManyFunctions:NioFileManager.kt:NioFileManager : FileManager</ID>
+    <ID>TooManyFunctions:OrcaClient.kt:OrcaClient</ID>
+    <ID>TooManyFunctions:PhysicalDeviceUseCases.kt:PhysicalDeviceLedger</ID>
+    <ID>TooManyFunctions:ReadResourcePoolUseCase.kt:ReadResourcePoolUseCase</ID>
+    <ID>TooManyFunctions:RepositoryProvisioningFiles.kt:RepositoryProvisioningFiles : RepositoryProvisioningSource</ID>
+    <ID>TooManyFunctions:ResolveMultirepoUseCase.kt:ResolveMultirepoUseCase</ID>
+    <ID>TooManyFunctions:ResolveWorktreeEnvironmentUseCase.kt:ResolveWorktreeEnvironmentUseCase</ID>
+    <ID>TooManyFunctions:ShellCommandSplitter.kt:ShellLexer</ID>
+    <ID>TooManyFunctions:ShellPreferenceRepository.kt:ShellPreferenceRepository</ID>
+    <ID>TooManyFunctions:SimctlAppleSimulators.kt:SimctlAppleSimulators : AppleSimulators</ID>
+    <ID>TooManyFunctions:VersionedJsonFile.kt:VersionedJsonFile&lt;T&gt;</ID>
+    <ID>TooManyFunctions:WorktreeCreation.kt:dev.taxilane.domain.usecase.WorktreeCreation.kt</ID>
+    <ID>TooManyFunctions:WorktreeError.kt:dev.taxilane.domain.model.WorktreeError.kt</ID>
+    <ID>UnreachableCode:NioCustomPoolLeaseStore.kt:NioCustomPoolLeaseStore$return CustomPoolLeases(stored.leases.map { it.toLease() }, stored.losses.map { it.toLoss() })</ID>
+    <ID>UnreachableCode:NioCustomPoolLeaseStore.kt:NioCustomPoolLeaseStore$val stored = try { json.decodeFromString(LeaseFile.serializer(), file.readText()) } catch (_: IllegalArgumentException) { return CustomPoolLeases() }</ID>
+    <ID>UnreachableCode:NioPhysicalDeviceStores.kt:NioPhysicalDeviceLeaseStore$return DeviceLeases(file.leases.mapNotNull { it.toLease() }, file.losses.mapNotNull { it.toLoss() })</ID>
+    <ID>UnreachableCode:NioPhysicalDeviceStores.kt:NioPhysicalDeviceLeaseStore$val file = readJson(machineDirectory.resolve(LEASE_FILE_NAME), LeaseFile.serializer()) ?: return DeviceLeases()</ID>
+    <ID>UnsafeCallOnNullableType:AcquireWorktreeResourceUseCase.kt:AcquireWorktreeResourceUseCase$holder.reference!!</ID>
+    <ID>UnsafeCallOnNullableType:AgentNotificationTracker.kt:AgentNotificationTracker$agent.state!!</ID>
+    <ID>UnsafeCallOnNullableType:AgentNotificationTracker.kt:AgentNotificationTracker$it.state!!</ID>
+    <ID>UnsafeCallOnNullableType:ClaudeCodeHooks.kt:ClaudeCodeHooks$error.message!!</ID>
+    <ID>UnsafeCallOnNullableType:CustomPoolSlotUseCases.kt:AcquireCustomPoolUseCase$previous!!</ID>
+    <ID>UnsafeCallOnNullableType:DetectGroupsUseCase.kt:DetectGroupsUseCase$it.worktree.branch!!</ID>
+    <ID>UnsafeCallOnNullableType:DeviceReservationPlanner.kt:DeviceReservationPlanner$it.adminDirectory!!</ID>
+    <ID>UnsafeCallOnNullableType:DeviceReservationPlanner.kt:DeviceReservationPlanner$own.reference!!</ID>
+    <ID>UnsafeCallOnNullableType:DeviceReservationPlanner.kt:DeviceReservationPlanner$victim.adminDirectory!!</ID>
+    <ID>UnsafeCallOnNullableType:DeviceReservationPlanner.kt:holder.reference!!</ID>
+    <ID>UnsafeCallOnNullableType:OrcaWorktreeSync.kt:OrcaWorktreeSync$orcaComment(item.activity, item.status, item.agents)!!</ID>
+    <ID>UnsafeCallOnNullableType:PhysicalDeviceUseCases.kt:AcquirePhysicalDeviceUseCase$platformRequest.platform!!</ID>
+    <ID>UnsafeCallOnNullableType:PhysicalDeviceUseCases.kt:AcquirePhysicalDeviceUseCase$request.platform!!</ID>
+    <ID>UnsafeCallOnNullableType:SharedEnvironment.kt:MultirepoSharedEnvironment$multirepo.declaration.env!!</ID>
+    <ID>UnsafeCallOnNullableType:UnreadableFile.kt:error.message!!</ID>
+    <ID>UnusedImport:AppRequest.kt:import kotlinx.serialization.encodeToString</ID>
+    <ID>UnusedImport:DetectGroupsUseCase.kt:import dev.taxilane.domain.model.Worktree</ID>
+    <ID>UnusedImport:GitHubReleaseSource.kt:import kotlinx.serialization.json.jsonObject</ID>
+    <ID>UnusedImport:JsonComposeProjectRegistry.kt:import kotlinx.serialization.encodeToString</ID>
+    <ID>UnusedImport:JsonDerivedDataSizeStore.kt:import kotlinx.serialization.encodeToString</ID>
+    <ID>UnusedImport:JsonRepositoryTrust.kt:import kotlinx.serialization.encodeToString</ID>
+    <ID>UnusedPrivateProperty:AcquireWorktreeResourceUseCase.kt:AcquireWorktreeResourceUseCase$val</ID>
+    <ID>UnusedPrivateProperty:ClaudeCodeHooks.kt:ClaudeCodeHooks.Companion$private val AGENT_STATE_EVENTS: List&lt;String&gt; = listOf("UserPromptSubmit", "Notification", "Stop", "SessionEnd")</ID>
+    <ID>UnusedPrivateProperty:DesktopTurnUseCases.kt:DesktopTurnLedger$val</ID>
+    <ID>UnusedPrivateProperty:RemoveWorktreeUseCase.kt:RemoveWorktreeUseCase$val</ID>
+    <ID>UseCheckOrError:DockerComposeProjectSource.kt:DockerComposeProjectSource$throw IllegalStateException(result.lastErrorLine())</ID>
+    <ID>UseCheckOrError:FileSwiftBuildSource.kt:FileSwiftBuildSource$throw IllegalStateException("Refusing to delete ${folder.path}: not the .build folder of a Swift package")</ID>
+    <ID>UseCheckOrError:MacDerivedDataSource.kt:MacDerivedDataSource$throw IllegalStateException("Refusing to delete ${folder.path}: ${child.resolve(INFO_PLIST).fileName} is missing")</ID>
+    <ID>UseCheckOrError:MacDerivedDataSource.kt:MacDerivedDataSource$throw IllegalStateException("Refusing to delete ${folder.path}: not a direct child of the DerivedData location")</ID>
+    <ID>UseCheckOrError:PrepareCocoaPodsUseCase.kt:PrepareCocoaPodsUseCase$throw IllegalStateException(result.stderr.trim().ifEmpty { "git ls-files failed" })</ID>
+    <ID>UseOrEmpty:LocalFileAvailability.kt:reason.detail?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""</ID>
+  </CurrentIssues>
+</SmellBaseline>

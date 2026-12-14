@@ -12,7 +12,7 @@ herdr plugin install CiroFeliu/Taxilane/integrations/herdr
 
 ## What it does
 
-On Herdr's `worktree.created` event it runs `taxilane hook herdr`, which provisions the new worktree exactly like `taxilane provision <path>`: the files declared in the repository's `.taxilane.json` and `.worktreeinclude`, the local files of its Taxilane project, its reserved ports and its environment file. When the repository has a Taxilane project and the worktree is outside its worktrees folder, it also shows a Herdr notification recommending creating worktrees from Taxilane.
+On Herdr's `worktree.created` event it runs `taxilane hook herdr`, which provisions the new worktree exactly like `taxilane provision <path>`: the files declared in the repository's `.taxilane.json` and `.worktreeinclude`, the local files of its Taxilane project, its reserved ports and its environment file, a Docker Compose project name of its own with its own ports, and `GRADLE_OPTS`/`MAVEN_OPTS` that cap the memory and idle time of the Gradle, Kotlin and Maven daemons. When the repository has a Taxilane project and the worktree is outside its worktrees folder, it also shows a Herdr notification recommending creating worktrees from Taxilane.
 
 On Herdr's `worktree.removed` event (removing a worktree from Herdr's UI or `herdr worktree remove`) it runs the same command, which deletes the removed worktree's branch if Git considers it merged and keeps it otherwise, only in repositories with a Taxilane project. Existing installs get this with `herdr plugin update`.
 

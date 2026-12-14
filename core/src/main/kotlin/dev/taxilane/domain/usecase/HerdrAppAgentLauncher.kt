@@ -38,9 +38,9 @@ class HerdrAppAgentLauncher(
     suspend fun terminalsIn(folder: String, exact: Boolean): List<HerdrAppTerminal> =
         app.terminals().filter { it.shownInApp && matches(it.folder, folder, exact) }
 
-    suspend fun focusLiveAgent(terminals: List<HerdrAppTerminal>, folder: String, sessionName: String): RunnerOpening? {
+    suspend fun focusLiveAgent(terminals: List<HerdrAppTerminal>, folder: String, sessionName: String, preferred: String? = null): RunnerOpening? {
         val live = terminals.filter { it.hasLiveAgent }
-        val terminal = live.firstOrNull() ?: return null
+        val terminal = live.firstOrNull { it.address == preferred } ?: live.firstOrNull() ?: return null
         app.focusAgent(terminal.address)
         val session = if (live.size == 1 && terminal.agent == CLAUDE) naming.preferredSessions(folder, sessionName).singleOrNull()?.second else null
         return RunnerOpening(RunnerId.HERDR_APP, RunnerOutcome.FOCUSED, terminal.address, terminal.agent, session)

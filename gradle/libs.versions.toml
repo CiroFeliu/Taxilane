@@ -1,12 +1,14 @@
 [versions]
 androidx-lifecycle = "2.11.0"
 composeMultiplatform = "1.13.0"
+detekt = "2.0.0-alpha.7"
 filekit = "0.17.1"
 kotlin = "2.4.21"
 kover = "0.9.11"
 kotlinx-coroutines = "1.11.0"
 kotlinx-serialization = "1.13.0"
 materialIconsCore = "1.7.3"
+sonarqube = "7.6.0.18749"
 
 [libraries]
 kotlin-testJunit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
@@ -23,6 +25,8 @@ kotlinx-serializationJson = { module = "org.jetbrains.kotlinx:kotlinx-serializat
 [plugins]
 composeMultiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
 composeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+detekt = { id = "dev.detekt", version.ref = "detekt" }
 kotlinJvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
 kotlinSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+sonarqube = { id = "org.sonarqube", version.ref = "sonarqube" }

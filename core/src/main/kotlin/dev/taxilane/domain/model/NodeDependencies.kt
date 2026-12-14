@@ -58,13 +58,16 @@ sealed interface NodeDependenciesFailure {
     data class Unexpected(val message: String) : NodeDependenciesFailure
 }
 
-fun nodeRuleText(project: NodeProject?): String {
+fun nodeInstallClause(project: NodeProject?): String {
     val (install, lockfile) = if (project == null) {
         "the package manager's install" to "the lockfile"
     } else {
         "`${project.manager.id} install`" to "`${project.lockfile}`"
     }
-    return "This worktree has its own node_modules: run $install after `package.json` or $lockfile change, " +
+    return "$install after `package.json` or $lockfile change"
+}
+
+fun nodeRuleText(project: NodeProject?): String =
+    "This worktree has its own node_modules: run ${nodeInstallClause(project)}, " +
         "and never link or copy node_modules from another worktree. " +
         "Give dev servers the port of a variable declared with `\${port}` in .taxilane.json's env instead of a fixed port."
-}

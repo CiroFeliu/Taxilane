@@ -1,0 +1,12 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:FakeRunner.kt:FakeHerdr$private fun apply: JsonObject</ID>
+    <ID>NoNameShadowing:FakeRunner.kt:FakeHerdr${ it.id == call[2] }</ID>
+    <ID>NoNameShadowing:FakeRunner.kt:FakeHerdr${ it["plugin_id"]?.jsonPrimitive?.content == call[2] }</ID>
+    <ID>NoNameShadowing:FakeRunner.kt:{ file.readFully(it) }</ID>
+    <ID>NoNameShadowing:FakeRunner.kt:{ it.isNotBlank() }</ID>
+    <ID>UnusedImport:ProjectLocalFilesEndToEndTest.kt:import java.nio.file.Path</ID>
+  </CurrentIssues>
+</SmellBaseline>

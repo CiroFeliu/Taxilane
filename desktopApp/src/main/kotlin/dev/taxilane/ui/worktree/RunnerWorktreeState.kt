@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.taxilane.HerdrAppUseCases
 import dev.taxilane.domain.usecase.CleanupFailure
+import dev.taxilane.domain.usecase.HerdrAppFolder
 import dev.taxilane.ui.actions.OpenTarget
 import dev.taxilane.ui.i18n.Strings
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +42,12 @@ class RunnerOpenings(
 class HerdrAppRemovals(private val scope: CoroutineScope, private val useCases: HerdrAppUseCases) {
     var holderPaths by mutableStateOf<Set<String>>(emptySet())
         private set
+    var folder by mutableStateOf<HerdrAppFolder?>(null)
+        private set
+
+    fun readFolder() {
+        scope.launch { folder = useCases.folder() }
+    }
     var closeFailures by mutableStateOf<List<CleanupFailure>>(emptyList())
         private set
 
@@ -60,6 +67,12 @@ class HerdrAppRemovals(private val scope: CoroutineScope, private val useCases: 
         closeFailures = emptyList()
     }
 }
+
+val ProjectWorktrees.pendingRemovalOpenInHerdr: Boolean
+    get() = worktreePendingRemoval?.path in openInHerdrPaths
+
+val ProjectWorktrees.pendingRemovalHasOrcaTerminals: Boolean
+    get() = worktreePendingRemoval?.path in orcaTerminalPaths
 
 fun ProjectWorktrees.removalRunnerNotices(strings: Strings): List<String> = listOfNotNull(
     strings.herdrWorkspaceWillClose.takeIf { pendingRemovalOpenInHerdr },

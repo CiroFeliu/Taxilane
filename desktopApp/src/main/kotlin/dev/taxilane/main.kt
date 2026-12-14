@@ -22,7 +22,7 @@ import androidx.compose.ui.input.key.type
 import dev.taxilane.ui.actions.ActionId
 import dev.taxilane.ui.LocalPathPicker
 import dev.taxilane.ui.NativeFolderPicker
-import dev.taxilane.ui.isMacOs
+import dev.taxilane.ui.isShortcutModifier
 import androidx.compose.ui.platform.LocalClipboard
 import dev.taxilane.diagnostics.SecondaryWindowErrorHandler
 import dev.taxilane.diagnostics.UiFreezeWatchdog
@@ -61,6 +61,9 @@ import dev.taxilane.infrastructure.FileAppRequestChannel
 import dev.taxilane.ui.shell.AboutWindow
 import dev.taxilane.ui.shell.AppRequestHandler
 import dev.taxilane.ui.shell.AppMenuBar
+import dev.taxilane.ui.shell.AppMenuCommands
+import dev.taxilane.ui.shell.WorktreeMenu
+import dev.taxilane.ui.shell.appMenus
 import dev.taxilane.ui.shell.AppShell
 import dev.taxilane.ui.shell.Appearance
 import dev.taxilane.ui.shell.AppearanceScope
@@ -327,28 +330,30 @@ private fun openWindow() = application {
             }
         }
         AppMenuBar(
-            strings = appearance.strings,
-            onSave = shellViewModel::requestSaveSettings.takeIf { shellViewModel.canSaveSettings },
-            onAddProject = shellViewModel::addProject,
-            onNewWorktree = shellViewModel::requestNewWorktree.takeIf { shellViewModel.canCreateWorktree },
-            onFind = worktreeActions?.onFind,
-            worktreeMenu = worktreeActions?.menuBar?.invoke(appearance.strings),
-            onWorktreeAction = { id -> worktreeActions?.onRun?.invoke(id) },
-            onClearSelection = worktreeActions?.onClearSelection,
-            hasWorktreeSelection = worktreeActions?.hasSelection?.invoke() == true,
-            isEditingText = TextInputFocus.isActive,
-            onShowActive = shellViewModel::selectActive.takeIf { shellViewModel.projects.isNotEmpty() },
-            onShowAll = shellViewModel::selectAll.takeIf { shellViewModel.projects.isNotEmpty() },
-            onReload = shellViewModel::reload,
-            onCommandPalette = shellViewModel::openPalette,
-            onToggleSidebar = shellViewModel::toggleSidebar,
-            onPreferences = openPreferences,
-            onCheckForUpdates = checkForUpdates,
-            onTour = appContainer.tour::start,
-            onCheckInstallation = { installationCheckOpen = true },
-            onCopyDiagnosticReport = copyDiagnosticReport,
-            onAbout = { aboutOpen = true },
-            onQuit = requestQuit,
+            appMenus(
+                appearance.strings,
+                AppMenuCommands(
+                    onAddProject = shellViewModel::addProject,
+                    onSave = shellViewModel::requestSaveSettings.takeIf { shellViewModel.canSaveSettings },
+                    onNewWorktree = shellViewModel::requestNewWorktree.takeIf { shellViewModel.canCreateWorktree },
+                    onFind = worktreeActions?.onFind,
+                    onShowActive = shellViewModel::selectActive.takeIf { shellViewModel.projects.isNotEmpty() },
+                    onShowAll = shellViewModel::selectAll.takeIf { shellViewModel.projects.isNotEmpty() },
+                    onReload = shellViewModel::reload,
+                    onCommandPalette = shellViewModel::openPalette,
+                    onToggleSidebar = shellViewModel::toggleSidebar,
+                    onPreferences = openPreferences,
+                    onCheckForUpdates = checkForUpdates,
+                    onTour = appContainer.tour::start,
+                    onCheckInstallation = { installationCheckOpen = true },
+                    onCopyDiagnosticReport = copyDiagnosticReport,
+                    onAbout = { aboutOpen = true },
+                    onQuit = requestQuit,
+                ),
+                worktreeActions?.let { actions ->
+                    WorktreeMenu(actions.menuBar(appearance.strings), actions.onRun, actions.onClearSelection, actions.hasSelection(), TextInputFocus.isActive)
+                },
+            ),
         )
         val pathPicker = remember(window) { NativeFolderPicker(owner = { window }) }
         CompositionLocalProvider(LocalShownErrorLog provides appContainer.shownErrorLog, LocalPathPicker provides pathPicker) {
@@ -429,7 +434,7 @@ private fun runTrayAction(
 }
 
 private fun isFormerOpenShortcut(event: KeyEvent): Boolean {
-    val modifierPressed = if (isMacOs) event.isMetaPressed else event.isCtrlPressed
+    val modifierPressed = isShortcutModifier(meta = event.isMetaPressed, ctrl = event.isCtrlPressed)
     return event.type == KeyEventType.KeyDown && event.key == Key.E && modifierPressed && !event.isShiftPressed && !event.isAltPressed
 }
 

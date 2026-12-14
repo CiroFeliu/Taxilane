@@ -9,6 +9,14 @@ on:
     branches:
       - develop
       - "epic/**"
+    paths-ignore:
+      - "docs/**"
+      - "mkdocs.yml"
+      - "requirements-docs.txt"
+      - "scripts/mkdocs/**"
+      - "openspec/**"
+      - "**/*.md"
+      - ".github/release-notes/**"
   workflow_dispatch:
 
 permissions:
@@ -22,3 +30,5 @@ jobs:
   test:
     name: Tests
     uses: ./.github/workflows/test-suite.yml
+    secrets:
+      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}

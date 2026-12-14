@@ -1,20 +1,28 @@
 package dev.taxilane.infrastructure
 
-import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermissions
 
-internal fun writeAtomically(target: Path, text: String, privateFile: Boolean = false) {
-    Files.createDirectories(target.parent)
-    val tempFile = Files.createTempFile(target.parent, target.fileName.toString(), ".tmp")
+internal fun writeAtomically(target: Path, text: String, privateFile: Boolean = false, createParent: Boolean = true) =
+    writeAtomically(target, privateFile, createParent) { Files.writeString(it, if (text.endsWith("\n")) text else text + "\n") }
+
+internal fun writeAtomically(target: Path, privateFile: Boolean = false, createParent: Boolean = true, write: (Path) -> Unit) {
+    val folder = target.toAbsolutePath().parent
+    if (createParent) Files.createDirectories(folder)
+    val tempFile = Files.createTempFile(folder, ".${target.fileName}", ".tmp")
+    var moved = false
     try {
         if (privateFile) runCatching { Files.setPosixFilePermissions(tempFile, PosixFilePermissions.fromString("rw-------")) }
-        Files.writeString(tempFile, if (text.endsWith("\n")) text else text + "\n")
+        write(tempFile)
         Files.move(tempFile, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-    } catch (error: IOException) {
-        Files.deleteIfExists(tempFile)
-        throw error
+        moved = true
+    } finally {
+        if (!moved) runCatching { Files.deleteIfExists(tempFile) }
     }
+}
+
+internal fun moveAtomically(from: Path, to: Path) {
+    Files.move(from, to, StandardCopyOption.ATOMIC_MOVE)
 }

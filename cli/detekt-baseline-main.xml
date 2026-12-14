@@ -1,0 +1,164 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:DeviceArguments.kt:action != EmulatorAction.START &amp;&amp; (avd != null || noWindow || audio)</ID>
+    <ID>ComplexCondition:TaxilaneCli.kt:TaxilaneCli$command.pids.isEmpty() &amp;&amp; report.stopped.isEmpty() &amp;&amp; report.kept.isEmpty() &amp;&amp; report.failures.isEmpty()</ID>
+    <ID>CyclomaticComplexMethod:CliArguments.kt:fun parseArguments: ParsedArguments</ID>
+    <ID>CyclomaticComplexMethod:DeviceArguments.kt:internal fun parseEmulator: CliCommand.Emulator</ID>
+    <ID>CyclomaticComplexMethod:DeviceArguments.kt:internal fun parseHeadless: CliCommand.Headless</ID>
+    <ID>CyclomaticComplexMethod:DeviceArguments.kt:internal fun parseSimulator: CliCommand</ID>
+    <ID>CyclomaticComplexMethod:MultirepoArguments.kt:internal fun parseMultirepo: CliCommand.Multirepo</ID>
+    <ID>CyclomaticComplexMethod:RunnerOpeningLines.kt:internal fun openingLine: String</ID>
+    <ID>CyclomaticComplexMethod:SimulatorStorageCommands.kt:internal fun parseSimulatorStorage: SimulatorStorageCommand</ID>
+    <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private fun statusLine: String</ID>
+    <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun cleanCandidates: Int</ID>
+    <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun cleanGroups: Int</ID>
+    <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun device: Int</ID>
+    <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun execute: Int</ID>
+    <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun guideBlock: Int</ID>
+    <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun hookAgentState: Int</ID>
+    <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun hookSessionStart: Int</ID>
+    <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun hooks: Int</ID>
+    <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun multirepo: Int</ID>
+    <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun newGroup: Int</ID>
+    <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun remove: Int</ID>
+    <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun trustMultirepo: Int</ID>
+    <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun xcode: Int</ID>
+    <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun xcodeClean: Int</ID>
+    <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun xcodeTrim: Int</ID>
+    <ID>CyclomaticComplexMethod:WorktreeArguments.kt:internal fun parseNew: CliCommand.New</ID>
+    <ID>ExplicitCollectionElementAccessMethod:TaxilaneCli.kt:TaxilaneCli$data.get("workspace")</ID>
+    <ID>InstanceOfCheckForException:TaxilaneCli.kt:TaxilaneCli$error is WorktreeError.GitCommandFailed</ID>
+    <ID>LargeClass:TaxilaneCli.kt:TaxilaneCli</ID>
+    <ID>LongMethod:MultirepoArguments.kt:internal fun parseMultirepo: CliCommand.Multirepo</ID>
+    <ID>LongMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun cleanCandidates: Int</ID>
+    <ID>LongMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun cleanGroups: Int</ID>
+    <ID>LongMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun execute: Int</ID>
+    <ID>LongMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun multirepo: Int</ID>
+    <ID>LongMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun remove: Int</ID>
+    <ID>LongParameterList:AgentNotificationHook.kt:AgentNotificationHook</ID>
+    <ID>LongParameterList:CommandJson.kt:fun newJson: JsonObject</ID>
+    <ID>LongParameterList:CommandJson.kt:fun provisionJson: JsonObject</ID>
+    <ID>LongParameterList:CommandJson.kt:fun removeJson: JsonObject</ID>
+    <ID>LongParameterList:OrcaBoardCommands.kt:OrcaBoardCommands</ID>
+    <ID>LongParameterList:TaxilaneCli.kt:TaxilaneCli</ID>
+    <ID>LongParameterList:TaxilaneCli.kt:TaxilaneCli$private suspend fun cleanCandidates: Int</ID>
+    <ID>MagicNumber:MultirepoArguments.kt:3</ID>
+    <ID>MagicNumber:MultirepoArguments.kt:4</ID>
+    <ID>MagicNumber:TaxilaneCli.kt:TaxilaneCli.Companion$1024</ID>
+    <ID>MagicNumber:TaxilaneCli.kt:TaxilaneCli.Companion$24</ID>
+    <ID>MagicNumber:TaxilaneCli.kt:TaxilaneCli.Companion$60</ID>
+    <ID>MatchingDeclarationName:MultirepoArguments.kt:MultirepoAction</ID>
+    <ID>MatchingDeclarationName:StatusJson.kt:WorktreeEntry</ID>
+    <ID>ReturnCount:AgentNotificationHook.kt:AgentNotificationHook$private fun schedule</ID>
+    <ID>ReturnCount:AgentNotificationHook.kt:AgentNotificationHook$suspend fun notifyPending: Int</ID>
+    <ID>ReturnCount:BuildTurnCommands.kt:BuildTurnCommands$suspend fun hook: Int</ID>
+    <ID>ReturnCount:CliArguments.kt:fun parseArguments: ParsedArguments</ID>
+    <ID>ReturnCount:DesktopTurnText.kt:internal fun worktreeDesktopJson: JsonObject?</ID>
+    <ID>ReturnCount:DeviceArguments.kt:internal fun parseSimulator: CliCommand</ID>
+    <ID>ReturnCount:LegacyCli.kt:LegacyCli$suspend fun migrate: Int</ID>
+    <ID>ReturnCount:SimulatorStorageCommands.kt:SimulatorStorageCommands$private suspend fun cleanUnavailable: Int</ID>
+    <ID>ReturnCount:SimulatorStorageCommands.kt:SimulatorStorageCommands$private suspend fun deleteRuntime: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private fun approvalRefusal: Int?</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private fun drivesDesktop: Boolean</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private fun simulatorGradleInit: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private fun worktreesRootOf: String?</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun base: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun cleanCandidates: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun cleanGroups: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun compose: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun composeDown: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun composePrune: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun composeRun: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun deleteMergedBranchOfRemovedWorktree: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun guideBlock: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun hookAgentState: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun hookDesktopTurn: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun hookHerdr: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun hookSessionStart: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun hookWorktreeCreate: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun hookWorktreeRemove: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun hooks: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun initMultirepo: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun installHerdrPlugin: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun maven: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun multirepo: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun new: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun newGroup: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun open: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun openInMultirepo: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun pool: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun provisionWorktreeAt: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun remove: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun stacks: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun trust: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun trustMultirepo: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun xcode: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun xcodeClean: Int</ID>
+    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun xcodeTrim: Int</ID>
+    <ID>ReturnCount:ToolArguments.kt:internal fun parseXcode: CliCommand</ID>
+    <ID>ReturnCount:UninstallCommand.kt:UninstallCommands$suspend fun run: Int</ID>
+    <ID>SwallowedException:BuildTurnCommands.kt:BuildTurnCommands$error: Exception</ID>
+    <ID>SwallowedException:TaxilaneCli.kt:TaxilaneCli$error: Exception</ID>
+    <ID>SwallowedException:TaxilaneCli.kt:TaxilaneCli$error: FileNotFoundException</ID>
+    <ID>SwallowedException:TaxilaneCli.kt:TaxilaneCli$error: TimeoutCancellationException</ID>
+    <ID>ThrowsCount:AndroidCliCommands.kt:internal fun parseAndroid: AndroidCliCommand</ID>
+    <ID>ThrowsCount:BuildCommand.kt:private fun parseBuildRun: BuildCommand</ID>
+    <ID>ThrowsCount:CustomPoolCommand.kt:internal fun parsePoolSlot: PoolSlotCommand</ID>
+    <ID>ThrowsCount:DeviceArguments.kt:internal fun parseDesktop: CliCommand.Desktop</ID>
+    <ID>ThrowsCount:DeviceArguments.kt:internal fun parseDevice: CliCommand.Device</ID>
+    <ID>ThrowsCount:DeviceArguments.kt:internal fun parseEmulator: CliCommand.Emulator</ID>
+    <ID>ThrowsCount:DeviceArguments.kt:internal fun parseHeadless: CliCommand.Headless</ID>
+    <ID>ThrowsCount:DeviceArguments.kt:internal fun parseSimulator: CliCommand</ID>
+    <ID>ThrowsCount:DeviceArguments.kt:private fun parseSimulatorGradleInit: CliCommand.SimulatorGradleInit</ID>
+    <ID>ThrowsCount:DeviceArguments.kt:private fun requireDeviceOptions</ID>
+    <ID>ThrowsCount:HookArguments.kt:internal fun parseHooks: CliCommand</ID>
+    <ID>ThrowsCount:HookArguments.kt:private fun parseGuideBlock: CliCommand.GuideBlock</ID>
+    <ID>ThrowsCount:HookArguments.kt:private fun parseGuideReading: CliCommand.Guide</ID>
+    <ID>ThrowsCount:MultirepoArguments.kt:internal fun parseMultirepo: CliCommand.Multirepo</ID>
+    <ID>ThrowsCount:OrcaBoardCommands.kt:internal fun parseOrca: OrcaSyncCommand</ID>
+    <ID>ThrowsCount:SimulatorStorageCommands.kt:internal fun parseSimulatorStorage: SimulatorStorageCommand</ID>
+    <ID>ThrowsCount:ToolArguments.kt:internal fun parsePool: CliCommand</ID>
+    <ID>ThrowsCount:ToolArguments.kt:internal fun parseProject: CliCommand</ID>
+    <ID>ThrowsCount:ToolArguments.kt:internal fun parseXcode: CliCommand</ID>
+    <ID>ThrowsCount:WorktreeArguments.kt:internal fun parseEnv: CliCommand.Env</ID>
+    <ID>ThrowsCount:WorktreeArguments.kt:internal fun parseNew: CliCommand.New</ID>
+    <ID>ThrowsCount:WorktreeArguments.kt:internal fun parseOpen: CliCommand.Open</ID>
+    <ID>ThrowsCount:WorktreeArguments.kt:internal fun parseRemove: CliCommand.Remove</ID>
+    <ID>ThrowsCount:WorktreeArguments.kt:internal fun parseTrust: CliCommand.Trust</ID>
+    <ID>TooGenericExceptionCaught:BuildTurnCommands.kt:BuildTurnCommands$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:OrcaBoardCommands.kt:OrcaBoardCommands$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:TaxilaneCli.kt:TaxilaneCli$error: Exception</ID>
+    <ID>TooManyFunctions:CommandJson.kt:dev.taxilane.cli.CommandJson.kt</ID>
+    <ID>TooManyFunctions:DesktopTurnText.kt:dev.taxilane.cli.DesktopTurnText.kt</ID>
+    <ID>TooManyFunctions:DeviceText.kt:dev.taxilane.cli.DeviceText.kt</ID>
+    <ID>TooManyFunctions:LegacyText.kt:LegacyText</ID>
+    <ID>TooManyFunctions:MultirepoJson.kt:dev.taxilane.cli.MultirepoJson.kt</ID>
+    <ID>TooManyFunctions:SimulatorStorageCommands.kt:dev.taxilane.cli.SimulatorStorageCommands.kt</ID>
+    <ID>TooManyFunctions:TaxilaneCli.kt:TaxilaneCli</ID>
+    <ID>UnsafeCallOnNullableType:DeviceWaitText.kt:leaseExpiresAt!!</ID>
+    <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$after.workspaceRepository!!</ID>
+    <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$command.alias!!</ID>
+    <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$command.device!!</ID>
+    <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$command.file!!</ID>
+    <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$command.taskId!!</ID>
+    <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$entry.statusProblem!!</ID>
+    <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$error.message!!</ID>
+    <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$owner!!</ID>
+    <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$result.path!!</ID>
+    <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$state.status!!</ID>
+    <ID>UnusedImport:TaxilaneCli.kt:import dev.taxilane.domain.model.RunnerOutcome</ID>
+    <ID>UnusedPrivateProperty:TaxilaneCli.kt:TaxilaneCli$private val composeRegistry = ports.composeRegistry</ID>
+    <ID>UnusedPrivateProperty:TaxilaneCli.kt:TaxilaneCli$private val contributions = engine.contributions</ID>
+    <ID>UnusedPrivateProperty:TaxilaneCli.kt:TaxilaneCli$private val desktopTurns = engine.desktopTurnLedger</ID>
+    <ID>UnusedPrivateProperty:TaxilaneCli.kt:TaxilaneCli$private val gitHub = ports.gitHub</ID>
+    <ID>UnusedPrivateProperty:TaxilaneCli.kt:TaxilaneCli$private val gradleUserHome = ports.gradleUserHome</ID>
+    <ID>UnusedPrivateProperty:TaxilaneCli.kt:TaxilaneCli$private val headlessWorktrees = engine.headlessWorktrees</ID>
+    <ID>UnusedPrivateProperty:TaxilaneCli.kt:TaxilaneCli$private val mavenDaemonSource = ports.mavenDaemons</ID>
+    <ID>UnusedPrivateProperty:TaxilaneCli.kt:TaxilaneCli$private val orcaWorkspaces = ports.orcaWorkspaces</ID>
+    <ID>UnusedPrivateProperty:TaxilaneCli.kt:TaxilaneCli$private val prepareEnvironment = engine.prepareEnvironment</ID>
+    <ID>UnusedPrivateProperty:TaxilaneCli.kt:TaxilaneCli$private val provisioningRecords = ports.provisioningRecords</ID>
+    <ID>UnusedPrivateProperty:TaxilaneCli.kt:TaxilaneCli$private val resolveLimits = engine.resolveLimits</ID>
+  </CurrentIssues>
+</SmellBaseline>

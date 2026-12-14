@@ -1,4 +1,4 @@
-package dev.taxilane.domain.usecase
+package dev.taxilane.domain.model
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

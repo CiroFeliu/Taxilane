@@ -328,6 +328,15 @@ class CommandJsonTest {
     }
 
     @Test
+    fun `multirepo agent open json in the Herdr app says whether it opened or focused the agent`() {
+        val opened = multirepoAgentOpenJson(multirepo(), RunnerOpening(RunnerId.HERDR_APP, RunnerOutcome.STARTED_AGENT, "t1", "claude"))
+        val focused = multirepoAgentOpenJson(multirepo(), RunnerOpening(RunnerId.HERDR_APP, RunnerOutcome.FOCUSED, "t1", "claude"))
+
+        assertEquals(listOf("true", "false"), listOf(opened, focused).map { it.text("opened") })
+        assertEquals("focused", focused.text("herdr_app"))
+    }
+
+    @Test
     fun `multirepo agent open json in Orca falls back to the multirepo's agent name`() {
         val json = multirepoAgentOpenJson(multirepo(), RunnerOpening(RunnerId.ORCA, RunnerOutcome.OPENED, "w1", agent = null))
 

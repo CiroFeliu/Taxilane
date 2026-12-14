@@ -22,6 +22,8 @@ internal object LegacyText {
     const val CALLED_AS_SHOGUN: String =
         "Tell the user that something (a hook, a script or an alias) still calls 'shogun', which stops working after ${LegacyNames.TRANSITION_END}, and that they must run $MIGRATE and change it to 'taxilane'."
 
+    const val RESTART = "Restart your terminal and Claude Code so they pick up the taxilane command."
+
     const val COMPLETE = "The migration from ShogunAi is complete: nothing is left."
 
     fun plan(leftovers: List<LegacyLeftover>): List<String> =
@@ -32,6 +34,7 @@ internal object LegacyText {
         report.failed.forEach { add("Failed: ${label(it.leftover)}: ${it.reason}") }
         report.remaining.forEach { add("Left: ${label(it)}: ${action(it)}") }
         commitHint(report)?.let(::add)
+        if (report.restartNeeded) add(RESTART)
         if (report.otherProjects.isNotEmpty()) add("Run $MIGRATE in these projects too: ${report.otherProjects.joinToString(", ")}.")
         if (report.remaining.isEmpty() && report.failed.isEmpty()) add(COMPLETE)
     }
@@ -51,6 +54,7 @@ internal object LegacyText {
         put("changedFiles", strings(report?.changedFiles.orEmpty()))
         put("removedFiles", strings(report?.removedFiles.orEmpty()))
         put("otherProjects", strings(report?.otherProjects.orEmpty()))
+        put("restartNeeded", report?.restartNeeded == true)
     }
 
     private fun commitHint(report: LegacyMigrationReport): String? {

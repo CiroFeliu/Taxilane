@@ -9,6 +9,7 @@ import dev.taxilane.domain.io.NotificationSetup
 import dev.taxilane.domain.io.PendingNotificationStore
 import dev.taxilane.domain.io.RunnerNotificationSource
 import dev.taxilane.domain.io.SystemNotifier
+import dev.taxilane.domain.model.Redactor
 import kotlinx.coroutines.delay
 import java.io.File
 
@@ -21,7 +22,9 @@ class HostNotificationSetup(
     private val mainClass: String = TAXILANE_MAIN_CLASS,
 ) : NotificationSetup {
     private val ports by lazy {
-        notificationPorts(environment, files, executor, resourcesDirectory = null, javaHome = javaHome, waitForClick = false, windows = { null })
+        val redactor = Redactor(environment.home, System.getProperty("user.name", ""), projectNames = { emptyList() }, branchNames = { emptyList() })
+        val diagnostics = RotatingFileDiagnosticsLog(files.logs, redact = redactor::redact)
+        notificationPorts(environment, files, executor, resourcesDirectory = null, javaHome = javaHome, waitForClick = false, windows = { null }, diagnostics = diagnostics)
     }
     private val settings by lazy { JsonSettingsFile(files.settings) }
 
@@ -46,6 +49,8 @@ class HostNotificationSetup(
     }
 
     override suspend fun pause(millis: Long) = delay(millis)
+
+    override fun notificationHelper() = NotificationHelperLocator.installed(environment.os, resourcesDirectory = null, javaHome, environment.home)
 
     private companion object {
         const val TAXILANE_MAIN_CLASS = "dev.taxilane.cli.MainKt"

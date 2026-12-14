@@ -30,7 +30,7 @@ class AndroidCliRuleTest {
         val inapplicable = WorkflowRules.rulesFor(context).inapplicable.single { it.id == ruleId }
 
         assertEquals(WorkflowCondition.ANDROID_CLI, inapplicable.condition)
-        assertFalse(WorkflowRules.sessionStartLines(context).any { "android run" in it })
+        assertFalse(WorkflowRules.sessionStartLines(context).any { "to `android`" in it || "`android emulator`" in it })
     }
 
     @Test
@@ -38,7 +38,7 @@ class AndroidCliRuleTest {
         val context = emulatorWorktree.copy(emulatorProvider = false)
 
         assertEquals(null, rule(context))
-        assertFalse(WorkflowRules.sessionStartLines(context).any { "android run" in it })
+        assertFalse(WorkflowRules.sessionStartLines(context).any { "to `android`" in it || "`android emulator`" in it })
     }
 
     @Test
@@ -66,8 +66,9 @@ class AndroidCliRuleTest {
         val richest = WorkflowContext(
             inMainCheckout = false, runnerAvailable = true, emulatorProvider = true, simulatorProvider = true,
             composeProvider = true, desktopAppProvider = true, flutterProvider = true, androidCliInstalled = true,
+            nodeProvider = true, pythonProvider = true, customPools = listOf("db"),
         )
 
-        assertTrue(WorkflowRules.sessionStartLines(richest).size <= 12, WorkflowRules.sessionStartLines(richest).joinToString("\n"))
+        assertTrue(WorkflowRules.sessionStartLines(richest).size <= 11, WorkflowRules.sessionStartLines(richest).joinToString("\n"))
     }
 }

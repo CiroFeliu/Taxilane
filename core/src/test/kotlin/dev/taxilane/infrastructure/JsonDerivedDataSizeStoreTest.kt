@@ -5,6 +5,7 @@ import java.nio.file.Files
 import java.time.Instant
 import kotlin.io.path.writeText
 import kotlin.test.AfterTest
+import kotlin.test.assertFails
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -60,5 +61,14 @@ class JsonDerivedDataSizeStoreTest {
         storagePath.writeText("""{ "folders": { "/home/dev/Library/Developer/Xcode/DerivedData/Old-hash": { "sizeBytes": 7, "lastAccessed": "2026-10-20T09:30:00Z" } } }""")
 
         assertEquals(RememberedSize(7L, accessed), JsonDerivedDataSizeStore(storagePath).load().values.single())
+    }
+
+    @Test
+    fun `a failed save leaves no temporary file behind`() {
+        blockWithNonEmptyFolder(storagePath)
+
+        assertFails { store.save(mapOf("/a" to RememberedSize(1L, Instant.parse("2026-10-20T09:30:00Z")))) }
+
+        assertEquals(emptyList(), temporaryFilesIn(tempDir))
     }
 }

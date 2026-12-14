@@ -3,6 +3,8 @@ package dev.taxilane.ui.i18n
 import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.model.AppLanguage
 import dev.taxilane.domain.model.AgentStateSource
+import dev.taxilane.domain.model.FetchChoiceNotSaved
+import dev.taxilane.domain.model.ProjectsFileReplaced
 import dev.taxilane.ui.components.AgentPhase
 import dev.taxilane.domain.model.InstallChannel
 import dev.taxilane.domain.model.PoolHolder
@@ -219,6 +221,8 @@ class StringsTest {
         WorktreeError.SecretCopyFailed(IOException("disk full")),
         WorktreeError.PostCreateCommandFailed("~/projects/TASK-123", listOf("npm", "install"), 1, "npm ERR! missing script"),
         WorktreeError.ClipboardWriteFailed(IOException("busy")),
+        FetchChoiceNotSaved("main-repo", IOException("read-only")),
+        ProjectsFileReplaced("~/.taxilane/projects.json", "unexpected token"),
         WorktreeError.GitLfsNotFound,
         WorktreeError.BranchNotFound("feature/TASK-123"),
         WorktreeError.StartPointNotFound("epic/redesign"),
@@ -380,6 +384,7 @@ class StringsTest {
             WorktreeError.EmulatorUnresponsive("emulator-5560", 180) to "emulator-5560",
             WorktreeError.EmulatorDidNotExit("emulator-5560", 5560) to "5560",
             WorktreeError.EnvironmentFileTracked(".env") to ".env",
+            ProjectsFileReplaced("~/.taxilane/projects.json", "x") to "~/.taxilane/projects.json.unreadable-",
             WorktreeError.WorktreeLocked("~/projects/TASK-123", "orca-create-preparation:v1", emptyList(), 128, "") to "orca-create-preparation:v1",
         )
         named.forEach { (error, expected) ->

@@ -1,17 +1,17 @@
 package dev.taxilane.infrastructure
 
+import dev.taxilane.domain.io.ProvisioningRecordStore
 import java.nio.file.Files
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.exists
 import kotlin.io.path.writeText
 import kotlin.test.AfterTest
+import kotlin.test.assertFails
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import java.io.IOException
 
 class NioProvisioningRecordStoreTest {
 
@@ -65,8 +65,19 @@ class NioProvisioningRecordStoreTest {
     }
 
     @Test
-    fun `writing for a folder without a Git admin folder fails`() {
-        assertFailsWith<IOException> { store.write(root.resolve("missing").toString(), mapOf("keys" to listOf("a.pem"))) }
+    fun `marks a worktree as provisioned in its admin folder`() {
+        store.markProvisioned(worktree.toString())
+
+        assertTrue(adminDirectory.resolve("taxilane-provisioned").exists())
+    }
+
+    @Test
+    fun `the NONE store never marks a worktree`() {
+        val none = ProvisioningRecordStore.NONE
+        none.markProvisioned(worktree.toString())
+        none.clearProvisioned(worktree.toString())
+
+        assertFalse(none.isProvisioned(worktree.toString()))
     }
 
     @Test
@@ -116,5 +127,14 @@ class NioProvisioningRecordStoreTest {
 
         assertFalse(legacyRecord.exists())
         assertEquals(emptyMap(), store.read(worktree.toString()))
+    }
+
+    @Test
+    fun `a failed write leaves no temporary file behind`() {
+        blockWithNonEmptyFolder(adminDirectory.resolve("taxilane-provisioning.json"))
+
+        assertFails { store.write(worktree.toString(), mapOf("keys" to listOf("a.pem"))) }
+
+        assertEquals(emptyList(), temporaryFilesIn(adminDirectory))
     }
 }

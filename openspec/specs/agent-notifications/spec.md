@@ -67,7 +67,7 @@ The system SHALL NOT notify for an agent whose Herdr pane is focused when the ch
 - **THEN** the notification is shown
 
 ### Requirement: Never double the runner's own notification
-The system SHALL NOT notify for an agent running in Herdr when Herdr delivers its own desktop notifications, nor for an agent Orca reports when Orca's notifications are on for that state. When Orca's notification settings can't be read, Orca SHALL be taken as notifying with its defaults.
+The system SHALL NOT notify for an agent running in Herdr when Herdr delivers its own desktop notifications, nor for an agent Orca reports when Orca's notifications are on for that state, nor for an agent running in the Herdr desktop app while the app's window is running with its alerts on. When Orca's notification settings can't be read, Orca SHALL be taken as notifying with its defaults. When the Herdr app's settings can't be read, its alerts SHALL be taken as on.
 
 #### Scenario: Herdr notifies by itself
 - **WHEN** Herdr's configuration sets `[ui.toast] delivery = "system"` and Claude becomes blocked in a Herdr pane
@@ -84,6 +84,22 @@ The system SHALL NOT notify for an agent running in Herdr when Herdr delivers it
 #### Scenario: Orca's settings unreadable
 - **WHEN** Orca's settings can't be read and an agent Orca reports becomes blocked
 - **THEN** Taxilane shows no notification for it
+
+#### Scenario: Herdr app window open with alerts on
+- **WHEN** the Herdr app's window is running, its settings don't set `sounds.enabled` to `false`, and an agent in one of its terminals becomes blocked
+- **THEN** Taxilane shows no notification for it
+
+#### Scenario: Herdr app window closed
+- **WHEN** the Herdr app's window isn't running, its core keeps an agent alive, and that agent becomes blocked
+- **THEN** Taxilane shows the notification
+
+#### Scenario: Herdr app alerts off
+- **WHEN** the Herdr app's window is running, its settings set `sounds.enabled` to `false`, and an agent in one of its terminals becomes blocked
+- **THEN** Taxilane shows the notification
+
+#### Scenario: Herdr app from the command line
+- **WHEN** Taxilane's desktop app and the Herdr app's window are both closed, and a Claude session running in a Herdr app terminal goes from working to blocked and stays blocked
+- **THEN** the command line shows the notification, and it shows none when the Herdr app's window is running with its alerts on
 
 ### Requirement: Name the worktree and open it on click
 A notification SHALL name the agent, its state, the worktree's branch (or folder when detached) and the project. Clicking it SHALL bring the desktop app forward on that worktree, launching the app when it isn't running, with the same guard as any request from the command line.
@@ -161,3 +177,29 @@ While the desktop app isn't running, a Claude session whose Claude process has a
 #### Scenario: App closed, background build ends
 - **WHEN** the desktop app isn't running, a Claude session's change to done was confirmed while a build ran in the background, the build ends and Claude's next turn ends done
 - **THEN** a notification says Claude is done about 8 seconds after that turn ended
+
+### Requirement: A helper that fails is recorded
+When the macOS helper is found but can't be started, or exits with a code other than 0, the system SHALL show no error to the user and SHALL record the failure in the diagnostics log, whether the desktop app or the command line posted the notification.
+
+#### Scenario: Helper can't be started
+- **WHEN** a notification is posted on macOS and starting the helper fails with "permission denied"
+- **THEN** no error is shown and the diagnostics log gets an entry saying the notification helper couldn't be started, with the reason
+
+#### Scenario: Notifications not allowed
+- **WHEN** a notification is posted on macOS and the helper exits with 3 because the user didn't allow notifications
+- **THEN** no error is shown and the diagnostics log gets an entry saying the helper exited with 3, notification permission denied
+
+### Requirement: The bundled helper is executable
+The macOS app SHALL bundle the notification helper with its execute bit set, as every other executable it bundles in its resources. Building the macOS app SHALL fail when a file in its resources is a Mach-O binary or a script starting with `#!` and doesn't have the execute bit, naming the files.
+
+#### Scenario: Built app
+- **WHEN** the macOS app is built for release
+- **THEN** `Taxilane Notifications.app/Contents/MacOS/taxilane-notifier` in its resources is executable by everyone
+
+#### Scenario: A bundled executable loses its bit
+- **WHEN** a Mach-O binary in the app's resources is left without the execute bit
+- **THEN** building the macOS app fails and names that file
+
+#### Scenario: Installed app
+- **WHEN** the release smoke test installs the macOS app and runs `taxilane doctor --json`
+- **THEN** the notification helper check has passed

@@ -59,7 +59,7 @@ fun WorktreeDetailPane(
 ) {
     val strings = LocalStrings.current
     val status = viewModel.statuses[worktree.path]
-    val origin = classifyOrigin(worktree, projectConfig, viewModel.herdrWorktreesRoot, viewModel.orcaOrigins)
+    val origin = classifyOrigin(worktree, projectConfig, viewModel.herdrWorktreesRoot, viewModel.orcaOrigins, viewModel.herdrApp.folder)
     LaunchedEffect(worktree.path) { viewModel.loadDetail(worktree) }
     Column(
         modifier = modifier

@@ -56,11 +56,13 @@ kover {
     }
 }
 
+val fakeRunnerLauncherSource: RegularFile = layout.projectDirectory.file("src/e2eTest/windows/FakeRunnerLauncher.cs")
+
 val fakeRunnerLauncherTask = tasks.register<Exec>("fakeRunnerLauncher") {
     description = "Compiles the executable that stands in for herdr.exe in the end-to-end tests on Windows."
     group = "verification"
     val windows = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
-    val source = layout.projectDirectory.file("src/e2eTest/windows/FakeRunnerLauncher.cs")
+    val source = fakeRunnerLauncherSource
     val launcher = layout.buildDirectory.file("fake-runner-launcher/FakeRunnerLauncher.exe")
     onlyIf { windows }
     inputs.file(source).withPropertyName("source")
@@ -82,10 +84,12 @@ val e2eTestTask = tasks.register<Test>("e2eTest") {
     testClassesDirs = e2eTest.output.classesDirs
     classpath = e2eTest.runtimeClasspath
     dependsOn(tasks.installDist)
-    inputs.files(tasks.installDist).withPropertyName("installation")
+    inputs.files(tasks.installDist).withPropertyName("installation").withPathSensitivity(PathSensitivity.RELATIVE)
     dependsOn(fakeRunnerLauncherTask)
-    inputs.files(fakeRunnerLauncherTask).withPropertyName("runnerLauncher")
-    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
+    inputs.file(fakeRunnerLauncherSource)
+        .withPropertyName("runnerLauncherSource")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 4)
     val installation = layout.buildDirectory.dir("install/taxilane")
     val runtimeClasspath = e2eTest.runtimeClasspath
     val runnerLauncher = layout.buildDirectory.file("fake-runner-launcher/FakeRunnerLauncher.exe")
