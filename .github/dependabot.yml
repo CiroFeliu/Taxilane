@@ -11,6 +11,11 @@ updates:
     target-branch: develop
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "org.jetbrains.kotlin:*"
+        versions: ["[2.5.0,2.6.0)"]
+      - dependency-name: "org.jetbrains.kotlin.*"
+        versions: ["[2.5.0,2.6.0)"]
     groups:
       kotlinx:
         patterns:
