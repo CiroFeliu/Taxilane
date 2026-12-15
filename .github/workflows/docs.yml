@@ -54,7 +54,7 @@ jobs:
           node-version: "22"
 
       - name: Install the OpenSpec CLI
-        run: npm install --global @fission-ai/openspec@2.3.0
+        run: npm install --global @fission-ai/openspec@2.4.1
 
       - name: Validate the specs in strict mode
         run: openspec validate --specs --strict --no-interactive

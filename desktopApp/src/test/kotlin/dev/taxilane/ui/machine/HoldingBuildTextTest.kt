@@ -62,4 +62,18 @@ class HoldingBuildTextTest {
         assertEquals("Running a build", holdingBuildText(build(), EnglishStrings, now))
         assertEquals("Ejecutando una build", holdingBuildText(build(), SpanishStrings, now))
     }
+
+    @Test
+    fun `a held daemon whose session ended says the next trim stops it`() {
+        val holder = build(listOf(":desktopApp:hotMcpServer"))
+
+        assertEquals(
+            "Building :desktopApp:hotMcpServer · its session ended, the next trim stops it",
+            holdingBuildText(holder, EnglishStrings, now, sessionEnded = true),
+        )
+        assertEquals(
+            "Compilando :desktopApp:hotMcpServer · su sesión terminó, el próximo recorte lo para",
+            holdingBuildText(holder, SpanishStrings, now, sessionEnded = true),
+        )
+    }
 }

@@ -18,6 +18,7 @@ import dev.taxilane.domain.usecase.ReadCustomPoolsUseCase
 import dev.taxilane.domain.usecase.ReleaseCustomPoolUseCase
 import dev.taxilane.domain.usecase.AcquireWorktreeResourceUseCase
 import dev.taxilane.domain.usecase.CaptureHeadlessAppUseCase
+import dev.taxilane.domain.usecase.PrepareHotMcpLaunchUseCase
 import dev.taxilane.domain.usecase.CheckGradleBuildCacheUseCase
 import dev.taxilane.domain.usecase.CloseOrcaTerminalsUseCase
 import dev.taxilane.domain.usecase.ConfigureMultirepoUseCase
@@ -221,6 +222,7 @@ class TaxilaneEngine(
     val stopHeadlessApp = StopHeadlessAppUseCase(headlessWorktrees, ports.headlessLauncher)
     val readHeadlessApp = ReadHeadlessAppUseCase(headlessWorktrees, ports.appWindows)
     val captureHeadlessApp = CaptureHeadlessAppUseCase(headlessWorktrees, ports.appWindows)
+    val prepareHotMcpLaunch = PrepareHotMcpLaunchUseCase(provisioningSource, ports.hotMcpLaunchReader, fileManager, ports.hostOs.pathSeparator)
 
     val desktopTurnLedger = DesktopTurnLedger(
         ports.desktopTurns,
@@ -325,10 +327,9 @@ class TaxilaneEngine(
         ports.herdrAppConfig,
         ports.herdrAppWorktrees,
         fileManager,
-        HerdrAppWorktreeGitActions(executor, ports.projectRepository, ports.provisioningRecords, resolveRepository) { config, path ->
+        HerdrAppWorktreeGitActions(executor, ports.projectRepository, ports.provisioningRecords, resolveRepository, ports.herdrAppPreferences::deletesMergedBranches) { config, path ->
             project(config).provision(RepositoryApproval.SKIP)(path)
         },
-        options.clock,
     )
 
     fun simulatorSettingsFor(repositoryPath: String): SimulatorSettings {
