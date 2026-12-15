@@ -36,7 +36,9 @@ import dev.taxilane.domain.model.SimulatorState
 import dev.taxilane.domain.model.parseEnvironmentVariable
 import dev.taxilane.domain.model.parsePoolTemplate
 import dev.taxilane.engine.TaxilaneEngine
+import java.io.File
 import java.nio.file.Files
+import java.nio.file.Path
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
 import kotlin.test.AfterTest
@@ -52,7 +54,8 @@ class SessionEnvironmentHookTest {
     private val linked = "/home/dev/projects/worktrees/TASK-123"
     private val common = "$base/.git"
     private val admin = "$common/worktrees/TASK-123"
-    private val live = "$admin/taxilane-session.sh"
+    private val live = File(admin, "taxilane-session.sh").path
+    private val state = File(admin, "taxilane-env.json").path
     private val envFile = Files.createTempFile("claude-env", ".sh")
     private val out = StringBuilder()
     private val err = StringBuilder()
@@ -140,6 +143,8 @@ class SessionEnvironmentHookTest {
 
     private val simulatorRepository = RepositoryProvisioning(providers = RepositoryProviders(iosSimulator = IosSimulatorProvider()))
 
+    private fun lease(name: String): String = Path.of("/home/dev/.taxilane", name).toString()
+
     private fun values(): String = files.readText(live).orEmpty().substringAfter("else\n").removeSuffix("fi\n")
 
     private fun sessionStart(source: RepositoryProvisioningSource): Int = cli(source).run(listOf("hook", "session-start"))
@@ -171,14 +176,14 @@ class SessionEnvironmentHookTest {
 
     @Test
     fun `the live file watches the worktree's state and the machine's lease files`() {
-        files.writeText("$admin/taxilane-env.json", "{}")
+        files.writeText(state, "{}")
 
         refresh(provisioning(emulator))
 
         val content = files.readText(live).orEmpty()
-        assertTrue("[ ! -e '$admin/taxilane-env.json' ] || [ '$admin/taxilane-env.json' -nt '$live' ]" in content, content)
-        assertTrue("[ -e '/home/dev/.taxilane/device-leases.json' ]" in content, content)
-        assertTrue("[ -e '/home/dev/.taxilane/pool-leases.json' ]" in content, content)
+        assertTrue("[ ! -e '$state' ] || [ '$state' -nt '$live' ]" in content, content)
+        assertTrue("[ -e '${lease("device-leases.json")}' ]" in content, content)
+        assertTrue("[ -e '${lease("pool-leases.json")}' ]" in content, content)
         assertTrue("'taxilane' hook session-env '$linked' >/dev/null 2>&1\n. '$live'\n" in content, content)
     }
 
