@@ -31,7 +31,6 @@ import dev.taxilane.domain.model.ResourceSettings
 import dev.taxilane.domain.usecase.AgentSearch
 import dev.taxilane.domain.usecase.TrimDerivedDataUseCase
 import dev.taxilane.domain.model.BranchType
-import dev.taxilane.domain.model.DaemonKeptReason
 import dev.taxilane.domain.model.DaemonKind
 import dev.taxilane.domain.model.DaemonOwner
 import dev.taxilane.domain.model.DaemonProcess
@@ -372,6 +371,7 @@ class TaxilaneCli(
             is CliCommand.Headless -> headless(command)
             is CliCommand.Desktop -> desktop(command)
             is BuildCommand -> buildTurn.run(command)
+            is McpHotReloadCommand -> McpCommands(engine.prepareHotMcpLaunch, workingDirectory, { out.line(it) }, ::worktreeTopLevel).run(command)
             is CliCommand.Device -> device(command)
             is CliCommand.SimulatorGradleInit -> simulatorGradleInit(command)
             is SimulatorStorageCommand -> SimulatorStorageCommands(engine) { out.line(it) }.run(command)
@@ -1771,7 +1771,8 @@ class TaxilaneCli(
         }
         usages.forEach { usage ->
             val limit = limitText(usage.effectiveLimit)
-            out.line("${usage.kind.poolLabel} ${usage.inUse}/$limit${if (usage.isOverLimit) "  over the limit" else ""}")
+            val memory = usage.memoryBytes?.let { "  memory=${formatMemory(it)}" }.orEmpty()
+            out.line("${usage.kind.poolLabel} ${usage.inUse}/$limit$memory${if (usage.isOverLimit) "  over the limit" else ""}")
             usage.holders.forEach { holder -> out.line("  ${holderLine(holder)}") }
             waiting.getValue(usage.kind).forEach { ticket ->
                 out.line("  waiting: ${ticket.displayName} since ${Instant.ofEpochMilli(ticket.since).toLocalClockTime()}")
@@ -1820,7 +1821,7 @@ class TaxilaneCli(
     private fun holderLine(holder: PoolHolder): String {
         val state = holder.state.name.lowercase()
         return if (holder.kind == ResourceKind.GRADLE_DAEMON) {
-            "pid ${holder.reference} ${holder.displayName.ifEmpty { "-" }} $state"
+            "pid ${holder.reference} ${if (holder.daemonKind == DaemonKind.KOTLIN) "kotlin " else ""}${holder.displayName.ifEmpty { "-" }} $state"
         } else {
             "${holder.displayName} $state"
         }
@@ -2275,11 +2276,7 @@ class TaxilaneCli(
         return (listOf(daemon.pid.toString()) + details).joinToString("  ")
     }
 
-    private fun stateDetail(state: DaemonState): String = when (state) {
-        DaemonState.Busy -> "state=busy"
-        is DaemonState.Idle -> "state=idle  idle-for=${formatDuration(Duration.between(state.since, now()))}"
-        DaemonState.Unknown, DaemonState.Untracked -> "state=unknown"
-    }
+    private fun stateDetail(state: DaemonState): String = daemonStateDetail(state, now()) ?: "state=unknown"
 
     private suspend fun mavenStop(command: CliCommand.MavenStop): Int {
         val report = engine.stopMavenDaemons(command.pids.ifEmpty { null }).getOrThrow()
@@ -2609,15 +2606,10 @@ class TaxilaneCli(
         val details = buildList {
             add(kindLabel(process))
             add("memory=${formatMemory(process.residentMemoryBytes)}")
-            when (val state = process.state) {
-                DaemonState.Busy -> add("state=busy")
-                is DaemonState.Idle -> add("state=idle  idle-for=${formatDuration(Duration.between(state.since, now()))}")
-                DaemonState.Unknown -> add("state=unknown")
-                DaemonState.Untracked -> Unit
-            }
+            daemonStateDetail(process.state, now())?.let(::add)
             if (attributed) {
                 when (val owner = daemon.owner) {
-                    is DaemonOwner.Worktree -> add("worktree=${owner.path}")
+                    is DaemonOwner.Worktree -> add("worktree=${daemon.sharedOwners.ifEmpty { listOf(owner.path) }.joinToString(",")}")
                     DaemonOwner.RemovedWorktree -> add("worktree=removed")
                     DaemonOwner.OtherProject -> add("worktree=other-project")
                     null -> Unit
@@ -3257,13 +3249,6 @@ class TaxilaneCli(
         get() = when (this) {
             DaemonKind.GRADLE -> "gradle"
             DaemonKind.KOTLIN -> "kotlin"
-        }
-
-    private val DaemonKeptReason.label: String
-        get() = when (this) {
-            DaemonKeptReason.BUSY -> "busy"
-            DaemonKeptReason.STATE_UNKNOWN -> "state unknown"
-            DaemonKeptReason.BUILD_RUNNING -> "a Gradle build is running"
         }
 
     companion object {

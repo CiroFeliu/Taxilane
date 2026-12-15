@@ -21,7 +21,7 @@ class StopGradleDaemonsUseCase(
         val currentByPid = current.associateBy { it.pid }
         val targets = if (pids == null) current else pids.distinct().mapNotNull { currentByPid[it] }
         val notDaemons = pids.orEmpty().distinct().filter { it !in currentByPid }
-        val buildRunning = current.any { it.kind == DaemonKind.GRADLE && it.state !is DaemonState.Idle }
+        val buildRunning = current.any { it.kind == DaemonKind.GRADLE && it.state.isRunningBuild }
 
         val stopped = mutableListOf<DaemonProcess>()
         val kept = mutableListOf<KeptDaemon>()
@@ -33,7 +33,8 @@ class StopGradleDaemonsUseCase(
                 kept += KeptDaemon(daemon.pid, daemon.kind, reason)
                 return@forEach
             }
-            val result = executor.executeWithin(listOf("kill", daemon.pid.toString()), CommandTimeouts.LOCAL_TOOL)
+            if (daemon.state is DaemonState.Held) daemon.holder?.client?.let { kill(it.pid) }
+            val result = kill(daemon.pid)
             if (result.isSuccess) {
                 stopped += daemon
             } else {
@@ -44,10 +45,13 @@ class StopGradleDaemonsUseCase(
         DaemonStopReport(stopped = stopped, kept = kept, notDaemons = notDaemons, failures = failures)
     }
 
+    private suspend fun kill(pid: Long) = executor.executeWithin(listOf("kill", pid.toString()), CommandTimeouts.LOCAL_TOOL)
+
     private fun keptReason(daemon: DaemonProcess, buildRunning: Boolean): DaemonKeptReason? = when (daemon.kind) {
         DaemonKind.GRADLE -> when (daemon.state) {
             is DaemonState.Idle -> null
             DaemonState.Busy -> DaemonKeptReason.BUSY
+            is DaemonState.Held -> if (daemon.state.sessionEnded) null else DaemonKeptReason.HELD
             DaemonState.Unknown, DaemonState.Untracked -> DaemonKeptReason.STATE_UNKNOWN
         }
         DaemonKind.KOTLIN -> if (buildRunning) DaemonKeptReason.BUILD_RUNNING else null

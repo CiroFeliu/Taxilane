@@ -20,6 +20,7 @@ internal fun spanishHolderState(state: PoolHolderState): String = when (state) {
     PoolHolderState.SHUTDOWN -> "apagado"
     PoolHolderState.BOOTED -> "arrancado"
     PoolHolderState.BUSY -> "ocupado"
+    PoolHolderState.HELD -> "retenido"
     PoolHolderState.IDLE -> "inactivo"
     PoolHolderState.UNKNOWN -> "desconocido"
 }

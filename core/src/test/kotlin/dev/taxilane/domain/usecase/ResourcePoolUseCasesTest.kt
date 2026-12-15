@@ -304,7 +304,7 @@ class ResourcePoolUseCasesTest {
     private val busy = dev.taxilane.domain.model.DaemonState.Busy
 
     @Test
-    fun `the Gradle pool counts Gradle daemons and not Kotlin daemons`() = runTest {
+    fun `the Gradle pool counts Gradle and Kotlin daemons with their memory`() = runTest {
         harness.daemons.daemons = listOf(
             FakeGradleDaemonSource.gradleDaemon(1, busy),
             FakeGradleDaemonSource.gradleDaemon(2, idleSince10),
@@ -315,8 +315,12 @@ class ResourcePoolUseCasesTest {
 
         val usage = harness.readPool.gradleDaemons(null)
 
-        assertEquals(3, usage.inUse)
-        assertEquals(listOf(PoolHolderState.BUSY, PoolHolderState.IDLE, PoolHolderState.IDLE), usage.holders.map { it.state })
+        assertEquals(5, usage.inUse)
+        assertEquals(
+            listOf(PoolHolderState.BUSY, PoolHolderState.IDLE, PoolHolderState.IDLE, PoolHolderState.BUSY, PoolHolderState.BUSY),
+            usage.holders.map { it.state },
+        )
+        assertEquals(4_000_000_000L, usage.memoryBytes)
     }
 
     @Test
@@ -330,7 +334,7 @@ class ResourcePoolUseCasesTest {
 
         val usage = harness.readPool.of(ResourceKind.GRADLE_DAEMON, "~/projects/main-repo", listedGradleDaemons = listed)
 
-        assertEquals(listOf("2", "3"), usage.holders.map { it.reference })
+        assertEquals(listOf("2", "3", "4"), usage.holders.map { it.reference })
     }
 
     @Test
@@ -470,7 +474,7 @@ class ResourcePoolUseCasesTest {
     }
 
     @Test
-    fun `a gradle daemon owned by a worktree names it and kotlin daemons don't count for trimming`() = runTest {
+    fun `a gradle daemon owned by a worktree names it and kotlin daemons count for trimming`() = runTest {
         harness.limit(gradleDaemons = 5)
         harness.daemons.daemons = listOf(
             FakeGradleDaemonSource.gradleDaemon(1, idleSince10, lastBuildDirectory = task1),
@@ -478,10 +482,10 @@ class ResourcePoolUseCasesTest {
         )
         files.writeText(task1, "")
 
-        val holder = pool(daemons = ListGradleDaemonsUseCase(harness.daemons, files)).gradleDaemons(listOf(Worktree(task1, "feature/TASK-1"))).holders.single()
+        val holder = pool(daemons = ListGradleDaemonsUseCase(harness.daemons, files)).gradleDaemons(listOf(Worktree(task1, "feature/TASK-1"))).holders.first()
 
         assertEquals(task1, holder.worktreePath)
-        assertEquals(1, harness.trim(null).getOrThrow().remaining)
+        assertEquals(2, harness.trim(null).getOrThrow().remaining)
     }
 
     @Test
