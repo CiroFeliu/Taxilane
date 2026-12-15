@@ -1,7 +1,7 @@
 [versions]
 androidx-lifecycle = "2.11.0"
 composeMultiplatform = "1.13.0"
-detekt = "2.0.0-alpha.7"
+detekt = "2.0.0-alpha.8"
 filekit = "0.17.1"
 kotlin = "2.4.21"
 kover = "0.9.11"
