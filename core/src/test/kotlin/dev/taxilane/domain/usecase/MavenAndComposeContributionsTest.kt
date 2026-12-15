@@ -157,28 +157,28 @@ class MavenAndComposeContributionsTest {
 
     @Test
     fun `resolving with reservation records the worktree's project name`() = runTest {
-        resolver(RepositoryProviders(dockerCompose = DockerComposeProvider()))(repository, task).getOrThrow()
+        val _ = resolver(RepositoryProviders(dockerCompose = DockerComposeProvider()))(repository, task).getOrThrow()
 
         assertEquals(listOf(ComposeRegistryEntry("main-repo-task-123", task)), registry.entries(repository))
     }
 
     @Test
     fun `resolving without reservation records nothing`() = runTest {
-        resolver(RepositoryProviders(dockerCompose = DockerComposeProvider()))(repository, task, reserve = false).getOrThrow()
+        val _ = resolver(RepositoryProviders(dockerCompose = DockerComposeProvider()))(repository, task, reserve = false).getOrThrow()
 
         assertEquals(emptyList(), registry.entries(repository))
     }
 
     @Test
     fun `a declared project name is the one recorded`() = runTest {
-        resolver(RepositoryProviders(dockerCompose = DockerComposeProvider()), "COMPOSE_PROJECT_NAME" to "custom")(repository, task).getOrThrow()
+        val _ = resolver(RepositoryProviders(dockerCompose = DockerComposeProvider()), "COMPOSE_PROJECT_NAME" to "custom")(repository, task).getOrThrow()
 
         assertEquals(listOf("custom"), registry.entries(repository).map { it.project })
     }
 
     @Test
     fun `a repository without the compose provider records nothing`() = runTest {
-        resolver(RepositoryProviders(maven = MavenProvider("1g")))(repository, task).getOrThrow()
+        val _ = resolver(RepositoryProviders(maven = MavenProvider("1g")))(repository, task).getOrThrow()
 
         assertEquals(emptyMap(), registry.recorded.filterValues { it.isNotEmpty() })
     }

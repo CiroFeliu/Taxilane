@@ -18,7 +18,7 @@ class RotatingFileDiagnosticsLog(
     private val lock = Any()
 
     override fun record(entry: DiagnosticEntry) {
-        runCatching {
+        val _ = runCatching {
             val line = encode(entry.copy(message = redact(entry.message), stackTrace = entry.stackTrace?.let(redact))) + "\n"
             synchronized(lock) {
                 Files.createDirectories(directory)

@@ -210,7 +210,7 @@ class OpenGroupInOrcaUseCaseTest {
         val withoutAgent = FakeOrcaClient(
             psRows = listOf(OrcaWorktree(world.folder, false, folderId = "f1"), OrcaWorktree(world.folder, false)),
         )
-        openAgent(withoutAgent)(multirepo).getOrThrow()
+        val _ = openAgent(withoutAgent)(multirepo).getOrThrow()
         assertEquals(listOf("folder:f1"), withoutAgent.created.map { it.worktreePath })
     }
 
@@ -218,7 +218,7 @@ class OpenGroupInOrcaUseCaseTest {
     fun `a folder opened as a folder or a Git main worktree is used by its path, matching canonical paths`() = runTest {
         val orca = FakeOrcaClient(psRows = listOf(OrcaWorktree("/private${world.folder}", false)))
 
-        openAgent(orca)(multirepo).getOrThrow()
+        val _ = openAgent(orca)(multirepo).getOrThrow()
 
         assertEquals(listOf("/private${world.folder}"), orca.created.map { it.worktreePath })
     }
@@ -227,7 +227,7 @@ class OpenGroupInOrcaUseCaseTest {
     fun `a Git multirepo folder Orca doesn't know is registered and its main worktree hosts the agent`() = runTest {
         val orca = FakeOrcaClient()
 
-        openAgent(orca)(multirepo.copy(folderIsRepository = true)).getOrThrow()
+        val _ = openAgent(orca)(multirepo.copy(folderIsRepository = true)).getOrThrow()
 
         assertEquals(listOf(world.folder), orca.addedRepos)
         assertEquals(listOf(world.folder), orca.created.map { it.worktreePath })
@@ -259,7 +259,7 @@ class OpenGroupInOrcaUseCaseTest {
     fun `a closed Orca is started before looking for the folder's workspace`() = runTest {
         val orca = FakeOrcaClient(running = false, psRows = listOf(OrcaWorktree(world.folder, false, folderId = "f1")))
 
-        openAgent(orca)(multirepo).getOrThrow()
+        val _ = openAgent(orca)(multirepo).getOrThrow()
 
         assertEquals(1, orca.starts)
         assertEquals(1, orca.psReads)

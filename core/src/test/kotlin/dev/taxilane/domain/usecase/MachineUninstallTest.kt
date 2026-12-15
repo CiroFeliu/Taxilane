@@ -53,7 +53,7 @@ class MachineUninstallTest {
 
     private fun installEverything() {
         files.writeText(settings, "{\n  \"model\": \"opus\"\n}\n")
-        ClaudeCodeHooks(files).install(settings).getOrThrow()
+        val _ = ClaudeCodeHooks(files).install(settings).getOrThrow()
         files.writeText(codex, "# My rules\n")
         AgentInstructionsBlock(files).install(codex)
         AgentInstructionsBlock(files).install(gemini)
@@ -111,7 +111,7 @@ class MachineUninstallTest {
 
     @Test
     fun `only what is present is listed`() = runTest {
-        ClaudeCodeHooks(files).install(settings).getOrThrow()
+        val _ = ClaudeCodeHooks(files).install(settings).getOrThrow()
         files.writeText(folder, "")
 
         val kinds = uninstall().preview().items.map { it.kind }

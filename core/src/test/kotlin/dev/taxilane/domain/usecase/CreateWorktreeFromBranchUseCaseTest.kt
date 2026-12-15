@@ -251,7 +251,7 @@ class CreateWorktreeFromBranchUseCaseTest {
         )
         val useCase = CreateWorktreeFromBranchUseCase(config, exec, fileManager, provisioning)
 
-        useCase(branch).getOrThrow()
+        val _ = useCase(branch).getOrThrow()
 
         assertEquals(config.baseSecretPath(".env") to "$worktreePath/.env", fileManager.copied.last())
     }
@@ -338,7 +338,7 @@ class CreateWorktreeFromBranchUseCaseTest {
         val exec = FakeShellCommandExecutor { success(it) }
         val useCase = CreateWorktreeFromBranchUseCase(config, exec, FakeFileManager(existing = baseWithSecrets), FakeRepositoryProvisioningSource())
 
-        useCase(remoteBranch).getOrThrow()
+        val _ = useCase(remoteBranch).getOrThrow()
 
         assertTrue(exec.executed("git", "worktree", "add", remoteWorktreePath, remoteBranch))
         assertFalse(exec.executedCommands.any { "--track" in it })
@@ -374,7 +374,7 @@ class CreateWorktreeFromBranchUseCaseTest {
         fileManager.copied.clear()
         val useCase = CreateWorktreeFromBranchUseCase(folderConfig(), executor(), fileManager, FakeRepositoryProvisioningSource())
 
-        useCase(branch).getOrThrow()
+        val _ = useCase(branch).getOrThrow()
 
         assertEquals(
             listOf(

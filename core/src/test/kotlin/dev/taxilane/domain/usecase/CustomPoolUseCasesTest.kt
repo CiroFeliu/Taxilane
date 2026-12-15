@@ -258,7 +258,7 @@ class CustomPoolUseCasesTest {
         val others = listOf(loss.copy(repository = common(api)), loss.copy(pool = "gpu"), loss.copy(adminDirectory = admin("TASK-3")))
         leases.leases = CustomPoolLeases(losses = listOf(loss) + others)
 
-        acquire(worktree("TASK-1"), "db").getOrThrow()
+        val _ = acquire(worktree("TASK-1"), "db").getOrThrow()
 
         assertEquals(others, leases.leases.losses)
     }
@@ -268,10 +268,10 @@ class CustomPoolUseCasesTest {
         missingFolders += worktree("TASK-1")
         holding(lease("TASK-1"))
 
-        acquire(worktree("TASK-2"), "db").getOrThrow()
+        val _ = acquire(worktree("TASK-2"), "db").getOrThrow()
         replaceProvisioning(RepositoryProvisioning(pools = listOf(db.copy(release = null))))
         now += Duration.ofMinutes(30)
-        acquire(worktree("TASK-3"), "db").getOrThrow()
+        val _ = acquire(worktree("TASK-3"), "db").getOrThrow()
 
         assertEquals<List<String?>>(listOf(repo, worktree("TASK-2"), worktree("TASK-3")), executor.workingDirectories)
         assertEquals("main-repo · TASK-3", leases.leases.leases.single().displayName)

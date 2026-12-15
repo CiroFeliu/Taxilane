@@ -83,7 +83,7 @@ class MigrateLegacyLeftoversUseCase(
 
     private fun cleanup(leftover: LegacyLeftover, updateHooks: Boolean, outcome: MigrationOutcome): (suspend () -> Unit)? = when (leftover) {
         is LegacyLeftover.UserFolder -> {
-            { if (leftover.alongsideCurrent) deleteLegacyUserFolder(leftover.path) else steps.moveUserFolder().getOrThrow() }
+            { if (leftover.alongsideCurrent) deleteLegacyUserFolder(leftover.path) else { val _ = steps.moveUserFolder().getOrThrow() } }
         }
         is LegacyLeftover.RepositoryConfig -> {
             { rename(leftover.path, LegacyNames.REPOSITORY_CONFIG, RepositoryProvisioning.CONFIG_FILE_NAME, outcome) }
@@ -101,7 +101,7 @@ class MigrateLegacyLeftoversUseCase(
             { outcome.restartNeeded = steps.replaceLauncher().getOrThrow().restartNeeded }
         }
         LegacyLeftover.HerdrPlugin -> {
-            { steps.replaceHerdrPlugin().getOrThrow() }
+            { val _ = steps.replaceHerdrPlugin().getOrThrow() }
         }
         is LegacyLeftover.MacApp -> {
             { steps.moveToTrash(leftover.path) }

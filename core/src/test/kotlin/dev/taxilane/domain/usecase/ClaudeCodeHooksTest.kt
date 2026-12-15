@@ -39,7 +39,7 @@ class ClaudeCodeHooksTest {
             """{"theme":"dark","hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}""",
         )
 
-        hooks.install(path).getOrThrow()
+        val _ = hooks.install(path).getOrThrow()
 
         val result = written()
         assertEquals("dark", result.getValue("theme").jsonPrimitive.content)
@@ -50,7 +50,7 @@ class ClaudeCodeHooksTest {
 
     @Test
     fun `installing creates a missing settings file`() {
-        hooks.install(path).getOrThrow()
+        val _ = hooks.install(path).getOrThrow()
 
         assertEquals(allEvents.toSet(), written().getValue("hooks").jsonObject.keys)
         assertTrue(files.writtenTexts.getValue(path).endsWith("\n"))
@@ -58,7 +58,7 @@ class ClaudeCodeHooksTest {
 
     @Test
     fun `installing twice leaves each hook once and does not rewrite the file`() {
-        hooks.install(path).getOrThrow()
+        val _ = hooks.install(path).getOrThrow()
         val first = files.writtenTexts.getValue(path)
 
         val second = hooks.install(path).getOrThrow()
@@ -106,7 +106,7 @@ class ClaudeCodeHooksTest {
 
     @Test
     fun `the desktop turn hook runs only for shell commands mentioning computer`() {
-        hooks.install(path).getOrThrow()
+        val _ = hooks.install(path).getOrThrow()
 
         val group = preToolUseGroups().single { it.isBash() && it.taxilaneCommand() == DESKTOP_TURN }
         val hook = group.getValue("hooks").jsonArray.single().jsonObject
@@ -115,7 +115,7 @@ class ClaudeCodeHooksTest {
 
     @Test
     fun `the build turn hooks run only for shell commands mentioning a build tool`() {
-        hooks.install(path).getOrThrow()
+        val _ = hooks.install(path).getOrThrow()
 
         val groups = preToolUseGroups().filter { it.taxilaneCommand() == BUILD_TURN }
         assertTrue(groups.all { it.isBash() })
@@ -127,7 +127,7 @@ class ClaudeCodeHooksTest {
 
     @Test
     fun `an installation from before the build turn is outdated and gets its hooks`() {
-        hooks.install(path).getOrThrow()
+        val _ = hooks.install(path).getOrThrow()
         val previous = written().getValue("hooks").jsonObject.let { all ->
             JsonObject(mapOf("hooks" to JsonObject(all + ("PreToolUse" to JsonArray(preToolUseGroups().filter { it.taxilaneCommand() != BUILD_TURN })))))
         }
@@ -152,7 +152,7 @@ class ClaudeCodeHooksTest {
 
     @Test
     fun `the desktop turn hook also runs for Claude's acting computer-use tools`() {
-        hooks.install(path).getOrThrow()
+        val _ = hooks.install(path).getOrThrow()
 
         val group = preToolUseGroups().single { !it.isBash() }
         val hook = group.getValue("hooks").jsonArray.single().jsonObject
@@ -166,7 +166,7 @@ class ClaudeCodeHooksTest {
 
     @Test
     fun `the previous version's PreToolUse hook is outdated and gets the computer-use hook`() {
-        hooks.install(path).getOrThrow()
+        val _ = hooks.install(path).getOrThrow()
         val previous = written().getValue("hooks").jsonObject.let { all ->
             val bashOnly = JsonArray(preToolUseGroups().filter { it.isBash() && it.taxilaneCommand() == DESKTOP_TURN })
             JsonObject(mapOf("hooks" to JsonObject(all + ("PreToolUse" to bashOnly))))
@@ -188,7 +188,7 @@ class ClaudeCodeHooksTest {
     @Test
     fun `uninstalling removes every PreToolUse hook of Taxilane and keeps the others`() {
         settings("""{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"lint-check"}]}]}}""")
-        hooks.install(path).getOrThrow()
+        val _ = hooks.install(path).getOrThrow()
 
         val preview = hooks.uninstall(path).getOrThrow()
 
@@ -198,7 +198,7 @@ class ClaudeCodeHooksTest {
 
     @Test
     fun `an installation without the desktop turn hook is outdated and gets it`() {
-        hooks.install(path).getOrThrow()
+        val _ = hooks.install(path).getOrThrow()
         val previous = written().let { settings ->
             JsonObject(mapOf("hooks" to JsonObject(settings.getValue("hooks").jsonObject.filterKeys { it != "PreToolUse" })))
         }
@@ -215,7 +215,7 @@ class ClaudeCodeHooksTest {
 
     @Test
     fun `a desktop turn hook without its filter is replaced by the filtered one`() {
-        hooks.install(path).getOrThrow()
+        val _ = hooks.install(path).getOrThrow()
         val hooksObject = written().getValue("hooks").jsonObject
         val unfiltered = Json.parseToJsonElement(
             """[{"hooks":[{"type":"command","command":"taxilane hook desktop-turn"}]},{"matcher":"Bash","hooks":[{"type":"command","command":"lint-check"}]}]""",
@@ -256,9 +256,9 @@ class ClaudeCodeHooksTest {
     @Test
     fun `uninstalling removes only Taxilane hooks and empty entries`() {
         settings("""{"theme":"dark","hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}""")
-        hooks.install(path).getOrThrow()
+        val _ = hooks.install(path).getOrThrow()
 
-        hooks.uninstall(path).getOrThrow()
+        val _ = hooks.uninstall(path).getOrThrow()
 
         val result = written()
         assertEquals(setOf("Stop"), result.getValue("hooks").jsonObject.keys)
@@ -268,9 +268,9 @@ class ClaudeCodeHooksTest {
 
     @Test
     fun `uninstalling after installing in an empty file leaves no hooks entry`() {
-        hooks.install(path).getOrThrow()
+        val _ = hooks.install(path).getOrThrow()
 
-        hooks.uninstall(path).getOrThrow()
+        val _ = hooks.uninstall(path).getOrThrow()
 
         assertEquals(JsonObject(emptyMap()), written())
     }
@@ -289,7 +289,7 @@ class ClaudeCodeHooksTest {
     fun `status tells missing, installed and outdated apart`() {
         assertEquals(HooksInstallState.MISSING, hooks.status(path).getOrThrow().state)
 
-        hooks.install(path).getOrThrow()
+        val _ = hooks.install(path).getOrThrow()
         assertEquals(HooksInstallState.INSTALLED, hooks.status(path).getOrThrow().state)
 
         val withoutNotification = written().let { settings ->
@@ -327,14 +327,14 @@ class ClaudeCodeHooksTest {
 
     @Test
     fun `hooks of an event stay an array`() {
-        hooks.install(path).getOrThrow()
+        val _ = hooks.install(path).getOrThrow()
 
         assertIs<JsonArray>(written().getValue("hooks").jsonObject.getValue("Stop"))
     }
 
     @Test
     fun `previewing an uninstall lists the Taxilane hooks without writing`() {
-        hooks.install(path).getOrThrow()
+        val _ = hooks.install(path).getOrThrow()
         val installed = files.writtenTexts.getValue(path)
 
         val preview = hooks.previewUninstall(path).getOrThrow()
@@ -363,7 +363,7 @@ class ClaudeCodeHooksTest {
         settings("""{"hooks":{"Stop":$stop,"Other":"value"}}""")
 
         assertEquals(listOf("Stop"), hooks.previewUninstall(path).getOrThrow().events)
-        hooks.uninstall(path).getOrThrow()
+        val _ = hooks.uninstall(path).getOrThrow()
 
         val result = written().getValue("hooks").jsonObject
         assertEquals(
@@ -387,7 +387,7 @@ class ClaudeCodeHooksTest {
     }
 
     private fun legacyInstallation() {
-        hooks.install(path).getOrThrow()
+        val _ = hooks.install(path).getOrThrow()
         settings(files.writtenTexts.getValue(path).replace("taxilane hook ", "shogun hook "))
     }
 
@@ -397,7 +397,7 @@ class ClaudeCodeHooksTest {
 
         assertEquals(HooksInstallState.OUTDATED, hooks.status(path).getOrThrow().state)
         assertTrue(hooks.hasLegacyHooks(path))
-        hooks.install(path).getOrThrow()
+        val _ = hooks.install(path).getOrThrow()
 
         val text = files.writtenTexts.getValue(path)
         assertFalse("shogun hook" in text)
@@ -410,7 +410,7 @@ class ClaudeCodeHooksTest {
     fun `uninstalling removes hooks installed under ShogunAi too`() {
         legacyInstallation()
 
-        hooks.uninstall(path).getOrThrow()
+        val _ = hooks.uninstall(path).getOrThrow()
 
         assertNull(written()["hooks"])
     }

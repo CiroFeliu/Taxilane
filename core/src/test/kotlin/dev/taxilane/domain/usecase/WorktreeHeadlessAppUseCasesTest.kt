@@ -124,7 +124,7 @@ class WorktreeHeadlessAppUseCasesTest {
     fun `fresh empties the isolated home before launching`() = runTest {
         appWithWindow()
 
-        start()(worktree, fresh = true).getOrThrow()
+        val _ = start()(worktree, fresh = true).getOrThrow()
 
         assertEquals(listOf("$state/home"), files.deletedRecursively)
     }
@@ -138,7 +138,7 @@ class WorktreeHeadlessAppUseCasesTest {
             HeadlessAppWorktrees(provisioning(), { admin }, launcher, windows, files), launcher, windows, files, pause = {},
         )
 
-        use(worktree, fresh = true).getOrThrow()
+        val _ = use(worktree, fresh = true).getOrThrow()
 
         assertNull(launcher.launches.single().homePath)
         assertTrue(files.deletedRecursively.isEmpty())

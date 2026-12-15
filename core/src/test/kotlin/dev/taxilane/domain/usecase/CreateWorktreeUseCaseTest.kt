@@ -89,7 +89,7 @@ class CreateWorktreeUseCaseTest {
         val fileManager = FakeFileManager(existing = baseWithSecrets)
         val useCase = CreateWorktreeUseCase(config, executor, fileManager, FakeRepositoryProvisioningSource())
 
-        useCase("TASK-123", BranchType.FEATURE, startPoint = "abc123").getOrThrow()
+        val _ = useCase("TASK-123", BranchType.FEATURE, startPoint = "abc123").getOrThrow()
 
         assertTrue(
             executor.executed("git", "worktree", "add", "--no-track", worktreePath, "-b", "feature/TASK-123", "abc123"),
@@ -101,7 +101,7 @@ class CreateWorktreeUseCaseTest {
         val executor = FakeShellCommandExecutor { success(it) }
         val useCase = CreateWorktreeUseCase(config, executor, FakeFileManager(baseWithSecrets), FakeRepositoryProvisioningSource())
 
-        useCase("TASK-123", BranchType.FEATURE, startPoint = "abc123", baseBranch = "epic/redesign").getOrThrow()
+        val _ = useCase("TASK-123", BranchType.FEATURE, startPoint = "abc123", baseBranch = "epic/redesign").getOrThrow()
 
         val add = executor.executedCommands.indexOfFirst { it.take(3) == listOf("git", "worktree", "add") }
         val record = executor.executedCommands.indexOf(listOf("git", "config", "branch.feature/TASK-123.gh-merge-base", "epic/redesign"))
@@ -114,7 +114,7 @@ class CreateWorktreeUseCaseTest {
         val executor = FakeShellCommandExecutor { success(it) }
         val useCase = CreateWorktreeUseCase(config, executor, FakeFileManager(baseWithSecrets), FakeRepositoryProvisioningSource())
 
-        useCase("TASK-123", BranchType.FEATURE, startPoint = "abc123").getOrThrow()
+        val _ = useCase("TASK-123", BranchType.FEATURE, startPoint = "abc123").getOrThrow()
 
         assertFalse(executor.executedCommands.any { it.take(2) == listOf("git", "config") })
     }
@@ -336,7 +336,7 @@ class CreateWorktreeUseCaseTest {
         )
         val useCase = CreateWorktreeUseCase(config, executor, fileManager, provisioning)
 
-        useCase("TASK-123", BranchType.FEATURE).getOrThrow()
+        val _ = useCase("TASK-123", BranchType.FEATURE).getOrThrow()
 
         assertEquals(
             listOf(
@@ -409,7 +409,7 @@ class CreateWorktreeUseCaseTest {
             environment = { repository, worktree -> prepared += repository to worktree; PreparedWorktree() },
         )
 
-        useCase("TASK-123", BranchType.FEATURE).getOrThrow()
+        val _ = useCase("TASK-123", BranchType.FEATURE).getOrThrow()
 
         assertEquals(listOf(config.baseRepositoryPath to worktreePath), prepared)
     }
@@ -523,7 +523,7 @@ class CreateWorktreeUseCaseTest {
     fun `approved commands run without asking`() = runTest {
         val approval = FakeRepositoryApproval(ApprovalDecision.SKIP)
 
-        CreateWorktreeUseCase(
+        val _ = CreateWorktreeUseCase(
             config, FakeShellCommandExecutor { success(it) }, FakeFileManager(baseWithSecrets), installProvisioning,
             trust = FakeRepositoryTrust(mapOf(config.baseRepositoryPath to RepositoryApprovalSubject(installCommands))),
             approval = approval,
@@ -573,7 +573,7 @@ class CreateWorktreeUseCaseTest {
         val fileManager = fileManagerWithKeys()
         val useCase = CreateWorktreeUseCase(folderConfig(), FakeShellCommandExecutor { success(it) }, fileManager, FakeRepositoryProvisioningSource())
 
-        useCase("TASK-123", BranchType.FEATURE).getOrThrow()
+        val _ = useCase("TASK-123", BranchType.FEATURE).getOrThrow()
 
         assertEquals(
             listOf(
@@ -592,7 +592,7 @@ class CreateWorktreeUseCaseTest {
         fileManager.copied.clear()
         val useCase = CreateWorktreeUseCase(folderConfig(), FakeShellCommandExecutor { success(it) }, fileManager, FakeRepositoryProvisioningSource())
 
-        useCase("TASK-123", BranchType.FEATURE).getOrThrow()
+        val _ = useCase("TASK-123", BranchType.FEATURE).getOrThrow()
 
         assertEquals(3, fileManager.copied.size)
         assertTrue(fileManager.exists("$worktreePath/keys/old.pem"))

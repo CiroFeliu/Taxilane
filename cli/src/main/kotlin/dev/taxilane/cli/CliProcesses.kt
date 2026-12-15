@@ -15,5 +15,5 @@ internal fun claudeAncestorPid(
 
 internal fun addJvmShutdownHook(hook: Thread): () -> Unit {
     Runtime.getRuntime().addShutdownHook(hook)
-    return { runCatching { Runtime.getRuntime().removeShutdownHook(hook) } }
+    return { val _ = runCatching { Runtime.getRuntime().removeShutdownHook(hook) } }
 }

@@ -60,7 +60,7 @@ class CreateGroupUseCaseTest {
     fun `an existing branch without a worktree is checked out without moving it`() = runTest {
         world.api.branches += "feature/TASK-12"
 
-        create(listOf(world.member("api")), "TASK-12", BranchType.FEATURE).getOrThrow()
+        val _ = create(listOf(world.member("api")), "TASK-12", BranchType.FEATURE).getOrThrow()
 
         assertTrue(world.git.ranIn(world.apiBase, "git", "worktree", "add", "${world.worktreesRoot}/api/TASK-12", "feature/TASK-12"))
         assertFalse(world.git.calls.any { it.second == world.apiBase && it.first.take(2) == listOf("git", "config") })
@@ -168,7 +168,7 @@ class CreateGroupUseCaseTest {
 
     @Test
     fun `no repository is fetched when the check stops the group`() = runTest {
-        create(listOf(world.member("app"), needing("api", "local.properties")), "TASK-12", BranchType.FEATURE, fetch = true).getOrThrow()
+        val _ = create(listOf(world.member("app"), needing("api", "local.properties")), "TASK-12", BranchType.FEATURE, fetch = true).getOrThrow()
 
         assertFalse(world.git.calls.any { it.first.take(2) == listOf("git", "fetch") })
     }

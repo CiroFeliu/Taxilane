@@ -166,7 +166,7 @@ class ResourcePoolUseCasesTest {
 
     @Test
     fun `acquiring what the worktree already holds only touches its last use`() = runTest {
-        harness.acquire.emulator(repository, task1).getOrThrow()
+        val _ = harness.acquire.emulator(repository, task1).getOrThrow()
         harness.now = harness.now.plusSeconds(60)
 
         val again = harness.acquire.emulator(repository, task1).getOrThrow()
@@ -281,7 +281,7 @@ class ResourcePoolUseCasesTest {
         pool.limit(emulators = 1)
         store.writePorts(admin1, mapOf("emulator" to 5554))
 
-        pool.acquire.emulator(repository, task2).getOrThrow()
+        val _ = pool.acquire.emulator(repository, task2).getOrThrow()
 
         assertEquals("ANDROID_SERIAL=emulator-5556\n", files.writtenTexts["$task2/.env.local"])
         assertEquals("", files.writtenTexts["$task1/.env.local"])

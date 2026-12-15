@@ -272,7 +272,7 @@ class GroupStateAndContextTest {
         world.source.declarations[world.folder] = declared
         val herdr = FakeHerdrClient()
 
-        OpenMultirepoAgentInHerdrUseCase(herdr, posix(herdr))(world.resolver(world.folder).getOrThrow()!!.multirepo).getOrThrow()
+        val _ = OpenMultirepoAgentInHerdrUseCase(herdr, posix(herdr))(world.resolver(world.folder).getOrThrow()!!.multirepo).getOrThrow()
 
         assertEquals(listOf("plain1:p1" to "${inProduct}claude -n product"), herdr.ran)
     }

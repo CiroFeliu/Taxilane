@@ -223,7 +223,7 @@ class CleanUpWorktreesUseCaseTest {
         val queue = FakeDeviceWaitQueue()
         queue.write(WaitQueueName.DESKTOP, listOf(WaitTicket("ticket", admin2, second.path, ProcessIdentity(3000, 1), 0)))
 
-        CleanUpWorktreesUseCase(config, executor(), releaseDesktopTurn = desktopTurns(store, queue))(listOf(first, second), mainBranch, deleteBranches = false)
+        val _ = CleanUpWorktreesUseCase(config, executor(), releaseDesktopTurn = desktopTurns(store, queue))(listOf(first, second), mainBranch, deleteBranches = false)
             .getOrThrow()
 
         assertEquals(null, store.turn)
@@ -252,7 +252,7 @@ class CleanUpWorktreesUseCaseTest {
         val queue = FakeDeviceWaitQueue()
         queue.write(WaitQueueName.ANDROID_DEVICE, listOf(WaitTicket("ticket", admin2, second.path, ProcessIdentity(3000, 1), 0, "platform=android")))
 
-        CleanUpWorktreesUseCase(config, executor(), releasePhysicalDevices = physicalDevices(FakePhysicalDeviceInventoryStore(listOf(pixel())), leases, queue))(
+        val _ = CleanUpWorktreesUseCase(config, executor(), releasePhysicalDevices = physicalDevices(FakePhysicalDeviceInventoryStore(listOf(pixel())), leases, queue))(
             listOf(first, second),
             mainBranch,
             deleteBranches = false,
@@ -281,7 +281,7 @@ class CleanUpWorktreesUseCaseTest {
     fun `does not prune when nothing is missing`() = runTest {
         val executor = executor()
 
-        CleanUpWorktreesUseCase(config, executor)(listOf(first), mainBranch, deleteBranches = false).getOrThrow()
+        val _ = CleanUpWorktreesUseCase(config, executor)(listOf(first), mainBranch, deleteBranches = false).getOrThrow()
 
         assertTrue(executor.executedCommands.none { it == listOf("git", "worktree", "prune") })
     }
@@ -386,7 +386,7 @@ class CleanUpWorktreesUseCaseTest {
         val herdr = FakeHerdrClient(openWorkspaces = mapOf(first.path to "w2", second.path to "w3"))
         val executor = executor(mapOf(listOf("git", "worktree", "remove", first.path) to { failure(it) }))
 
-        CleanUpWorktreesUseCase(config, executor, CloseHerdrWorkspacesUseCase(config, herdr))(
+        val _ = CleanUpWorktreesUseCase(config, executor, CloseHerdrWorkspacesUseCase(config, herdr))(
             listOf(first, second),
             mainBranch,
             deleteBranches = false,

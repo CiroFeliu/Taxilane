@@ -110,7 +110,7 @@ class WorkspaceRepositoryTest {
         assertEquals(world.declaration.copy(workspace = WorkspaceSetting(default = true)), world.source.declarations[world.folder])
         assertFalse(declared.workspaceDetected)
 
-        configure.clearWorkspace(declared).getOrThrow()
+        val _ = configure.clearWorkspace(declared).getOrThrow()
         assertEquals(world.declaration.copy(workspace = WorkspaceSetting(enabled = false)), world.source.declarations[world.folder])
     }
 
@@ -171,7 +171,7 @@ class WorkspaceRepositoryTest {
         assertEquals(WorkspaceSetting(default = true), world.source.declarations[world.folder]!!.workspace)
         assertEquals(listOf("app", "workspace"), updated.defaultRepos)
 
-        configure.setDefaults(updated, listOf("app")).getOrThrow()
+        val _ = configure.setDefaults(updated, listOf("app")).getOrThrow()
 
         assertEquals(WorkspaceSetting(default = false), world.source.declarations[world.folder]!!.workspace)
     }
@@ -181,7 +181,7 @@ class WorkspaceRepositoryTest {
         world.makeFolderARepository()
         val configure = ConfigureMultirepoUseCase(world.source, world.resolver, world.projects, world.git)
 
-        configure.setDefaults(world.resolved(), listOf("api")).getOrThrow()
+        val _ = configure.setDefaults(world.resolved(), listOf("api")).getOrThrow()
 
         assertNull(world.source.declarations[world.folder]!!.workspace)
     }
@@ -258,7 +258,7 @@ class WorkspaceRepositoryTest {
         world.makeFolderARepository()
         val detected = storing(world.declaration.copy(env = SharedVariablesDeclaration(mapOf("app" to mapOf("DOCS" to "${'$'}{port:workspace.http}")))))
 
-        configure.setWorkspace(detected, "docs-root", default = false).getOrThrow()
+        val _ = configure.setWorkspace(detected, "docs-root", default = false).getOrThrow()
 
         assertEquals(mapOf("app" to mapOf("DOCS" to "${'$'}{port:docs-root.http}")), stored().env?.byAlias)
     }
@@ -273,7 +273,7 @@ class WorkspaceRepositoryTest {
         assertTrue(error.detail.contains("app.DOCS"))
 
         val own = storing(world.declaration.copy(env = SharedVariablesDeclaration(mapOf("workspace" to mapOf("A" to "x")))))
-        configure.clearWorkspace(own).getOrThrow()
+        val _ = configure.clearWorkspace(own).getOrThrow()
         assertNull(stored().env)
         assertEquals(WorkspaceSetting(enabled = false), stored().workspace)
     }
@@ -282,7 +282,7 @@ class WorkspaceRepositoryTest {
         world.makeFolderARepository()
         val declared = storing(world.declaration.copy(workspace = WorkspaceSetting(alias = "docs-root")))
 
-        configure.detectWorkspace(declared).getOrThrow()
+        val _ = configure.detectWorkspace(declared).getOrThrow()
 
         assertNull(stored().workspace)
         assertNull(stored().env)
@@ -294,11 +294,11 @@ class WorkspaceRepositoryTest {
         world.makeFolderARepository()
         val listed = storing(world.declaration.copy(repos = world.declaration.repos + ("root" to "."), env = env))
 
-        configure.clearWorkspace(listed).getOrThrow()
+        val _ = configure.clearWorkspace(listed).getOrThrow()
         assertEquals(env, stored().env)
 
         val off = storing(world.declaration.copy(workspace = WorkspaceSetting(enabled = false), env = env))
-        configure.clearWorkspace(off).getOrThrow()
+        val _ = configure.clearWorkspace(off).getOrThrow()
         assertEquals(env, stored().env)
     }
 
@@ -307,11 +307,11 @@ class WorkspaceRepositoryTest {
         world.makeFolderARepository()
         val off = storing(world.declaration.copy(workspace = WorkspaceSetting(enabled = false)))
 
-        configure.setWorkspace(off, null, default = false).getOrThrow()
+        val _ = configure.setWorkspace(off, null, default = false).getOrThrow()
         assertEquals(WorkspaceSetting(), stored().workspace)
 
         val listed = storing(world.declaration.copy(repos = world.declaration.repos + ("root" to ".")))
-        configure.setWorkspace(listed, "root", default = true).getOrThrow()
+        val _ = configure.setWorkspace(listed, "root", default = true).getOrThrow()
         assertEquals(WorkspaceSetting(alias = "root", default = true), stored().workspace)
     }
 
@@ -319,7 +319,7 @@ class WorkspaceRepositoryTest {
     fun `renaming a detected workspace without shared variables leaves them absent`() = runTest {
         world.makeFolderARepository()
 
-        configure.setWorkspace(storing(world.declaration), "docs-root", default = false).getOrThrow()
+        val _ = configure.setWorkspace(storing(world.declaration), "docs-root", default = false).getOrThrow()
 
         assertNull(stored().env)
     }
@@ -329,7 +329,7 @@ class WorkspaceRepositoryTest {
         world.makeFolderARepository()
         val listed = storing(world.declaration.copy(repos = world.declaration.repos + ("root" to ".")))
 
-        configure.setDefaults(listed, listOf("root", "app")).getOrThrow()
+        val _ = configure.setDefaults(listed, listOf("root", "app")).getOrThrow()
         assertEquals(listOf("root", "app"), stored().defaultRepos)
         assertNull(stored().workspace)
     }
@@ -339,7 +339,7 @@ class WorkspaceRepositoryTest {
         val env = SharedVariablesDeclaration(mapOf("workspace" to mapOf("A" to "x")))
         val declared = storing(world.declaration.copy(workspace = WorkspaceSetting(default = true), env = env))
 
-        configure.detectWorkspace(declared).getOrThrow()
+        val _ = configure.detectWorkspace(declared).getOrThrow()
 
         assertNull(stored().workspace)
         assertEquals(env, stored().env)

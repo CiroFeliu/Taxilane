@@ -104,7 +104,7 @@ class DetectRunningAgentsUseCaseTest {
     fun `processes are listed once by name and only agent processes are inspected with lsof`() = runTest {
         val executor = executor()
 
-        DetectRunningAgentsUseCase(executor)(config, worktrees).getOrThrow()
+        val _ = DetectRunningAgentsUseCase(executor)(config, worktrees).getOrThrow()
 
         val ps = executor.executedCommands.single { it.first() == "ps" }
         assertEquals(listOf("ps", "-A", "-o", "pid=,comm="), ps)
@@ -366,7 +366,7 @@ class DetectRunningAgentsUseCaseTest {
         val herdr = FakeHerdrClient()
         val api = Worktree(path = "/home/dev/projects/api", branch = "main", isMain = true)
 
-        DetectRunningAgentsUseCase(executor(), herdr)(
+        val _ = DetectRunningAgentsUseCase(executor(), herdr)(
             listOf(AgentSearch(listOf("claude"), worktrees), AgentSearch(listOf("claude"), listOf(api))),
         ).getOrThrow()
 
@@ -558,7 +558,7 @@ class DetectRunningAgentsUseCaseTest {
     fun `Orca not installed runs nothing`() = runTest {
         val orca = FakeOrcaClient(installed = false)
 
-        detectWithOrca(orca)(config, worktrees).getOrThrow()
+        val _ = detectWithOrca(orca)(config, worktrees).getOrThrow()
 
         assertEquals(0, orca.statusChecks)
         assertEquals(0, orca.psReads)
@@ -569,7 +569,7 @@ class DetectRunningAgentsUseCaseTest {
         val orca = FakeOrcaClient()
         val api = Worktree(path = "/home/dev/projects/api", branch = "main", isMain = true)
 
-        DetectRunningAgentsUseCase(executor(), orca = orcaReader(orca), canonical = { it })(
+        val _ = DetectRunningAgentsUseCase(executor(), orca = orcaReader(orca), canonical = { it })(
             listOf(AgentSearch(listOf("claude"), worktrees), AgentSearch(listOf("claude"), listOf(api))),
         ).getOrThrow()
 

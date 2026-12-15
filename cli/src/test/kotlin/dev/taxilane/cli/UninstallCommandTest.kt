@@ -124,7 +124,7 @@ class UninstallCommandTest {
 
     private fun installEverything() {
         files.writeText(settings, "{\n  \"model\": \"opus\"\n}\n")
-        ClaudeCodeHooks(files).install(settings).getOrThrow()
+        val _ = ClaudeCodeHooks(files).install(settings).getOrThrow()
         AgentInstructionsBlock(files).install(codex)
         AgentInstructionsBlock(files).install(gemini)
         wiring.installed = true
@@ -316,7 +316,7 @@ class UninstallCommandTest {
     fun `project files are kept`() {
         val projectSettings = ClaudeCodeHooks.projectSettingsPath(repository)
         val projectInstructions = "$repository/AGENTS.md"
-        ClaudeCodeHooks(files).install(projectSettings).getOrThrow()
+        val _ = ClaudeCodeHooks(files).install(projectSettings).getOrThrow()
         AgentInstructionsBlock(files).install(projectInstructions)
         val before = files.writtenTexts.toMap()
         files.writeText(folder, "")

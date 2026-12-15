@@ -30,7 +30,7 @@ class MeasureWorktreeSizeUseCaseTest {
     fun `a worktree without nested worktrees excludes nothing`() = runTest {
         val fileManager = FakeFileManager(existing = all.map { it.path }, sizes = mapOf(sibling.path to 10L))
 
-        MeasureWorktreeSizeUseCase(fileManager, StandardTestDispatcher(testScheduler))(sibling, all).getOrThrow()
+        val _ = MeasureWorktreeSizeUseCase(fileManager, StandardTestDispatcher(testScheduler))(sibling, all).getOrThrow()
 
         assertTrue(fileManager.sizeRequests.single().second.isEmpty())
     }

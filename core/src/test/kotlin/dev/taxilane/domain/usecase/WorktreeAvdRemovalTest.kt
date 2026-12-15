@@ -87,7 +87,7 @@ class WorktreeAvdRemovalTest {
 
     private suspend fun startEmulator(worktree: String, source: FakeRepositoryProvisioningSource = provisioning()) {
         val harness = harness(source)
-        StartWorktreeEmulatorUseCase(source, harness.resolve, harness.acquire, sdk, pause = {})(config, worktree).getOrThrow()
+        val _ = StartWorktreeEmulatorUseCase(source, harness.resolve, harness.acquire, sdk, pause = {})(config, worktree).getOrThrow()
     }
 
     @Test

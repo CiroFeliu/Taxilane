@@ -94,7 +94,7 @@ class OpenWorktreeInHerdrUseCaseTest {
 
         val acquired = FakeEnvironmentStateStore(mapOf("$common/worktrees/TASK-8" to mapOf("emulator" to 5554)))
 
-        useCase(herdr, source, acquired)(task).getOrThrow()
+        val _ = useCase(herdr, source, acquired)(task).getOrThrow()
 
         assertEquals(listOf(ANDROID_SERIAL to "emulator-5554"), herdr.splits.single().environment)
     }
@@ -103,7 +103,7 @@ class OpenWorktreeInHerdrUseCaseTest {
     fun `without an environment the agent runs in the root pane`() = runTest {
         val herdr = FakeHerdrClient()
 
-        useCase(herdr)(task).getOrThrow()
+        val _ = useCase(herdr)(task).getOrThrow()
 
         assertTrue(herdr.splits.isEmpty())
         assertTrue(herdr.closed.isEmpty())
@@ -244,7 +244,7 @@ class OpenWorktreeInHerdrUseCaseTest {
         val herdr = FakeHerdrClient()
         val codex = AgentLaunchConfig(agentCommand = "codex", useHeadroom = false)
 
-        useCase(herdr)(task, codex).getOrThrow()
+        val _ = useCase(herdr)(task, codex).getOrThrow()
 
         assertEquals(listOf("w1:p1" to "${inTask}codex"), herdr.ran)
     }
@@ -285,7 +285,7 @@ class OpenWorktreeInHerdrUseCaseTest {
     fun `the main worktree is named after the project`() = runTest {
         val herdr = FakeHerdrClient()
 
-        useCase(herdr)(Worktree(path = repository, branch = "main", isMain = true)).getOrThrow()
+        val _ = useCase(herdr)(Worktree(path = repository, branch = "main", isMain = true)).getOrThrow()
 
         assertEquals(listOf("w1:p1" to "cd -- '$repository' && headroom wrap claude -n main-repo"), herdr.ran)
     }
@@ -357,7 +357,7 @@ class OpenWorktreeInHerdrUseCaseTest {
         )
         val codex = AgentLaunchConfig(agentCommand = "codex", useHeadroom = false)
 
-        useCase(herdr)(Worktree(path = repository, branch = "main", isMain = true), codex, newSession = true).getOrThrow()
+        val _ = useCase(herdr)(Worktree(path = repository, branch = "main", isMain = true), codex, newSession = true).getOrThrow()
 
         assertEquals(FakeHerdrClient.Tab("w1", repository, emptyList()), herdr.tabs.single())
         assertEquals(listOf("w1:p2" to "cd -- '$repository' && codex"), herdr.ran)

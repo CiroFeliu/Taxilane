@@ -71,7 +71,7 @@ class TourUseCasesTest {
 
     @Test
     fun `declara la configuración del repositorio y el guion para los agentes`() = runTest {
-        CreateTourUseCase(executor, fileManager, FakeProjectRepository(), location)(AppLanguage.SPANISH).getOrThrow()
+        val _ = CreateTourUseCase(executor, fileManager, FakeProjectRepository(), location)(AppLanguage.SPANISH).getOrThrow()
 
         val provisioning = RepositoryProvisioningFiles().read(location.repository)
         assertEquals(listOf(".env.local"), provisioning.copyPatterns)
@@ -132,7 +132,7 @@ class TourUseCasesTest {
     fun `terminar el recorrido borra su proyecto y su carpeta sin tocar otros proyectos`() = runTest {
         val other = newProject("other", "/projects/main-repo")
         val projects = FakeProjectRepository(listOf(other))
-        CreateTourUseCase(executor, fileManager, projects, location)(AppLanguage.ENGLISH).getOrThrow()
+        val _ = CreateTourUseCase(executor, fileManager, projects, location)(AppLanguage.ENGLISH).getOrThrow()
 
         EndTourUseCase(fileManager, projects, location)().getOrThrow()
 
@@ -143,7 +143,7 @@ class TourUseCasesTest {
     @Test
     fun `terminar el recorrido con la carpeta ya borrada no falla`() = runTest {
         val projects = FakeProjectRepository()
-        CreateTourUseCase(executor, fileManager, projects, location)(AppLanguage.ENGLISH).getOrThrow()
+        val _ = CreateTourUseCase(executor, fileManager, projects, location)(AppLanguage.ENGLISH).getOrThrow()
         home.resolve(".taxilane").toFile().deleteRecursively()
 
         EndTourUseCase(fileManager, projects, location)().getOrThrow()

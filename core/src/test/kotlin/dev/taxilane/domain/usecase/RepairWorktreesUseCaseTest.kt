@@ -48,7 +48,7 @@ class RepairWorktreesUseCaseTest {
             existing = listOf(config.baseRepositoryPath, "/home/dev/moved/TASK-123", "/mnt/other/TASK-456"),
         )
 
-        RepairWorktreesUseCase(config, executor, fileManager)("/home/dev/projects").getOrThrow()
+        val _ = RepairWorktreesUseCase(config, executor, fileManager)("/home/dev/projects").getOrThrow()
 
         assertTrue(executor.executed("git", "worktree", "repair", "/home/dev/moved/TASK-123"))
     }
@@ -60,7 +60,7 @@ class RepairWorktreesUseCaseTest {
             existing = listOf(config.baseRepositoryPath, "/home/dev/projects/TASK-123", "/mnt/other/TASK-456"),
         )
 
-        RepairWorktreesUseCase(config, executor, fileManager)("/home/dev/projects").getOrThrow()
+        val _ = RepairWorktreesUseCase(config, executor, fileManager)("/home/dev/projects").getOrThrow()
 
         assertTrue(executor.executed("git", "worktree", "repair"))
     }
@@ -99,8 +99,8 @@ class RepairWorktreesUseCaseTest {
         val executor = executor()
         val fileManager = FakeFileManager(existing = listOf(config.baseRepositoryPath))
 
-        RepairWorktreesUseCase(config, executor, fileManager)(config.worktreesRoot).getOrThrow()
-        RepairWorktreesUseCase(config, executor, fileManager)(null).getOrThrow()
+        val _ = RepairWorktreesUseCase(config, executor, fileManager)(config.worktreesRoot).getOrThrow()
+        val _ = RepairWorktreesUseCase(config, executor, fileManager)(null).getOrThrow()
 
         assertTrue(executor.executedCommands.filter { it.take(3) == listOf("git", "worktree", "repair") }.all { it.size == 3 })
     }
@@ -111,7 +111,7 @@ class RepairWorktreesUseCaseTest {
             if (command == listCommand) success(command, stdout = "worktree /home/dev/moved/main-repo\nHEAD abc\n\nworktree /TASK-9\nHEAD def\n") else success(command)
         }
 
-        RepairWorktreesUseCase(config, executor, FakeFileManager(existing = listOf(config.baseRepositoryPath)))(null).getOrThrow()
+        val _ = RepairWorktreesUseCase(config, executor, FakeFileManager(existing = listOf(config.baseRepositoryPath)))(null).getOrThrow()
 
         assertTrue(executor.executedCommands.filter { it.take(3) == listOf("git", "worktree", "repair") }.all { it.size == 3 })
     }

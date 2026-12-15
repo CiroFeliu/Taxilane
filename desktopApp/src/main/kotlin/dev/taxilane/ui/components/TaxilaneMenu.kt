@@ -162,7 +162,7 @@ private fun MenuPanel(
         onDispose { OpenMenus.closed(dismiss) }
     }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
-    LaunchedEffect(openSubmenu) { if (openSubmenu == null) runCatching { focusRequester.requestFocus() } }
+    LaunchedEffect(openSubmenu) { if (openSubmenu == null) { val _ = runCatching { focusRequester.requestFocus() } } }
 
     fun move(step: Int) {
         if (actionable.isEmpty()) return

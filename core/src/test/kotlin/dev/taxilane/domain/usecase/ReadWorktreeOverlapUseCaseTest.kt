@@ -147,7 +147,7 @@ class ReadWorktreeOverlapUseCaseTest {
         val git = RepositoryGit()
         val provisioning = RepositoryProvisioning(overlapIgnore = listOf("docs/roadmap*.md", "openspec/specs/**"))
 
-        useCase(git, provisioning)(listOf(task1)).getOrThrow()
+        val _ = useCase(git, provisioning)(listOf(task1)).getOrThrow()
 
         val expected = listOf("--", ".", ":(exclude,glob)docs/roadmap*.md", ":(exclude,glob)openspec/specs/**")
         assertEquals(expected, git.commandsIn(task1.path)[1].takeLast(4))

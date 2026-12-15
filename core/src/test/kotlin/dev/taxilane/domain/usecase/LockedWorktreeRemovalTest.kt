@@ -64,7 +64,7 @@ class LockedWorktreeRemovalTest {
     fun `forcing a locked worktree retries with force twice`() = runTest {
         val executor = lockedExecutor()
 
-        removal(executor)(path, force = true).getOrThrow()
+        val _ = removal(executor)(path, force = true).getOrThrow()
 
         assertEquals(
             listOf(forcedRemove, doublyForcedRemove),
@@ -76,7 +76,7 @@ class LockedWorktreeRemovalTest {
     fun `forcing an unlocked worktree passes force once`() = runTest {
         val executor = FakeShellCommandExecutor { success(it) }
 
-        removal(executor)(path, force = true).getOrThrow()
+        val _ = removal(executor)(path, force = true).getOrThrow()
 
         assertEquals(listOf(forcedRemove), executor.executedCommands.filter { it.take(3) == remove.take(3) })
     }

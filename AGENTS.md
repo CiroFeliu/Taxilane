@@ -11,6 +11,7 @@ Don't load all of `docs/` into context by default: search for the specific page 
 - Shell commands are run as **argv** (`listOf("git", ...)`), never as a string for a shell to parse.
 - The domain depends on ports (`ShellCommandExecutor`, `FileManager`), never directly on concrete implementations.
 - Code compiles without warnings: every compiler warning is an error in every module. Tests may use `ExperimentalCoroutinesApi` APIs without `@OptIn`; production code may not.
+- A return value the compiler flags as unused is either used or discarded explicitly with `val _ = ...`, in production code and tests alike. Before discarding one, check that it doesn't carry a failure that should be handled.
 - **Never use company identifiers** (internal repo names, task prefixes, etc.) in code, tests, or examples. Use generic placeholders (`~/projects/main-repo`, `TASK-123`).
 
 ## Tests

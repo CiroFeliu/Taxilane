@@ -548,7 +548,7 @@ class ProjectConfigViewModelTest {
         val viewModel = viewModelFor(projectWith(listOf("local.properties")))
         viewModel.name = "Renamed"
 
-        viewModel.save().getOrThrow()
+        val _ = viewModel.save().getOrThrow()
 
         assertTrue(provisioningSource.addedPatterns.isEmpty())
     }

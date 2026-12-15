@@ -54,8 +54,8 @@ class FileAppInstanceLock(
 
     @Synchronized
     override fun release() {
-        runCatching { held?.release() }
-        runCatching { channel?.close() }
+        val _ = runCatching { held?.release() }
+        val _ = runCatching { channel?.close() }
         held = null
         channel = null
     }
