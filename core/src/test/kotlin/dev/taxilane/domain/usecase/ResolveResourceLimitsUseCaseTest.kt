@@ -20,28 +20,28 @@ class ResolveResourceLimitsUseCaseTest {
     }
 
     @Test
-    fun `16 GB with 8 cores gives one device and two daemons`() {
-        assertEquals(ResourceLimits(1, 1, 2), automatic(16, 8))
+    fun `16 GB with 8 cores gives one device and three daemons`() {
+        assertEquals(ResourceLimits(1, 1, 3), automatic(16, 8))
     }
 
     @Test
-    fun `32 GB with 12 cores gives three devices and four daemons`() {
-        assertEquals(ResourceLimits(3, 3, 4, 2), automatic(32, 12))
+    fun `32 GB with 12 cores gives three devices and five daemons`() {
+        assertEquals(ResourceLimits(3, 3, 5, 2), automatic(32, 12))
     }
 
     @Test
-    fun `8 GB is clamped up to one device and two daemons`() {
-        assertEquals(ResourceLimits(1, 1, 2), automatic(8, 8))
+    fun `8 GB is clamped up to one device and three daemons`() {
+        assertEquals(ResourceLimits(1, 1, 3), automatic(8, 8))
     }
 
     @Test
-    fun `64 GB is clamped to four devices and eight daemons`() {
-        assertEquals(ResourceLimits(4, 4, 8, 4), automatic(64, 32))
+    fun `128 GB is clamped to four devices and nine daemons`() {
+        assertEquals(ResourceLimits(4, 4, 9, 4), automatic(128, 32))
     }
 
     @Test
     fun `few cores bound the devices`() {
-        assertEquals(ResourceLimits(1, 1, 4), automatic(32, 4))
+        assertEquals(ResourceLimits(1, 1, 5), automatic(32, 4))
     }
 
     @Test
@@ -52,8 +52,8 @@ class ResolveResourceLimitsUseCaseTest {
     @Test
     fun `fixed profiles give their limits`() {
         val useCase = ResolveResourceLimitsUseCase(FakeResourceLimitsRepository(), FakeMachineCapacity())
-        assertEquals(ResourceLimits(1, 1, 2), useCase.limitsFor(CapacityProfile.LIGHT))
-        assertEquals(ResourceLimits(2, 2, 4, 2), useCase.limitsFor(CapacityProfile.BALANCED))
+        assertEquals(ResourceLimits(1, 1, 3), useCase.limitsFor(CapacityProfile.LIGHT))
+        assertEquals(ResourceLimits(2, 2, 5, 2), useCase.limitsFor(CapacityProfile.BALANCED))
         assertEquals(ResourceLimits(null, null, null, null), useCase.limitsFor(CapacityProfile.PER_WORKTREE))
     }
 

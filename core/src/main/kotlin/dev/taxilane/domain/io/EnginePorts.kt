@@ -54,4 +54,5 @@ data class EnginePorts(
     val herdrAppConfig: HerdrAppConfigSource = HerdrAppConfigSource.NONE,
     val herdrAppWorktrees: HerdrAppWorktreeStore = HerdrAppWorktreeStore.NONE,
     val herdrAppPreferences: HerdrAppPreferenceRepository = HerdrAppPreferenceRepository.NONE,
+    val hotMcpLaunchReader: HotMcpLaunchReader = HotMcpLaunchReader.NONE,
 )

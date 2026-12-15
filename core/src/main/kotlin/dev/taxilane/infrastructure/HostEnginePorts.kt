@@ -56,6 +56,7 @@ fun hostEnginePorts(
         deviceWaitQueue = NioDeviceWaitQueue(files.folder),
         processLiveness = ProcessHandleLiveness(),
         headlessLauncher = GradleHeadlessAppLauncher(executor, files.headless.toString()),
+        hotMcpLaunchReader = GradleHotMcpLaunchReader(executor, files.headless.toString()),
         appWindows = MacAppWindowService(executor, files.headless.toString()),
         desktopTurns = NioDesktopTurnStore(files.folder),
         buildTurns = NioBuildTurnStore(files.folder),

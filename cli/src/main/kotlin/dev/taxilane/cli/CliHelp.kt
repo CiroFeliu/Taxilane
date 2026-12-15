@@ -315,6 +315,7 @@ internal object CliHelp {
                               Stop the app, or show its state, log and the macOS permissions it needs
                               (repositories with "providers": { "desktop-app": { "module": ":desktopApp" } })
 """.trimIndent(),
+        "mcp" to MCP_HELP,
         "desktop" to """
   desktop acquire [<path>] [--wait] [--wait-timeout <minutes>] [--json]
                               Take the machine's desktop turn before driving the desktop with computer use;

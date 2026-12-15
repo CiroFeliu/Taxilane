@@ -164,7 +164,7 @@ The "Resources" section SHALL offer the profiles Automatic, Light, Balanced, One
 
 #### Scenario: Automatic shows its limits
 - **WHEN** the user opens the "Resources" section on a 16 GB machine with 8 cores
-- **THEN** Automatic is selected and says it gives 1 emulator, 1 iOS simulator and 2 Gradle daemons
+- **THEN** Automatic is selected and says it gives 1 emulator, 1 iOS simulator and 3 Gradle daemons
 
 #### Scenario: Custom limits
 - **WHEN** the user chooses Custom and sets emulators to 3

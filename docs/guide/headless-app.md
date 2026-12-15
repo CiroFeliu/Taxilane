@@ -23,10 +23,17 @@ An agent that checks a Compose Desktop app with computer use takes over your scr
 3. Declare the MCP server for the agents, for example in Claude Code's project file `.mcp.json`:
 
     ```json
-    { "mcpServers": { "compose-hot-reload": { "command": "./gradlew", "args": ["-q", ":desktopApp:hotMcpServer"] } } }
+    {
+      "mcpServers": {
+        "compose-hot-reload": {
+          "command": "sh",
+          "args": ["-c", "l=$(taxilane mcp hot-reload :desktopApp) && j=$(printf '%s\\n' \"$l\" | sed -n 1p) && a=$(printf '%s\\n' \"$l\" | sed -n 2p) && exec \"$j\" \"@$a\"; exec ./gradlew -q :desktopApp:hotMcpServer"]
+        }
+      }
+    }
     ```
 
-    Started from a worktree, the server finds the app of that worktree only, so each agent drives its own app.
+    Started from a worktree, the server finds the app of that worktree only, so each agent drives its own app. [`taxilane mcp hot-reload`](cli.md#mcp) prints the Java executable and the argument file that start the server as a plain Java process, so it doesn't keep a Gradle daemon busy for the whole session. If it can't (an older `taxilane`, or a module without Compose Hot Reload), the line falls back to `./gradlew -q :desktopApp:hotMcpServer`, which also works but holds a Gradle daemon until the session ends; [`taxilane pool status`](cli.md#pool) shows that daemon as `held`. The launch is read through Gradle again when a build file changes; to force it, delete `build/taxilane/hot-mcp/`.
 
 4. If the app shows anything outside its window, such as a menu bar icon, leave it out when the JVM system property `taxilane.headless` is `true`: hiding the app doesn't reach it. Taxilane itself does this with its menu bar icon.
 
