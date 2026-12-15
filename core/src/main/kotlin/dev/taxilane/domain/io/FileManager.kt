@@ -38,6 +38,8 @@ interface FileManager {
 
     fun lastModifiedMillis(path: String): Long?
 
+    fun setLastModifiedMillis(path: String, millis: Long)
+
     fun deleteRecursively(path: String)
 
     fun listNames(path: String): List<String>?

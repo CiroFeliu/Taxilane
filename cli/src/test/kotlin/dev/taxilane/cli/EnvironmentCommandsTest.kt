@@ -256,7 +256,8 @@ class EnvironmentCommandsTest {
         val exitCode = cli(withSimulator(), input = """{"cwd": "$linked"}""").run(listOf("hook", "session-start"))
 
         assertEquals(0, exitCode, err.toString())
-        assertEquals("export IOS_SIMULATOR_UDID='UDID-1'\n", envFile.readText())
+        assertTrue(envFile.readText().startsWith("if "), envFile.readText())
+        assertFalse("IOS_SIMULATOR_UDID" in envFile.readText(), envFile.readText())
         assertEquals("Taxilane environment of worktree TASK-123: IOS_SIMULATOR_UDID", out.lines().first())
         assertTrue(out.contains("`taxilane simulator start`"), out.toString())
         assertTrue(out.contains("with `--wait` in the background when the pool is full"), out.toString())
@@ -488,7 +489,8 @@ class EnvironmentCommandsTest {
         val exitCode = cli(withEmulator(), input = """{"cwd": "$linked"}""").run(listOf("hook", "session-start"))
 
         assertEquals(0, exitCode, err.toString())
-        assertEquals("export ANDROID_SERIAL='emulator-5554'\n", envFile.readText())
+        assertTrue(envFile.readText().startsWith("if "), envFile.readText())
+        assertFalse("ANDROID_SERIAL" in envFile.readText(), envFile.readText())
         assertEquals("Taxilane environment of worktree TASK-123: ANDROID_SERIAL", out.lines().first())
         assertFalse(out.contains("emulator-5554"), out.toString())
         assertTrue(out.contains("`taxilane emulator start`"), out.toString())
@@ -745,7 +747,7 @@ class EnvironmentCommandsTest {
         assertFalse(out.contains("ANDROID_SERIAL="), out.toString())
         assertTrue(out.contains("`taxilane emulator start`"), out.toString())
         assertTrue(out.contains("never run `adb kill-server` or `adb start-server`"), out.toString())
-        assertEquals("", envFile.readText())
+        assertTrue("hook session-env '$linked'" in envFile.readText(), envFile.readText())
         assertTrue(store.portsByAdminDirectory.isEmpty())
     }
 

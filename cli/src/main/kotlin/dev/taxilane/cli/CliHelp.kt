@@ -225,6 +225,7 @@ internal object CliHelp {
   hook worktree-create        Claude Code WorktreeCreate hook: create and provision the worktree, print its path
   hook worktree-remove        Claude Code WorktreeRemove hook: remove the worktree, take its Compose project down, delete its branch if merged
   hook session-start          Claude Code SessionStart hook: export the worktree's environment and give the session Taxilane's workflow rules
+  hook session-env <path>     Refresh the device variables of a worktree's Claude Code sessions (run by the line session-start writes)
   hook agent-state            Claude Code UserPromptSubmit, Notification, Stop and SessionEnd hook: record the session's state
                               and update the worktree's card in Orca in the background
   hook desktop-turn           Claude Code PreToolUse hook: take the desktop turn before Claude's computer use or Orca's orca computer

@@ -197,6 +197,16 @@ abstract class FileManagerContract {
     }
 
     @Test
+    fun `a file's modification time can be set back`() {
+        files.writeText(at("dated.txt"), "x")
+
+        files.setLastModifiedMillis(at("dated.txt"), 1_700_000_000_000)
+
+        assertEquals(1_700_000_000_000, files.lastModifiedMillis(at("dated.txt")))
+        assertEquals("x", files.readText(at("dated.txt")))
+    }
+
+    @Test
     fun `a folder's size adds up its files and leaves the excluded folders out`() {
         files.writeText(at("sized/a.txt"), "12345")
         files.writeText(at("sized/sub/b.txt"), "123")

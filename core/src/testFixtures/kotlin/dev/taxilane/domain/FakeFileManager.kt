@@ -46,6 +46,10 @@ class FakeFileManager(
 
     override fun lastModifiedMillis(path: String): Long? = modifiedAt[path]
 
+    override fun setLastModifiedMillis(path: String, millis: Long) {
+        modifiedAt[path] = millis
+    }
+
     val deletedRecursively = mutableListOf<String>()
     var lockedFolders: Set<String> = emptySet()
 

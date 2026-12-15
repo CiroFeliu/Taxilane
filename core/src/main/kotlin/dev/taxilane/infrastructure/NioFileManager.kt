@@ -14,6 +14,7 @@ import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.BasicFileAttributes
+import java.nio.file.attribute.FileTime
 import java.util.Properties
 
 class NioFileManager(
@@ -155,6 +156,10 @@ class NioFileManager(
     override fun lastModifiedMillis(path: String): Long? = runCatching {
         Files.getLastModifiedTime(Path.of(path)).toMillis()
     }.getOrNull()
+
+    override fun setLastModifiedMillis(path: String, millis: Long) {
+        Files.setLastModifiedTime(Path.of(path), FileTime.fromMillis(millis))
+    }
 
     override fun listNames(path: String): List<String>? = runCatching {
         Files.newDirectoryStream(Path.of(path)).use { entries -> entries.map { it.fileName.toString() }.sorted() }

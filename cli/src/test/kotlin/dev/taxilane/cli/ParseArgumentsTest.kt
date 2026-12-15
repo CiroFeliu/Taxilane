@@ -212,6 +212,10 @@ class ParseArgumentsTest {
         assertTrue(usageError("hook").contains("needs an event"))
         assertEquals(CliCommand.HookSessionStart, command("hook", "session-start"))
         assertEquals(CliCommand.HookHerdr, command("hook", "herdr"))
+        assertEquals(CliCommand.HookSessionEnv("/w/TASK-1"), command("hook", "session-env", "/w/TASK-1"))
+        assertTrue(usageError("hook", "session-env").contains("needs the worktree's path"))
+        assertTrue(usageError("hook", "session-env", "--json").contains("needs the worktree's path"))
+        assertTrue(usageError("hook", "session-env", "a", "b").contains("needs the worktree's path"))
         assertTrue(usageError("hook", "stop").contains("unknown hook 'stop'"))
         assertTrue(usageError("hook", "worktree-create", "extra").contains("takes no arguments"))
     }

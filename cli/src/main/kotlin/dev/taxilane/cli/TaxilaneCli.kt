@@ -91,7 +91,6 @@ import dev.taxilane.domain.usecase.RepositoryBases
 import dev.taxilane.domain.usecase.DeleteMergedBranchUseCase
 import dev.taxilane.domain.usecase.DetectRunningAgentsUseCase
 import dev.taxilane.domain.usecase.DerivedDataMeasure
-import dev.taxilane.domain.usecase.EnvironmentFormat
 import dev.taxilane.domain.usecase.ListGradleDaemonsUseCase
 import dev.taxilane.domain.usecase.findWorktreeTarget
 import dev.taxilane.domain.usecase.HerdrAgentLauncher
@@ -119,6 +118,9 @@ import dev.taxilane.domain.usecase.CommandLineTool
 import dev.taxilane.domain.usecase.InstallationReportText
 import dev.taxilane.infrastructure.NioLauncherFiles
 import dev.taxilane.infrastructure.PowerShellUserPath
+import dev.taxilane.infrastructure.NioCustomPoolLeaseStore
+import dev.taxilane.infrastructure.NioEnvironmentStateStore
+import dev.taxilane.infrastructure.NioPhysicalDeviceLeaseStore
 import dev.taxilane.domain.usecase.GitFailureCause
 import dev.taxilane.domain.usecase.resolveWorktreeTarget
 import dev.taxilane.domain.usecase.herdrDetail
@@ -180,7 +182,6 @@ import dev.taxilane.domain.usecase.UnregisterProjectUseCase
 import dev.taxilane.infrastructure.DesktopAppLauncher
 import dev.taxilane.infrastructure.FileAppInstanceLock
 import dev.taxilane.infrastructure.FileAppRequestChannel
-import java.io.FileNotFoundException
 import java.time.Duration
 import java.time.Instant
 import java.util.Locale
@@ -302,6 +303,10 @@ class TaxilaneCli(
     private val readDesktopTurn = engine.readDesktopTurn
     private val orcaBoard = OrcaBoardCommands(engine, workingDirectory, { out.line(it) }, { err.line(it) }, ::configFor, ::canonical, now, notificationSetup)
     private val buildTurn = BuildTurnCommands(engine, workingDirectory, { out.line(it) }, { err.line(it) }, readInput, ::worktreeTopLevel)
+    private val sessionEnvironment = SessionEnvironmentHook(engine, { environmentVariable(CLAUDE_ENV_FILE) }, ::worktreeContaining, now) { admin ->
+        listOf(File(admin, NioEnvironmentStateStore.STATE_FILE_NAME).path) +
+            listOf(NioPhysicalDeviceLeaseStore.LEASE_FILE_NAME, NioCustomPoolLeaseStore.LEASE_FILE_NAME).map { files.folder.resolve(it).toString() }
+    }
     private val physicalDevices = engine.physicalDeviceLedger
     private val readPhysicalDevices = engine.readPhysicalDevices
     private val acquirePhysicalDevice = engine.acquirePhysicalDevice
@@ -376,6 +381,7 @@ class TaxilaneCli(
             is CliCommand.SimulatorGradleInit -> simulatorGradleInit(command)
             is SimulatorStorageCommand -> SimulatorStorageCommands(engine) { out.line(it) }.run(command)
             is AndroidCliCommand -> AndroidCliCommands(ports.androidCli, ports.androidCliPreferences, androidSkillFolders()::installed) { out.line(it) }.run(command)
+            is CliCommand.HookSessionEnv -> sessionEnvironment.refresh(command.worktree)
             CliCommand.HookSessionStart -> hookSessionStart().also { if (it == EXIT_OK) legacy?.let { found -> found.sessionStartLines().forEach { line -> out.line(line) } } }
             is CliCommand.Migrate -> legacy?.migrate(command) ?: EXIT_FAILURE
             is UninstallCommand -> UninstallCommands(::machineUninstall, { fileManager.exists(files.appLock.toString()) && appLock.isHeldByAnyInstance() }, { out.line(it) }, { err.line(it) }, ::confirm).run(command)
@@ -1893,10 +1899,8 @@ class TaxilaneCli(
         }
         val environment = resolveEnvironment(repository, worktree.path).getOrThrow()
         val context = workflowContext(repository, worktree)
+        sessionEnvironment.deliver(repository, worktree.path, environment)
         if (!environment.isEmpty) {
-            environmentVariable(CLAUDE_ENV_FILE)?.takeIf { it.isNotBlank() }?.let { path ->
-                appendToEnvironmentFile(path, formatEnvironment(environment, EnvironmentFormat.SH))
-            }
             val listed = environment.variables.joinToString(", ") { (name, _) -> name }
             val compose = if (context.composeProvider) ". $COMPOSE_SESSION_HINT" else ""
             out.line("Taxilane environment of worktree ${folderName(worktree.path)}: $listed$compose")
@@ -3219,14 +3223,6 @@ class TaxilaneCli(
     }
 
     private fun statusUnavailable(problem: String): String = "status-unavailable ($problem)"
-
-    private fun appendToEnvironmentFile(path: String, content: String) {
-        try {
-            File(path).appendText(content)
-        } catch (error: FileNotFoundException) {
-            throw FileNotFoundException(error.message!!.replaceFirst(File(path).path, path))
-        }
-    }
 
     private fun folderName(path: String): String =
         path.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\')
