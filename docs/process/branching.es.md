@@ -8,6 +8,7 @@ De qué rama parte el trabajo y hacia dónde va su pull request.
 |---|---|
 | `main` | Versiones publicadas. Solo se mergean en ella las ramas `release/X.X.X` (ver [Release](release.md)). |
 | `develop` | Rama de integración: la próxima versión, siempre con los tests en verde. |
+| `release/X.X.X` | La versión que se está preparando, cortada desde `develop` (ver más abajo y [Release](release.md)). |
 | `epic/<nombre>` | Un esfuerzo grande formado por varios cambios que no deben llegar a `develop` uno a uno (ver más abajo). |
 
 ## Ramas de trabajo
@@ -15,6 +16,17 @@ De qué rama parte el trabajo y hacia dónde va su pull request.
 Cada cambio se hace en su propia rama de corta duración, nombrada según su tipo: `feature/`, `fix/`, `chore/`, `docs/`. Parte de `develop` y vuelve a `develop` mediante una pull request.
 
 Los cambios no triviales se planifican con OpenSpec antes de implementarse (ver [OpenSpec](openspec.md)).
+
+## Ramas de release
+
+Una rama de release se corta desde `develop` y va a `main` cuando se publica la versión (ver [Release](release.md)).
+
+- Un arreglo que necesita la release parte de `release/X.X.X` y vuelve a ella mediante una pull request con `--base release/X.X.X`, para que `develop` siga avanzando mientras se prepara la release.
+- Después, la rama de release vuelve a `develop` con un merge: una rama desde `develop` mergea `release/X.X.X` y vuelve a `develop` mediante una pull request. Los conflictos se resuelven ahí, así que sus resoluciones nunca acaban en la rama de release ni en `main`.
+- Ese merge de vuelta se hace en cuanto están dentro los arreglos de la release. Si llega algo más a la rama de release después, un segundo merge de vuelta tras publicar mergea la etiqueta `vX.X.X`, porque la rama de release se borra al mergear su pull request.
+- Trae los arreglos con sus propios commits y las notas de la release, y vacía `.github/release-title` para que la siguiente release no herede el título. Nunca un rebase ni cherry-picks, que duplican commits y dejan las notas atrás.
+- La pull request del merge de vuelta se mergea con «Create a merge commit», nunca con squash ni rebase, para que los commits de la release entren en la historia de `develop`.
+- En los conflictos se queda el código de `develop`, salvo los propios arreglos; si tocan código, se vuelven a pasar los tests antes de mergear.
 
 ## Ramas épicas
 

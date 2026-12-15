@@ -14,7 +14,7 @@ class CloseHerdrAppSpacesUseCase(
     private val recordRemoval: (String) -> Unit,
     private val inside: (String, String) -> Boolean = ::insideFolder,
 ) {
-    fun afterRemoving(path: String) {
+    fun beforeRemoving(path: String) {
         runSuspendCatching { recordRemoval(path) }
     }
 

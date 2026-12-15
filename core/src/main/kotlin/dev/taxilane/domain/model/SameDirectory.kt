@@ -1,5 +1,6 @@
 package dev.taxilane.domain.model
 
+import java.nio.file.Files
 import java.nio.file.Path
 
 internal fun sameDirectory(first: String, second: String): Boolean =
@@ -13,6 +14,16 @@ internal fun isInsideDirectory(directory: String, root: String): Boolean {
 }
 
 internal fun canonicalDirectory(path: String): String = resolvedPath(path)
+
+internal fun canonicalPath(path: String): String = runCatching {
+    val absolute = Path.of(path).toAbsolutePath().normalize()
+    val existing = generateSequence(absolute) { it.parent }.first { Files.exists(it) }
+    normalizePath(existing.toRealPath().resolve(existing.relativize(absolute)).toString())
+}.getOrDefault(normalizePath(path))
+
+internal fun canonicalKey(path: String): String = caseKey(canonicalPath(path), CASE_INSENSITIVE_FILE_SYSTEM)
+
+internal fun caseKey(path: String, caseInsensitive: Boolean): String = if (caseInsensitive) path.lowercase() else path
 
 internal fun resolveAgainst(directory: String, path: String): String = Path.of(directory).resolve(path).toString()
 

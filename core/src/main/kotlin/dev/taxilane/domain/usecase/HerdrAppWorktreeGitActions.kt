@@ -14,6 +14,7 @@ class HerdrAppWorktreeGitActions(
     private val projectRepository: ProjectRepository,
     private val records: ProvisioningRecordStore,
     private val resolveRepository: ResolveRepositoryUseCase,
+    private val deletesBranches: () -> Boolean,
     private val provisionAt: suspend (ProjectConfig, String) -> Result<Any>,
 ) : HerdrAppWorktreeActions {
 
@@ -31,6 +32,8 @@ class HerdrAppWorktreeGitActions(
         if (git(project.config.baseRepositoryPath, "show-ref", "--verify", "--quiet", "refs/heads/$branch") == null) return Result.success(null)
         return DeleteMergedBranchUseCase(project.config, executor).outcome(branch)
     }
+
+    override fun deletesMergedBranches(): Boolean = deletesBranches()
 
     private suspend fun git(directory: String, vararg args: String): String? {
         val result = executor.executeWithin(listOf("git", *args), CommandTimeouts.GIT_READ, directory)
