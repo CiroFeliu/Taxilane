@@ -82,4 +82,12 @@ class MachineListActionsTest {
         assertEquals(ListActionBlock("It's busy, it isn't idle", running = false), stopIdleListBlock(listOf(busy), stopping = false, strings))
         assertEquals(ListActionBlock(strings.stopIdleBlockedStopping, running = true), stopIdleListBlock(listOf(busy), stopping = true, strings))
     }
+
+    @Test
+    fun `none idle reason counts held daemons apart`() {
+        assertEquals(
+            "1 is busy and 4 are held by a task that never ends, none is idle",
+            noneIdleReason(listOf(DaemonState.Busy) + List(4) { DaemonState.Held(sessionEnded = false) }, strings),
+        )
+    }
 }

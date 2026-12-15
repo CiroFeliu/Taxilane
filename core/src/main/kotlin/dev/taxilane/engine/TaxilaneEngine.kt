@@ -18,6 +18,7 @@ import dev.taxilane.domain.usecase.ReadCustomPoolsUseCase
 import dev.taxilane.domain.usecase.ReleaseCustomPoolUseCase
 import dev.taxilane.domain.usecase.AcquireWorktreeResourceUseCase
 import dev.taxilane.domain.usecase.CaptureHeadlessAppUseCase
+import dev.taxilane.domain.usecase.PrepareHotMcpLaunchUseCase
 import dev.taxilane.domain.usecase.CheckGradleBuildCacheUseCase
 import dev.taxilane.domain.usecase.CloseOrcaTerminalsUseCase
 import dev.taxilane.domain.usecase.ConfigureMultirepoUseCase
@@ -221,6 +222,7 @@ class TaxilaneEngine(
     val stopHeadlessApp = StopHeadlessAppUseCase(headlessWorktrees, ports.headlessLauncher)
     val readHeadlessApp = ReadHeadlessAppUseCase(headlessWorktrees, ports.appWindows)
     val captureHeadlessApp = CaptureHeadlessAppUseCase(headlessWorktrees, ports.appWindows)
+    val prepareHotMcpLaunch = PrepareHotMcpLaunchUseCase(provisioningSource, ports.hotMcpLaunchReader, fileManager, ports.hostOs.pathSeparator)
 
     val desktopTurnLedger = DesktopTurnLedger(
         ports.desktopTurns,

@@ -35,7 +35,7 @@ class ResolveResourceLimitsUseCase(
         val cores = capacity.cores()
         val devices = minOf((gigabytes - DEVICE_MEMORY_RESERVE_GB) / MEMORY_PER_UNIT_GB, cores / CORES_PER_DEVICE)
             .coerceIn(1, MAX_AUTOMATIC_DEVICES)
-        val daemons = (gigabytes / MEMORY_PER_UNIT_GB).coerceIn(MIN_AUTOMATIC_DAEMONS, MAX_AUTOMATIC_DAEMONS)
+        val daemons = (gigabytes / MEMORY_PER_UNIT_GB + KOTLIN_DAEMON_ROOM).coerceIn(MIN_AUTOMATIC_DAEMONS, MAX_AUTOMATIC_DAEMONS)
         val builds = minOf(gigabytes / MEMORY_PER_BUILD_GB, cores / CORES_PER_BUILD).coerceIn(1, MAX_AUTOMATIC_BUILD_SLOTS)
         return ResourceLimits(emulators = devices, simulators = devices, gradleDaemons = daemons, buildSlots = builds)
     }
@@ -45,8 +45,9 @@ class ResolveResourceLimitsUseCase(
         const val MEMORY_PER_UNIT_GB = 8
         const val CORES_PER_DEVICE = 4
         const val MAX_AUTOMATIC_DEVICES = 4
-        const val MIN_AUTOMATIC_DAEMONS = 2
-        const val MAX_AUTOMATIC_DAEMONS = 8
+        const val KOTLIN_DAEMON_ROOM = 1
+        const val MIN_AUTOMATIC_DAEMONS = 3
+        const val MAX_AUTOMATIC_DAEMONS = 9
         const val MEMORY_PER_BUILD_GB = 16
         const val CORES_PER_BUILD = 4
         const val MAX_AUTOMATIC_BUILD_SLOTS = 4

@@ -547,14 +547,14 @@ class JsonSettingsFileTest {
 
         val written = Json.parseToJsonElement(Files.readString(storagePath)).jsonObject
         assertEquals(JsonPrimitive(true), written["newOption"])
-        assertEquals(JsonPrimitive(1), written["schemaVersion"])
+        assertEquals(JsonPrimitive(2), written["schemaVersion"])
         assertEquals(ThemeMode.DARK, themeRepository.load())
         assertEquals(AppLanguage.SPANISH, languageRepository.load())
     }
 
     @Test
     fun `a file from a newer version is read but not changed`() {
-        val contents = """{"schemaVersion": 2, "themeMode": "DARK"}"""
+        val contents = """{"schemaVersion": 3, "themeMode": "DARK"}"""
         storagePath.writeText(contents)
 
         languageRepository.save(AppLanguage.SPANISH)

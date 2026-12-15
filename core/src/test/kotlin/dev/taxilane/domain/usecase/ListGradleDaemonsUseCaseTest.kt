@@ -64,6 +64,26 @@ class ListGradleDaemonsUseCaseTest {
         )
     }
 
+    @Test
+    fun `a kotlin daemon belongs to the worktrees of the gradle daemons connected to it`() = runTest {
+        val source = FakeGradleDaemonSource(
+            listOf(
+                gradleDaemon(1, idle, lastBuildDirectory = sibling.path),
+                gradleDaemon(2, idle, lastBuildDirectory = nested.path),
+                gradleDaemon(3, idle, lastBuildDirectory = "/home/dev/other-project"),
+                kotlinDaemon(4).copy(connectedDaemons = listOf(1, 2, 3, 99)),
+                kotlinDaemon(5),
+            ),
+        )
+
+        val daemons = useCase(source)(worktrees).getOrThrow()
+
+        assertEquals(DaemonOwner.Worktree(sibling.path), daemons[3].owner)
+        assertEquals(listOf(sibling.path, nested.path), daemons[3].sharedOwners)
+        assertEquals(null, daemons[4].owner)
+        assertEquals(emptyList(), daemons[4].sharedOwners)
+    }
+
     private val apps = "/home/dev/projects/worktrees/apps/task-123"
     private val api = "/home/dev/projects/worktrees/api/task-123"
     private val startedAt = Instant.parse("2026-10-16T19:02:00Z")
@@ -143,6 +163,18 @@ class ListGradleDaemonsUseCaseTest {
         val pids = idleDaemonsOfRemovedWorktrees(daemons, worktrees, listOf(sibling.path, nested.path))
 
         assertEquals(listOf(1L, 3L), pids)
+    }
+
+    @Test
+    fun `selects a kotlin daemon whose known owners are all removed while no build runs`() {
+        val daemons = listOf(
+            GradleDaemon(gradleDaemon(1, DaemonState.Held(sessionEnded = false), lastBuildDirectory = main.path), null),
+            GradleDaemon(kotlinDaemon(2), DaemonOwner.Worktree(sibling.path), listOf(sibling.path, nested.path)),
+            GradleDaemon(kotlinDaemon(3), DaemonOwner.Worktree(sibling.path), listOf(sibling.path, main.path)),
+            GradleDaemon(kotlinDaemon(4), null),
+        )
+
+        assertEquals(listOf(2L), idleDaemonsOfRemovedWorktrees(daemons, worktrees, listOf(sibling.path, nested.path)))
     }
 
     @Test

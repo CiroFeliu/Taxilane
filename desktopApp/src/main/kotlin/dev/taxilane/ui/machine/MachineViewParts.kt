@@ -85,7 +85,7 @@ fun PoolUsageSection(machine: MachineResources, resource: MachineResource) {
                 }
             }
         }
-        buildsHolding?.let { MachineSecondaryText(strings.overLimitNothingIdle(it.busy, it.unknown)) }
+        buildsHolding?.let { MachineSecondaryText(strings.overLimitNothingIdle(it.busy, it.held, it.unknown)) }
     }
     poolNoticeBanner(machine.noticesOf(resource), strings)?.let { banner ->
         GroupedNotice(

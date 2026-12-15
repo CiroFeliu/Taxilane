@@ -26,12 +26,19 @@ class PoolOverLimitTest {
     fun `busy and unknown daemons over the limit are counted`() {
         val pool = gradlePool(3, PoolHolderState.BUSY, PoolHolderState.BUSY, PoolHolderState.BUSY, PoolHolderState.BUSY, PoolHolderState.UNKNOWN)
 
-        assertEquals(BuildsHoldingPool(busy = 4, unknown = 1), buildsHoldingPool(pool))
+        assertEquals(BuildsHoldingPool(busy = 4, held = 0, unknown = 1), buildsHoldingPool(pool))
     }
 
     @Test
     fun `only busy daemons over the limit`() {
-        assertEquals(BuildsHoldingPool(busy = 3, unknown = 0), buildsHoldingPool(gradlePool(2, PoolHolderState.BUSY, PoolHolderState.BUSY, PoolHolderState.BUSY)))
+        assertEquals(BuildsHoldingPool(busy = 3, held = 0, unknown = 0), buildsHoldingPool(gradlePool(2, PoolHolderState.BUSY, PoolHolderState.BUSY, PoolHolderState.BUSY)))
+    }
+
+    @Test
+    fun `held daemons over the limit are counted apart`() {
+        val pool = gradlePool(3, PoolHolderState.BUSY, PoolHolderState.HELD, PoolHolderState.HELD, PoolHolderState.HELD)
+
+        assertEquals(BuildsHoldingPool(busy = 1, held = 3, unknown = 0), buildsHoldingPool(pool))
     }
 
     @Test
@@ -49,5 +56,13 @@ class PoolOverLimitTest {
         val emulators = PoolUsage(ResourceKind.EMULATOR, 1, 1, List(2) { daemon(PoolHolderState.RUNNING).copy(kind = ResourceKind.EMULATOR) })
 
         assertNull(buildsHoldingPool(emulators))
+    }
+
+    @Test
+    fun `kotlin daemons busy during a build aren't counted as builds`() {
+        val kotlin = daemon(PoolHolderState.BUSY).copy(daemonKind = dev.taxilane.domain.model.DaemonKind.KOTLIN)
+        val pool = PoolUsage(ResourceKind.GRADLE_DAEMON, 1, 1, listOf(daemon(PoolHolderState.BUSY).copy(daemonKind = dev.taxilane.domain.model.DaemonKind.GRADLE), kotlin))
+
+        assertEquals(BuildsHoldingPool(busy = 1, held = 0, unknown = 0), buildsHoldingPool(pool))
     }
 }

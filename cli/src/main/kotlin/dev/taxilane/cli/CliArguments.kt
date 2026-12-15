@@ -48,6 +48,7 @@ fun parseArguments(args: List<String>): ParsedArguments {
                 "emulator" -> parseEmulator(arguments)
                 "simulator" -> parseSimulator(arguments)
                 "headless" -> parseHeadless(arguments)
+                "mcp" -> parseMcp(arguments)
                 "desktop" -> parseDesktop(arguments)
                 "build" -> parseBuild(arguments)
                 "device" -> parseDevice(arguments)
