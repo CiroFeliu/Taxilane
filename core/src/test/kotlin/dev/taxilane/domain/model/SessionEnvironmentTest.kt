@@ -191,7 +191,7 @@ class SessionEnvironmentTest {
                     "[ \"\$1 \$2 \$3\" = 'hook session-env $folder' ] || exit 3\n" +
                     "[ -e '$failing' ] && exit 1\n" +
                     "echo x >> '$counter'\n" +
-                    "cp '$next' '$live' && touch -r '$stamp' '$live'\n",
+                    "cp '$next' '$live.tmp' && touch -r '$stamp' '$live.tmp' && mv '$live.tmp' '$live'\n",
             )
             script.toFile().setExecutable(true)
         }
@@ -208,7 +208,9 @@ class SessionEnvironmentTest {
         sh(SessionEnvironment.refreshLine(file(taxilane)) + "printf %s \"\${ANDROID_SERIAL-unset}\"")
 
     private fun sh(script: String): String {
-        val process = ProcessBuilder("sh", "-c", script).start()
+        val probe = folder.resolve("probe.sh")
+        probe.writeText(script)
+        val process = ProcessBuilder("sh", probe.absolutePathString()).start()
         val output = process.inputStream.bufferedReader().readText()
         assertTrue(process.waitFor(10, TimeUnit.SECONDS))
         return output
