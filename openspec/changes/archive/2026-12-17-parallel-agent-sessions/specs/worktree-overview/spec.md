@@ -1,11 +1,15 @@
 ## ADDED Requirements
 
 ### Requirement: One agent per live session
-Each live session of an agent in a worktree SHALL be shown as an agent of its own: every Claude process, every pane Herdr reports, every Herdr app terminal and every agent Orca reports. An agent other than Claude found only in the process list SHALL count once per worktree, whatever its number of processes. The worktree's state SHALL still be its most urgent agent's.
+Each live session of an agent in a worktree SHALL be shown as an agent of its own: every Claude process Claude Code's hooks or session registry know of, every pane Herdr reports, every Herdr app terminal and every agent Orca reports. The other Claude processes, such as `claude -p` runs, and an agent other than Claude found only in the process list SHALL count once per worktree. The worktree's state SHALL still be its most urgent agent's.
 
 #### Scenario: Six Claude sessions in Herdr
 - **WHEN** Herdr reports six `claude` panes in the main checkout, five working and one blocked, and six Claude processes run there
 - **THEN** the main checkout shows six Claude agents, five working and one blocked, and it is under "Waiting for you"
+
+#### Scenario: Claude run by a script
+- **WHEN** a Claude session Claude Code's registry knows of runs in a worktree, and two `claude -p` processes it doesn't know of run there too
+- **THEN** the worktree shows two Claude agents
 
 #### Scenario: Agent with several processes
 - **WHEN** two `codex` processes run in a worktree and no runner reports Codex there
@@ -16,11 +20,19 @@ Each live session of an agent in a worktree SHALL be shown as an agent of its ow
 - **THEN** the worktree shows two agents, one working and one done, each focusing its own terminal
 
 ### Requirement: A runner's session and its process are one agent
-A session a runner reports and the Claude process that runs it SHALL be one agent. They SHALL be matched by session id when the runner reports it and Claude Code's session registry or hooks give that session's process; the rest SHALL be paired in order of urgency with the processes of the same agent no runner matched. Processes left unpaired SHALL be agents of their own.
+A session a runner reports and the Claude process that runs it SHALL be one agent. They SHALL be matched by session id when the runner reports it and Claude Code's session registry or hooks give that session's process; the rest SHALL be paired in order of urgency with the unmatched processes of the same agent, preferring those no other runner reports. Processes left unpaired SHALL be agents of their own.
 
 #### Scenario: Pane matched by session id
 - **WHEN** Herdr reports pane `w1:p2` as blocked with session id `s-2`, and Claude Code's session registry says session `s-2`, named `main-repo-2`, runs as process 900 in the same worktree
 - **THEN** the blocked agent carries process 900 and the session name `main-repo-2`
+
+#### Scenario: Session ids that don't agree
+- **WHEN** Herdr reports one `claude` pane with session id `s-1` in a worktree and its only Claude process has session id `s-2`
+- **THEN** the worktree shows one Claude agent
+
+#### Scenario: Herdr and Orca in the same worktree
+- **WHEN** a worktree has a Claude in a Herdr pane, blocked, and another in an Orca terminal, working
+- **THEN** Orca's state and details are on the agent Herdr doesn't report
 
 #### Scenario: Session outside the runner
 - **WHEN** Herdr reports one `claude` pane in a worktree and two Claude processes run there, one of them started in another terminal
@@ -48,7 +60,7 @@ When Herdr is running, the system SHALL read the agents Herdr tracks and attribu
 - **THEN** that worktree shows the agent with its state, and cleanup keeps the worktree
 
 ### Requirement: Show the state Claude Code's hooks report
-When a Claude process runs in a worktree and its session has a live record, that agent SHALL carry the record's state. A record SHALL be live while its session's Claude process runs; one that doesn't name its process gives its state to the worktree's Claude processes without a record of their own. A blocked or done record whose session's transcript was written after it SHALL read as working. When Herdr or Orca reports the same session, the state they report SHALL be used.
+When a Claude process runs in a worktree and has live records, that agent SHALL carry the state of its latest one. A record SHALL be live while its session's Claude process runs; one that doesn't name its process gives its state to one Claude process of the worktree without a record of its own. A blocked or done record whose session's transcript was written after it SHALL read as working. When Herdr or Orca reports the same session, the state they report SHALL be used.
 
 #### Scenario: Blocked outside Herdr
 - **WHEN** Claude runs in a worktree outside Herdr and Orca and its session was recorded as blocked
@@ -61,6 +73,10 @@ When a Claude process runs in a worktree and its session has a live record, that
 #### Scenario: Record without its process
 - **WHEN** two Claude processes run in a worktree, one with a record of its own saying working, and a record that names no process says blocked
 - **THEN** the worktree shows a Claude working and a Claude blocked
+
+#### Scenario: Session cleared
+- **WHEN** a Claude process has a record of its previous session saying blocked and a later one of its current session saying working
+- **THEN** that Claude is shown as working
 
 #### Scenario: Permission granted
 - **WHEN** a session recorded as blocked writes to its transcript afterwards

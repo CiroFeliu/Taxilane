@@ -888,7 +888,7 @@ class TaxilaneCli(
                 GroupKeptReason.NOT_MERGED -> "${kept.alias} isn't merged"
                 GroupKeptReason.UNCOMMITTED_CHANGES -> "${kept.alias} has uncommitted changes"
                 GroupKeptReason.STATUS_UNAVAILABLE -> "the status of ${kept.alias} is unavailable"
-                GroupKeptReason.AGENT_RUNNING -> "${kept.agents.joinToString(", ") { it.name }} is running in ${kept.alias}"
+                GroupKeptReason.AGENT_RUNNING -> "${kept.agents.map { it.name }.distinct().joinToString(", ")} is running in ${kept.alias}"
             }
             say("kept ${kept.group.branch} ($reason)")
         }
@@ -1226,7 +1226,7 @@ class TaxilaneCli(
                 .onFailure { err.line("taxilane: couldn't check for running agents, so none were taken into account: ${it.message}") }
                 .getOrNull()?.get(worktree.path).orEmpty()
             if (agents.isNotEmpty()) {
-                err.line("taxilane: ${agents.joinToString { it.name }} is running in ${worktree.path}; use --force to remove it anyway")
+                err.line("taxilane: ${agents.map { it.name }.distinct().joinToString()} is running in ${worktree.path}; use --force to remove it anyway")
                 return EXIT_FAILURE
             }
         }
@@ -1385,7 +1385,7 @@ class TaxilaneCli(
         val selection = selectCleanup(worktrees, statuses, agents)
         val candidates = selection.candidates
         selection.keptForRunningAgent.forEach { (worktree, running) ->
-            say("kept ${worktree.path} (${running.joinToString { it.name }} is running)")
+            say("kept ${worktree.path} (${running.map { it.name }.distinct().joinToString()} is running)")
         }
         val skipped = statusReads.mapNotNull { (worktree, read) ->
             read.exceptionOrNull()?.let { CleanSkippedJson(worktree.path, failureReason(it)) }
@@ -1395,7 +1395,7 @@ class TaxilaneCli(
             dryRun = !command.confirmed,
             candidates = candidates.map { CleanCandidateJson(it.path, it.branch, it.isPrunable) },
             keptForAgents = selection.keptForRunningAgent.map { (worktree, running) ->
-                CleanKeptJson(worktree.path, running.map { it.name })
+                CleanKeptJson(worktree.path, running.map { it.name }.distinct())
             },
             skipped = skipped,
         )

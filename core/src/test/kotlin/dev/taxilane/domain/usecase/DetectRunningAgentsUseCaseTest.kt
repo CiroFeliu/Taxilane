@@ -65,9 +65,9 @@ class DetectRunningAgentsUseCaseTest {
         fcwd
         n/home/dev/projects/main-repo/src
         p104
-        cclaude
+        ccodex
         fcwd
-        n/home/dev/projects/main-repo/.claude/worktrees/task
+        n/home/dev/projects/main-repo
         p200
         cclaude
         fcwd
@@ -79,7 +79,7 @@ class DetectRunningAgentsUseCaseTest {
           101 -zsh
           102 /usr/local/bin/node
           103 /opt/homebrew/bin/codex
-          104 /Users/dev/.local/bin/claude
+          104 /Users/dev/.local/bin/codex
     """.trimIndent()
 
     private fun executor(lsof: String = lsofOutput, ps: String = psOutput, failLsof: Boolean = false) =
@@ -93,7 +93,7 @@ class DetectRunningAgentsUseCaseTest {
 
     @Test
     fun `agents are attributed to the deepest worktree containing their working directory`() = runTest {
-        val agents = DetectRunningAgentsUseCase(executor())(config, worktrees).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor())(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("claude")), agents[nested.path])
         assertEquals(listOf(RunningAgent("codex")), agents[main.path])
@@ -101,10 +101,10 @@ class DetectRunningAgentsUseCaseTest {
     }
 
     @Test
-    fun `processes are listed once by name and only agent processes are inspected with lsof`() = runTest {
+    fun `processes are listed once and only agent processes are inspected with lsof`() = runTest {
         val executor = executor()
 
-        DetectRunningAgentsUseCase(executor)(config, worktrees).getOrThrow()
+        DetectRunningAgentsUseCase(executor)(config, worktrees).getOrThrow().withoutPids()
 
         val ps = executor.executedCommands.single { it.first() == "ps" }
         assertEquals(listOf("ps", "-A", "-o", "pid=,comm="), ps)
@@ -121,7 +121,7 @@ class DetectRunningAgentsUseCaseTest {
             ps = "300 /opt/tools/my-agent",
         )
 
-        val agents = DetectRunningAgentsUseCase(executor)(custom, worktrees).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor)(custom, worktrees).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("my-agent")), agents[sibling.path])
     }
@@ -130,7 +130,7 @@ class DetectRunningAgentsUseCaseTest {
     fun `no agent process running skips lsof`() = runTest {
         val executor = executor(ps = "1 -zsh\n2 /usr/local/bin/node")
 
-        val agents = DetectRunningAgentsUseCase(executor)(config, worktrees).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor)(config, worktrees).getOrThrow().withoutPids()
 
         assertTrue(agents.isEmpty())
         assertTrue(executor.executedCommands.none { it.first() == "lsof" })
@@ -140,7 +140,7 @@ class DetectRunningAgentsUseCaseTest {
     fun `an agent outside every worktree is not attributed`() = runTest {
         val executor = executor(lsof = "p100\nc2.1.301\nfcwd\nn/somewhere/else", ps = "100 claude")
 
-        val agents = DetectRunningAgentsUseCase(executor)(config, worktrees).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor)(config, worktrees).getOrThrow().withoutPids()
 
         assertTrue(agents.isEmpty())
     }
@@ -175,13 +175,13 @@ class DetectRunningAgentsUseCaseTest {
     fun `an agent that exits before lsof reads it does not fail the detection`() = runTest {
         val executor = FakeShellCommandExecutor { command ->
             when (command.first()) {
-                "lsof" -> failure(command, exitCode = 1).copy(stdout = "p104\nc2.1.301\nfcwd\nn${nested.path}")
+                "lsof" -> failure(command, exitCode = 1).copy(stdout = "p100\nc2.1.301\nfcwd\nn${nested.path}")
                 "ps" -> success(command, stdout = psOutput)
                 else -> success(command)
             }
         }
 
-        val agents = DetectRunningAgentsUseCase(executor)(config, worktrees).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("claude")), agents[nested.path])
     }
@@ -190,7 +190,7 @@ class DetectRunningAgentsUseCaseTest {
     fun `lsof lines for processes that were not asked for are ignored`() = runTest {
         val executor = executor(lsof = "p101\nczsh\nfcwd\nn${main.path}\np103\nccodex\nfcwd\nn${main.path}", ps = "103 codex")
 
-        val agents = DetectRunningAgentsUseCase(executor)(config, worktrees).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(mapOf(main.path to listOf(RunningAgent("codex"))), agents)
     }
@@ -208,7 +208,7 @@ class DetectRunningAgentsUseCaseTest {
                 AgentSearch(listOf("/opt/tools/my-agent"), worktrees),
                 AgentSearch(listOf("claude"), listOf(api)),
             ),
-        ).getOrThrow()
+        ).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("my-agent")), agents[sibling.path])
         assertEquals(listOf(RunningAgent("claude")), agents[api.path])
@@ -219,7 +219,7 @@ class DetectRunningAgentsUseCaseTest {
     fun `nothing to search runs no command`() = runTest {
         val executor = executor()
 
-        val agents = DetectRunningAgentsUseCase(executor)(emptyList()).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor)(emptyList()).getOrThrow().withoutPids()
 
         assertTrue(agents.isEmpty())
         assertTrue(executor.executedCommands.isEmpty())
@@ -232,7 +232,7 @@ class DetectRunningAgentsUseCaseTest {
     fun `a blocked agent Herdr reports enriches the process found in its worktree`() = runTest {
         val herdr = FakeHerdrClient(agents = listOf(herdrAgent(nested.path, AgentState.BLOCKED, pane = "w2:p1")))
 
-        val agents = DetectRunningAgentsUseCase(executor(), herdr)(config, worktrees).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor(), herdr)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("claude", AgentState.BLOCKED, "w2:p1", AgentStateSource.HERDR)), agents[nested.path])
         assertEquals(listOf(RunningAgent("codex")), agents[main.path])
@@ -247,7 +247,7 @@ class DetectRunningAgentsUseCaseTest {
             ),
         )
 
-        val agents = DetectRunningAgentsUseCase(executor(), herdr)(config, worktrees).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor(), herdr)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(
             listOf(RunningAgent("claude", AgentState.BLOCKED, "w2:p1", AgentStateSource.HERDR, focusedInRunner = true)),
@@ -257,7 +257,7 @@ class DetectRunningAgentsUseCaseTest {
     }
 
     @Test
-    fun `the most urgent state wins among several panes of the same agent`() = runTest {
+    fun `each of several panes of the same agent is an agent of its own`() = runTest {
         val herdr = FakeHerdrClient(
             agents = listOf(
                 herdrAgent(sibling.path, AgentState.WORKING, pane = "w1:p1"),
@@ -266,13 +266,20 @@ class DetectRunningAgentsUseCaseTest {
             ),
         )
 
-        val agents = DetectRunningAgentsUseCase(executor(), herdr)(config, worktrees).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor(), herdr)(config, worktrees).getOrThrow().withoutPids()
 
-        assertEquals(listOf(RunningAgent("claude", AgentState.BLOCKED, "w1:p2", AgentStateSource.HERDR)), agents[sibling.path])
+        assertEquals(
+            listOf(
+                RunningAgent("claude", AgentState.WORKING, "w1:p1", AgentStateSource.HERDR),
+                RunningAgent("claude", AgentState.BLOCKED, "w1:p2", AgentStateSource.HERDR),
+                RunningAgent("claude", AgentState.IDLE, "w1:p3", AgentStateSource.HERDR),
+            ),
+            agents[sibling.path],
+        )
     }
 
     @Test
-    fun `a pane with a known state wins over one without`() = runTest {
+    fun `a pane without a state and one with it are both agents`() = runTest {
         val herdr = FakeHerdrClient(
             agents = listOf(
                 herdrAgent(sibling.path, null, pane = "w1:p1"),
@@ -280,9 +287,12 @@ class DetectRunningAgentsUseCaseTest {
             ),
         )
 
-        val agents = DetectRunningAgentsUseCase(executor(), herdr)(config, worktrees).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor(), herdr)(config, worktrees).getOrThrow().withoutPids()
 
-        assertEquals(listOf(RunningAgent("claude", AgentState.IDLE, "w1:p2", AgentStateSource.HERDR)), agents[sibling.path])
+        assertEquals(
+            listOf(RunningAgent("claude", herdrPaneId = "w1:p1"), RunningAgent("claude", AgentState.IDLE, "w1:p2", AgentStateSource.HERDR)),
+            agents[sibling.path],
+        )
     }
 
     @Test
@@ -291,7 +301,7 @@ class DetectRunningAgentsUseCaseTest {
             override suspend fun listAgents(): List<HerdrAgent> = awaitCancellation()
         }
 
-        val agents = DetectRunningAgentsUseCase(executor(), herdr)(config, worktrees).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor(), herdr)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("claude")), agents[nested.path])
     }
@@ -300,7 +310,7 @@ class DetectRunningAgentsUseCaseTest {
     fun `herdr agents are attributed to the deepest worktree by their directory`() = runTest {
         val herdr = FakeHerdrClient(agents = listOf(herdrAgent("${nested.path}/src", AgentState.DONE)))
 
-        val agents = DetectRunningAgentsUseCase(executor(), herdr)(config, worktrees).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor(), herdr)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(RunningAgent("claude", AgentState.DONE, "w1:p1", AgentStateSource.HERDR), agents.getValue(nested.path).single())
     }
@@ -309,7 +319,7 @@ class DetectRunningAgentsUseCaseTest {
     fun `an agent only Herdr sees is added and survives an unreadable process list`() = runTest {
         val herdr = FakeHerdrClient(agents = listOf(herdrAgent(sibling.path, AgentState.WORKING)))
 
-        val agents = DetectRunningAgentsUseCase(executor(failLsof = true), herdr)(config, worktrees).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor(failLsof = true), herdr)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(mapOf(sibling.path to listOf(RunningAgent("claude", AgentState.WORKING, "w1:p1", AgentStateSource.HERDR))), agents)
     }
@@ -323,7 +333,7 @@ class DetectRunningAgentsUseCaseTest {
             ),
         )
 
-        val agents = DetectRunningAgentsUseCase(executor(), herdr)(config, worktrees).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor(), herdr)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("aider", null, "w1:p1")), agents[sibling.path])
         assertEquals(setOf(nested.path, main.path, sibling.path), agents.keys)
@@ -333,7 +343,7 @@ class DetectRunningAgentsUseCaseTest {
     fun `a failing Herdr leaves detection as it was`() = runTest {
         val herdr = FakeHerdrClient(agentsFailure = WorktreeError.HerdrNotInstalled)
 
-        val agents = DetectRunningAgentsUseCase(executor(), herdr)(config, worktrees).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor(), herdr)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("claude")), agents[nested.path])
     }
@@ -356,7 +366,7 @@ class DetectRunningAgentsUseCaseTest {
 
     @Test
     fun `without a Herdr client nothing is added`() = runTest {
-        val agents = DetectRunningAgentsUseCase(executor())(config, worktrees).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor())(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(setOf(nested.path, main.path), agents.keys)
     }
@@ -368,7 +378,7 @@ class DetectRunningAgentsUseCaseTest {
 
         DetectRunningAgentsUseCase(executor(), herdr)(
             listOf(AgentSearch(listOf("claude"), worktrees), AgentSearch(listOf("claude"), listOf(api))),
-        ).getOrThrow()
+        ).getOrThrow().withoutPids()
 
         assertEquals(1, herdr.agentListings)
     }
@@ -387,7 +397,7 @@ class DetectRunningAgentsUseCaseTest {
         val folder = "/home/dev/projects/product"
         val orca = FakeOrcaClient(psRows = listOf(orcaRow(folder, "claude" to AgentState.BLOCKED).copy(folderId = "f1")))
 
-        val agents = detectWithOrca(orca, failLsof = true)(listOf(AgentSearch.multirepoFolder(folder, "claude"))).getOrThrow()
+        val agents = detectWithOrca(orca, failLsof = true)(listOf(AgentSearch.multirepoFolder(folder, "claude"))).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("claude", AgentState.BLOCKED, stateSource = AgentStateSource.ORCA)), agents[folder])
     }
@@ -397,7 +407,7 @@ class DetectRunningAgentsUseCaseTest {
         val folder = "/home/dev/projects/product"
         val orca = FakeOrcaClient(psRows = listOf(orcaRow("$folder/product-app", "claude" to AgentState.WORKING)))
 
-        val agents = detectWithOrca(orca)(listOf(AgentSearch.multirepoFolder(folder, "claude"))).getOrThrow()
+        val agents = detectWithOrca(orca)(listOf(AgentSearch.multirepoFolder(folder, "claude"))).getOrThrow().withoutPids()
 
         assertEquals(null, agents[folder])
     }
@@ -406,19 +416,25 @@ class DetectRunningAgentsUseCaseTest {
     fun `a waiting agent Orca reports makes the worktree's Claude blocked`() = runTest {
         val orca = FakeOrcaClient(psRows = listOf(orcaRow(nested.path, "claude" to AgentState.BLOCKED)))
 
-        val agents = detectWithOrca(orca)(config, worktrees).getOrThrow()
+        val agents = detectWithOrca(orca)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("claude", AgentState.BLOCKED, stateSource = AgentStateSource.ORCA)), agents[nested.path])
         assertEquals(listOf(RunningAgent("codex")), agents[main.path])
     }
 
     @Test
-    fun `the most urgent of several Orca agents in a worktree wins`() = runTest {
+    fun `several Orca agents in a worktree are agents of their own, the most urgent on the process`() = runTest {
         val orca = FakeOrcaClient(psRows = listOf(orcaRow(nested.path, "claude" to AgentState.WORKING, "claude" to AgentState.BLOCKED)))
 
-        val agents = detectWithOrca(orca)(config, worktrees).getOrThrow()
+        val agents = detectWithOrca(orca)(config, worktrees).getOrThrow().withoutPids()
 
-        assertEquals(listOf(RunningAgent("claude", AgentState.BLOCKED, stateSource = AgentStateSource.ORCA)), agents[nested.path])
+        assertEquals(
+            listOf(
+                RunningAgent("claude", AgentState.BLOCKED, stateSource = AgentStateSource.ORCA),
+                RunningAgent("claude", AgentState.WORKING, stateSource = AgentStateSource.ORCA),
+            ),
+            agents[nested.path],
+        )
     }
 
     @Test
@@ -426,7 +442,7 @@ class DetectRunningAgentsUseCaseTest {
         val activity = AgentActivity(AgentTool("Bash", "curl -s https://example.com -o page.html"), prompt = "Download the page")
         val orca = FakeOrcaClient(psRows = listOf(OrcaWorktree(nested.path, false, listOf(OrcaAgent("claude", AgentState.BLOCKED, activity)))))
 
-        val agents = detectWithOrca(orca)(config, worktrees).getOrThrow()
+        val agents = detectWithOrca(orca)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("claude", AgentState.BLOCKED, stateSource = AgentStateSource.ORCA, activity = activity)), agents[nested.path])
     }
@@ -436,13 +452,13 @@ class DetectRunningAgentsUseCaseTest {
         val activity = AgentActivity(prompt = "Save the date", lastMessage = "Saved it in now.txt")
         val orca = FakeOrcaClient(psRows = listOf(OrcaWorktree(sibling.path, false, listOf(OrcaAgent("claude", AgentState.DONE, activity)))))
 
-        val agents = detectWithOrca(orca)(config, worktrees).getOrThrow()
+        val agents = detectWithOrca(orca)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("claude", AgentState.DONE, stateSource = AgentStateSource.ORCA, activity = activity)), agents[sibling.path])
     }
 
     @Test
-    fun `the details of several Orca agents of one name are those of the one shown`() = runTest {
+    fun `several Orca agents of one name carry their own details`() = runTest {
         val waiting = AgentActivity(AgentTool("Bash"), prompt = "B")
         val orca = FakeOrcaClient(
             psRows = listOf(
@@ -454,16 +470,19 @@ class DetectRunningAgentsUseCaseTest {
             ),
         )
 
-        val agents = detectWithOrca(orca)(config, worktrees).getOrThrow()
+        val agents = detectWithOrca(orca)(config, worktrees).getOrThrow().withoutPids()
 
-        assertEquals(waiting, agents[nested.path]?.single()?.activity)
+        assertEquals(
+            setOf(AgentState.BLOCKED to waiting, AgentState.WORKING to AgentActivity(prompt = "A")),
+            agents[nested.path]?.map { it.state to it.activity }?.toSet(),
+        )
     }
 
     @Test
     fun `an agent Orca doesn't report carries no details`() = runTest {
         val orca = FakeOrcaClient(psRows = listOf(orcaRow(sibling.path, "claude" to AgentState.WORKING)))
 
-        val agents = detectWithOrca(orca)(config, worktrees).getOrThrow()
+        val agents = detectWithOrca(orca)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("codex")), agents[main.path])
         assertNull(agents[nested.path]?.single()?.activity)
@@ -475,7 +494,7 @@ class DetectRunningAgentsUseCaseTest {
         val activity = AgentActivity(prompt = "Count to ten")
         val orca = FakeOrcaClient(psRows = listOf(OrcaWorktree(nested.path, false, listOf(OrcaAgent("claude", AgentState.WORKING, activity)))))
 
-        val agents = DetectRunningAgentsUseCase(executor(), herdr, orca = orcaReader(orca), canonical = { it })(config, worktrees).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor(), herdr, orca = orcaReader(orca), canonical = { it })(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("claude", AgentState.BLOCKED, "w2:p1", AgentStateSource.HERDR, activity = activity)), agents[nested.path])
     }
@@ -484,7 +503,7 @@ class DetectRunningAgentsUseCaseTest {
     fun `working and done map from Orca's states`() = runTest {
         val orca = FakeOrcaClient(psRows = listOf(orcaRow(nested.path, "claude" to AgentState.WORKING), orcaRow(sibling.path, "codex" to AgentState.DONE)))
 
-        val agents = detectWithOrca(orca)(config, worktrees).getOrThrow()
+        val agents = detectWithOrca(orca)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(AgentState.WORKING, agents.getValue(nested.path).single().state)
         assertEquals(listOf(RunningAgent("codex", AgentState.DONE, stateSource = AgentStateSource.ORCA)), agents[sibling.path])
@@ -494,7 +513,7 @@ class DetectRunningAgentsUseCaseTest {
     fun `an agent only Orca sees counts as running when the process list can't be read`() = runTest {
         val orca = FakeOrcaClient(psRows = listOf(orcaRow(sibling.path, "claude" to AgentState.WORKING)))
 
-        val agents = detectWithOrca(orca, failLsof = true)(config, worktrees).getOrThrow()
+        val agents = detectWithOrca(orca, failLsof = true)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(mapOf(sibling.path to listOf(RunningAgent("claude", AgentState.WORKING, stateSource = AgentStateSource.ORCA))), agents)
     }
@@ -508,7 +527,7 @@ class DetectRunningAgentsUseCaseTest {
             executor(failLsof = true),
             orca = OrcaWorktreeReader(orca, userHome = "/home/dev", now = { 1_000L }, canonical = canonical),
             canonical = canonical,
-        )(config, worktrees).getOrThrow()
+        )(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(AgentState.DONE, agents.getValue(sibling.path).single().state)
     }
@@ -517,7 +536,7 @@ class DetectRunningAgentsUseCaseTest {
     fun `Orca not running shows process agents without a state and never starts Orca`() = runTest {
         val orca = FakeOrcaClient(running = false, psRows = listOf(orcaRow(nested.path, "claude" to AgentState.BLOCKED)))
 
-        val agents = detectWithOrca(orca)(config, worktrees).getOrThrow()
+        val agents = detectWithOrca(orca)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("claude")), agents[nested.path])
         assertEquals(0, orca.starts)
@@ -547,7 +566,7 @@ class DetectRunningAgentsUseCaseTest {
         var clock = 1_000L
         val useCase = detectWithOrca(orca) { clock }
 
-        assertEquals(listOf(RunningAgent("claude")), useCase(config, worktrees).getOrThrow()[nested.path])
+        assertEquals(listOf(RunningAgent("claude")), useCase(config, worktrees).getOrThrow().withoutPids()[nested.path])
         clock += 10_000
         useCase(config, worktrees)
 
@@ -558,7 +577,7 @@ class DetectRunningAgentsUseCaseTest {
     fun `Orca not installed runs nothing`() = runTest {
         val orca = FakeOrcaClient(installed = false)
 
-        detectWithOrca(orca)(config, worktrees).getOrThrow()
+        detectWithOrca(orca)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(0, orca.statusChecks)
         assertEquals(0, orca.psReads)
@@ -571,7 +590,7 @@ class DetectRunningAgentsUseCaseTest {
 
         DetectRunningAgentsUseCase(executor(), orca = orcaReader(orca), canonical = { it })(
             listOf(AgentSearch(listOf("claude"), worktrees), AgentSearch(listOf("claude"), listOf(api))),
-        ).getOrThrow()
+        ).getOrThrow().withoutPids()
 
         assertEquals(1, orca.psReads)
     }
@@ -587,7 +606,7 @@ class DetectRunningAgentsUseCaseTest {
             now = { 20_000L },
             orca = orcaReader(orca),
             canonical = { it },
-        )(config, worktrees).getOrThrow()
+        )(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("claude", AgentState.BLOCKED, stateSource = AgentStateSource.ORCA)), agents[nested.path])
     }
@@ -600,7 +619,7 @@ class DetectRunningAgentsUseCaseTest {
             ps = "300 /opt/tools/antigravity",
         )
 
-        val agents = DetectRunningAgentsUseCase(executor)(multi, worktrees).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor)(multi, worktrees).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("antigravity")), agents[sibling.path])
     }
@@ -632,7 +651,7 @@ class DetectRunningAgentsUseCaseTest {
     fun `a blocked session recorded by Claude Code's hooks gives the agent that state`() = runTest {
         val store = FakeAgentSessionStore(mapOf(nested.path to listOf(session("s1", AgentState.BLOCKED))))
 
-        val agents = detectWith(store)(config, worktrees).getOrThrow()
+        val agents = detectWith(store)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(
             listOf(RunningAgent("claude", AgentState.BLOCKED, null, AgentStateSource.CLAUDE_CODE)),
@@ -646,7 +665,7 @@ class DetectRunningAgentsUseCaseTest {
             mapOf(nested.path to listOf(session("s1", AgentState.BLOCKED, transcript = "/home/dev/t.jsonl"))),
         )
 
-        val agents = detectWith(store, transcripts = mapOf("/home/dev/t.jsonl" to 15_000L))(config, worktrees).getOrThrow()
+        val agents = detectWith(store, transcripts = mapOf("/home/dev/t.jsonl" to 15_000L))(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(AgentState.WORKING, agents.getValue(nested.path).single().state)
     }
@@ -657,7 +676,7 @@ class DetectRunningAgentsUseCaseTest {
             mapOf(nested.path to listOf(session("s1", AgentState.DONE, transcript = "/home/dev/t.jsonl"))),
         )
 
-        val agents = detectWith(store, transcripts = mapOf("/home/dev/t.jsonl" to 10_400L))(config, worktrees).getOrThrow()
+        val agents = detectWith(store, transcripts = mapOf("/home/dev/t.jsonl" to 10_400L))(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(AgentState.DONE, agents.getValue(nested.path).single().state)
     }
@@ -666,7 +685,7 @@ class DetectRunningAgentsUseCaseTest {
     fun `a record whose Claude process is gone is ignored and deleted`() = runTest {
         val store = FakeAgentSessionStore(mapOf(nested.path to listOf(session("s1", AgentState.BLOCKED, pid = 999))))
 
-        val agents = detectWith(store)(config, worktrees).getOrThrow()
+        val agents = detectWith(store)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("claude")), agents[nested.path])
         assertEquals(emptyList(), store.list(nested.path))
@@ -683,7 +702,7 @@ class DetectRunningAgentsUseCaseTest {
             { 20_000L },
         )
 
-        val agents = useCase(config, worktrees).getOrThrow()
+        val agents = useCase(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("claude")), agents[nested.path])
     }
@@ -694,25 +713,25 @@ class DetectRunningAgentsUseCaseTest {
         val old = FakeAgentSessionStore(mapOf(nested.path to listOf(session("s1", AgentState.DONE, updatedAt = 0, pid = null))))
         val day = 24 * 60 * 60 * 1_000L
 
-        assertEquals(AgentState.DONE, detectWith(recent)(config, worktrees).getOrThrow().getValue(nested.path).single().state)
-        assertEquals(null, detectWith(old, clock = day)(config, worktrees).getOrThrow().getValue(nested.path).single().state)
+        assertEquals(AgentState.DONE, detectWith(recent)(config, worktrees).getOrThrow().withoutPids().getValue(nested.path).single().state)
+        assertEquals(null, detectWith(old, clock = day)(config, worktrees).getOrThrow().withoutPids().getValue(nested.path).single().state)
     }
 
     @Test
-    fun `the most urgent live session of the worktree wins`() = runTest {
+    fun `a Claude process takes the state of its latest record`() = runTest {
         val store = FakeAgentSessionStore(
             mapOf(
                 nested.path to listOf(
                     session("s1", AgentState.WORKING),
-                    session("s2", AgentState.DONE),
-                    session("s3", AgentState.BLOCKED),
+                    session("s2", AgentState.BLOCKED, updatedAt = 9_000L),
+                    session("s3", AgentState.DONE, updatedAt = 11_000L),
                 ),
             ),
         )
 
-        val agents = detectWith(store)(config, worktrees).getOrThrow()
+        val agents = detectWith(store)(config, worktrees).getOrThrow().withoutPids()
 
-        assertEquals(AgentState.BLOCKED, agents.getValue(nested.path).single().state)
+        assertEquals(AgentState.DONE, agents.getValue(nested.path).single().state)
     }
 
     @Test
@@ -720,7 +739,7 @@ class DetectRunningAgentsUseCaseTest {
         val store = FakeAgentSessionStore(mapOf(nested.path to listOf(session("s1", AgentState.DONE))))
         val herdr = FakeHerdrClient(agents = listOf(herdrAgent(nested.path, AgentState.WORKING, pane = "w2:p1")))
 
-        val agents = detectWith(store, herdr)(config, worktrees).getOrThrow()
+        val agents = detectWith(store, herdr)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("claude", AgentState.WORKING, "w2:p1", AgentStateSource.HERDR)), agents[nested.path])
     }
@@ -730,7 +749,7 @@ class DetectRunningAgentsUseCaseTest {
         val store = FakeAgentSessionStore(mapOf(nested.path to listOf(session("s1", AgentState.BLOCKED))))
         val herdr = FakeHerdrClient(agents = listOf(herdrAgent(nested.path, null, pane = "w2:p1")))
 
-        val agents = detectWith(store, herdr)(config, worktrees).getOrThrow()
+        val agents = detectWith(store, herdr)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(
             listOf(RunningAgent("claude", AgentState.BLOCKED, "w2:p1", AgentStateSource.CLAUDE_CODE)),
@@ -742,7 +761,7 @@ class DetectRunningAgentsUseCaseTest {
     fun `records of a worktree without a Claude process give no agent`() = runTest {
         val store = FakeAgentSessionStore(mapOf(sibling.path to listOf(session("s1", AgentState.BLOCKED, pid = null))))
 
-        val agents = detectWith(store)(config, worktrees).getOrThrow()
+        val agents = detectWith(store)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(null, agents[sibling.path])
     }
@@ -766,7 +785,7 @@ class DetectRunningAgentsUseCaseTest {
         val nestedRepository = "/home/dev/projects/main-repo/product-docs"
         val herdr = FakeHerdrClient(agents = listOf(HerdrAgent("claude", AgentState.WORKING, "$nestedRepository/app", "w1:p1")))
 
-        val agents = DetectRunningAgentsUseCase(executor(lsof, ps), herdr, hasGitEntry = { it == nestedRepository })(config, listOf(main)).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor(lsof, ps), herdr, hasGitEntry = { it == nestedRepository })(config, listOf(main)).getOrThrow().withoutPids()
 
         assertEquals(mapOf(main.path to listOf(RunningAgent("claude"))), agents)
     }
@@ -783,7 +802,7 @@ class DetectRunningAgentsUseCaseTest {
     fun `an agent whose directory is exactly the multirepo folder is the multirepo agent`() = runTest {
         val executor = executor(lsof = "p300\nclaude\nfcwd\nn$multirepoFolder", ps = "300 claude")
 
-        val agents = DetectRunningAgentsUseCase(executor)(multirepoSearches()).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor)(multirepoSearches()).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("claude")), agents[multirepoFolder])
         assertEquals(null, agents[memberMain.path])
@@ -796,7 +815,7 @@ class DetectRunningAgentsUseCaseTest {
             ps = "300 claude\n301 claude",
         )
 
-        val agents = DetectRunningAgentsUseCase(executor)(multirepoSearches()).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor)(multirepoSearches()).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("claude")), agents[memberMain.path])
         assertEquals(null, agents[multirepoFolder])
@@ -806,7 +825,7 @@ class DetectRunningAgentsUseCaseTest {
     fun `a Herdr agent in the multirepo folder reports its state as for a worktree's agent`() = runTest {
         val herdr = FakeHerdrClient(agents = listOf(herdrAgent(multirepoFolder, AgentState.WORKING)))
 
-        val agents = DetectRunningAgentsUseCase(executor(lsof = "p1\nczsh\nfcwd\nn/elsewhere"), herdr)(multirepoSearches()).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor(lsof = "p1\nczsh\nfcwd\nn/elsewhere"), herdr)(multirepoSearches()).getOrThrow().withoutPids()
 
         assertEquals(AgentState.WORKING, agents[multirepoFolder]?.single()?.state)
     }
@@ -841,7 +860,7 @@ class DetectRunningAgentsUseCaseTest {
             executor(groupLsof, groupPs),
             hasGitEntry = { it == nestedRepository },
             claudeSessions = registry,
-        )(listOf(AgentSearch(listOf("claude"), listOf(appTask, apiTask)))).getOrThrow()
+        )(listOf(AgentSearch(listOf("claude"), listOf(appTask, apiTask)))).getOrThrow().withoutPids()
 
     @Test
     fun `each worktree of a group gets the Claude sessions in its folder`() = runTest {
@@ -861,7 +880,10 @@ class DetectRunningAgentsUseCaseTest {
 
         assertEquals(listOf(RunningAgent("claude", sessions = listOf(ClaudeSessionRef("app-task-123", 400)))), agents[appTask.path])
         assertEquals(
-            listOf(RunningAgent("claude", sessions = listOf(ClaudeSessionRef("api-task-123", 401), ClaudeSessionRef("api-task-123-2", 402)))),
+            listOf(
+                RunningAgent("claude", sessions = listOf(ClaudeSessionRef("api-task-123", 401))),
+                RunningAgent("claude", sessions = listOf(ClaudeSessionRef("api-task-123-2", 402))),
+            ),
             agents[apiTask.path],
         )
     }
@@ -888,7 +910,7 @@ class DetectRunningAgentsUseCaseTest {
             ),
         )
 
-        val agents = DetectRunningAgentsUseCase(executor, claudeSessions = registry)(multirepoSearches()).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor, claudeSessions = registry)(multirepoSearches()).getOrThrow().withoutPids()
 
         assertEquals(listOf(ClaudeSessionRef("product", 300)), agents[multirepoFolder]?.single()?.sessions)
         assertEquals(listOf(ClaudeSessionRef("product-app", 301)), agents[memberMain.path]?.single()?.sessions)
@@ -919,11 +941,11 @@ class DetectRunningAgentsUseCaseTest {
         )
 
         assertEquals(AgentState.DONE, agents[appTask.path]?.single()?.state)
-        assertEquals(AgentState.IDLE, agents[apiTask.path]?.single()?.state)
+        assertEquals(listOf(AgentState.IDLE, null), agents[apiTask.path]?.map { it.state })
     }
 
     @Test
-    fun `the most urgent registry state of a worktree's sessions wins`() = runTest {
+    fun `each registry session gives its own process its state`() = runTest {
         val agents = groupAgents(
             FakeClaudeSessionRegistry(
                 listOf(
@@ -933,7 +955,7 @@ class DetectRunningAgentsUseCaseTest {
             ),
         )
 
-        assertEquals(AgentState.BLOCKED, agents[apiTask.path]?.single()?.state)
+        assertEquals(listOf(AgentState.WORKING, AgentState.BLOCKED), agents[apiTask.path]?.map { it.state })
     }
 
     @Test
@@ -967,7 +989,7 @@ class DetectRunningAgentsUseCaseTest {
             claudeSessions = registry,
             orca = orcaReader(orca),
             canonical = { it },
-        )(config, worktrees).getOrThrow()
+        )(config, worktrees).getOrThrow().withoutPids()
 
         val claude = agents[nested.path]?.single()
         assertEquals(AgentState.DONE, claude?.state)
@@ -984,7 +1006,7 @@ class DetectRunningAgentsUseCaseTest {
             sessionStore = store,
             now = { 20_000L },
             claudeSessions = registry,
-        )(config, worktrees).getOrThrow()
+        )(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(AgentState.WORKING, agents[nested.path]?.single()?.state)
     }
@@ -999,7 +1021,7 @@ class DetectRunningAgentsUseCaseTest {
             claudeSessions = registry,
             orca = orcaReader(orca),
             canonical = { it },
-        )(config, worktrees).getOrThrow()
+        )(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(RunningAgent("claude", AgentState.WORKING, stateSource = AgentStateSource.CLAUDE_CODE), agents[nested.path]?.single())
     }
@@ -1019,7 +1041,7 @@ class DetectRunningAgentsUseCaseTest {
 
     @Test
     fun `a blank agent command adds no executable to look for`() = runTest {
-        val agents = DetectRunningAgentsUseCase(executor())(listOf(AgentSearch(listOf(" "), worktrees))).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor())(listOf(AgentSearch(listOf(" "), worktrees))).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("codex")), agents[main.path])
     }
@@ -1033,7 +1055,7 @@ class DetectRunningAgentsUseCaseTest {
             ),
         )
 
-        val agents = DetectRunningAgentsUseCase(executor(), claudeSessions = registry)(config, worktrees).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor(), claudeSessions = registry)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("codex")), agents[main.path])
         assertEquals(listOf(RunningAgent("claude")), agents[nested.path])
@@ -1044,8 +1066,8 @@ class DetectRunningAgentsUseCaseTest {
         val without = FakeAgentSessionStore(mapOf(nested.path to listOf(session("s1", AgentState.DONE))))
         val unreadable = FakeAgentSessionStore(mapOf(nested.path to listOf(session("s1", AgentState.DONE, transcript = "/transcripts/s1.jsonl"))))
 
-        assertEquals(AgentState.DONE, detectWith(without)(config, worktrees).getOrThrow()[nested.path]?.single()?.state)
-        assertEquals(AgentState.DONE, detectWith(unreadable)(config, worktrees).getOrThrow()[nested.path]?.single()?.state)
+        assertEquals(AgentState.DONE, detectWith(without)(config, worktrees).getOrThrow().withoutPids()[nested.path]?.single()?.state)
+        assertEquals(AgentState.DONE, detectWith(unreadable)(config, worktrees).getOrThrow().withoutPids()[nested.path]?.single()?.state)
     }
 
     @Test
@@ -1061,7 +1083,7 @@ class DetectRunningAgentsUseCaseTest {
     fun `an agent only orca sees without a state has no state source`() = runTest {
         val orca = FakeOrcaClient(psRows = listOf(orcaRow(sibling.path, "gemini" to null)))
 
-        val agents = detectWithOrca(orca)(config, worktrees).getOrThrow()
+        val agents = detectWithOrca(orca)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("gemini")), agents[sibling.path])
     }
@@ -1071,7 +1093,7 @@ class DetectRunningAgentsUseCaseTest {
         val herdr = FakeHerdrClient(agents = listOf(HerdrAgent("claude", AgentState.WORKING, nested.path, "w1:p1"), HerdrAgent("codex", AgentState.BLOCKED, main.path, "w1:p2")))
         val orca = FakeOrcaClient(psRows = listOf(orcaRow(nested.path, "claude" to AgentState.BLOCKED), orcaRow(main.path, "codex" to AgentState.WORKING)))
 
-        val agents = DetectRunningAgentsUseCase(executor(), herdr, orca = orcaReader(orca), canonical = { it })(config, worktrees).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor(), herdr, orca = orcaReader(orca), canonical = { it })(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(AgentStateSource.ORCA, agents[nested.path]?.single()?.stateSource)
         assertEquals(AgentState.BLOCKED, agents[main.path]?.single()?.state)
@@ -1081,7 +1103,7 @@ class DetectRunningAgentsUseCaseTest {
     fun `a hook state of a worktree only applies to its claude`() = runTest {
         val store = FakeAgentSessionStore(mapOf(main.path to listOf(session("s1", AgentState.BLOCKED, pid = 100))))
 
-        val agents = DetectRunningAgentsUseCase(executor(), sessionStore = store, now = { 20_000L })(config, worktrees).getOrThrow()
+        val agents = DetectRunningAgentsUseCase(executor(), sessionStore = store, now = { 20_000L })(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("codex")), agents[main.path])
     }

@@ -733,8 +733,8 @@ class MultirepoCommandsTest {
         api.unreadableStatus += "$worktreesRoot/api/TASK-3"
         app.worktree("$worktreesRoot/app/TASK-4", "feature/TASK-4", merged = true)
         api.worktree("$worktreesRoot/api/TASK-4", "feature/TASK-4", merged = true)
-        lsof = "p400\ncclaude\nfcwd\nn$worktreesRoot/api/TASK-4\n"
-        ps = "400 claude\n"
+        lsof = "p400\ncclaude\nfcwd\nn$worktreesRoot/api/TASK-4\np401\ncclaude\nfcwd\nn$worktreesRoot/api/TASK-4\n"
+        ps = "400 claude\n401 claude\n"
         api.worktree("$worktreesRoot/api/TASK-5", "feature/TASK-5", merged = true)
     }
 

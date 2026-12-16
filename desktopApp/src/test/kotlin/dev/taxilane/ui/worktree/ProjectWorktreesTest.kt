@@ -1970,7 +1970,7 @@ class ProjectWorktreesTest {
 
         assertTrue(viewModel.cleanupCandidates.isEmpty())
         assertEquals(
-            listOf(worktreePath to listOf(RunningAgent("claude"))),
+            listOf(worktreePath to listOf(RunningAgent("claude", pid = 42))),
             viewModel.cleanupKeptForRunningAgent.map { (worktree, agents) -> worktree.path to agents },
         )
     }
@@ -2069,7 +2069,7 @@ class ProjectWorktreesTest {
         )
         advanceUntilIdle()
 
-        assertEquals(mapOf(worktreePath to listOf(RunningAgent("claude"))), viewModel.agents)
+        assertEquals(mapOf(worktreePath to listOf(RunningAgent("claude", pid = 42))), viewModel.agents)
     }
 
     @Test

@@ -26,6 +26,6 @@ Issue: #423
 
 ## Impact
 
-- `core`: `DetectRunningAgentsUseCase` and a new file for pairing runner sessions with processes, `RunningAgent` (process id and session id), `HerdrAgent` and `CliHerdrClient` (Herdr's `agent_session`), `ClaudeSession` and `FileClaudeSessionRegistry` (`sessionId`), `observedAgents` (one notification key per session).
+- `core`: `DetectRunningAgentsUseCase` and a new file for pairing runner sessions with processes, `RunningAgent` (`pid`), `HerdrAgent` and `CliHerdrClient` (Herdr's `agent_session`), `ClaudeSession` and `FileClaudeSessionRegistry` (`sessionId`), `observedAgents` (one notification key per session).
 - `cli`: removal messages name each agent once.
 - `desktopApp`: no code change expected; the indicator, the inspector and the count already work on lists of agents.

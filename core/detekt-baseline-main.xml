@@ -182,7 +182,6 @@
     <ID>ReturnCount:CustomPoolUseCases.kt:CustomPoolLedger$internal suspend fun run: CustomPoolProblem.CommandFailed?</ID>
     <ID>ReturnCount:DetectMobileSecretsUseCase.kt:DetectMobileSecretsUseCase$private suspend fun reference: KeystoreReference?</ID>
     <ID>ReturnCount:DetectRunningAgentsUseCase.kt:DetectRunningAgentsUseCase$private fun attributedWorktree: Worktree?</ID>
-    <ID>ReturnCount:DetectRunningAgentsUseCase.kt:DetectRunningAgentsUseCase$private fun withClaudeSessions: Map&lt;String, List&lt;RunningAgent&gt;&gt;</ID>
     <ID>ReturnCount:DetectRunningAgentsUseCase.kt:DetectRunningAgentsUseCase$private fun withOrcaState: RunningAgent</ID>
     <ID>ReturnCount:DetectRunningAgentsUseCase.kt:DetectRunningAgentsUseCase$private suspend fun readHerdrAgents: List&lt;HerdrAgent&gt;</ID>
     <ID>ReturnCount:DeviceReservationPlanner.kt:DeviceReservationPlanner$fun reserve: DeviceReservation</ID>
