@@ -23,6 +23,10 @@ A branch SHALL read as merged into its base or into the main branch when it is a
 - **WHEN** a branch adds a file and removes it again, and `develop` has moved on
 - **THEN** it doesn't read as merged
 
+#### Scenario: Merge driver in the repository's attributes
+- **WHEN** the repository's `.gitattributes` sets `merge=union` on a file, a branch deletes a line of it, and `develop` edited that line
+- **THEN** the branch doesn't read as merged into `develop`
+
 #### Scenario: Merged lines edited again in the target
 - **WHEN** a branch was squash-merged into `develop` and a later commit of `develop` changed the same lines again
 - **THEN** it doesn't read as merged, so it isn't offered for cleanup and its branch isn't deleted as merged

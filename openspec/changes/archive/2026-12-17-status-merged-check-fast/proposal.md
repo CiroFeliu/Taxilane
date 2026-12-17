@@ -9,7 +9,8 @@
 - The check of whether a target already holds a branch's changes asks Git whether merging the branch into the target would change the target (`git merge-tree --write-tree`), instead of comparing the patch of every commit. Its cost no longer depends on how far behind the branch is.
 - A branch whose whole change cancels out still doesn't read as merged, and a merge with conflicts reads as not merged.
 - Side gain: a branch squash-merged together with other branches, or after resolving conflicts its own way, now reads as merged, since the target holds its changes even though no single commit matches them (part of a roadmap item).
-- With a Git older than 2.38, which can't run that merge, the current patch comparison is kept.
+- The merge ignores the repository's merge drivers (`merge=union` and the like), which could otherwise fold a branch's change away and make it read as merged.
+- With a Git older than 2.40, which can't run that merge, the current patch comparison is kept.
 - Known limit, accepted: a branch that was squash or rebase merged and whose lines the target edited again afterwards no longer reads as merged, so it isn't offered for cleanup and is removed by hand. The check never reads an unmerged branch as merged.
 - The same check serves the worktree statuses (`taxilane status`, the desktop app's list, cleanup selection) and branch deletion, so all of them get faster.
 
