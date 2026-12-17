@@ -12,17 +12,19 @@ The project catalog (`~/.taxilane/projects.json`) is read through `ProjectReposi
 
 **Goals:**
 - One process start reads every registered project, with output a `status --json` parser can read per repository.
-- Machine-wide reads happen once per run, not once per project.
+- Machine-wide reads happen once per run (once per check with `--watch`), not once per project.
+- `--watch` re-reads only what can have changed, so a client stops paying a full read every ten seconds.
 
 **Non-Goals:**
-- `--watch`: a long-running process that prints a line when a status changes (follow-up in the roadmap).
+- Filesystem watchers (FSEvents, inotify) for `--watch`: it polls cheap fingerprints, as the desktop app does.
+- `--watch` in text, or picking up projects registered or removed while it runs (restart it).
 - Making each repository's read faster (#436).
 - Reading repositories that aren't registered, or a list of paths given on the command line.
 - Multirepo groups: `--all` reports the catalog's projects, which are repositories; `status` run in a multirepo folder keeps printing its groups.
 
 ## Decisions
 
-**`--all` now, `--watch` later.** The issue offers either or both. `--all` meets every acceptance criterion and removes the per-repository start-up cost (0.4 s of the 1 s per run the issue measured), with a small change on top of #433. `--watch` needs a long-lived process: watching every repository's Git metadata, polling agent states that no file change announces (Herdr, Orca, Claude Code hooks), a line protocol for changes, and handling the client going away. The desktop app's auto-refresh does this inside the window, not in `core`, so it would be a separate, larger change. Discarded: both in this change, which doubles its size and risk before knowing whether `--all` plus #436 is already cheap enough for a client polling every ten seconds. The roadmap gets a `--watch` bullet to revisit with that measurement.
+**`--all` and `--watch`, both in this change.** The issue offers either or both. `--all` removes the per-repository start-up cost (0.4 s of the 1 s per run the issue measured); `--watch` removes the rest for a client that polls, since it re-reads a repository only when something can have changed. Both share the per-repository read, the machine-wide reads and the JSON, so doing them together costs one design. Discarded: `--all` first and `--watch` as a follow-up, which Ciro chose against when approving the plan.
 
 **One JSON document with a `projects` array.** Each element is the object `status --json` prints for that repository (`repository`, `mainBranch`, `worktrees`, built by the same `statusJson`), plus `name`, `id` and `error`. A client already parsing `status --json` iterates `projects` and reuses its parser. Discarded: one JSON line per project (NDJSON), which streams but is the only `--json` output in the CLI that isn't a single document, and a top-level array, which can't gain fields later.
 
@@ -34,11 +36,23 @@ The project catalog (`~/.taxilane/projects.json`) is read through `ProjectReposi
 
 **The catalog's config is used as is.** Each project is read with its registered `ProjectConfig` (custom main branch, worktrees root), the same config `status` uses when run inside it, instead of resolving its folder through `git rev-parse` again.
 
-**The command lives in `StatusAllCommand.kt`.** The parser gets an `--all` flag in `CliCommand.Status`; `TaxilaneCli` dispatches to the new file when it's set, adding one line. The text lines reuse `status`'s line function from `StatusCommand.kt`.
+**`--watch` polls fingerprints, not the filesystem.** Each check (every `--interval`, 5 s by default) reads every repository's Git metadata fingerprint with `ReadGitMetadataFingerprintUseCase` (modification stamps of `HEAD`, `index`, `packed-refs`, `FETCH_HEAD`, `refs`, `worktrees`: the same set the desktop app's auto-refresh watches), detects running agents once for every repository, and reads the machine-wide state. A repository's worktree list and statuses, the costly part, are re-read only when its fingerprint changed or a minute passed since its last full read; otherwise its last worktree statuses are reused with the fresh agents and machine state. Discarded: native filesystem watchers, which differ per system, miss events on network filesystems and still can't see agent states, which no file announces; and re-reading everything every check, which is what the client does today.
+
+**A line is printed only when the document changed.** The watch keeps, per repository, the last line it printed and compares the new compact JSON with it, so a check that finds nothing new prints nothing, whatever was re-read. The first check prints every repository. Discarded: printing a diff or an event (`worktreeAdded`…), which would be a second schema for clients to learn; the whole document per repository keeps the issue's criterion that existing parsers work.
+
+**The minute-long full read catches what Git's metadata doesn't.** Editing a file without staging it changes no watched metadata, so `uncommittedChanges` would never update; a full re-read per repository every minute bounds that delay. Discarded: running `git status` on every worktree every check, which is the cost the watch exists to avoid.
+
+**Ending the watch.** The loop runs until the coroutine is cancelled (SIGINT/SIGTERM through the JVM's shutdown) or writing a line fails because the reader closed the pipe; both end with exit code 0. Output is flushed after each line, since clients read it as a stream. Time and the interval are injected (a clock and a delay function), so tests run checks without waiting.
+
+**The commands live in files of their own.** The parser gets `all`, `watch` and `interval` in `CliCommand.Status`; `TaxilaneCli` dispatches to `StatusAllCommand.kt` or `StatusWatchCommand.kt` with one line. The text lines reuse `status`'s line function from `StatusCommand.kt`.
 
 ## Risks / Trade-offs
 
-- [#433 isn't merged yet and this change needs its per-directory read] → Implementation starts after #433 lands in `develop`; this branch merges `develop` first. If #433's read ends up with a different shape, the split of machine-wide reads adapts to it, not the other way round.
+- [#433 isn't merged yet and this change needs its per-directory read] → The two sessions coordinate: #433 exposes a read that takes a resolved `ProjectConfig`, injectable machine-wide reads and semaphore. This branch starts from #433's pushed branch, merges `develop` once #433 is in, and its pull request goes after #433's. If #433's read ends up with a different shape, this change adapts to it, not the other way round.
+- [#436 changes the per-worktree read] → Its session plans to keep `engine.readWorktreeStatus`'s signature and the CLI's semaphore; it will say so before changing either.
 - [#436 may change how worktree statuses are read or capped] → The shared semaphore wraps the per-worktree call this change gets from `StatusCommand.kt`; if #436 moves the cap into `core`, `--all` passes its own limit through that instead.
 - [A slow or hung repository (network filesystem) delays the whole answer] → Same as `status` today for one repository; a per-project timeout is left out until a client reports it.
 - [Text output for many projects is long] → It's meant for scripts and quick looks; clients use `--json`.
+- [An unstaged edit shows up to a minute late in `--watch`] → Documented in the guide. A shorter full-read period can be an option later if a client needs it.
+- [Stamps with coarse resolution (one second on some filesystems) can hide two changes within the same second] → The minute-long full read catches them.
+- [The watch holds a JVM running: memory while idle] → Measured by hand in the validation task and stated in the docs.

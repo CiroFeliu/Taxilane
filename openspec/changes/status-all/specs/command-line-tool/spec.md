@@ -36,3 +36,52 @@ When a registered project's repository folder no longer exists or isn't a Git re
 #### Scenario: A registered repository was deleted
 - **WHEN** `~/projects/deleted-repo` and `~/projects/main-repo` are registered, the first folder no longer exists, and the user runs `taxilane status --all --json`
 - **THEN** the element for `deleted-repo` has `error` naming the missing folder, `mainBranch: null` and `worktrees: []`, the element for `main-repo` has its worktrees and `error: null`, and the command exits with code 0
+
+### Requirement: Watch the status and print a line when it changes
+`taxilane status --watch --json` SHALL keep running and print one flushed JSON line per repository it reads (with `--all`, every registered project): first its current status, then a new line whenever its document differs from the last one printed for it. Each line SHALL be the `status --json` document, or with `--all` one element of `status --all --json`.
+
+#### Scenario: First lines
+- **WHEN** `main-repo` and `other-repo` are registered and a client runs `taxilane status --all --watch --json`
+- **THEN** it prints one line for `main-repo` and one for `other-repo`, each equal to its element in `status --all --json`, and keeps running
+
+#### Scenario: A commit in one repository
+- **WHEN** the watch is running and a commit is made in a worktree of `main-repo`
+- **THEN** by the next check it prints one new line for `main-repo` with the new status, and none for `other-repo`
+
+#### Scenario: Nothing changed
+- **WHEN** a check finds every repository's document equal to its last printed line
+- **THEN** nothing is printed
+
+#### Scenario: An agent starts
+- **WHEN** the watch is running and an agent starts in a worktree of `main-repo` without any Git change
+- **THEN** by the next check it prints a new line for `main-repo` listing the agent
+
+#### Scenario: Watching one repository
+- **WHEN** the user runs `taxilane status --watch --json` inside `~/projects/main-repo`
+- **THEN** each line is the document `taxilane status --json` prints there
+
+### Requirement: What the watch re-reads and how often
+The watch SHALL check every `--interval <seconds>` (5 by default, a whole number of at least 1). On every check it SHALL re-read running agents and the machine-wide state, and SHALL re-read a repository's worktrees and their statuses only when that repository's watched Git metadata changed since the previous check, or when a minute has passed since it last re-read them, so uncommitted edits that don't touch Git's metadata still show.
+
+#### Scenario: Unstaged edit
+- **WHEN** a file is edited without staging it in a worktree of `main-repo`
+- **THEN** a line with its new `uncommittedChanges` is printed within a minute and the interval
+
+#### Scenario: Invalid interval
+- **WHEN** the user runs `taxilane status --watch --json --interval 0`
+- **THEN** it prints that the interval must be a whole number of seconds of at least 1 and exits with code 2
+
+### Requirement: Watch usage and ending
+`--watch` SHALL require `--json`, and `--interval` SHALL require `--watch`; otherwise the command SHALL fail as a usage error with exit code 2 and nothing on standard output. The watch SHALL end with exit code 0 when it's interrupted or its standard output is closed. With `--all`, a repository that can't be read SHALL get a line with `error` as in `status --all --json`; without `--all`, the watch SHALL end with the error on standard error and exit code 1.
+
+#### Scenario: Watch without JSON
+- **WHEN** the user runs `taxilane status --watch`
+- **THEN** it prints that `--watch` needs `--json` and exits with code 2
+
+#### Scenario: Client goes away
+- **WHEN** the process reading the watch's output closes the pipe
+- **THEN** the watch stops and exits with code 0
+
+#### Scenario: Repository deleted while watching all
+- **WHEN** the watch runs with `--all` and the folder of `other-repo` is deleted
+- **THEN** it prints a line for `other-repo` with `error` naming the missing folder and `worktrees: []`, and keeps watching the others
