@@ -9,6 +9,8 @@ taxilane provision ../other-worktree # copy the declared files into a worktree m
 taxilane status                      # every worktree with its changes, divergence and merged state
 taxilane status --json               # the same, as one JSON document for scripts
 taxilane status --json ~/projects/app # the same for the repository at that path, from any directory
+taxilane status --all --json         # every registered project in one run
+taxilane status --watch --json --all # keep running, one JSON line whenever a project changes
 taxilane base                        # the branch this worktree's branch was created from, its pull request's base
 taxilane overlap                     # the files this worktree changes that another worktree changes too
 taxilane remove TASK-123             # remove one worktree and stop its emulator and simulator
@@ -175,6 +177,37 @@ Prints one compact JSON object on a single line instead of the text lines. Error
 | `status.createdAt` | Time the worktree was created, in ISO-8601 UTC, read from Git's administrative folder for it; `null` for the main checkout or when it can't be read. |
 
 Every field is always present, with `null` when it doesn't apply. The field names are a contract: later versions only add fields and never rename, remove or change the type of one.
+
+#### `status --all`
+
+```text
+taxilane status --all [--json]
+```
+
+Reads every [registered project](#project) in one run, from any directory, also outside a repository. As text it prints each project's name and repository, then its worktree lines as `status` prints them, with a blank line between projects. A registered folder that no longer exists or isn't a Git repository shows `error: <reason>` instead of its worktrees, and the others are still read; the exit code is 0 unless the projects file itself can't be read.
+
+With `--json` it prints one JSON object with a `projects` array, in the catalog's order. Each element is the object `status --json` prints for that repository (`repository`, `mainBranch`, `worktrees`, with every field described above), plus:
+
+| Field | Meaning |
+|---|---|
+| `name`, `id` | The project's name and id in the catalog. |
+| `error` | `null` when the repository was read; otherwise the reason, with `mainBranch: null` and `worktrees: []`. |
+
+```json
+{ "projects": [ { "name": "main-repo", "id": "4b1f…", "repository": "/home/dev/projects/main-repo", "mainBranch": "main", "worktrees": [ … ], "error": null } ] }
+```
+
+#### `status --watch`
+
+```text
+taxilane status --watch --json [--all | <path>] [--interval <seconds>]
+```
+
+Keeps running and prints one compact JSON line per repository: first its current status, then a new line whenever its document changes. Without `--all` each line is the document `status --json` prints for the repository (the current directory's or the path's); with `--all` each line is one element of `status --all --json`, so a client tells the projects apart by `id`. A check that finds nothing new prints nothing.
+
+It checks every `--interval` seconds (5 by default). Every check reads the running agents and the machine's turns and devices again, but a repository's worktrees and their Git status are only read again when its Git metadata changed (a commit, a fetch, a checkout, staging, a worktree added, removed or locked) or once a minute, so an edit that isn't staged can take up to a minute to show. With seven projects and the default interval it uses a few percent of one core and about 130 MB of memory. Errors are reported as in `status --all --json` with `--all`; without it, a repository that can't be read ends the watch with exit code 1.
+
+The watch ends when it's interrupted, as any command, and with exit code 0 when it tries to print a line and its standard output was closed. A client that stops reading should also stop the process it started: until a status changes the watch has nothing to write and can't notice it's gone.
 
 ### `base`
 

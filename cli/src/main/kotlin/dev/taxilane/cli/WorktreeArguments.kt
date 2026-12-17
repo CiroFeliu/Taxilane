@@ -101,13 +101,6 @@ internal fun parseOpen(rest: List<String>): CliCommand.Open {
     return CliCommand.Open(target, runners.singleOrNull(), agent, newSession = newSession)
 }
 
-internal fun parseStatus(rest: List<String>): CliCommand.Status {
-    val others = rest.filter { it != "--json" }
-    others.firstOrNull { it.startsWith("-") }?.let { throw UsageException("unknown option '$it' for 'status'") }
-    if (others.size > 1) throw UsageException("'status' takes at most one path")
-    return CliCommand.Status("--json" in rest, others.firstOrNull())
-}
-
 internal fun parseBase(rest: List<String>): CliCommand.Base {
     var target: String? = null
     var set: String? = null

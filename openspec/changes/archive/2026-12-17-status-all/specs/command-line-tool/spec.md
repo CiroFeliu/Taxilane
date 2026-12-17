@@ -72,15 +72,15 @@ The watch SHALL check every `--interval <seconds>` (5 by default, a whole number
 - **THEN** it prints that the interval must be a whole number of seconds of at least 1 and exits with code 2
 
 ### Requirement: Watch usage and ending
-`--watch` SHALL require `--json`, and `--interval` SHALL require `--watch`; otherwise the command SHALL fail as a usage error with exit code 2 and nothing on standard output. The watch SHALL end with exit code 0 when it's interrupted or its standard output is closed. With `--all`, a repository that can't be read SHALL get a line with `error` as in `status --all --json`; without `--all`, the watch SHALL end with the error on standard error and exit code 1.
+`--watch` SHALL require `--json` and `--interval` SHALL require `--watch`, or the command fails with exit code 2. An interrupted watch SHALL end as any command does, and with exit code 0 when writing a line fails because its standard output was closed. With `--all`, a repository that can't be read SHALL get a line with `error` as in `status --all --json`; without `--all`, the watch SHALL end with the error on standard error and exit code 1.
 
 #### Scenario: Watch without JSON
 - **WHEN** the user runs `taxilane status --watch`
 - **THEN** it prints that `--watch` needs `--json` and exits with code 2
 
 #### Scenario: Client goes away
-- **WHEN** the process reading the watch's output closes the pipe
-- **THEN** the watch stops and exits with code 0
+- **WHEN** the process reading the watch's output closes the pipe and a repository's status changes afterwards
+- **THEN** the watch stops when it tries to print that line and exits with code 0
 
 #### Scenario: Repository deleted while watching all
 - **WHEN** the watch runs with `--all` and the folder of `other-repo` is deleted

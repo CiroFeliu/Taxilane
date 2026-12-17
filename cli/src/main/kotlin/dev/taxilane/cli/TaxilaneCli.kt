@@ -1084,10 +1084,8 @@ class TaxilaneCli(
 
     private suspend fun status(command: CliCommand.Status): Int {
         val directory = if (command.path == null) workingDirectory else existingFolder(command.path)
-        multirepoContext(directory)?.takeIf { it.atFolder }?.let { return groupStatus(it, command.json) }
-        val status = statusReader.read(directory)
-        if (command.json) printJson(statusJson(status.repository, status.mainBranch, status.entries)) else status.entries.forEach { out.line(statusLine(it)) }
-        return EXIT_OK
+        (if (command.all || command.watch) null else multirepoContext(directory))?.takeIf { it.atFolder }?.let { return groupStatus(it, command.json) }
+        return StatusFeed(statusReader, fileManager, projectRepository::list, { configFor(it) }, out).run(command, directory)
     }
 
     private suspend fun base(command: CliCommand.Base): Int {
