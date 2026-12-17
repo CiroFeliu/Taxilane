@@ -110,6 +110,7 @@ Branching model: `docs/process/branching.md`. `main` only receives releases and 
 - A fix branched from `release/X.X.X` targets that release branch. The release branch goes back to `develop` through a branch from `develop` that merges it and empties `.github/release-title`, and its pull request is merged with a merge commit, never by squashing, rebasing or cherry-picking (see `docs/process/branching.md`).
 - Always pass `--base <branch>` explicitly, never rely on the default.
 - If the base is not obvious, ask before creating the pull request. A merged pull request on the wrong branch is not undone by closing it.
+- Write the description with the format for its kind (feature, fix or release) in `docs/process/pull-requests.md`: it tells what the pull request does and how it was checked, never a list of tasks for the reviewer.
 
 ## Public repository
 

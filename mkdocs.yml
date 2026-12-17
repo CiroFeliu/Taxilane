@@ -78,6 +78,7 @@ plugins:
             Agent notifications: Notificaciones de agentes
             Development process: Proceso de desarrollo
             Branches: Ramas
+            Pull requests: Pull requests
             Clean account rehearsal: Ensayo en una cuenta limpia
             Design decisions: Decisiones de diseño
             Roadmap: Roadmap
@@ -116,6 +117,7 @@ nav:
       - Agent notifications: architecture/notifications.md
   - Development process:
       - Branches: process/branching.md
+      - Pull requests: process/pull-requests.md
       - OpenSpec: process/openspec.md
       - Release: process/release.md
       - Quality dashboard: process/quality-dashboard.md
