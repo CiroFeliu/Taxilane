@@ -8,6 +8,7 @@ taxilane new --branch hotfix/login   # worktree para una rama existente
 taxilane provision ../otro-worktree  # copia los archivos declarados en un worktree creado por otra herramienta
 taxilane status                      # todos los worktrees con sus cambios, divergencia y si están mergeados
 taxilane status --json               # lo mismo, como un documento JSON para scripts
+taxilane status --json ~/projects/app # lo mismo para el repositorio de esa ruta, desde cualquier directorio
 taxilane base                        # la rama de la que se creó la rama de este worktree, la base de su pull request
 taxilane overlap                     # los archivos que este worktree cambia y que otro worktree también cambia
 taxilane remove TASK-123             # elimina un worktree y para su emulador y simulador
@@ -86,6 +87,10 @@ Imprime lo que el repositorio pide a Taxilane ejecutar o aplicar, y si está apr
 
 ### `status`
 
+```text
+taxilane status [--json] [<path>]
+```
+
 Lista todos los worktrees del repositorio, uno por línea: ruta, rama (o `(detached)`) y después detalles:
 
 | Detalle | Significado |
@@ -108,10 +113,12 @@ Lista todos los worktrees del repositorio, uno por línea: ruta, rama (o `(detac
 | `folder-missing` | Su carpeta se borró a mano. |
 | `status-unavailable (motivo)` | No se pudo leer su estado, con el motivo de Git. |
 
+Con una `<path>`, lee el repositorio que contiene esa ruta en lugar del del directorio actual, e imprime exactamente lo mismo que al ejecutarlo allí, así que un programa que no puede elegir el directorio de trabajo de los procesos que lanza no necesita una shell para hacer `cd` antes. Una ruta relativa se resuelve desde el directorio actual; una carpeta multirepo muestra sus grupos. Una ruta que no existe, no es una carpeta o no está dentro de un repositorio Git falla con código de salida 1 y un mensaje en la salida de error.
+
 #### `status --json`
 
 ```text
-taxilane status [--json]
+taxilane status [--json] [<path>]
 ```
 
 Imprime un único objeto JSON compacto en una línea, en vez de las líneas de texto. Los errores siguen yendo a la salida de error como texto, sin nada en la salida estándar. Por ejemplo (con saltos de línea aquí):

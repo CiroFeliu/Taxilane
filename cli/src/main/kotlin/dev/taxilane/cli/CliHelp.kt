@@ -33,8 +33,9 @@ internal object CliHelp {
                               --json prints one JSON object and approves only with --yes
 """.trimIndent(),
         "status" to """
-  status [--json]             List the repository's worktrees with their state; in a multirepo folder, its
-                              groups (the same branch in several repositories) and the ungrouped worktrees
+  status [--json] [<path>]    List the repository's worktrees with their state; in a multirepo folder, its
+                              groups (the same branch in several repositories) and the ungrouped worktrees;
+                              with a path, the repository or multirepo folder containing it
 """.trimIndent(),
         "base" to """
   base [<task id | path | branch>] [--set <branch>] [--json]
