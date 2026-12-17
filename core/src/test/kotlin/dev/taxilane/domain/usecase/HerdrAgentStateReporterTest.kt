@@ -40,13 +40,16 @@ class HerdrAgentStateReporterTest {
     }
 
     @Test
-    fun `a working agent and an ended session clear the pane so Herdr's own state shows`() = runTest {
+    fun `a working agent shows Herdr's own state in the app's language and an ended session clears the pane`() = runTest {
         val herdr = FakeHerdrClient()
 
-        reporter(herdr).report(hook(AgentState.WORKING))
+        reporter(herdr, language = AppLanguage.SPANISH).report(hook(AgentState.WORKING))
         reporter(herdr).report(hook(null, pid = null))
 
-        assertEquals(listOf(Triple(pane, "cleared", 42L), Triple(pane, "cleared", 42L)), herdr.reports())
+        val translated = herdr.reportedMetadata.single()
+        assertEquals(null, translated.displayAgent)
+        assertEquals(mapOf("idle" to "inactivo", "working" to "trabajando", "blocked" to "te necesita", "done" to "terminado", "unknown" to "desconocido"), translated.stateLabels)
+        assertEquals(listOf(pane to 42L), herdr.clearedMetadata)
     }
 
     @Test
@@ -108,7 +111,7 @@ class HerdrAgentStateReporterTest {
     }
 
     @Test
-    fun `an agent that needs you is cleared once Herdr sees it work after being blocked`() = runTest {
+    fun `an agent that needs you goes back to Herdr's own state once Herdr sees it work after being blocked`() = runTest {
         val herdr = FakeHerdrClient(
             agents = listOf(claude(AgentState.WORKING, "claude · needs you")),
             laterAgents = listOf(
@@ -121,12 +124,12 @@ class HerdrAgentStateReporterTest {
 
         reporter(herdr).report(hook(AgentState.BLOCKED))
 
-        assertEquals(listOf(Triple(pane, "needs you", 42L), Triple(pane, "cleared", 43L)), herdr.reports())
+        assertEquals(listOf(Triple(pane, "needs you", 42L), Triple(pane, null, 43L)), herdr.reports())
         assertEquals(20_000L, testScheduler.currentTime)
     }
 
     @Test
-    fun `an agent that needs you is cleared at once when Herdr sees it stop`() = runTest {
+    fun `an agent that needs you goes back to Herdr's own state at once when Herdr sees it stop`() = runTest {
         val herdr = FakeHerdrClient(agents = listOf(claude(AgentState.IDLE, "claude · needs you", paneId = "w1:p9")))
 
         val anonymous = FakeHerdrClient(agents = listOf(claude(AgentState.IDLE, "claude · needs you", sessionId = null)))
@@ -134,8 +137,8 @@ class HerdrAgentStateReporterTest {
         reporter(herdr).report(hook(AgentState.BLOCKED))
         reporter(anonymous).report(hook(AgentState.BLOCKED, sessionId = null))
 
-        assertEquals(listOf(Triple("w1:p9", "needs you", 42L), Triple("w1:p9", "cleared", 43L)), herdr.reports())
-        assertEquals(listOf(Triple(pane, "needs you", 42L), Triple(pane, "cleared", 43L)), anonymous.reports())
+        assertEquals(listOf(Triple("w1:p9", "needs you", 42L), Triple("w1:p9", null, 43L)), herdr.reports())
+        assertEquals(listOf(Triple(pane, "needs you", 42L), Triple(pane, null, 43L)), anonymous.reports())
     }
 
     @Test

@@ -22,7 +22,6 @@ import dev.taxilane.domain.model.runSuspendCatching
 import dev.taxilane.domain.model.ANDROID_SERIAL
 import dev.taxilane.domain.model.AgentSessionRecord
 import dev.taxilane.domain.model.AgentState
-import dev.taxilane.domain.model.AppLanguage
 import dev.taxilane.domain.usecase.ClaudeBackgroundShells
 import dev.taxilane.domain.usecase.keepsWorktreeInUse
 import dev.taxilane.domain.model.DerivedDataQuota
@@ -95,7 +94,6 @@ import dev.taxilane.domain.usecase.DerivedDataMeasure
 import dev.taxilane.domain.usecase.ListGradleDaemonsUseCase
 import dev.taxilane.domain.usecase.findWorktreeTarget
 import dev.taxilane.domain.usecase.HerdrAgentLauncher
-import dev.taxilane.domain.usecase.HerdrAgentStateReporter
 import dev.taxilane.domain.usecase.HerdrPluginHealth
 import dev.taxilane.domain.usecase.MachineUninstall
 import dev.taxilane.domain.usecase.MachineUninstallPaths
@@ -304,7 +302,7 @@ class TaxilaneCli(
     private val releaseDesktopTurn = engine.releaseDesktopTurn
     private val readDesktopTurn = engine.readDesktopTurn
     private val orcaBoard = OrcaBoardCommands(engine, workingDirectory, { out.line(it) }, { err.line(it) }, ::configFor, ::canonical, now, notificationSetup)
-    private val herdrState = HerdrStateHook(HerdrAgentStateReporter(herdr, { if (notificationSetup == null) AppLanguage.ENGLISH else notificationSetup.language.load() }, ClaudeBackgroundShells(executor)::runningFor), ::environmentVariable, notificationSetup)
+    private val herdrState = herdrStateHook(herdr, executor, fileManager, environment, notificationSetup)
     private val buildTurn = BuildTurnCommands(engine, workingDirectory, { out.line(it) }, { err.line(it) }, readInput, ::worktreeTopLevel)
     private val sessionEnvironment = SessionEnvironmentHook(engine, { environmentVariable(CLAUDE_ENV_FILE) }, ::worktreeContaining, now) { admin ->
         listOf(File(admin, NioEnvironmentStateStore.STATE_FILE_NAME).path) +

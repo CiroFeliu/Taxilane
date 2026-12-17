@@ -173,16 +173,19 @@ class CliHerdrClient(
     }
 
     override suspend fun reportPaneMetadata(metadata: HerdrPaneMetadata) {
-        val labels = HerdrPaneMetadata.STATUSES.flatMap { listOf("--state-label", "$it=${metadata.label}") }
-        run(
-            reportMetadata(metadata.paneId, metadata.sequence) +
-                listOf("--agent", metadata.agent, "--display-agent", metadata.displayAgent) +
-                labels,
-        )
+        val labels = metadata.stateLabels.flatMap { (status, label) -> listOf("--state-label", "$status=$label") }
+        val shown = metadata.displayAgent
+        val name = if (shown == null) listOf("--clear-display-agent") else listOf("--display-agent", shown)
+        run(reportMetadata(metadata.paneId, metadata.sequence) + listOf("--agent", metadata.agent) + name + labels)
     }
 
     override suspend fun clearPaneMetadata(paneId: String, sequence: Long) {
         run(reportMetadata(paneId, sequence) + listOf("--clear-display-agent", "--clear-state-labels"))
+    }
+
+    override suspend fun reloadConfig(): Boolean {
+        val result = run(listOf("server", "reload-config"))
+        return result.field("status") == JsonPrimitive("applied") && result.field("diagnostics") == JsonArray(emptyList())
     }
 
     private fun reportMetadata(paneId: String, sequence: Long): List<String> =

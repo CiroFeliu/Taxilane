@@ -1,10 +1,18 @@
 package dev.taxilane.cli
 
+import dev.taxilane.domain.executor.ShellCommandExecutor
 import dev.taxilane.domain.io.BackgroundCommandLauncher
+import dev.taxilane.domain.io.FileManager
+import dev.taxilane.domain.io.HerdrClient
+import dev.taxilane.domain.io.HostEnvironment
+import dev.taxilane.domain.io.NotificationSetup
 import dev.taxilane.domain.model.AgentState
+import dev.taxilane.domain.model.AppLanguage
 import dev.taxilane.domain.model.runSuspendCatching
+import dev.taxilane.domain.usecase.ClaudeBackgroundShells
 import dev.taxilane.domain.usecase.HerdrAgentStateReporter
 import dev.taxilane.domain.usecase.HerdrHookReport
+import dev.taxilane.domain.usecase.HerdrSidebarColors
 
 data class HookHerdrState(val pane: String, val sequence: Long, val state: AgentState? = null, val claudePid: Long? = null, val session: String? = null) : CliCommand
 
@@ -45,8 +53,17 @@ private fun stateNamed(name: String): AgentState =
     AgentState.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
         ?: throw UsageException("unknown state '$name' for 'hook herdr-state', expected ${AgentState.entries.joinToString(", ") { it.name.lowercase() }}")
 
+internal fun herdrStateHook(herdr: HerdrClient, executor: ShellCommandExecutor, files: FileManager, environment: HostEnvironment, setup: NotificationSetup?) =
+    HerdrStateHook(
+        HerdrAgentStateReporter(herdr, { if (setup == null) AppLanguage.ENGLISH else setup.language.load() }, ClaudeBackgroundShells(executor)::runningFor),
+        HerdrSidebarColors(herdr, files, environment.home, environment::variable),
+        environment::variable,
+        setup,
+    )
+
 internal class HerdrStateHook(
     private val reporter: HerdrAgentStateReporter,
+    private val colors: HerdrSidebarColors,
     private val variable: (String) -> String?,
     private val launcher: BackgroundCommandLauncher?,
     private val nestedInClaude: (Long) -> Boolean = ::hasClaudeAncestor,
@@ -60,6 +77,7 @@ internal class HerdrStateHook(
     }
 
     suspend fun run(command: HookHerdrState): Int {
+        runSuspendCatching { colors.addOnce() }
         runSuspendCatching { reporter.report(HerdrHookReport(command.pane, command.session, command.state, command.claudePid, command.sequence)) }
         return EXIT_OK
     }

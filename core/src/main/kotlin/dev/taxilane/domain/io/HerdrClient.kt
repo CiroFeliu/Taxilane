@@ -52,4 +52,6 @@ interface HerdrClient {
     suspend fun reportPaneMetadata(metadata: HerdrPaneMetadata)
 
     suspend fun clearPaneMetadata(paneId: String, sequence: Long)
+
+    suspend fun reloadConfig(): Boolean
 }

@@ -37,6 +37,7 @@ class FakeHerdrClient(
     private val foregroundPids: Map<String, Set<Long>> = emptyMap(),
     private val metadataFailure: Throwable? = null,
     private val laterAgents: List<List<HerdrAgent>?> = emptyList(),
+    private val acceptsConfig: Boolean = true,
 ) : HerdrClient {
 
     data class Split(val paneId: String, val cwd: String, val environment: List<Pair<String, String>>)
@@ -237,6 +238,13 @@ class FakeHerdrClient(
     override suspend fun clearPaneMetadata(paneId: String, sequence: Long) {
         metadataFailure?.let { throw it }
         clearedMetadata += paneId to sequence
+    }
+
+    var configReloads = 0
+
+    override suspend fun reloadConfig(): Boolean {
+        configReloads++
+        return acceptsConfig
     }
 }
 

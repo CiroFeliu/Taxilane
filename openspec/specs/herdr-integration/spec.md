@@ -428,11 +428,30 @@ For each Claude Code session whose hooks run in a Herdr pane, Taxilane SHALL rep
 - **THEN** the visible agent name is `claude · terminado` and its state label is `terminado`
 
 ### Requirement: A working agent shows Herdr's own state
-When the hooks record that the agent is working, Taxilane SHALL clear what it reported to the pane instead of reporting a label, so Herdr's own name and state show, including when the turn is interrupted, which fires no hook.
+When the hooks record that the agent is working, Taxilane SHALL clear the visible agent name it reported and set each Herdr state label to that state's label in the app's language, so Herdr's own name and state show, translated, including when the turn is interrupted, which fires no hook.
 
 #### Scenario: Prompt submitted, then interrupted
 - **WHEN** Claude Code's `UserPromptSubmit` hook fires in a Herdr pane where Taxilane reported `claude · done`, and the user later interrupts the turn
-- **THEN** Taxilane clears the pane's metadata and Herdr shows its own name and state, working and then idle
+- **THEN** Herdr shows its own agent name and, with the app in Spanish, its own state as `trabajando` and then `inactivo`
+
+### Requirement: Herdr's sidebar colours Taxilane's states
+The first time the background report runs, Taxilane SHALL add to Herdr's `config.toml` (`HERDR_CONFIG_PATH`, or `~/.config/herdr/config.toml`) a sidebar layout that shows the `state_text` token coloured by Taxilane's labels in every language, and reload Herdr's config. It SHALL do it once per user, SHALL NOT touch a config that already lays out the sidebar, and SHALL restore the file when Herdr doesn't apply the layout cleanly.
+
+#### Scenario: Update without configuring anything
+- **WHEN** a user whose Herdr config doesn't mention the sidebar updates Taxilane and a Claude session reports its first state
+- **THEN** Herdr's config gains the coloured layout, Herdr reloads it, and the sidebar shows `te necesita` in amber, `terminado` in green and `en segundo plano` in blue
+
+#### Scenario: The user removed the layout
+- **WHEN** Taxilane added the layout once and the user deleted it
+- **THEN** Taxilane doesn't add it again
+
+#### Scenario: Own sidebar layout
+- **WHEN** Herdr's config already has a `[ui.sidebar.agents]` section
+- **THEN** Taxilane leaves the config unchanged
+
+#### Scenario: Herdr rejects the layout
+- **WHEN** Herdr's config reload reports diagnostics or fails after Taxilane added the layout
+- **THEN** Taxilane restores the config as it was and doesn't try again
 
 ### Requirement: Herdr metadata is display-only
 Taxilane's report SHALL only change presentation: it SHALL NOT report an agent lifecycle state, take lifecycle authority over the pane or change Herdr's waits and notifications. Everything it reports SHALL apply only while Herdr detects Claude in the pane.
@@ -483,15 +502,15 @@ When Claude Code's `SessionStart` hook runs inside a Herdr pane, Taxilane SHALL 
 - **THEN** Taxilane clears the pane when the new session starts
 
 ### Requirement: Transitions without a hook are followed
-After reporting `needs you` or `in background`, the background report SHALL keep watching the pane, every 5 seconds and for at most 12 hours. After `needs you`, it SHALL clear the pane once Herdr shows the agent neither blocked nor, before Herdr saw it blocked, working. After `in background`, it SHALL report `done` once a process listing shows the background shells ended. It SHALL stop as soon as the pane shows something else than what it reported.
+After reporting `needs you` or `in background`, the background report SHALL keep watching the pane, every 5 seconds and for at most 12 hours. After `needs you`, it SHALL go back to Herdr's own state, as for a working agent, once Herdr shows the agent neither blocked nor, before Herdr saw it blocked, working. After `in background`, it SHALL report `done` once a process listing shows the background shells ended. It SHALL stop as soon as the pane shows something else than what it reported.
 
 #### Scenario: Permission granted
 - **WHEN** Taxilane reported `claude · needs you` to a pane, Herdr saw the agent blocked, and the user answers the permission prompt, so Herdr sees it working
-- **THEN** Taxilane clears the pane within about 5 seconds and Herdr shows its own working state
+- **THEN** within about 5 seconds Taxilane goes back to Herdr's own name and state, which shows working
 
 #### Scenario: Prompt dismissed
 - **WHEN** Taxilane reported `claude · needs you` to a pane and the user presses Esc, so Herdr shows the agent idle
-- **THEN** Taxilane clears the pane within about 5 seconds
+- **THEN** within about 5 seconds Taxilane goes back to Herdr's own name and state, which shows idle
 
 #### Scenario: Dialog Herdr doesn't see as blocked
 - **WHEN** Taxilane reported `claude · needs you` for a notification while Herdr still shows the agent working

@@ -15,6 +15,7 @@ import dev.taxilane.domain.model.HerdrPlugin
 import dev.taxilane.domain.model.HerdrPluginStep
 import dev.taxilane.domain.model.HerdrWorkspace
 import dev.taxilane.domain.model.AgentState
+import dev.taxilane.domain.model.AppLanguage
 import dev.taxilane.domain.model.HerdrWorktreeOpening
 import dev.taxilane.domain.model.WorktreeError
 import kotlinx.coroutines.test.runTest
@@ -156,6 +157,18 @@ class CliHerdrClientTest {
         val executor = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, fixture("pane-close.json")) }
 
         assertFailsWith<WorktreeError.HerdrCommandFailed> { client(executor).openWorktreeWorkspaces("/r") }
+    }
+
+    @Test
+    fun `reloading the config succeeds only when Herdr applies it without diagnostics`() = runTest {
+        val applied = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, fixture("server-reload-config.json")) }
+        val warned = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, """{"result":{"diagnostics":[{"message":"unknown key"}],"status":"applied"}}""") }
+        val skipped = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, """{"result":{"status":"unchanged"}}""") }
+
+        assertTrue(client(applied).reloadConfig())
+        assertFalse(client(warned).reloadConfig())
+        assertFalse(client(skipped).reloadConfig())
+        assertEquals(listOf("herdr", "server", "reload-config"), applied.executedCommands.single())
     }
 
     @Test
@@ -573,6 +586,22 @@ class CliHerdrClientTest {
                 ),
             ),
             executor.executedCommands,
+        )
+    }
+
+    @Test
+    fun `translated state labels clear the shown name and leave Herdr's own state visible`() = runTest {
+        val executor = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, "") }
+
+        client(executor).reportPaneMetadata(HerdrPaneMetadata.translated("w1:p2", "claude", 44, AppLanguage.ENGLISH))
+
+        assertEquals(
+            listOf(
+                "herdr", "pane", "report-metadata", "w1:p2", "--source", "taxilane", "--seq", "44", "--agent", "claude", "--clear-display-agent",
+                "--state-label", "idle=idle", "--state-label", "working=working", "--state-label", "blocked=needs you",
+                "--state-label", "done=done", "--state-label", "unknown=unknown",
+            ),
+            executor.executedCommands.single(),
         )
     }
 

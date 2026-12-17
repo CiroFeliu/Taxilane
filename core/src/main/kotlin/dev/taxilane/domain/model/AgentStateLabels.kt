@@ -7,6 +7,11 @@ object AgentStateLabels {
         AppLanguage.SPANISH -> spanish(state)
     }
 
+    fun unknown(language: AppLanguage): String = when (language) {
+        AppLanguage.ENGLISH -> "unknown"
+        AppLanguage.SPANISH -> "desconocido"
+    }
+
     private fun english(state: AgentState): String = when (state) {
         AgentState.BLOCKED -> "needs you"
         AgentState.DONE -> "done"

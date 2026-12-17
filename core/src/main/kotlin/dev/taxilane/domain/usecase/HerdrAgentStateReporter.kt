@@ -21,11 +21,17 @@ class HerdrAgentStateReporter(
     suspend fun report(hook: HerdrHookReport) {
         if (!herdr.isInstalled()) return
         val paneId = targetPane(read { herdr.listAgents() }.orEmpty(), hook) ?: return
-        val shown = shownState(hook)
-        val reported = shown?.let { metadata(paneId, it, hook.sequence) }
-        val sent = send { if (reported == null) herdr.clearPaneMetadata(paneId, hook.sequence) else herdr.reportPaneMetadata(reported) }
-        val watch = watchFor(shown, hook.claudePid)
-        if (sent && reported != null && watch != null) settle(reported, hook.sessionId, watch)
+        val state = hook.state
+        if (state == null) send { herdr.clearPaneMetadata(paneId, hook.sequence) } else show(paneId, state, hook)
+    }
+
+    private suspend fun show(paneId: String, state: AgentState, hook: HerdrHookReport) {
+        val claudePid = hook.claudePid
+        val background = state == AgentState.DONE && claudePid != null && backgroundShells(claudePid) != false
+        val shown = if (background) AgentState.BACKGROUND else state
+        val reported = metadata(paneId, shown, hook.sequence)
+        val watch = watchFor(shown, claudePid)
+        if (send { herdr.reportPaneMetadata(reported) } && watch != null) settle(reported, hook.sessionId, watch)
     }
 
     private fun targetPane(agents: List<HerdrAgent>, hook: HerdrHookReport): String? {
@@ -39,25 +45,15 @@ class HerdrAgentStateReporter(
         }
     }
 
-    private suspend fun shownState(hook: HerdrHookReport): AgentState? {
-        val claudePid = hook.claudePid
-        val background = hook.state == AgentState.DONE && claudePid != null && backgroundShells(claudePid) != false
-        return when {
-            background -> AgentState.BACKGROUND
-            hook.state == AgentState.WORKING -> null
-            else -> hook.state
-        }
-    }
-
     private interface Watch {
-        val next: AgentState?
+        val next: AgentState
 
         suspend fun ended(pane: HerdrAgent): Boolean
     }
 
     private class AnswerWatch : Watch {
         private var blocked = false
-        override val next: AgentState? = null
+        override val next: AgentState = AgentState.WORKING
 
         override suspend fun ended(pane: HerdrAgent): Boolean {
             blocked = blocked || pane.state == AgentState.BLOCKED
@@ -71,7 +67,7 @@ class HerdrAgentStateReporter(
         override suspend fun ended(pane: HerdrAgent): Boolean = backgroundShells(owner) == false
     }
 
-    private fun watchFor(shown: AgentState?, claudePid: Long?): Watch? {
+    private fun watchFor(shown: AgentState, claudePid: Long?): Watch? {
         val owner = claudePid?.takeIf { shown == AgentState.BACKGROUND }
         return when {
             shown == AgentState.BLOCKED -> AnswerWatch()
@@ -90,8 +86,7 @@ class HerdrAgentStateReporter(
         val ended = outcome as? Outcome.Ended ?: return
         val paneId = ended.paneId
         val sequence = reported.sequence + 1
-        val next = watch.next
-        send { if (next == null) herdr.clearPaneMetadata(paneId, sequence) else herdr.reportPaneMetadata(metadata(paneId, next, sequence)) }
+        send { herdr.reportPaneMetadata(metadata(paneId, watch.next, sequence)) }
     }
 
     private suspend fun check(reported: HerdrPaneMetadata, sessionId: String?, watch: Watch): Outcome {
@@ -116,7 +111,11 @@ class HerdrAgentStateReporter(
         agents.firstOrNull { sessionId != null && it.sessionId == sessionId } ?: agents.firstOrNull { it.paneId == paneId }
 
     private fun metadata(paneId: String, state: AgentState, sequence: Long) =
-        HerdrPaneMetadata(paneId, CLAUDE, AgentStateLabels.of(state, language()), sequence)
+        if (state == AgentState.WORKING) {
+            HerdrPaneMetadata.translated(paneId, CLAUDE, sequence, language())
+        } else {
+            HerdrPaneMetadata(paneId, CLAUDE, AgentStateLabels.of(state, language()), sequence)
+        }
 
     private suspend fun send(report: suspend () -> Unit): Boolean = read(report) != null
 

@@ -73,3 +73,14 @@ Orca already shows Taxilane's state on its board card and comment; unchanged. Th
 ## Migration Plan
 
 Nothing to migrate. Users get the name and labels after updating Taxilane, as long as Claude Code's hooks are installed. Rolling back leaves metadata until the panes close or the agents exit.
+
+## After review: translated states and colours by default
+
+The user found Herdr's own state text in English while the app was in Spanish: when Taxilane gave the pane back to Herdr, Herdr's untranslated `working` and `idle` showed. Instead of clearing, Taxilane now clears only the visible name and sets the five state labels to Herdr's own state, translated (Herdr merges state labels, so all five are sent; it refuses clearing and setting them in one call). Herdr's real state still shows, in the app's language.
+
+Colours had to be transparent: updating Taxilane is enough. Herdr 0.9.5 has no colour in pane metadata and no way for a plugin to add config, so Taxilane writes the layout into Herdr's `config.toml` itself, from the background report:
+- Once per user, recorded in `~/.taxilane/herdr-sidebar-colors` (`added`, `skipped` or `rejected`), so deleting the block sticks.
+- Never when a non-comment line of the config mentions the sidebar: the user's own layout wins, and the docs show how to add the rules by hand.
+- Herdr's `server reload-config` must answer `applied` without diagnostics; otherwise the original file comes back (or is deleted if there was none), Herdr reloads it, and Taxilane doesn't try again.
+- The block carries a TOML comment saying Taxilane added it and how to remove it.
+Alternative considered: a command or a Settings switch to add it, which isn't transparent.
