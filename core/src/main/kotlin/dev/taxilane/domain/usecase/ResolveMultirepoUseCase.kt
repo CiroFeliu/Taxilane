@@ -84,6 +84,16 @@ class ResolveMultirepoUseCase(
         return KnownMultirepos(available, unavailable)
     }
 
+    suspend fun validatedListing(): KnownMultirepos {
+        val listing = listing()
+        val invalid = listing.available.mapNotNull { multirepo ->
+            runSuspendCatching { validateDeclaration(multirepo) }.exceptionOrNull()
+                ?.let { UnavailableMultirepo(multirepo.folder, MultirepoUnavailability.InvalidDeclaration(invalidDetailOf(it))) }
+        }
+        val invalidFolders = invalid.map { it.folder }.toSet()
+        return KnownMultirepos(listing.available.filter { it.folder !in invalidFolders }, listing.unavailable + invalid)
+    }
+
     fun known(): List<Multirepo> = listing().available
 
     fun unavailableAt(folder: String): UnavailableMultirepo? =

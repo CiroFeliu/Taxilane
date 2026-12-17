@@ -24,5 +24,5 @@ None.
 ## Impact
 
 - `cli`: argument parsing (`MultirepoArguments.kt`), a new command file for the listing and its JSON, one dispatch line in `TaxilaneCli.kt`, help text in `CliHelp.kt`.
-- No change in `core`: the listing reuses what `doctor` already reads (`ResolveMultirepoUseCase.listing()`) and the project registry.
+- `core`: `ResolveMultirepoUseCase` gets a validated listing that moves declarations breaking the declaration rules to the unavailable ones; the rest reuses what `doctor` already reads and the project registry.
 - Docs: `docs/guide/cli.md` and `docs/guide/cli.es.md` (only the multirepo lines and the JSON table row).

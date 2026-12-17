@@ -128,6 +128,7 @@ internal object CliHelp {
                               question) and register its repositories' projects instead. Either way, forget
                               the known multirepos whose folder no longer exists
   multirepo show [--json]     Show the multirepo's name, repositories, projects, bases, defaults and agent
+  multirepo list [--json]     List every multirepo Taxilane knows, from any folder, with its projects
   multirepo trust [<folder>] [--yes | --revoke] [--json]
                               Review a declaration's name, repositories, paths and worktrees root and approve
                               it on this machine; only approved multirepos apply. --revoke forgets it,
