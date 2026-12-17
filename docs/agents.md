@@ -104,6 +104,25 @@ The `agent-state` hooks record whether each Claude session is working (`UserProm
 
 **Agent states.** While Herdr is running (for Claude without Herdr, see [Agent states outside Herdr](#agent-states-outside-herdr)), the desktop app and `taxilane status` show the state Herdr reports for each agent in a worktree: working, blocked (waiting for you, for example on a permission prompt), done or idle. A worktree whose agent is blocked or done is listed under "Waiting for you", and "Open in Herdr" focuses that agent's pane instead of only opening the workspace. Agents Herdr sees count as running even if the process list can't, so cleanup keeps their worktrees. If Herdr isn't installed or its server isn't running, agents are shown without a state and nothing reports an error; Taxilane asks Herdr at most once every 30 seconds after a failure.
 
+**Taxilane's state in Herdr's sidebar.** Herdr's own state can't tell a finished agent from one whose turn ended while a background shell still runs, and its done/idle split depends on whether you looked at the pane. So Taxilane shows its own state in Herdr's agent sidebar, and you can switch agents from Herdr alone with the desktop app closed. Each Claude Code session in a Herdr pane is shown with Taxilane's state after its name, for example `claude · needs you`, `claude · done` or `claude · in background`, in the app's language (Preferences); while it works, Herdr's own name and state show. Taxilane reports it with Herdr's display-only pane metadata (`herdr pane report-metadata`, Herdr 0.9.5 or newer): Herdr's own icon, state, waits and notifications don't change, and the name goes back to plain `claude` when the agent exits.
+
+- Claude Code's `agent-state` hooks report, in the background, the state they record to the pane they run in, after each prompt, stop and notification, and clear it when the session starts and ends, so each session shows its own state even when several share a worktree, and a finished agent reads done whether or not you viewed its pane. The hooks must be installed (`taxilane hooks install`); the desktop app isn't needed.
+- After `needs you` or `in background`, that background report checks the pane every 5 seconds, for at most 12 hours: it goes back to Herdr's own state once you answer or dismiss the prompt, and shows `done` once the background shells end. Moving the pane to another tab or workspace doesn't lose it.
+- A `claude` started by the pane's own agent (for example `claude -p` from a tool call) doesn't report to that pane.
+- Other agents keep Herdr's own name and state, which is what Taxilane knows about them.
+- If Herdr isn't installed or running, rejects the report or doesn't answer within 5 seconds, nothing is shown and nothing fails.
+
+The same label is in Herdr's `state_text` token, so you can add it to the row and colour it by state in Herdr's `config.toml` (each inline table on a single line):
+
+```toml
+[ui.sidebar.agents]
+rows = [
+  ["state_icon", "machine", "workspace", "tab"],
+  ["agent"],
+  [{ token = "state_text", rules = [{ equals = "needs you", fg = "#f5a524", bold = true }, { equals = "te necesita", fg = "#f5a524", bold = true }, { equals = "done", fg = "#4ade80" }, { equals = "terminado", fg = "#4ade80" }, { equals = "in background", fg = "#60a5fa" }, { equals = "en segundo plano", fg = "#60a5fa" }, { equals = "working", dim = true }] }],
+]
+```
+
 Don't use Herdr's "New worktree" (or `herdr worktree create`) for Taxilane projects: Herdr always places those checkouts in its own folder (`~/.herdr/worktrees/<repo>/<branch>`, or the `[worktrees] directory` of its `config.toml`), outside the project's worktrees folder, and Taxilane lists them with the Herdr origin.
 
 **Rescue path: the Taxilane plugin for Herdr.** For worktrees created from Herdr anyway, by mistake or by an agent through Herdr's API, install the plugin once:

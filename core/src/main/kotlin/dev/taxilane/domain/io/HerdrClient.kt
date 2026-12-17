@@ -2,6 +2,7 @@ package dev.taxilane.domain.io
 
 import dev.taxilane.domain.model.HerdrAgent
 import dev.taxilane.domain.model.HerdrPane
+import dev.taxilane.domain.model.HerdrPaneMetadata
 import dev.taxilane.domain.model.HerdrPaneProcesses
 import dev.taxilane.domain.model.HerdrPlugin
 import dev.taxilane.domain.model.HerdrPluginStep
@@ -47,4 +48,8 @@ interface HerdrClient {
     suspend fun listPlugins(): List<HerdrPlugin>
 
     suspend fun changePlugins(step: HerdrPluginStep)
+
+    suspend fun reportPaneMetadata(metadata: HerdrPaneMetadata)
+
+    suspend fun clearPaneMetadata(paneId: String, sequence: Long)
 }

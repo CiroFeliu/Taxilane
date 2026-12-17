@@ -6,6 +6,7 @@ import dev.taxilane.domain.executor.ShellCommandExecutor
 import dev.taxilane.domain.io.HerdrClient
 import dev.taxilane.domain.model.HerdrAgent
 import dev.taxilane.domain.model.HerdrPane
+import dev.taxilane.domain.model.HerdrPaneMetadata
 import dev.taxilane.domain.model.HerdrPaneProcesses
 import dev.taxilane.domain.model.HerdrPlugin
 import dev.taxilane.domain.model.HerdrPluginStep
@@ -87,7 +88,7 @@ class CliHerdrClient(
             val directory = agent.string("foreground_cwd") ?: agent.string("cwd")
             val paneId = agent.string("pane_id")
             if (name != null && directory != null && paneId != null) {
-                HerdrAgent(name, agentState(agent.string("agent_status")), directory, paneId, agent.flag("focused"))
+                HerdrAgent(name, agentState(agent.string("agent_status")), directory, paneId, agent.flag("focused"), agent.string("display_agent"), (agent["agent_session"] as? JsonObject)?.string("value"))
             } else {
                 null
             }
@@ -170,6 +171,22 @@ class CliHerdrClient(
     override suspend fun changePlugins(step: HerdrPluginStep) {
         run(step.arguments)
     }
+
+    override suspend fun reportPaneMetadata(metadata: HerdrPaneMetadata) {
+        val labels = HerdrPaneMetadata.STATUSES.flatMap { listOf("--state-label", "$it=${metadata.label}") }
+        run(
+            reportMetadata(metadata.paneId, metadata.sequence) +
+                listOf("--agent", metadata.agent, "--display-agent", metadata.displayAgent) +
+                labels,
+        )
+    }
+
+    override suspend fun clearPaneMetadata(paneId: String, sequence: Long) {
+        run(reportMetadata(paneId, sequence) + listOf("--clear-display-agent", "--clear-state-labels"))
+    }
+
+    private fun reportMetadata(paneId: String, sequence: Long): List<String> =
+        listOf("pane", "report-metadata", paneId, "--source", HerdrPaneMetadata.SOURCE, "--seq", sequence.toString())
 
     private fun plugin(entry: JsonObject): HerdrPlugin? {
         val id = entry.string("plugin_id") ?: return null

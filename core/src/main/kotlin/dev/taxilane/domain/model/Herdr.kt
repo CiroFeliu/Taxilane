@@ -8,6 +8,8 @@ data class HerdrAgent(
     val directory: String,
     val paneId: String,
     val focused: Boolean = false,
+    val displayAgent: String? = null,
+    val sessionId: String? = null,
 )
 
 const val AGENT_START_SECONDS = 10

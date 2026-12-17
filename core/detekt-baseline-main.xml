@@ -161,7 +161,6 @@
     <ID>ReturnCount:CheckProviderToolsUseCase.kt:CheckProviderToolsUseCase$private suspend fun measure: Located</ID>
     <ID>ReturnCount:CheckProviderToolsUseCase.kt:CheckProviderToolsUseCase$private suspend fun propertyJava: DaemonJava</ID>
     <ID>ReturnCount:CheckProviderToolsUseCase.kt:CheckProviderToolsUseCase$private suspend fun runs: Located</ID>
-    <ID>ReturnCount:ClaudeBackgroundShells.kt:ClaudeBackgroundShells$suspend fun of: Map&lt;Long, List&lt;BackgroundShell&gt;&gt;</ID>
     <ID>ReturnCount:ClaudeSession.kt:ClaudeSession$private fun ranATurn: Boolean</ID>
     <ID>ReturnCount:ClaudeSessionName.kt:fun namedClaudeCommand: String?</ID>
     <ID>ReturnCount:ClaudeSessionNaming.kt:internal fun isLiveClaudeProcess: Boolean</ID>

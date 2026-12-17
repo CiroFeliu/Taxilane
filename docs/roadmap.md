@@ -73,6 +73,7 @@ Status: **Available**.
 - Claude Code's worktree and session hooks.
 - [Herdr](https://herdr.dev), the terminal multiplexer for agents, whose worktrees a Taxilane plugin provisions.
 - The desktop app opens a worktree in Herdr with its environment and agent, and shows what each agent is doing.
+- Herdr's agent sidebar shows Taxilane's state for each Claude session, with the desktop app closed.
 
 #### Orca
 
@@ -158,6 +159,7 @@ In order:
 
 - Checking that turning the app's alerts off also hides its toast, as Taxilane assumes when it notifies for the app's agents.
 - Worktrees on the app's remote machines.
+- Showing Taxilane's agent state in the app's agent list, as Herdr's sidebar does, if the app gains display metadata for its terminals.
 - Running the watch of the app's worktrees folder outside the window's composables, and telling the user about its failures beyond the diagnostics log.
 
 ### Provisioning and resources of mobile stacks

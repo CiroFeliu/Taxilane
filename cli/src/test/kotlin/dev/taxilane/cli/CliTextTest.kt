@@ -2,9 +2,9 @@ package dev.taxilane.cli
 
 import dev.taxilane.domain.model.AgentActivity
 import dev.taxilane.domain.model.AgentState
-import dev.taxilane.domain.model.DeviceWaitProgress
 import dev.taxilane.domain.model.DesktopTurn
 import dev.taxilane.domain.model.DesktopWaitProgress
+import dev.taxilane.domain.model.DeviceWaitProgress
 import dev.taxilane.domain.model.FlutterPubGetFailure
 import dev.taxilane.domain.model.HeadlessAppPaths
 import dev.taxilane.domain.model.HeadlessAppStart
@@ -17,13 +17,14 @@ import dev.taxilane.domain.model.ResourceKind
 import dev.taxilane.domain.model.RunningAgent
 import dev.taxilane.domain.model.UnresolvedReason
 import dev.taxilane.domain.usecase.BranchDeletion
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.jsonObject
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 class CliTextTest {
@@ -118,6 +119,16 @@ class CliTextTest {
 
         assertEquals(current.pid(), claudeAncestorPid(current) { if (it == current) "/usr/local/bin/claude" else "" })
         assertNull(claudeAncestorPid(current) { "" })
+    }
+
+    @Test
+    fun `a Claude process has a Claude ancestor when one runs above it`() {
+        val current = ProcessHandle.current()
+        val parent = current.parent().orElseThrow()
+
+        assertTrue(hasClaudeAncestor(current.pid()) { if (it == parent) "/usr/local/bin/claude" else "" })
+        assertFalse(hasClaudeAncestor(current.pid()) { "" })
+        assertFalse(hasClaudeAncestor(Long.MAX_VALUE))
     }
 
     @Test

@@ -227,7 +227,7 @@ internal object CliHelp {
   hook session-start          Claude Code SessionStart hook: export the worktree's environment and give the session Taxilane's workflow rules
   hook session-env <path>     Refresh the device variables of a worktree's Claude Code sessions (run by the line session-start writes)
   hook agent-state            Claude Code UserPromptSubmit, Notification, Stop and SessionEnd hook: record the session's state
-                              and update the worktree's card in Orca in the background
+                              and update the worktree's card in Orca and its agent's Herdr pane in the background
   hook desktop-turn           Claude Code PreToolUse hook: take the desktop turn before Claude's computer use or Orca's orca computer
                               acts on the desktop, or block the call while another worktree holds it
   hook build-turn             Claude Code PreToolUse hook: block a Gradle, Maven, xcodebuild or swift build|test command run

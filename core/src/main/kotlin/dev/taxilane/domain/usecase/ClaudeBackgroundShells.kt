@@ -9,13 +9,17 @@ class ClaudeBackgroundShells(private val executor: ShellCommandExecutor) {
 
     suspend fun of(claudePids: Set<Long>): Map<Long, List<BackgroundShell>> {
         if (claudePids.isEmpty()) return emptyMap()
-        val command = listOf("ps", "-A", "-o", "ppid=,command=")
-        val result = runSuspendCatching { executor.executeWithin(command, CommandTimeouts.LISTING) }.getOrNull()
-        if (result == null || !result.isSuccess) return emptyMap()
-        return parseBackgroundShells(result.stdout, claudePids)
+        return listing()?.let { parseBackgroundShells(it, claudePids) }.orEmpty()
     }
 
     suspend fun hasAny(claudePid: Long): Boolean = of(setOf(claudePid)).isNotEmpty()
+
+    suspend fun runningFor(claudePid: Long): Boolean? = listing()?.let { parseBackgroundShells(it, setOf(claudePid)).isNotEmpty() }
+
+    private suspend fun listing(): String? {
+        val command = listOf("ps", "-A", "-o", "ppid=,command=")
+        return runSuspendCatching { executor.executeWithin(command, CommandTimeouts.LISTING) }.getOrNull()?.takeIf { it.isSuccess }?.stdout
+    }
 }
 
 fun parseBackgroundShells(psOutput: String, claudePids: Set<Long>): Map<Long, List<BackgroundShell>> =

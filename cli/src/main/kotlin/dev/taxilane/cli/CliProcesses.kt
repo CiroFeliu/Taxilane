@@ -13,6 +13,11 @@ internal fun claudeAncestorPid(
         .firstOrNull { commandOf(it).substringAfterLast('/') == "claude" }
         ?.pid()
 
+internal fun hasClaudeAncestor(
+    pid: Long,
+    commandOf: (ProcessHandle) -> String = { it.info().command().orElse("") },
+): Boolean = claudeAncestorPid(ProcessHandle.of(pid).flatMap { it.parent() }.orElse(null), commandOf) != null
+
 internal fun addJvmShutdownHook(hook: Thread): () -> Unit {
     Runtime.getRuntime().addShutdownHook(hook)
     return { runCatching { Runtime.getRuntime().removeShutdownHook(hook) } }
