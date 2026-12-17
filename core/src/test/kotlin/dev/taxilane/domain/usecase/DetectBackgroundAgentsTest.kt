@@ -64,7 +64,7 @@ class DetectBackgroundAgentsTest {
         claudeSessions = registry,
         orca = orca?.let { OrcaWorktreeReader(it, userHome = "/home/dev", now = { 1_000L }, canonical = { path -> path }) },
         canonical = { it },
-    )(listOf(AgentSearch(listOf("claude"), worktrees))).getOrThrow()
+    )(listOf(AgentSearch(listOf("claude"), worktrees))).getOrThrow().withoutPids()
 
     private fun claude(agents: Map<String, List<RunningAgent>>, path: String = task.path) = agents.getValue(path).single { it.name == "claude" }
 
@@ -153,7 +153,7 @@ class DetectBackgroundAgentsTest {
     }
 
     @Test
-    fun `Herdr's working wins over a done session of the same agent`() = runTest {
+    fun `Herdr's working pane takes the process and a pane without a process gets no background shell`() = runTest {
         val herdr = FakeHerdrClient(
             agents = listOf(
                 HerdrAgent("claude", AgentState.IDLE, task.path, "w1:p1"),
@@ -161,9 +161,10 @@ class DetectBackgroundAgentsTest {
             ),
         )
 
-        val agent = claude(detect(herdr = herdr))
+        val claudes = detect(herdr = herdr).getValue(task.path).filter { it.name == "claude" }
 
-        assertEquals(AgentState.WORKING, agent.state)
+        assertEquals(listOf("w1:p2" to AgentState.WORKING, "w1:p1" to AgentState.IDLE), claudes.map { it.herdrPaneId to it.state })
+        assertTrue(claudes.all { it.backgroundShells.isEmpty() })
     }
 
     @Test

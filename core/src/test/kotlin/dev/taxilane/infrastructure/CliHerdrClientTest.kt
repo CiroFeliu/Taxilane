@@ -158,14 +158,14 @@ class CliHerdrClientTest {
     }
 
     @Test
-    fun `agents are listed with their state, foreground directory and focus`() = runTest {
+    fun `agents are listed with their state, foreground directory, focus and session`() = runTest {
         val executor = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, fixture("agent-list.json")) }
 
         val agents = client(executor).listAgents()
 
         assertEquals(
             listOf(
-                HerdrAgent("claude", AgentState.WORKING, "/home/dev/projects/TASK-1/app", "w1:p1"),
+                HerdrAgent("claude", AgentState.WORKING, "/home/dev/projects/TASK-1/app", "w1:p1", sessionId = "0b6f2c1e-1111-4a2b-9c3d-000000000001"),
                 HerdrAgent("claude", AgentState.BLOCKED, "/home/dev/projects/TASK-2", "w2:p1", focused = true),
                 HerdrAgent("codex", AgentState.DONE, "/home/dev/projects/TASK-3", "w3:p1"),
                 HerdrAgent("gemini", AgentState.IDLE, "/home/dev/projects/TASK-4", "w4:p1"),

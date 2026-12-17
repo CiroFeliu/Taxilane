@@ -22,12 +22,21 @@ class FileClaudeSessionRegistryTest {
     }
 
     @Test
-    fun `a valid session file is read`() {
+    fun `a valid session file is read with its session id`() {
         directory.resolve("4242.json").writeText(
             """{"pid":4242,"sessionId":"s1","cwd":"/home/dev/projects/main-repo","name":"main-repo","startedAt":1700000000000}""",
         )
 
-        assertEquals(listOf(ClaudeSession(4242, "/home/dev/projects/main-repo", "main-repo", 1700000000000)), registry.list())
+        assertEquals(listOf(ClaudeSession(4242, "/home/dev/projects/main-repo", "main-repo", 1700000000000, sessionId = "s1")), registry.list())
+    }
+
+    @Test
+    fun `a blank, null or numeric session id is missing`() {
+        directory.resolve("4242.json").writeText("""{"pid":4242,"sessionId":" ","cwd":"/home/dev/projects/main-repo"}""")
+        directory.resolve("4243.json").writeText("""{"pid":4243,"sessionId":null,"cwd":"/home/dev/projects/main-repo"}""")
+        directory.resolve("4244.json").writeText("""{"pid":4244,"sessionId":7,"cwd":"/home/dev/projects/main-repo"}""")
+
+        assertEquals(listOf(null, null, null), registry.list().map { it.sessionId })
     }
 
     @Test
