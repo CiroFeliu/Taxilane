@@ -1,0 +1,14 @@
+[
+  {
+    "name": "resolve-version",
+    "status": "completed",
+    "conclusion": "success",
+    "runner_name": "GitHub Actions 1000001227"
+  },
+  {
+    "name": "create-release",
+    "status": "completed",
+    "conclusion": "skipped",
+    "runner_name": null
+  }
+]

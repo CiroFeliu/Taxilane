@@ -1,0 +1,38 @@
+[
+  {
+    "name": "resolve-version",
+    "status": "completed",
+    "conclusion": "success",
+    "runner_name": "GitHub Actions 1000001227"
+  },
+  {
+    "name": "Smoke test / macOS Apple Silicon",
+    "status": "completed",
+    "conclusion": "success",
+    "runner_name": "GitHub Actions 1000001227"
+  },
+  {
+    "name": "Smoke test / Homebrew Cask on macOS Intel",
+    "status": "completed",
+    "conclusion": "success",
+    "runner_name": "GitHub Actions 1000001227"
+  },
+  {
+    "name": "Smoke test / Windows",
+    "status": "completed",
+    "conclusion": "cancelled",
+    "runner_name": ""
+  },
+  {
+    "name": "create-release",
+    "status": "completed",
+    "conclusion": "skipped",
+    "runner_name": null
+  },
+  {
+    "name": "Smoke test / Homebrew Cask on macOS Apple Silicon",
+    "status": "completed",
+    "conclusion": "success",
+    "runner_name": "GitHub Actions 1000001227"
+  }
+]
