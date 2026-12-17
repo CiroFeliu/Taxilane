@@ -106,4 +106,7 @@ val e2eTestTask = tasks.register<Test>("e2eTest") {
 
 tasks.test {
     dependsOn(e2eTestTask)
+    inputs.files(rootProject.files("docs/guide/cli.md", "docs/guide/cli.es.md"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("guides")
 }
