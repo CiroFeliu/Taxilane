@@ -98,7 +98,7 @@ Lists every worktree of the repository, one per line: path, branch (or `(detache
 | `build(running 2)`, `build(waiting 1/3)` | It runs that many builds through the [build turn](#build), or waits for a build slot in that place of the line. |
 | `android-device(Pixel 8)`, `ios-device(waiting 1/2)` | It holds that [physical device](#device) (`, disconnected` when it's unplugged), or waits for one of that platform in that place of the line. |
 | `pool=db#2`, `pool=db(waiting 1/2)`, `pool=db(taken for main-repo · TASK-3)` | It holds slot 2 of that [custom pool](providers.md#custom-pools), waits for one in that place of the line, or lost its slot to that worktree. |
-| `agents=claude(blocked, app-task-123),codex` | Agents running in it, with their state (`working`, `blocked`, `done`, `idle`) when Herdr or Orca reports it or, for Claude, when its [hooks](../agents.md#agent-states-outside-herdr) do. Each Claude session is an agent of its own and lists, after its state, its name as Claude Code's session registry has it (`claude(app-task-123)` when there's no state), so two sessions in one worktree show as `claude(working, main-repo),claude(blocked, main-repo-2)`. |
+| `agents=claude(blocked, app-task-123),codex` | Agents running in it, with their state (`working`, `blocked`, `done`, `idle`, `background`) when Herdr or Orca reports it or, for Claude, when its [hooks](../agents.md#agent-states-outside-herdr) do. Each Claude session is an agent of its own and lists, after its state, its name as Claude Code's session registry has it (`claude(app-task-123)` when there's no state), so two sessions in one worktree show as `claude(working, main-repo),claude(blocked, main-repo-2)`. |
 | `listening=8765,10011` | The ports [Orca](../agents.md#orca) sees it listen on, while Orca runs. |
 | `changes=N` | Uncommitted changes. |
 | `ahead=N behind=N` | Divergence from its upstream. |
@@ -130,7 +130,7 @@ Prints one compact JSON object on a single line instead of the text lines. Error
       "folderMissing": false,
       "origin": null,
       "base": null,
-      "agents": [{ "name": "claude", "state": "blocked", "stateSource": "claude-code", "herdrState": null, "sessions": [{ "name": "main-repo-task-123", "pid": 4242 }], "activity": null }],
+      "agents": [{ "name": "claude", "state": "blocked", "stateSource": "claude-code", "herdrState": null, "background": [], "sessions": [{ "name": "main-repo-task-123", "pid": 4242 }], "activity": null }],
       "status": {
         "uncommittedChanges": 0,
         "upstream": { "ahead": 0, "behind": 0 },
@@ -149,11 +149,12 @@ Prints one compact JSON object on a single line instead of the text lines. Error
 | Field | Meaning |
 |---|---|
 | `repository`, `mainBranch` | The repository's path and its resolved main branch (`null` if it can't be resolved). |
+| `path` | The worktree's folder. |
 | `branch`, `head` | The checked-out branch (`null` when detached) and the commit. |
 | `main`, `locked`, `folderMissing` | The main checkout, held by an agent session, folder deleted by hand. |
-| `origin` | `taxilane`, `claude-code`, `herdr`, `orca` or `other`; `null` for the main checkout. |
+| `origin` | `taxilane`, `claude-code`, `herdr`, `herdr-app`, `orca` or `other`; `null` for the main checkout. |
 | `base` | The recorded [base](#base) of its branch; `null` when none is recorded or it's detached. |
-| `agents` | The agents running in it: `name`, `state` (`working`, `blocked`, `done`, `idle`; `null` when nothing reports one), `stateSource` (`herdr`, `orca`, `claude-code`, `herdr-app` or `null`), `herdrState`, the state when Herdr is the source and `null` otherwise, and `sessions`, the agent's live Claude Code sessions in that worktree (`name` and `pid`; empty for other agents or when none is found), and `activity`, what Orca reports about it, or `null` when Orca doesn't report the agent: `waitingOn` (`{ "tool", "input" }` while it waits on a tool, otherwise `null`), `prompt` and `lastMessage`, each `null` when missing. |
+| `agents` | The agents running in it: `name`, `state` (`working`, `blocked`, `done`, `idle` or `background`; `null` when nothing reports one), `stateSource` (`herdr`, `orca`, `claude-code`, `herdr-app` or `null`), `herdrState`, the state when Herdr is the source and `null` otherwise, `background`, and `sessions`, the agent's live Claude Code sessions in that worktree (`name` and `pid`; empty for other agents or when none is found), and `activity`, what Orca reports about it, or `null` when Orca doesn't report the agent: `waitingOn` (`{ "tool", "input" }` while it waits on a tool, otherwise `null`), `prompt` and `lastMessage`, each `null` when missing. A Claude Code session whose turn ended (`done` or `idle`) while shells it started in the background still run is `background`: read it as done, with work still running. Its `background` lists the commands of those shells, an entry being `null` when its command can't be read; for every other agent it's empty, and `herdrState` is `null` while the state is `background`. Clients should treat a `state` they don't know as unknown, since later versions may add values. |
 | `status` | `null` when the folder is missing or its status couldn't be read. |
 | `statusProblem` | Only present when the status couldn't be read: Git's reason. |
 | `status.uncommittedChanges`, `status.merged` | Uncommitted changes; merged into its base or into the main branch. |
