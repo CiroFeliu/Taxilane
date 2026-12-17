@@ -13,7 +13,6 @@ Other commands already take a target as an optional positional path resolved wit
 
 **Non-Goals:**
 - `--all` and `--watch` (#432).
-- Sharing the machine-wide reads (desktop turn, build turn, physical devices) across several repositories: #432 decides that when it needs it.
 - A path argument for other commands, or a global `-C`.
 - Speeding up the status read (#436 works on it in `core`).
 
@@ -25,7 +24,9 @@ Other commands already take a target as an optional positional path resolved wit
 
 **A multirepo folder given as path behaves as running there.** `multirepoContext` and the "ignoring an unapproved declaration" note take the directory as a parameter instead of reading `workingDirectory`, so `status <multirepo folder>` prints its groups. Otherwise the issue's criterion ("the same as running inside `<path>`") would fail for multirepo folders.
 
-**The status command moves to `StatusCommand.kt`.** The body of `status`, `groupStatus` and their text-line helpers move out of `TaxilaneCli.kt` into a class that receives the engine and ports it uses, with a `read(directory)` that returns the data (repository, main branch, entries, or the multirepo's state) and separate printing. `TaxilaneCli` keeps one dispatch line. This keeps `TaxilaneCli.kt` under its cap (and lowers the cap to its new length), and gives #432 the per-repository read it needs. Discarded: adding a `directory` parameter to `status` in place, which doesn't fit under the cap and leaves the read tied to `TaxilaneCli`'s private state.
+**The status read moves to `StatusCommand.kt`.** The read behind `status` moves out of `TaxilaneCli.kt` into `RepositoryStatusReader`, with `read(directory)` for one repository and printing kept apart; the text lines of `status` and of the multirepo status move with it. `groupStatus` stays in `TaxilaneCli`, since it needs the group reads the other multirepo commands share. This keeps `TaxilaneCli.kt` under its cap (lowered to its new length) and gives #432 the per-repository read it needs. Discarded: adding a `directory` parameter to `status` in place, which doesn't fit under the cap and leaves the read tied to `TaxilaneCli`'s private state.
+
+**The machine-wide reads and the concurrency limit can come from outside.** Agreed with the session working on #432 (`status --all`): besides `read(directory)`, the reader offers `readMachine()` (desktop turn, build turn, physical devices, Herdr and Herdr app folders) and `read(config, machineRead, permits)`, where `machineRead` is a `Deferred`, so reading N repositories reads the machine once and shares one semaphore, and the machine reads still overlap the Git reads, as they did before. Orca's origins and ports stay inside the per-repository read, since its ports depend on each repository's worktrees.
 
 ## Risks / Trade-offs
 

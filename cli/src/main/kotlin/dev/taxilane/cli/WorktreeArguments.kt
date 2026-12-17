@@ -102,15 +102,10 @@ internal fun parseOpen(rest: List<String>): CliCommand.Open {
 }
 
 internal fun parseStatus(rest: List<String>): CliCommand.Status {
-    var json = false
-    rest.forEach { argument ->
-        when {
-            argument == "--json" -> json = true
-            argument.startsWith("-") -> throw UsageException("unknown option '$argument' for 'status'")
-            else -> throw UsageException("'status' takes no arguments, got '$argument'")
-        }
-    }
-    return CliCommand.Status(json)
+    val others = rest.filter { it != "--json" }
+    others.firstOrNull { it.startsWith("-") }?.let { throw UsageException("unknown option '$it' for 'status'") }
+    if (others.size > 1) throw UsageException("'status' takes at most one path")
+    return CliCommand.Status("--json" in rest, others.firstOrNull())
 }
 
 internal fun parseBase(rest: List<String>): CliCommand.Base {
