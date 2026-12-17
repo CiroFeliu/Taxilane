@@ -48,6 +48,18 @@ class AgentIndicatorModelTest {
     }
 
     @Test
+    fun `six sessions of the same agent show the most urgent with the other five`() {
+        val agents = List(5) { RunningAgent("claude", AgentState.WORKING, "w1:p$it", AgentStateSource.HERDR) } +
+            RunningAgent("claude", AgentState.BLOCKED, "w1:p6", AgentStateSource.HERDR)
+
+        val model = agentIndicator(agents, null, now, EnglishStrings)!!
+
+        assertEquals("Claude · needs you", model.label)
+        assertEquals(5, model.moreCount)
+        assertEquals(6, model.tooltip.lines().count { it.startsWith("Claude · ") })
+    }
+
+    @Test
     fun `the most urgent agent leads and the tooltip names the source and the last read`() {
         val agents = listOf(
             RunningAgent("codex", AgentState.WORKING),

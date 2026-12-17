@@ -9,6 +9,7 @@ data class ClaudeSession(
     val startedAt: Long? = null,
     val status: ClaudeSessionStatus? = null,
     val statusUpdatedAt: Long? = null,
+    val sessionId: String? = null,
 ) {
     val state: AgentState?
         get() {

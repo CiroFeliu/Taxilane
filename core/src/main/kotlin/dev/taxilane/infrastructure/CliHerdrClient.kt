@@ -88,7 +88,7 @@ class CliHerdrClient(
             val directory = agent.string("foreground_cwd") ?: agent.string("cwd")
             val paneId = agent.string("pane_id")
             if (name != null && directory != null && paneId != null) {
-                HerdrAgent(name, agentState(agent.string("agent_status")), directory, paneId, agent.flag("focused"), agent.string("display_agent"), (agent["agent_session"] as? JsonObject)?.string("value"))
+                HerdrAgent(name, agentState(agent.string("agent_status")), directory, paneId, agent.flag("focused"), agent.string("display_agent"), sessionId(agent))
             } else {
                 null
             }
@@ -242,6 +242,9 @@ class CliHerdrClient(
 
     private fun JsonObject.flag(name: String): Boolean =
         (this[name] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull == true
+
+    private fun sessionId(agent: JsonObject): String? =
+        (agent["agent_session"] as? JsonObject)?.takeIf { it.string("kind") == "id" }?.string("value")
 
     private fun JsonObject.string(name: String): String? =
         (this[name] as? JsonPrimitive)?.stringOrNull()

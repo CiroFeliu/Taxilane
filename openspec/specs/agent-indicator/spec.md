@@ -60,7 +60,7 @@ An agent SHALL be shown as the agent icon in its state's status color (warning f
 - **THEN** the icon's color has a contrast of at least 3:1 against that surface
 
 ### Requirement: Several agents
-When several agents run in the same place, the most urgent one SHALL be shown (needs you, then done, working, in background, running and idle), followed by a "+N" count of the others.
+When several agents run in the same place, the most urgent one SHALL be shown (needs you, then done, working, in background, running and idle), followed by a "+N" count of the others. Each session of the same agent SHALL count as one agent.
 
 #### Scenario: Two agents
 - **WHEN** Codex is working and Claude needs the user in the same worktree
@@ -69,6 +69,10 @@ When several agents run in the same place, the most urgent one SHALL be shown (n
 #### Scenario: Done before in background
 - **WHEN** Codex is done and Claude runs in background in the same worktree
 - **THEN** the indicator shows "Codex · done" with "+1"
+
+#### Scenario: Several sessions of the same agent
+- **WHEN** six Claude sessions run in the same worktree, one blocked and five working
+- **THEN** the indicator shows "Claude · needs you" with "+5", and its tooltip has a line for each session
 
 ### Requirement: Source and last update in the tooltip
 Hovering an agent indicator SHALL list every agent with its state, say which tool reported the state (Herdr, Orca or Claude Code hooks), or that only its process was found, and say how long ago the agents were last read. For an agent in background it SHALL also list the commands running in the background, one per line, each shortened to 80 characters, and say that the state comes from its background processes.
