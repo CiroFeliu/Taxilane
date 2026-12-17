@@ -98,6 +98,15 @@ class ClaudeBackgroundShellsTest {
     }
 
     @Test
+    fun `runningFor tells apart no background shell from a failed listing`() = runTest {
+        val shells = ClaudeBackgroundShells(FakeShellCommandExecutor { success(it, stdout = psOutput) })
+
+        assertEquals(true, shells.runningFor(500L))
+        assertEquals(false, shells.runningFor(503L))
+        assertNull(ClaudeBackgroundShells(FakeShellCommandExecutor { failure(it) }).runningFor(500L))
+    }
+
+    @Test
     fun `hasAny tells whether one claude process has background shells`() = runTest {
         val shells = ClaudeBackgroundShells(FakeShellCommandExecutor { success(it, stdout = psOutput) })
 

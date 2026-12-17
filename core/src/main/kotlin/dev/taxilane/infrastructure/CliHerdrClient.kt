@@ -6,6 +6,7 @@ import dev.taxilane.domain.executor.ShellCommandExecutor
 import dev.taxilane.domain.io.HerdrClient
 import dev.taxilane.domain.model.HerdrAgent
 import dev.taxilane.domain.model.HerdrPane
+import dev.taxilane.domain.model.HerdrPaneMetadata
 import dev.taxilane.domain.model.HerdrPaneProcesses
 import dev.taxilane.domain.model.HerdrPlugin
 import dev.taxilane.domain.model.HerdrPluginStep
@@ -87,7 +88,7 @@ class CliHerdrClient(
             val directory = agent.string("foreground_cwd") ?: agent.string("cwd")
             val paneId = agent.string("pane_id")
             if (name != null && directory != null && paneId != null) {
-                HerdrAgent(name, agentState(agent.string("agent_status")), directory, paneId, agent.flag("focused"), sessionId(agent))
+                HerdrAgent(name, agentState(agent.string("agent_status")), directory, paneId, agent.flag("focused"), agent.string("display_agent"), sessionId(agent))
             } else {
                 null
             }
@@ -170,6 +171,25 @@ class CliHerdrClient(
     override suspend fun changePlugins(step: HerdrPluginStep) {
         run(step.arguments)
     }
+
+    override suspend fun reportPaneMetadata(metadata: HerdrPaneMetadata) {
+        val labels = metadata.stateLabels.flatMap { (status, label) -> listOf("--state-label", "$status=$label") }
+        val shown = metadata.displayAgent
+        val name = if (shown == null) listOf("--clear-display-agent") else listOf("--display-agent", shown)
+        run(reportMetadata(metadata.paneId, metadata.sequence) + listOf("--agent", metadata.agent) + name + labels)
+    }
+
+    override suspend fun clearPaneMetadata(paneId: String, sequence: Long) {
+        run(reportMetadata(paneId, sequence) + listOf("--clear-display-agent", "--clear-state-labels"))
+    }
+
+    override suspend fun reloadConfig(): Boolean {
+        val result = run(listOf("server", "reload-config"))
+        return result.field("status") == JsonPrimitive("applied") && result.field("diagnostics") == JsonArray(emptyList())
+    }
+
+    private fun reportMetadata(paneId: String, sequence: Long): List<String> =
+        listOf("pane", "report-metadata", paneId, "--source", HerdrPaneMetadata.SOURCE, "--seq", sequence.toString())
 
     private fun plugin(entry: JsonObject): HerdrPlugin? {
         val id = entry.string("plugin_id") ?: return null

@@ -4,12 +4,14 @@ import dev.taxilane.domain.io.HerdrClient
 import dev.taxilane.domain.model.ClaudeSession
 import dev.taxilane.domain.model.HerdrAgent
 import dev.taxilane.domain.model.HerdrPane
+import dev.taxilane.domain.model.HerdrPaneMetadata
 import dev.taxilane.domain.model.HerdrPaneProcesses
 import dev.taxilane.domain.model.HerdrPlugin
 import dev.taxilane.domain.model.HerdrPluginStep
 import dev.taxilane.domain.model.HerdrShellDirectory
 import dev.taxilane.domain.model.HerdrWorkspace
 import dev.taxilane.domain.model.HerdrWorktreeOpening
+import dev.taxilane.domain.model.WorktreeError
 
 class FakeHerdrClient(
     private val alreadyOpen: Set<String> = emptySet(),
@@ -33,6 +35,9 @@ class FakeHerdrClient(
     private val pluginsFailure: Throwable? = null,
     private val pluginStepFailures: Map<HerdrPluginStep, Throwable> = emptyMap(),
     private val foregroundPids: Map<String, Set<Long>> = emptyMap(),
+    private val metadataFailure: Throwable? = null,
+    private val laterAgents: List<List<HerdrAgent>?> = emptyList(),
+    private val acceptsConfig: Boolean = true,
 ) : HerdrClient {
 
     data class Split(val paneId: String, val cwd: String, val environment: List<Pair<String, String>>)
@@ -54,6 +59,8 @@ class FakeHerdrClient(
     val processReads = mutableListOf<String>()
     val paneReads = mutableListOf<String>()
     val pluginSteps = mutableListOf<HerdrPluginStep>()
+    val reportedMetadata = mutableListOf<HerdrPaneMetadata>()
+    val clearedMetadata = mutableListOf<Pair<String, Long>>()
     var installedPlugins: List<HerdrPlugin> = plugins
         private set
     private val createdPanes = mutableListOf<HerdrPane>()
@@ -141,7 +148,8 @@ class FakeHerdrClient(
     override suspend fun listAgents(): List<HerdrAgent> {
         agentListings++
         agentsFailure?.let { throw it }
-        return agents
+        if (agentListings == 1 || laterAgents.isEmpty()) return agents
+        return laterAgents[minOf(agentListings - 2, laterAgents.lastIndex)] ?: throw WorktreeError.HerdrNotInstalled
     }
 
     override suspend fun focusAgent(paneId: String) {
@@ -220,6 +228,23 @@ class FakeHerdrClient(
             is HerdrPluginStep.Uninstall -> installedPlugins.filterNot { it.id == step.pluginId }
             is HerdrPluginStep.Install -> installedPlugins + HerdrPlugin(HerdrPlugin.TAXILANE_PLUGIN_ID, enabled = true, sourceKind = "github", root = INSTALLED_PLUGIN_ROOT)
         }
+    }
+
+    override suspend fun reportPaneMetadata(metadata: HerdrPaneMetadata) {
+        metadataFailure?.let { throw it }
+        reportedMetadata += metadata
+    }
+
+    override suspend fun clearPaneMetadata(paneId: String, sequence: Long) {
+        metadataFailure?.let { throw it }
+        clearedMetadata += paneId to sequence
+    }
+
+    var configReloads = 0
+
+    override suspend fun reloadConfig(): Boolean {
+        configReloads++
+        return acceptsConfig
     }
 }
 

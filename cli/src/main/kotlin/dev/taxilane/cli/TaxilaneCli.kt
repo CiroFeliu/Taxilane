@@ -302,6 +302,7 @@ class TaxilaneCli(
     private val releaseDesktopTurn = engine.releaseDesktopTurn
     private val readDesktopTurn = engine.readDesktopTurn
     private val orcaBoard = OrcaBoardCommands(engine, workingDirectory, { out.line(it) }, { err.line(it) }, ::configFor, ::canonical, now, notificationSetup)
+    private val herdrState = herdrStateHook(herdr, executor, fileManager, environment, notificationSetup)
     private val buildTurn = BuildTurnCommands(engine, workingDirectory, { out.line(it) }, { err.line(it) }, readInput, ::worktreeTopLevel)
     private val sessionEnvironment = SessionEnvironmentHook(engine, { environmentVariable(CLAUDE_ENV_FILE) }, ::worktreeContaining, now) { admin ->
         listOf(File(admin, NioEnvironmentStateStore.STATE_FILE_NAME).path) +
@@ -391,6 +392,7 @@ class TaxilaneCli(
             CliCommand.HookNotifyPending -> notificationHook.notifyPending()
             CliCommand.HookDesktopTurn -> hookDesktopTurn()
             HookBuildTurn -> buildTurn.hook()
+            is HookHerdrState -> herdrState.run(command)
             is CliCommand.Hooks -> hooks(command)
             is CliCommand.Guide -> guide(command)
             is CliCommand.GuideBlock -> guideBlock(command)
@@ -1885,6 +1887,7 @@ class TaxilaneCli(
 
     private suspend fun hookSessionStart(): Int {
         val input = hookInput("session-start") ?: return EXIT_USAGE
+        input.string("session_id")?.let { herdrState.start(null, it, agentProcessId, now().toEpochMilli()) }
         val directory = input.string("cwd") ?: workingDirectory
         val multirepo = resolveMultirepo(directory).getOrNull()
         if (multirepo?.atFolder == true) {
@@ -2877,7 +2880,7 @@ class TaxilaneCli(
             }
             if (folder == null && event in DESKTOP_RELEASING_EVENTS) releaseDesktopTurn.ifHeldBy(sessionPath)
             notify(state)
-            if (folder == null) orcaBoard.startSync(owner!!.second)
+            if (folder == null) owner!!.second.let { orcaBoard.startSync(it); herdrState.start(state, sessionId, agentProcessId, now().toEpochMilli()) }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {

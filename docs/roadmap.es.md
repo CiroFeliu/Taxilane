@@ -73,6 +73,7 @@ Estado: **Disponible**.
 - Los hooks de worktree y de sesión de Claude Code.
 - [Herdr](https://herdr.dev), el multiplexor de terminal para agentes, cuyos worktrees provisiona un plugin de Taxilane.
 - La app de escritorio abre un worktree en Herdr con su entorno y su agente, y muestra qué está haciendo cada agente.
+- La barra de agentes de Herdr muestra el estado de Taxilane para cada sesión de Claude, con la app de escritorio cerrada.
 
 #### Orca
 
@@ -158,6 +159,7 @@ Por orden:
 
 - Comprobar que desactivar las alertas de la app oculta también su aviso, como supone Taxilane cuando notifica por los agentes de la app.
 - Worktrees en las máquinas remotas de la app.
+- Mostrar el estado de los agentes de Taxilane en la lista de agentes de la app, como hace la barra de Herdr, si la app gana metadata de presentación para sus terminales.
 - Ejecutar la vigilancia de la carpeta de worktrees de la app fuera de los composables de la ventana, y avisar al usuario de sus fallos más allá del registro de diagnóstico.
 
 ### Provisionado y recursos de los stacks móviles

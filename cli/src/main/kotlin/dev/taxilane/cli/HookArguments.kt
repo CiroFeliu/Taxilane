@@ -8,6 +8,7 @@ internal fun parseHook(rest: List<String>): CliCommand {
     return when (event) {
         "orca" -> parseHookOrca(rest.drop(1))
         "session-env" -> parseHookSessionEnv(rest.drop(1))
+        "herdr-state" -> parseHookHerdrState(rest.drop(1))
         else -> noArguments("hook $event", rest.drop(1), hookWithoutArguments(event))
     }
 }

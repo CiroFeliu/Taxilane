@@ -67,6 +67,7 @@ import dev.taxilane.domain.model.RepositoryProviders
 import dev.taxilane.domain.model.parseEnvironmentVariable
 import dev.taxilane.domain.model.EnvironmentDeclaration
 import dev.taxilane.domain.model.WorktreeError
+import dev.taxilane.domain.model.HerdrPaneMetadata
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -1041,6 +1042,93 @@ class HookCommandsTest {
         assertTrue(runOrcaSyncingState("SessionEnd", base, FakeOrcaClient()).started.isEmpty())
         assertTrue(runOrcaSyncingState("UserPromptSubmit", linkedPath, FakeOrcaClient(installed = false)).started.isEmpty())
         assertTrue(runOrcaSyncingState("Stop", linkedPath, FakeOrcaClient(), launches = false).started.isEmpty())
+    }
+
+    private val insideHerdr = mapOf("HERDR_ENV" to "1", "HERDR_PANE_ID" to "w1:p2")
+
+    private fun runHerdrReportingState(event: String, cwd: String, environment: Map<String, String> = insideHerdr, launches: Boolean = true): List<List<String>> {
+        val setup = FakeNotificationSetup(appRunning = true)
+        val executor = Executor(porcelain(linkedPath to "feature/TASK-7")) { command ->
+            CommandResult(command, 0, "$base/.git\n$base/.git\n", "").takeIf { "--git-dir" in command }
+        }
+        val exitCode = cli(executor, stateInput(event, cwd = cwd), existing = listOf(base, linkedPath), environment = environment, notificationSetup = setup.takeIf { launches })
+            .run(listOf("hook", "agent-state"))
+        assertEquals(0, exitCode)
+        return setup.started.map { arguments -> arguments.map { if (it.toLongOrNull()?.let { n -> n > 1_000_000L } == true) "<seq>" else it } }
+    }
+
+    @Test
+    fun `agent-state inside Herdr starts a background report of its pane's state, in any worktree`() {
+        assertEquals(listOf(listOf("hook", "herdr-state", "w1:p2", "--seq", "<seq>", "--session", "963d9441", "--state", "done", "--pid", "4242")), runHerdrReportingState("Stop", linkedPath))
+        assertEquals(listOf(listOf("hook", "herdr-state", "w1:p2", "--seq", "<seq>", "--session", "963d9441", "--state", "working", "--pid", "4242")), runHerdrReportingState("UserPromptSubmit", base))
+    }
+
+    @Test
+    fun `agent-state clears its Herdr pane when the session ends`() {
+        assertEquals(listOf(listOf("hook", "herdr-state", "w1:p2", "--seq", "<seq>", "--session", "963d9441", "--clear")), runHerdrReportingState("SessionEnd", linkedPath))
+    }
+
+    @Test
+    fun `session-start inside Herdr clears what an earlier session left on its pane`() {
+        val setup = FakeNotificationSetup(appRunning = true)
+        val withSession = cli(Executor(porcelain()), """{"session_id":"963d9441","cwd":"/elsewhere"}""", environment = insideHerdr, notificationSetup = setup)
+        val withoutSession = cli(Executor(porcelain()), """{"cwd":"/elsewhere"}""", environment = insideHerdr, notificationSetup = setup)
+
+        withSession.run(listOf("hook", "session-start"))
+        withoutSession.run(listOf("hook", "session-start"))
+
+        assertEquals(listOf(listOf("hook", "herdr-state", "w1:p2", "--seq", "<seq>", "--session", "963d9441", "--clear")), setup.started.map { arguments -> arguments.map { if (it.toLongOrNull()?.let { n -> n > 1_000_000L } == true) "<seq>" else it } })
+    }
+
+    @Test
+    fun `agent-state outside Herdr starts no Herdr report`() {
+        assertTrue(runHerdrReportingState("Stop", linkedPath, environment = emptyMap()).isEmpty())
+        assertTrue(runHerdrReportingState("Stop", linkedPath, environment = mapOf("HERDR_ENV" to "1")).isEmpty())
+        assertTrue(runHerdrReportingState("Stop", linkedPath, environment = mapOf("HERDR_ENV" to "0", "HERDR_PANE_ID" to "w1:p2")).isEmpty())
+        assertTrue(runHerdrReportingState("Stop", linkedPath, environment = mapOf("HERDR_ENV" to "1", "HERDR_PANE_ID" to " ")).isEmpty())
+        assertTrue(runHerdrReportingState("Stop", linkedPath, launches = false).isEmpty())
+    }
+
+    private fun runHerdrState(arguments: List<String>, herdr: FakeHerdrClient, setup: NotificationSetup? = FakeNotificationSetup(), ps: String = ""): Int {
+        val executor = Executor(porcelain()) { command -> CommandResult(command, 0, ps, "").takeIf { command.last() == "ppid=,command=" } }
+        return cli(executor, "", herdr = herdr, notificationSetup = setup).run(listOf("hook", "herdr-state") + arguments)
+    }
+
+    @Test
+    fun `herdr-state reports the state the hook recorded with the hook's time`() {
+        val herdr = FakeHerdrClient()
+
+        val exitCode = runHerdrState(listOf("w1:p2", "--seq", "42", "--state", "done", "--pid", "4242", "--session", "963d9441"), herdr)
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals(listOf(HerdrPaneMetadata("w1:p2", "claude", "done", 42)), herdr.reportedMetadata)
+        assertEquals("", out.toString() + err.toString())
+    }
+
+    @Test
+    fun `herdr-state reports in English without a language preference`() {
+        val herdr = FakeHerdrClient()
+
+        assertEquals(0, runHerdrState(listOf("w1:p2", "--seq", "42", "--state", "done"), herdr, setup = null))
+
+        assertEquals("claude · done", herdr.reportedMetadata.single().displayAgent)
+    }
+
+    @Test
+    fun `herdr-state clears its pane with --clear`() {
+        val herdr = FakeHerdrClient()
+
+        assertEquals(0, runHerdrState(listOf("w1:p2", "--seq", "43", "--clear"), herdr))
+
+        assertEquals(listOf("w1:p2" to 43L), herdr.clearedMetadata)
+    }
+
+    @Test
+    fun `herdr-state exits silently when Herdr fails`() {
+        val failing = FakeHerdrClient(metadataFailure = WorktreeError.HerdrNotInstalled)
+
+        assertEquals(0, runHerdrState(listOf("w1:p2", "--seq", "42", "--state", "done"), failing))
+        assertEquals("", out.toString() + err.toString())
     }
 
     @Test
