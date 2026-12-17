@@ -1,0 +1,92 @@
+package dev.taxilane.cli
+
+import dev.taxilane.domain.executor.ShellCommandExecutor
+import dev.taxilane.domain.io.BackgroundCommandLauncher
+import dev.taxilane.domain.io.FileManager
+import dev.taxilane.domain.io.HerdrClient
+import dev.taxilane.domain.io.HostEnvironment
+import dev.taxilane.domain.io.NotificationSetup
+import dev.taxilane.domain.model.AgentState
+import dev.taxilane.domain.model.AppLanguage
+import dev.taxilane.domain.model.runSuspendCatching
+import dev.taxilane.domain.usecase.ClaudeBackgroundShells
+import dev.taxilane.domain.usecase.HerdrAgentStateReporter
+import dev.taxilane.domain.usecase.HerdrHookReport
+import dev.taxilane.domain.usecase.HerdrSidebarColors
+
+data class HookHerdrState(val pane: String, val sequence: Long, val state: AgentState? = null, val claudePid: Long? = null, val session: String? = null) : CliCommand
+
+internal fun parseHookHerdrState(rest: List<String>): HookHerdrState {
+    val remaining = ArrayDeque(rest)
+    var pane: String? = null
+    var sequence: Long? = null
+    var state: AgentState? = null
+    var pid: Long? = null
+    var session: String? = null
+    var clear = false
+    while (remaining.isNotEmpty()) {
+        when (val argument = remaining.removeFirst()) {
+            "--seq" -> sequence = number(argument, remaining.valueOf(argument))
+            "--pid" -> pid = number(argument, remaining.valueOf(argument))
+            "--state" -> state = stateNamed(remaining.valueOf(argument))
+            "--session" -> session = remaining.valueOf(argument)
+            "--clear" -> clear = true
+            else -> pane = onlyPane(pane, argument)
+        }
+    }
+    if (pane == null || sequence == null || (state == null) == !clear) {
+        throw UsageException("'hook herdr-state' needs a Herdr pane, --seq and either --state or --clear")
+    }
+    return HookHerdrState(pane, sequence, state, pid, session)
+}
+
+private fun onlyPane(pane: String?, argument: String): String {
+    if (argument.startsWith("-")) throw UsageException("unknown option '$argument' for 'hook herdr-state'")
+    if (pane != null) throw UsageException("'hook herdr-state' takes a single pane, got '$pane' and '$argument'")
+    return argument
+}
+
+private fun number(option: String, value: String): Long =
+    value.toLongOrNull() ?: throw UsageException("'$option' needs a number, got '$value'")
+
+private fun stateNamed(name: String): AgentState =
+    AgentState.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
+        ?: throw UsageException("unknown state '$name' for 'hook herdr-state', expected ${AgentState.entries.joinToString(", ") { it.name.lowercase() }}")
+
+internal fun herdrStateHook(herdr: HerdrClient, executor: ShellCommandExecutor, files: FileManager, environment: HostEnvironment, setup: NotificationSetup?) =
+    HerdrStateHook(
+        HerdrAgentStateReporter(herdr, { if (setup == null) AppLanguage.ENGLISH else setup.language.load() }, ClaudeBackgroundShells(executor)::runningFor),
+        HerdrSidebarColors(herdr, files, environment.home, environment::variable),
+        environment::variable,
+        setup,
+    )
+
+internal class HerdrStateHook(
+    private val reporter: HerdrAgentStateReporter,
+    private val colors: HerdrSidebarColors,
+    private val variable: (String) -> String?,
+    private val launcher: BackgroundCommandLauncher?,
+    private val nestedInClaude: (Long) -> Boolean = ::hasClaudeAncestor,
+) {
+
+    fun start(state: AgentState?, sessionId: String, claudePid: () -> Long?, sequence: Long) {
+        val pane = variable(HERDR_PANE_ID)?.takeIf { it.isNotBlank() && variable(HERDR_ENV) == INSIDE_HERDR } ?: return
+        val pid = claudePid()
+        val report = if (state == null) listOf(CLEAR) else listOf("--state", state.name.lowercase()) + pid?.let { listOf("--pid", it.toString()) }.orEmpty()
+        if (pid == null || !nestedInClaude(pid)) launcher?.startInBackground(listOf("hook", "herdr-state", pane, "--seq", sequence.toString(), "--session", sessionId) + report)
+    }
+
+    suspend fun run(command: HookHerdrState): Int {
+        runSuspendCatching { colors.addOnce() }
+        runSuspendCatching { reporter.report(HerdrHookReport(command.pane, command.session, command.state, command.claudePid, command.sequence)) }
+        return EXIT_OK
+    }
+
+    private companion object {
+        const val EXIT_OK = 0
+        const val HERDR_ENV = "HERDR_ENV"
+        const val HERDR_PANE_ID = "HERDR_PANE_ID"
+        const val INSIDE_HERDR = "1"
+        const val CLEAR = "--clear"
+    }
+}

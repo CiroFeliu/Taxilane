@@ -313,6 +313,8 @@ fun gradleJson(daemons: List<GradleDaemon>, attributed: Boolean): JsonObject = b
                         put("state", process.state.jsonLabel)
                         put("idleSince", (process.state as? DaemonState.Idle)?.let { it.since.toString() })
                         put("worktree", daemon.owner.takeIf { attributed }?.jsonLabel)
+                        if (attributed && daemon.sharedOwners.isNotEmpty()) put("worktrees", buildJsonArray { daemon.sharedOwners.forEach { add(JsonPrimitive(it)) } })
+                        (process.state as? DaemonState.Held)?.let { put("sessionEnded", it.sessionEnded) }
                         put("holder", process.holder?.let(::holdingBuildJson).orJsonNull())
                     },
                 )
@@ -577,6 +579,7 @@ val DaemonKind.jsonLabel: String
 private val DaemonKeptReason.jsonLabel: String
     get() = when (this) {
         DaemonKeptReason.BUSY -> "busy"
+        DaemonKeptReason.HELD -> "held"
         DaemonKeptReason.STATE_UNKNOWN -> "state-unknown"
         DaemonKeptReason.BUILD_RUNNING -> "build-running"
     }
@@ -584,6 +587,7 @@ private val DaemonKeptReason.jsonLabel: String
 private val DaemonState.jsonLabel: String
     get() = when (this) {
         DaemonState.Busy -> "busy"
+        is DaemonState.Held -> "held"
         is DaemonState.Idle -> "idle"
         DaemonState.Unknown -> "unknown"
         DaemonState.Untracked -> "untracked"
@@ -673,6 +677,7 @@ fun poolJson(usages: List<PoolUsage>, waiting: (ResourceKind) -> List<WaitTicket
                         put("effectiveLimit", usage.effectiveLimit)
                         put("inUse", usage.inUse)
                         put("overLimit", usage.isOverLimit)
+                        usage.memoryBytes?.let { put("memoryBytes", it) }
                         put(
                             "waiting",
                             buildJsonArray {
@@ -698,6 +703,8 @@ fun poolJson(usages: List<PoolUsage>, waiting: (ResourceKind) -> List<WaitTicket
                                             put("state", holder.state.name.lowercase())
                                             put("idle", holder.idle)
                                             put("lastUsed", holder.lastUsed?.toString())
+                                            holder.daemonKind?.let { put("daemonKind", it.jsonLabel) }
+                                            holder.memoryBytes?.let { put("memoryBytes", it) }
                                         },
                                     )
                                 }

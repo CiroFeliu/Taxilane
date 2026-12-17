@@ -216,7 +216,7 @@ fun groupCleanJson(
                 put("branch", kept.group.branch)
                 put("alias", kept.alias)
                 put("reason", kept.reason.label)
-                put("agents", buildJsonArray { kept.agents.forEach { add(JsonPrimitive(it.name)) } })
+                put("agents", buildJsonArray { kept.agents.map { it.name }.distinct().forEach { add(JsonPrimitive(it)) } })
             })
         }
     })

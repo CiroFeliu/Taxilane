@@ -161,7 +161,6 @@
     <ID>ReturnCount:CheckProviderToolsUseCase.kt:CheckProviderToolsUseCase$private suspend fun measure: Located</ID>
     <ID>ReturnCount:CheckProviderToolsUseCase.kt:CheckProviderToolsUseCase$private suspend fun propertyJava: DaemonJava</ID>
     <ID>ReturnCount:CheckProviderToolsUseCase.kt:CheckProviderToolsUseCase$private suspend fun runs: Located</ID>
-    <ID>ReturnCount:ClaudeBackgroundShells.kt:ClaudeBackgroundShells$suspend fun of: Map&lt;Long, List&lt;BackgroundShell&gt;&gt;</ID>
     <ID>ReturnCount:ClaudeSession.kt:ClaudeSession$private fun ranATurn: Boolean</ID>
     <ID>ReturnCount:ClaudeSessionName.kt:fun namedClaudeCommand: String?</ID>
     <ID>ReturnCount:ClaudeSessionNaming.kt:internal fun isLiveClaudeProcess: Boolean</ID>
@@ -182,7 +181,6 @@
     <ID>ReturnCount:CustomPoolUseCases.kt:CustomPoolLedger$internal suspend fun run: CustomPoolProblem.CommandFailed?</ID>
     <ID>ReturnCount:DetectMobileSecretsUseCase.kt:DetectMobileSecretsUseCase$private suspend fun reference: KeystoreReference?</ID>
     <ID>ReturnCount:DetectRunningAgentsUseCase.kt:DetectRunningAgentsUseCase$private fun attributedWorktree: Worktree?</ID>
-    <ID>ReturnCount:DetectRunningAgentsUseCase.kt:DetectRunningAgentsUseCase$private fun withClaudeSessions: Map&lt;String, List&lt;RunningAgent&gt;&gt;</ID>
     <ID>ReturnCount:DetectRunningAgentsUseCase.kt:DetectRunningAgentsUseCase$private fun withOrcaState: RunningAgent</ID>
     <ID>ReturnCount:DetectRunningAgentsUseCase.kt:DetectRunningAgentsUseCase$private suspend fun readHerdrAgents: List&lt;HerdrAgent&gt;</ID>
     <ID>ReturnCount:DeviceReservationPlanner.kt:DeviceReservationPlanner$fun reserve: DeviceReservation</ID>

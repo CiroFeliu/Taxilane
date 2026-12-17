@@ -5,22 +5,33 @@ import dev.taxilane.domain.model.WorkflowTopic
 
 internal fun parseHook(rest: List<String>): CliCommand {
     val event = rest.firstOrNull() ?: throw UsageException("'hook' needs an event: $HOOK_EVENTS")
-    if (event == "orca") return parseHookOrca(rest.drop(1))
-    val command = when (event) {
-        "worktree-create" -> CliCommand.HookWorktreeCreate
-        "worktree-remove" -> CliCommand.HookWorktreeRemove
-        "session-start" -> CliCommand.HookSessionStart
-        "herdr" -> CliCommand.HookHerdr
-        "agent-state" -> CliCommand.HookAgentState
-        "notify-pending" -> CliCommand.HookNotifyPending
-        "desktop-turn" -> CliCommand.HookDesktopTurn
-        "build-turn" -> HookBuildTurn
-        else -> throw UsageException("unknown hook '$event', expected $HOOK_EVENTS")
+    return when (event) {
+        "orca" -> parseHookOrca(rest.drop(1))
+        "session-env" -> parseHookSessionEnv(rest.drop(1))
+        "herdr-state" -> parseHookHerdrState(rest.drop(1))
+        else -> noArguments("hook $event", rest.drop(1), hookWithoutArguments(event))
     }
-    return noArguments("hook $event", rest.drop(1), command)
 }
 
-private const val HOOK_EVENTS = "worktree-create, worktree-remove, session-start, agent-state, desktop-turn, build-turn, herdr or orca"
+private fun hookWithoutArguments(event: String): CliCommand = when (event) {
+    "worktree-create" -> CliCommand.HookWorktreeCreate
+    "worktree-remove" -> CliCommand.HookWorktreeRemove
+    "session-start" -> CliCommand.HookSessionStart
+    "herdr" -> CliCommand.HookHerdr
+    "agent-state" -> CliCommand.HookAgentState
+    "notify-pending" -> CliCommand.HookNotifyPending
+    "desktop-turn" -> CliCommand.HookDesktopTurn
+    "build-turn" -> HookBuildTurn
+    else -> throw UsageException("unknown hook '$event', expected $HOOK_EVENTS")
+}
+
+private const val HOOK_EVENTS = "worktree-create, worktree-remove, session-start, session-env, agent-state, desktop-turn, build-turn, herdr or orca"
+
+private fun parseHookSessionEnv(rest: List<String>): CliCommand {
+    val worktree = rest.singleOrNull()?.takeUnless { it.startsWith("-") }
+        ?: throw UsageException("'hook session-env' needs the worktree's path")
+    return CliCommand.HookSessionEnv(worktree)
+}
 
 enum class OrcaHookAction { SETUP, ARCHIVE }
 

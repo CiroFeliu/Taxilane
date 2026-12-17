@@ -308,8 +308,12 @@ With `--yes`, `taxilane clean --stop-gradle-daemons` SHALL also stop the idle Gr
 - **THEN** only the context is printed and the command exits with code 0
 
 #### Scenario: Repository without environment
-- **WHEN** the repository declares no `env`
+- **WHEN** the repository declares no `env`, no provider that adds variables and no custom pool
 - **THEN** nothing is written to `$CLAUDE_ENV_FILE`, the context has the workflow rules but no variables line, and the command exits with code 0
+
+#### Scenario: Device provider without a device yet
+- **WHEN** the repository declares the emulator provider and no `env`, and the worktree holds no emulator when the session starts
+- **THEN** `$CLAUDE_ENV_FILE` gets the line that keeps the device variables current, no `export` line, and the context has no variables line
 
 #### Scenario: Main checkout
 - **WHEN** Claude Code starts a session in the repository's main checkout
@@ -1472,3 +1476,68 @@ A task id given as the target of `open`, `base`, `overlap` or `remove` SHALL res
 #### Scenario: No folder with the task id's name
 - **WHEN** no linked worktree's folder is named after the task id and no branch or path matches it
 - **THEN** the command fails with exit code 1 saying the worktree wasn't found
+
+### Requirement: Keep a session's device variables current
+In a registered project whose repository declares the emulator or iOS simulator provider or a custom pool, `taxilane hook session-start` SHALL append to `$CLAUDE_ENV_FILE` a line that, before each shell command of the session, sets the variables that depend on an acquisition to the values the worktree holds at that moment and unsets those it no longer holds. They SHALL NOT be written as fixed `export` lines.
+
+#### Scenario: Emulator acquired after the session started
+- **WHEN** a session started in `TASK-2` while it held no emulator, and the agent then runs `taxilane emulator start`, which reserves console port 5556
+- **THEN** the agent's next shell command sees `ANDROID_SERIAL=emulator-5556`
+
+#### Scenario: Simulator acquired after the session started
+- **WHEN** a session started in `TASK-2` while it held no simulator, and the agent then runs `taxilane simulator start`
+- **THEN** the agent's next shell command sees `IOS_SIMULATOR_UDID` with the UDID of `TASK-2`'s simulator
+
+#### Scenario: Device released by the pool
+- **WHEN** `TASK-1`'s session sees `ANDROID_SERIAL=emulator-5554` and the pool releases `TASK-1`'s emulator for another worktree
+- **THEN** the next shell command of `TASK-1`'s session has no `ANDROID_SERIAL`
+
+#### Scenario: Physical device acquired later
+- **WHEN** the repository declares the emulator provider and the agent of a running session runs `taxilane device acquire --android` and gets `R5CT10ABCDE`
+- **THEN** its next shell command sees `TAXILANE_ANDROID_DEVICE_SERIAL=R5CT10ABCDE` and `SHOGUN_ANDROID_DEVICE_SERIAL=R5CT10ABCDE`
+
+#### Scenario: Declared variable wins
+- **WHEN** the repository is approved and its `env` sets `ANDROID_SERIAL` to `emulator-5600`, and the worktree acquires console port 5556 during the session
+- **THEN** the session's shell commands keep seeing `ANDROID_SERIAL=emulator-5600`
+
+#### Scenario: Other variables stay fixed
+- **WHEN** the worktree's `PORT` resolves to 20001 and it holds an emulator when the session starts
+- **THEN** `export PORT='20001'` is appended to `$CLAUDE_ENV_FILE` and `ANDROID_SERIAL` is delivered only through the line that keeps device variables current
+
+### Requirement: Refresh device variables only when something changed
+The line that keeps device variables current SHALL run `taxilane hook session-env <worktree>` only when the session has no values yet, or the worktree's reservations or the machine's physical device or custom pool leases changed, appeared or were removed since the last refresh; otherwise it SHALL only read the last values. When `taxilane` can't be run or fails, the shell command SHALL still run, with the last values.
+
+#### Scenario: Nothing changed
+- **WHEN** the worktree holds the same emulator and nobody acquired or released a device since the last refresh
+- **THEN** the agent's shell command runs without running `taxilane`
+
+#### Scenario: Last lease removed
+- **WHEN** the worktree held the machine's only physical device lease and releasing it removed the lease file
+- **THEN** the next shell command refreshes and no longer sees `TAXILANE_ANDROID_DEVICE_SERIAL`
+
+#### Scenario: New session
+- **WHEN** a session starts in a worktree where an earlier session left its last values
+- **THEN** its first shell command refreshes instead of using them
+
+#### Scenario: Taxilane not available
+- **WHEN** `taxilane` isn't on the shell's `PATH` when a reservation changed
+- **THEN** the agent's shell command runs normally, with the variables of the last refresh
+
+### Requirement: Refresh a worktree's device variables
+`taxilane hook session-env <worktree>` SHALL resolve the worktree's environment without reserving or creating anything and write, in the worktree's Git administrative directory, shell lines that unset the variables depending on an acquisition and export the current values of those names only, quoted so sourcing them never runs anything. It SHALL print nothing on standard output, and fail with one error line and code 1 when the environment can't be resolved.
+
+#### Scenario: Refresh after an acquisition
+- **WHEN** `TASK-2` holds console port 5556 and `taxilane hook session-env` runs for it
+- **THEN** the written lines unset the device variables and export `ANDROID_SERIAL='emulator-5556'`, and nothing is reserved
+
+#### Scenario: Simulator deleted outside Taxilane
+- **WHEN** the worktree's recorded simulator was deleted in Xcode and `taxilane hook session-env` runs for it
+- **THEN** the written lines don't export `IOS_SIMULATOR_UDID` and no simulator is created
+
+#### Scenario: Working tree untouched
+- **WHEN** `taxilane hook session-env` runs for a worktree
+- **THEN** no file is created or changed in the worktree's folder
+
+#### Scenario: Not a worktree
+- **WHEN** the path isn't inside a Git repository
+- **THEN** one error line is printed on standard error and the command exits with code 1

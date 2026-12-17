@@ -8,12 +8,14 @@ import dev.taxilane.domain.executor.CommandTimeouts
 import dev.taxilane.domain.executor.ShellCommandExecutor
 import dev.taxilane.domain.model.HerdrAgent
 import dev.taxilane.domain.model.HerdrPane
+import dev.taxilane.domain.model.HerdrPaneMetadata
 import dev.taxilane.domain.model.HerdrPaneProcesses
 import dev.taxilane.domain.model.HerdrShellDirectory
 import dev.taxilane.domain.model.HerdrPlugin
 import dev.taxilane.domain.model.HerdrPluginStep
 import dev.taxilane.domain.model.HerdrWorkspace
 import dev.taxilane.domain.model.AgentState
+import dev.taxilane.domain.model.AppLanguage
 import dev.taxilane.domain.model.HerdrWorktreeOpening
 import dev.taxilane.domain.model.WorktreeError
 import kotlinx.coroutines.test.runTest
@@ -158,15 +160,27 @@ class CliHerdrClientTest {
     }
 
     @Test
-    fun `agents are listed with their state, foreground directory and focus`() = runTest {
+    fun `reloading the config succeeds only when Herdr applies it without diagnostics`() = runTest {
+        val applied = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, fixture("server-reload-config.json")) }
+        val warned = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, """{"result":{"diagnostics":[{"message":"unknown key"}],"status":"applied"}}""") }
+        val skipped = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, """{"result":{"status":"unchanged"}}""") }
+
+        assertTrue(client(applied).reloadConfig())
+        assertFalse(client(warned).reloadConfig())
+        assertFalse(client(skipped).reloadConfig())
+        assertEquals(listOf("herdr", "server", "reload-config"), applied.executedCommands.single())
+    }
+
+    @Test
+    fun `agents are listed with their state, foreground directory, focus, shown name and session`() = runTest {
         val executor = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, fixture("agent-list.json")) }
 
         val agents = client(executor).listAgents()
 
         assertEquals(
             listOf(
-                HerdrAgent("claude", AgentState.WORKING, "/home/dev/projects/TASK-1/app", "w1:p1"),
-                HerdrAgent("claude", AgentState.BLOCKED, "/home/dev/projects/TASK-2", "w2:p1", focused = true),
+                HerdrAgent("claude", AgentState.WORKING, "/home/dev/projects/TASK-1/app", "w1:p1", sessionId = "0b6f2c1e-1111-4a2b-9c3d-000000000001"),
+                HerdrAgent("claude", AgentState.BLOCKED, "/home/dev/projects/TASK-2", "w2:p1", focused = true, displayAgent = "claude · needs you"),
                 HerdrAgent("codex", AgentState.DONE, "/home/dev/projects/TASK-3", "w3:p1"),
                 HerdrAgent("gemini", AgentState.IDLE, "/home/dev/projects/TASK-4", "w4:p1"),
                 HerdrAgent("aider", null, "/home/dev/projects/TASK-5", "w5:p1"),
@@ -554,5 +568,64 @@ class CliHerdrClientTest {
             ),
             executor.executedCommands,
         )
+    }
+
+    @Test
+    fun `pane metadata is reported as display-only fields guarded by the agent`() = runTest {
+        val executor = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, "") }
+
+        client(executor).reportPaneMetadata(HerdrPaneMetadata("w1:p2", "claude", "needs you", 42))
+
+        assertEquals(
+            listOf(
+                listOf(
+                    "herdr", "pane", "report-metadata", "w1:p2", "--source", "taxilane", "--seq", "42",
+                    "--agent", "claude", "--display-agent", "claude · needs you",
+                    "--state-label", "idle=needs you", "--state-label", "working=needs you", "--state-label", "blocked=needs you",
+                    "--state-label", "done=needs you", "--state-label", "unknown=needs you",
+                ),
+            ),
+            executor.executedCommands,
+        )
+    }
+
+    @Test
+    fun `translated state labels clear the shown name and leave Herdr's own state visible`() = runTest {
+        val executor = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, "") }
+
+        client(executor).reportPaneMetadata(HerdrPaneMetadata.translated("w1:p2", "claude", 44, AppLanguage.ENGLISH))
+
+        assertEquals(
+            listOf(
+                "herdr", "pane", "report-metadata", "w1:p2", "--source", "taxilane", "--seq", "44", "--agent", "claude", "--clear-display-agent",
+                "--state-label", "idle=idle", "--state-label", "working=working", "--state-label", "blocked=needs you",
+                "--state-label", "done=done", "--state-label", "unknown=unknown",
+            ),
+            executor.executedCommands.single(),
+        )
+    }
+
+    @Test
+    fun `pane metadata is cleared field by field`() = runTest {
+        val executor = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, "") }
+
+        client(executor).clearPaneMetadata("w1:p2", 43)
+
+        assertEquals(
+            listOf(
+                listOf(
+                    "herdr", "pane", "report-metadata", "w1:p2", "--source", "taxilane", "--seq", "43",
+                    "--clear-display-agent", "--clear-state-labels",
+                ),
+            ),
+            executor.executedCommands,
+        )
+    }
+
+    @Test
+    fun `a metadata report to a stopped server fails with Herdr's message`() = runTest {
+        val stopped = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, fixture("server-not-running.json")) }
+
+        assertFailsWith<WorktreeError.HerdrCommandFailed> { client(stopped).clearPaneMetadata("w1:p2", 1) }
     }
 }

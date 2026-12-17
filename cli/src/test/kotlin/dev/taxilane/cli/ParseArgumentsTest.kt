@@ -1,5 +1,6 @@
 package dev.taxilane.cli
 
+import dev.taxilane.domain.model.AgentState
 import dev.taxilane.domain.model.BranchType
 import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.WorkflowTopic
@@ -212,6 +213,10 @@ class ParseArgumentsTest {
         assertTrue(usageError("hook").contains("needs an event"))
         assertEquals(CliCommand.HookSessionStart, command("hook", "session-start"))
         assertEquals(CliCommand.HookHerdr, command("hook", "herdr"))
+        assertEquals(CliCommand.HookSessionEnv("/w/TASK-1"), command("hook", "session-env", "/w/TASK-1"))
+        assertTrue(usageError("hook", "session-env").contains("needs the worktree's path"))
+        assertTrue(usageError("hook", "session-env", "--json").contains("needs the worktree's path"))
+        assertTrue(usageError("hook", "session-env", "a", "b").contains("needs the worktree's path"))
         assertTrue(usageError("hook", "stop").contains("unknown hook 'stop'"))
         assertTrue(usageError("hook", "worktree-create", "extra").contains("takes no arguments"))
     }
@@ -236,6 +241,21 @@ class ParseArgumentsTest {
         assertEquals(CliCommand.Open("TASK-123", RunnerId.HERDR, newSession = true), command("open", "TASK-123", "--herdr", "--new"))
         assertEquals(CliCommand.Open("TASK-123", RunnerId.ORCA, newSession = true), command("open", "--new", "--orca", "TASK-123"))
         assertEquals(CliCommand.Open("TASK-123", RunnerId.HERDR_APP, newSession = true), command("open", "TASK-123", "--herdr-app", "--new"))
+    }
+
+    @Test
+    fun `hook herdr-state takes a pane, the event's time and a state or --clear`() {
+        assertEquals(HookHerdrState("w1:p2", 42, AgentState.BLOCKED, 4242, "session-1"), command("hook", "herdr-state", "w1:p2", "--seq", "42", "--state", "blocked", "--pid", "4242", "--session", "session-1"))
+        assertEquals(HookHerdrState("w1:p2", 42), command("hook", "herdr-state", "--clear", "--seq", "42", "w1:p2"))
+        val needs = "'hook herdr-state' needs a Herdr pane, --seq and either --state or --clear"
+        assertEquals(needs, usageError("hook", "herdr-state", "--seq", "42", "--clear"))
+        assertEquals(needs, usageError("hook", "herdr-state", "w1:p2", "--clear"))
+        assertEquals(needs, usageError("hook", "herdr-state", "w1:p2", "--seq", "42"))
+        assertEquals(needs, usageError("hook", "herdr-state", "w1:p2", "--seq", "42", "--state", "done", "--clear"))
+        assertEquals("'hook herdr-state' takes a single pane, got 'w1:p2' and 'w1:p3'", usageError("hook", "herdr-state", "w1:p2", "w1:p3"))
+        assertEquals("unknown option '--all' for 'hook herdr-state'", usageError("hook", "herdr-state", "--all"))
+        assertEquals("'--seq' needs a number, got 'soon'", usageError("hook", "herdr-state", "w1:p2", "--seq", "soon", "--clear"))
+        assertEquals("unknown state 'lost' for 'hook herdr-state', expected working, blocked, done, idle, background", usageError("hook", "herdr-state", "w1:p2", "--seq", "1", "--state", "lost"))
     }
 
     @Test

@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import java.nio.file.Path
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.listDirectoryEntries
@@ -20,7 +21,8 @@ class FileClaudeSessionRegistry(private val directory: String) : ClaudeSessionRe
     }
 
     private fun read(file: Path): ClaudeSession? {
-        val entry = runCatching { LENIENT.decodeFromString(SessionFile.serializer(), file.readText()) }.getOrNull() ?: return null
+        val json = runCatching { LENIENT.parseToJsonElement(file.readText()) }.getOrNull() ?: return null
+        val entry = runCatching { LENIENT.decodeFromJsonElement(SessionFile.serializer(), json) }.getOrNull() ?: return null
         return ClaudeSession(
             pid = entry.pid ?: return null,
             cwd = entry.cwd?.takeIf { it.isNotBlank() } ?: return null,
@@ -28,6 +30,7 @@ class FileClaudeSessionRegistry(private val directory: String) : ClaudeSessionRe
             startedAt = entry.startedAt,
             status = status(entry.status),
             statusUpdatedAt = entry.statusUpdatedAt,
+            sessionId = (json.jsonObject["sessionId"] as? JsonPrimitive)?.stringOrNull()?.takeIf { it.isNotBlank() },
         )
     }
 

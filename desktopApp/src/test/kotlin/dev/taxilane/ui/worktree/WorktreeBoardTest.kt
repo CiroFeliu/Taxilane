@@ -547,6 +547,20 @@ class WorktreeBoardTest {
     }
 
     @Test
+    fun `active counts every session of the same agent`() = runTest(dispatcher) {
+        agentResult = Result.success(mapOf("/home/dev/projects/api-TASK-12" to List(6) { RunningAgent("claude", AgentState.WORKING, "w1:p$it") }))
+        repositories = listOf(api)
+        val board = board()
+        advanceUntilIdle()
+        board.startWatching()
+        tick()
+        board.stopWatching()
+        board.show(null, GroupedView.ACTIVE)
+
+        assertEquals(6, board.workingAgentCount)
+    }
+
+    @Test
     fun `an agent waiting for the user hides the nothing needs you notice`() = runTest(dispatcher) {
         agentResult = Result.success(mapOf("/home/dev/projects/api-TASK-12" to listOf(RunningAgent("claude", AgentState.DONE))))
         repositories = listOf(api)

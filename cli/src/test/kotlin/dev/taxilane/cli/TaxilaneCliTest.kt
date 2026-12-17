@@ -1057,6 +1057,23 @@ class TaxilaneCliTest {
         )
     }
 
+    @Test
+    fun `gradle names the worktrees a Kotlin daemon compiles for and whether a held daemon's session ended`() {
+        val daemons = FakeGradleDaemonSource(
+            listOf(
+                gradleDaemon(10, DaemonState.Held(sessionEnded = true), lastBuildDirectory = merged, memoryBytes = 1_073_741_824),
+                kotlinDaemon(12, memoryBytes = 536_870_912).copy(connectedDaemons = listOf(10)),
+            ),
+        )
+
+        val exitCode = cli(repositoryExecutor(), fileManager = FakeFileManager(existing = listOf(base, merged)), daemons = daemons).run(listOf("gradle"))
+
+        assertEquals(0, exitCode, err.toString())
+        val lines = out.lines()
+        assertTrue(lines.contains("10  gradle 9.6.1  memory=1.0 GB  state=held  session=ended  worktree=$merged"), out.toString())
+        assertTrue(lines.contains("12  kotlin  memory=512.0 MB  worktree=$merged"), out.toString())
+    }
+
     private val apps = "/home/dev/projects/worktrees/apps/task-123"
 
     private fun heldDaemons(client: GradleClient?) = FakeGradleDaemonSource(
@@ -2118,36 +2135,38 @@ class TaxilaneCliTest {
     }
 
     @Test
-    fun `status shows the Claude session names after the state`() {
+    fun `status shows each Claude session with its name after its state`() {
         val exitCode = cli(twoClaudeProcessesExecutor(), sessionStore = blockedSession(), claudeSessions = twoClaudeSessions()).run(listOf("status"))
 
         assertEquals(0, exitCode, err.toString())
         assertTrue(
-            out.lines().contains("$merged  feature/TASK-1  origin=taxilane  agents=claude(blocked, main-repo-task-1, main-repo-task-1-2)  changes=0  base-ahead=0 base-behind=3 of main  merged"),
+            out.lines().contains("$merged  feature/TASK-1  origin=taxilane  agents=claude(blocked, main-repo-task-1),claude(main-repo-task-1-2)  changes=0  base-ahead=0 base-behind=3 of main  merged"),
             out.toString(),
         )
     }
 
     @Test
-    fun `status shows the session names of an agent without a state`() {
+    fun `status shows the session names of agents without a state`() {
         val exitCode = cli(twoClaudeProcessesExecutor(), claudeSessions = twoClaudeSessions()).run(listOf("status"))
 
         assertEquals(0, exitCode, err.toString())
         assertTrue(
-            out.lines().contains("$merged  feature/TASK-1  origin=taxilane  agents=claude(main-repo-task-1, main-repo-task-1-2)  changes=0  base-ahead=0 base-behind=3 of main  merged"),
+            out.lines().contains("$merged  feature/TASK-1  origin=taxilane  agents=claude(main-repo-task-1),claude(main-repo-task-1-2)  changes=0  base-ahead=0 base-behind=3 of main  merged"),
             out.toString(),
         )
     }
 
     @Test
-    fun `status json lists each agent's sessions`() {
+    fun `status json lists each session as an agent with its own sessions`() {
         cli(twoClaudeProcessesExecutor(), sessionStore = blockedSession(), claudeSessions = twoClaudeSessions()).run(listOf("status", "--json"))
 
         val worktrees = Json.parseToJsonElement(out.toString()).jsonObject.getValue("worktrees").jsonArray
         assertEquals(
             Json.parseToJsonElement(
                 """[{"name": "claude", "state": "blocked", "stateSource": "claude-code", "herdrState": null, "background": [],
-                    "sessions": [{"name": "main-repo-task-1", "pid": 4242}, {"name": "main-repo-task-1-2", "pid": 4243}], "activity": null}]""",
+                    "sessions": [{"name": "main-repo-task-1", "pid": 4242}], "activity": null},
+                    {"name": "claude", "state": null, "stateSource": null, "herdrState": null, "background": [],
+                    "sessions": [{"name": "main-repo-task-1-2", "pid": 4243}], "activity": null}]""",
             ),
             worktrees[1].jsonObject.getValue("agents"),
         )
@@ -2906,6 +2925,14 @@ class TaxilaneCliTest {
     }
 
     @Test
+    fun `clean names an agent with two sessions once`() {
+        val exitCode = cli(twoClaudeProcessesExecutor()).run(listOf("clean", "--yes"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(out.toString().startsWith("kept $merged (claude is running)\n"), out.toString())
+    }
+
+    @Test
     fun `clean keeps a worktree where an agent is running and says which one`() {
         val executor = agentRunningIn(merged)
 
@@ -2968,7 +2995,7 @@ class TaxilaneCliTest {
         cli(repositoryExecutor()).run(listOf("help"))
 
         val hookLines = out.lines().filter { it.trimStart().startsWith("hook ") }
-        assertEquals(8, hookLines.size)
+        assertEquals(9, hookLines.size)
         assertEquals(1, hookLines.map { it.indexOf("  ", it.indexOf("hook") + 5).let { gap -> it.substring(gap).indexOfFirst { c -> c != ' ' } + gap } }.distinct().size)
     }
 
@@ -4426,6 +4453,14 @@ class TaxilaneCliTest {
 
         assertEquals(0, exitCode, err.toString())
         assertTrue(executor.ran("git", "worktree", "remove", "--force", merged))
+    }
+
+    @Test
+    fun `remove names an agent with two sessions once`() {
+        val exitCode = cli(twoClaudeProcessesExecutor()).run(listOf("remove", "TASK-1"))
+
+        assertEquals(1, exitCode)
+        assertEquals("taxilane: claude is running in $merged; use --force to remove it anyway\n", err.toString())
     }
 
     @Test

@@ -107,6 +107,7 @@ Branching model: `docs/process/branching.md`. `main` only receives releases and 
 - Never take the base branch from the "main branch" shown in the session context, and never pass `--base main`. Derive it from where the branch comes from.
 - Before `gh pr create`, run `git merge-base --fork-point` or compare `git log --oneline origin/develop..HEAD` with the epic's, and state the base you will use together with the evidence (the branch's parent and what the commits are).
 - The base is `develop` by default, or the `epic/<name>` branch when the change was branched from one. A `release/**` branch is the only one allowed to target `main`.
+- A fix branched from `release/X.X.X` targets that release branch. The release branch goes back to `develop` through a branch from `develop` that merges it and empties `.github/release-title`, and its pull request is merged with a merge commit, never by squashing, rebasing or cherry-picking (see `docs/process/branching.md`).
 - Always pass `--base <branch>` explicitly, never rely on the default.
 - If the base is not obvious, ask before creating the pull request. A merged pull request on the wrong branch is not undone by closing it.
 

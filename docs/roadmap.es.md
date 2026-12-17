@@ -73,6 +73,7 @@ Estado: **Disponible**.
 - Los hooks de worktree y de sesión de Claude Code.
 - [Herdr](https://herdr.dev), el multiplexor de terminal para agentes, cuyos worktrees provisiona un plugin de Taxilane.
 - La app de escritorio abre un worktree en Herdr con su entorno y su agente, y muestra qué está haciendo cada agente.
+- La barra de agentes de Herdr muestra el estado de Taxilane para cada sesión de Claude, con la app de escritorio cerrada.
 
 #### Orca
 
@@ -158,6 +159,7 @@ Por orden:
 
 - Comprobar que desactivar las alertas de la app oculta también su aviso, como supone Taxilane cuando notifica por los agentes de la app.
 - Worktrees en las máquinas remotas de la app.
+- Mostrar el estado de los agentes de Taxilane en la lista de agentes de la app, como hace la barra de Herdr, si la app gana metadata de presentación para sus terminales.
 - Ejecutar la vigilancia de la carpeta de worktrees de la app fuera de los composables de la ventana, y avisar al usuario de sus fallos más allá del registro de diagnóstico.
 
 ### Provisionado y recursos de los stacks móviles
@@ -292,6 +294,9 @@ Seguimiento de los pools que un repositorio declara en `.taxilane.json`:
 - Dejar pasar las cancelaciones en la herramienta de línea de comandos y en la app de escritorio como ya hace `core`, donde `runCatching` aún convierte una en un fallo corriente.
 - Reservar el nombre de una sesión de Claude mientras `taxilane open` la arranca, para que dos aperturas del mismo checkout a la vez (dos `--new`, por ejemplo) no puedan elegir ambas el mismo nombre `-2`.
 - Comprobar en un Herdr real que `herdr agent focus` trae al frente la pestaña de un panel que está en otra pestaña, ya que las sesiones abiertas con `taxilane open --new` viven en pestañas propias; enfocar antes la pestaña si no lo hace.
+- Comprobar en un Herdr real, con varias sesiones abiertas con `taxilane open --new` en un checkout, que la app de escritorio muestra cada una como un agente propio (cubierto por tests solo con la salida de Herdr).
+- Mostrar el nombre de cada sesión en el indicador de agentes y en el inspector de la app de escritorio, para distinguir varias sesiones de un mismo agente en un worktree.
+- Emparejar las sesiones que informan Orca y la app Herdr con sus procesos de Claude por id de sesión, cuando lo informen, en vez de por orden de urgencia.
 - Importar los informes de detekt al [panel de calidad](process/quality-dashboard.md) cuando detekt esté en `develop`: ejecutar sus tareas antes de `sonar` en el workflow `Quality` y pasar los informes de cada módulo en `sonar.kotlin.detekt.reportPaths`.
 - Ejecutar el job de Linux del workflow `Tests` con una pantalla virtual (`xvfb-run`), para que las pruebas de escritorio que necesitan pantalla también se ejecuten en Linux en las pull requests y no solo en el análisis de `Quality` en `develop`.
 - Mostrar en Limpiar de la app de escritorio los emuladores que no pudo parar, como ya hace eliminar un worktree, y que la liberación de recursos de un borrado siga viva cuando se sustituye el holder de su proyecto a mitad.

@@ -177,6 +177,21 @@ class CommandJsonTest {
     }
 
     @Test
+    fun `gradle json says whether a held daemon's session ended and lists a shared daemon's worktrees`() {
+        val held = gradleDaemon(DaemonState.Held(sessionEnded = true), DaemonOwner.Worktree("/w/a"))
+        val kotlin = GradleDaemon(DaemonProcess(2, DaemonKind.KOTLIN, null, 10, null, DaemonState.Untracked), DaemonOwner.Worktree("/w/a"), listOf("/w/a", "/w/b"))
+
+        val json = gradleJson(listOf(held, kotlin), attributed = true).objects("daemons")
+
+        assertEquals("held", json.first().text("state"))
+        assertEquals("true", json.first().getValue("sessionEnded").toString())
+        assertFalse("sessionEnded" in json.last())
+        assertEquals("[\"/w/a\",\"/w/b\"]", json.last().getValue("worktrees").toString())
+        assertFalse("worktrees" in json.first())
+        assertFalse("worktrees" in gradleJson(listOf(kotlin), attributed = false).objects("daemons").single())
+    }
+
+    @Test
     fun `maven json names each daemon's owner only when attributed`() {
         val daemons = listOf(
             MavenDaemon(MavenDaemonProcess(1, 10, null, DaemonState.Idle(Instant.EPOCH)), DaemonOwner.RemovedWorktree),

@@ -155,11 +155,15 @@ A worktree that is selected in "Active" SHALL stay listed while it remains selec
 - **THEN** "All worktrees" is still grouped by project
 
 ### Requirement: Nothing active
-When no worktree is "Waiting for you", and the statuses have been read and no text filter is active, "Active" SHALL say "Nothing needs you" with the number of agents working or in background in its worktrees, or that none is working, and offer "See all worktrees". The notice SHALL sit above the other groups, or alone when the view lists nothing. It SHALL use neutral colors, not a warning or an empty-inbox illustration.
+When no worktree is "Waiting for you", and the statuses have been read and no text filter is active, "Active" SHALL say "Nothing needs you" with the number of agents working or in background in its worktrees, counting each session of an agent, or that none is working, and offer "See all worktrees". The notice SHALL sit above the other groups, or alone when the view lists nothing. It SHALL use neutral colors, not a warning or an empty-inbox illustration.
 
 #### Scenario: Agents working, nothing waiting
 - **WHEN** two worktrees have a working agent, one is "Unfinished" and none is "Waiting for you"
 - **THEN** "Active" shows "Nothing needs you" with "2 agents working" and "See all worktrees" above the "Agent working" and "Unfinished" groups
+
+#### Scenario: Several sessions in one worktree
+- **WHEN** six Claude sessions are working in the main checkout and nothing waits
+- **THEN** "Active" shows "Nothing needs you" with "6 agents working"
 
 #### Scenario: Everything finished
 - **WHEN** every worktree of every project is clean and merged, inactive or the main one, with no agent

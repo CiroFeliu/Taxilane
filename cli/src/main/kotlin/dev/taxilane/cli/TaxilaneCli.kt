@@ -31,7 +31,6 @@ import dev.taxilane.domain.model.ResourceSettings
 import dev.taxilane.domain.usecase.AgentSearch
 import dev.taxilane.domain.usecase.TrimDerivedDataUseCase
 import dev.taxilane.domain.model.BranchType
-import dev.taxilane.domain.model.DaemonKeptReason
 import dev.taxilane.domain.model.DaemonKind
 import dev.taxilane.domain.model.DaemonOwner
 import dev.taxilane.domain.model.DaemonProcess
@@ -92,7 +91,6 @@ import dev.taxilane.domain.usecase.RepositoryBases
 import dev.taxilane.domain.usecase.DeleteMergedBranchUseCase
 import dev.taxilane.domain.usecase.DetectRunningAgentsUseCase
 import dev.taxilane.domain.usecase.DerivedDataMeasure
-import dev.taxilane.domain.usecase.EnvironmentFormat
 import dev.taxilane.domain.usecase.ListGradleDaemonsUseCase
 import dev.taxilane.domain.usecase.findWorktreeTarget
 import dev.taxilane.domain.usecase.HerdrAgentLauncher
@@ -120,6 +118,9 @@ import dev.taxilane.domain.usecase.CommandLineTool
 import dev.taxilane.domain.usecase.InstallationReportText
 import dev.taxilane.infrastructure.NioLauncherFiles
 import dev.taxilane.infrastructure.PowerShellUserPath
+import dev.taxilane.infrastructure.NioCustomPoolLeaseStore
+import dev.taxilane.infrastructure.NioEnvironmentStateStore
+import dev.taxilane.infrastructure.NioPhysicalDeviceLeaseStore
 import dev.taxilane.domain.usecase.GitFailureCause
 import dev.taxilane.domain.usecase.resolveWorktreeTarget
 import dev.taxilane.domain.usecase.herdrDetail
@@ -181,7 +182,6 @@ import dev.taxilane.domain.usecase.UnregisterProjectUseCase
 import dev.taxilane.infrastructure.DesktopAppLauncher
 import dev.taxilane.infrastructure.FileAppInstanceLock
 import dev.taxilane.infrastructure.FileAppRequestChannel
-import java.io.FileNotFoundException
 import java.time.Duration
 import java.time.Instant
 import java.util.Locale
@@ -302,7 +302,12 @@ class TaxilaneCli(
     private val releaseDesktopTurn = engine.releaseDesktopTurn
     private val readDesktopTurn = engine.readDesktopTurn
     private val orcaBoard = OrcaBoardCommands(engine, workingDirectory, { out.line(it) }, { err.line(it) }, ::configFor, ::canonical, now, notificationSetup)
+    private val herdrState = herdrStateHook(herdr, executor, fileManager, environment, notificationSetup)
     private val buildTurn = BuildTurnCommands(engine, workingDirectory, { out.line(it) }, { err.line(it) }, readInput, ::worktreeTopLevel)
+    private val sessionEnvironment = SessionEnvironmentHook(engine, { environmentVariable(CLAUDE_ENV_FILE) }, ::worktreeContaining, now) { admin ->
+        listOf(File(admin, NioEnvironmentStateStore.STATE_FILE_NAME).path) +
+            listOf(NioPhysicalDeviceLeaseStore.LEASE_FILE_NAME, NioCustomPoolLeaseStore.LEASE_FILE_NAME).map { files.folder.resolve(it).toString() }
+    }
     private val physicalDevices = engine.physicalDeviceLedger
     private val readPhysicalDevices = engine.readPhysicalDevices
     private val acquirePhysicalDevice = engine.acquirePhysicalDevice
@@ -372,10 +377,12 @@ class TaxilaneCli(
             is CliCommand.Headless -> headless(command)
             is CliCommand.Desktop -> desktop(command)
             is BuildCommand -> buildTurn.run(command)
+            is McpHotReloadCommand -> McpCommands(engine.prepareHotMcpLaunch, workingDirectory, { out.line(it) }, ::worktreeTopLevel).run(command)
             is CliCommand.Device -> device(command)
             is CliCommand.SimulatorGradleInit -> simulatorGradleInit(command)
             is SimulatorStorageCommand -> SimulatorStorageCommands(engine) { out.line(it) }.run(command)
             is AndroidCliCommand -> AndroidCliCommands(ports.androidCli, ports.androidCliPreferences, androidSkillFolders()::installed) { out.line(it) }.run(command)
+            is CliCommand.HookSessionEnv -> sessionEnvironment.refresh(command.worktree)
             CliCommand.HookSessionStart -> hookSessionStart().also { if (it == EXIT_OK) legacy?.let { found -> found.sessionStartLines().forEach { line -> out.line(line) } } }
             is CliCommand.Migrate -> legacy?.migrate(command) ?: EXIT_FAILURE
             is UninstallCommand -> UninstallCommands(::machineUninstall, { fileManager.exists(files.appLock.toString()) && appLock.isHeldByAnyInstance() }, { out.line(it) }, { err.line(it) }, ::confirm).run(command)
@@ -385,6 +392,7 @@ class TaxilaneCli(
             CliCommand.HookNotifyPending -> notificationHook.notifyPending()
             CliCommand.HookDesktopTurn -> hookDesktopTurn()
             HookBuildTurn -> buildTurn.hook()
+            is HookHerdrState -> herdrState.run(command)
             is CliCommand.Hooks -> hooks(command)
             is CliCommand.Guide -> guide(command)
             is CliCommand.GuideBlock -> guideBlock(command)
@@ -882,7 +890,7 @@ class TaxilaneCli(
                 GroupKeptReason.NOT_MERGED -> "${kept.alias} isn't merged"
                 GroupKeptReason.UNCOMMITTED_CHANGES -> "${kept.alias} has uncommitted changes"
                 GroupKeptReason.STATUS_UNAVAILABLE -> "the status of ${kept.alias} is unavailable"
-                GroupKeptReason.AGENT_RUNNING -> "${kept.agents.joinToString(", ") { it.name }} is running in ${kept.alias}"
+                GroupKeptReason.AGENT_RUNNING -> "${kept.agents.map { it.name }.distinct().joinToString(", ")} is running in ${kept.alias}"
             }
             say("kept ${kept.group.branch} ($reason)")
         }
@@ -1220,7 +1228,7 @@ class TaxilaneCli(
                 .onFailure { err.line("taxilane: couldn't check for running agents, so none were taken into account: ${it.message}") }
                 .getOrNull()?.get(worktree.path).orEmpty()
             if (agents.isNotEmpty()) {
-                err.line("taxilane: ${agents.joinToString { it.name }} is running in ${worktree.path}; use --force to remove it anyway")
+                err.line("taxilane: ${agents.map { it.name }.distinct().joinToString()} is running in ${worktree.path}; use --force to remove it anyway")
                 return EXIT_FAILURE
             }
         }
@@ -1379,7 +1387,7 @@ class TaxilaneCli(
         val selection = selectCleanup(worktrees, statuses, agents)
         val candidates = selection.candidates
         selection.keptForRunningAgent.forEach { (worktree, running) ->
-            say("kept ${worktree.path} (${running.joinToString { it.name }} is running)")
+            say("kept ${worktree.path} (${running.map { it.name }.distinct().joinToString()} is running)")
         }
         val skipped = statusReads.mapNotNull { (worktree, read) ->
             read.exceptionOrNull()?.let { CleanSkippedJson(worktree.path, failureReason(it)) }
@@ -1389,7 +1397,7 @@ class TaxilaneCli(
             dryRun = !command.confirmed,
             candidates = candidates.map { CleanCandidateJson(it.path, it.branch, it.isPrunable) },
             keptForAgents = selection.keptForRunningAgent.map { (worktree, running) ->
-                CleanKeptJson(worktree.path, running.map { it.name })
+                CleanKeptJson(worktree.path, running.map { it.name }.distinct())
             },
             skipped = skipped,
         )
@@ -1771,7 +1779,8 @@ class TaxilaneCli(
         }
         usages.forEach { usage ->
             val limit = limitText(usage.effectiveLimit)
-            out.line("${usage.kind.poolLabel} ${usage.inUse}/$limit${if (usage.isOverLimit) "  over the limit" else ""}")
+            val memory = usage.memoryBytes?.let { "  memory=${formatMemory(it)}" }.orEmpty()
+            out.line("${usage.kind.poolLabel} ${usage.inUse}/$limit$memory${if (usage.isOverLimit) "  over the limit" else ""}")
             usage.holders.forEach { holder -> out.line("  ${holderLine(holder)}") }
             waiting.getValue(usage.kind).forEach { ticket ->
                 out.line("  waiting: ${ticket.displayName} since ${Instant.ofEpochMilli(ticket.since).toLocalClockTime()}")
@@ -1820,7 +1829,7 @@ class TaxilaneCli(
     private fun holderLine(holder: PoolHolder): String {
         val state = holder.state.name.lowercase()
         return if (holder.kind == ResourceKind.GRADLE_DAEMON) {
-            "pid ${holder.reference} ${holder.displayName.ifEmpty { "-" }} $state"
+            "pid ${holder.reference} ${if (holder.daemonKind == DaemonKind.KOTLIN) "kotlin " else ""}${holder.displayName.ifEmpty { "-" }} $state"
         } else {
             "${holder.displayName} $state"
         }
@@ -1878,6 +1887,7 @@ class TaxilaneCli(
 
     private suspend fun hookSessionStart(): Int {
         val input = hookInput("session-start") ?: return EXIT_USAGE
+        input.string("session_id")?.let { herdrState.start(null, it, agentProcessId, now().toEpochMilli()) }
         val directory = input.string("cwd") ?: workingDirectory
         val multirepo = resolveMultirepo(directory).getOrNull()
         if (multirepo?.atFolder == true) {
@@ -1892,10 +1902,8 @@ class TaxilaneCli(
         }
         val environment = resolveEnvironment(repository, worktree.path).getOrThrow()
         val context = workflowContext(repository, worktree)
+        sessionEnvironment.deliver(repository, worktree.path, environment)
         if (!environment.isEmpty) {
-            environmentVariable(CLAUDE_ENV_FILE)?.takeIf { it.isNotBlank() }?.let { path ->
-                appendToEnvironmentFile(path, formatEnvironment(environment, EnvironmentFormat.SH))
-            }
             val listed = environment.variables.joinToString(", ") { (name, _) -> name }
             val compose = if (context.composeProvider) ". $COMPOSE_SESSION_HINT" else ""
             out.line("Taxilane environment of worktree ${folderName(worktree.path)}: $listed$compose")
@@ -2275,11 +2283,7 @@ class TaxilaneCli(
         return (listOf(daemon.pid.toString()) + details).joinToString("  ")
     }
 
-    private fun stateDetail(state: DaemonState): String = when (state) {
-        DaemonState.Busy -> "state=busy"
-        is DaemonState.Idle -> "state=idle  idle-for=${formatDuration(Duration.between(state.since, now()))}"
-        DaemonState.Unknown, DaemonState.Untracked -> "state=unknown"
-    }
+    private fun stateDetail(state: DaemonState): String = daemonStateDetail(state, now()) ?: "state=unknown"
 
     private suspend fun mavenStop(command: CliCommand.MavenStop): Int {
         val report = engine.stopMavenDaemons(command.pids.ifEmpty { null }).getOrThrow()
@@ -2609,15 +2613,10 @@ class TaxilaneCli(
         val details = buildList {
             add(kindLabel(process))
             add("memory=${formatMemory(process.residentMemoryBytes)}")
-            when (val state = process.state) {
-                DaemonState.Busy -> add("state=busy")
-                is DaemonState.Idle -> add("state=idle  idle-for=${formatDuration(Duration.between(state.since, now()))}")
-                DaemonState.Unknown -> add("state=unknown")
-                DaemonState.Untracked -> Unit
-            }
+            daemonStateDetail(process.state, now())?.let(::add)
             if (attributed) {
                 when (val owner = daemon.owner) {
-                    is DaemonOwner.Worktree -> add("worktree=${owner.path}")
+                    is DaemonOwner.Worktree -> add("worktree=${daemon.sharedOwners.ifEmpty { listOf(owner.path) }.joinToString(",")}")
                     DaemonOwner.RemovedWorktree -> add("worktree=removed")
                     DaemonOwner.OtherProject -> add("worktree=other-project")
                     null -> Unit
@@ -2881,7 +2880,7 @@ class TaxilaneCli(
             }
             if (folder == null && event in DESKTOP_RELEASING_EVENTS) releaseDesktopTurn.ifHeldBy(sessionPath)
             notify(state)
-            if (folder == null) orcaBoard.startSync(owner!!.second)
+            if (folder == null) owner!!.second.let { orcaBoard.startSync(it); herdrState.start(state, sessionId, agentProcessId, now().toEpochMilli()) }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -3228,14 +3227,6 @@ class TaxilaneCli(
 
     private fun statusUnavailable(problem: String): String = "status-unavailable ($problem)"
 
-    private fun appendToEnvironmentFile(path: String, content: String) {
-        try {
-            File(path).appendText(content)
-        } catch (error: FileNotFoundException) {
-            throw FileNotFoundException(error.message!!.replaceFirst(File(path).path, path))
-        }
-    }
-
     private fun folderName(path: String): String =
         path.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\')
 
@@ -3257,13 +3248,6 @@ class TaxilaneCli(
         get() = when (this) {
             DaemonKind.GRADLE -> "gradle"
             DaemonKind.KOTLIN -> "kotlin"
-        }
-
-    private val DaemonKeptReason.label: String
-        get() = when (this) {
-            DaemonKeptReason.BUSY -> "busy"
-            DaemonKeptReason.STATE_UNKNOWN -> "state unknown"
-            DaemonKeptReason.BUILD_RUNNING -> "a Gradle build is running"
         }
 
     companion object {

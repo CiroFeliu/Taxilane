@@ -128,11 +128,15 @@ The Android emulators, iOS simulators and Gradle daemons views SHALL show their 
 - **THEN** the Gradle daemons view shows 4 of 2 in use, marked "Over the limit" in the warning color
 
 ### Requirement: Over the limit while builds run
-When the Gradle daemon pool is over its limit and none of its daemons is idle, the Gradle daemons view SHALL mark it as over the limit because builds are running, in the informational color instead of the warning one, and SHALL say how many daemons are running a build, how many have an unknown state, and that idle ones are stopped automatically while the pool is over the limit.
+When the Gradle daemon pool is over its limit and none of its daemons can be stopped, the Gradle daemons view SHALL mark it as over the limit because builds are running, in the informational color instead of the warning one, and SHALL say how many daemons are running a build, how many are held by a task that never ends, how many have an unknown state, and that idle ones are stopped automatically while the pool is over the limit.
 
 #### Scenario: Over the limit with builds running
 - **WHEN** the Gradle limit is 3 and four busy daemons and one of unknown state run
 - **THEN** the Gradle daemons view shows 5 of 3 in use, marked "Over the limit: builds running" in the informational color, and says 4 are running a build, 1 has an unknown state, and idle ones are stopped automatically while over the limit
+
+#### Scenario: Over the limit with held daemons
+- **WHEN** the Gradle limit is 3, one daemon is busy and three are held by `hotMcpServer` with their sessions open
+- **THEN** the view shows 4 of 3 in use, marked "Over the limit: builds running", and says 1 is running a build and 3 are held by a task that never ends
 
 ### Requirement: DerivedData listed before its sizes
 The DerivedData view SHALL show its folders, their owners and the orphans as soon as the folders are read, without waiting for any size. Each folder whose size isn't known yet, the totals that include it and the compilation cache size SHALL show a calculating state, replaced by the size once computed. The app SHALL stay responsive while sizes are computed.
@@ -328,18 +332,18 @@ Every state chip of the machine views and of the inspector's Resources section S
 - **THEN** their chips read "Shut down", "Booting" and "Booted"
 
 ### Requirement: Gradle and Kotlin daemons counted apart
-The Gradle daemons view SHALL count Gradle daemons and Kotlin compile daemons apart in its summary, next to the memory of all of them, so the Gradle count matches the pool's usage, which counts Gradle daemons only.
+The Gradle daemons view SHALL count Gradle daemons and Kotlin compile daemons apart in its summary, next to the memory of all of them, and the pool's usage SHALL be their sum, since the pool counts both kinds.
 
 #### Scenario: Both kinds running
 - **WHEN** five Gradle daemons and two Kotlin compile daemons run, using 4.5 GB together
-- **THEN** the view's summary reads 5 Gradle daemons, 2 Kotlin, and 4.5 GB, and the pool's usage reads 5 in use
+- **THEN** the view's summary reads 5 Gradle daemons, 2 Kotlin, and 4.5 GB, and the pool's usage reads 7 in use
 
 #### Scenario: Only Gradle daemons
 - **WHEN** three Gradle daemons run and no Kotlin compile daemon
 - **THEN** the view's summary reads 3 Gradle daemons and their memory, without mentioning Kotlin
 
 ### Requirement: Gradle daemon state column only when known
-The Gradle daemons view SHALL leave out the state of its rows when no listed daemon has a known state (busy or idle), and SHALL show it for every row otherwise.
+The Gradle daemons view SHALL leave out the state of its rows when no listed daemon has a known state (busy, held or idle), and SHALL show it for every row otherwise.
 
 #### Scenario: Every state unknown
 - **WHEN** the view lists four daemons and the state of all of them is unknown
@@ -349,8 +353,12 @@ The Gradle daemons view SHALL leave out the state of its rows when no listed dae
 - **WHEN** the view lists four daemons, one idle and three of unknown state
 - **THEN** every row shows its state, the three unknown ones saying "state unknown"
 
+#### Scenario: Held daemon
+- **WHEN** the view lists a daemon held by `hotMcpServer`
+- **THEN** its row's state reads "held" ("retenido" in Spanish)
+
 ### Requirement: Why "Stop idle daemons" is disabled
-When "Stop idle daemons" is disabled because no daemon can be stopped, the Gradle daemons view SHALL say why next to it, counting the daemons that are busy and those whose state is unknown.
+When "Stop idle daemons" is disabled because no daemon can be stopped, the Gradle daemons view SHALL say why next to it, counting the daemons that are busy, those held by a task that never ends and those whose state is unknown.
 
 #### Scenario: All busy
 - **WHEN** the view lists 9 Gradle daemons and all of them are busy
@@ -363,6 +371,10 @@ When "Stop idle daemons" is disabled because no daemon can be stopped, the Gradl
 #### Scenario: All unknown
 - **WHEN** the view lists 4 Gradle daemons and the state of all of them is unknown
 - **THEN** "Stop idle daemons" is disabled and the view says the state of all 4 is unknown, none can be stopped safely
+
+#### Scenario: Busy and held
+- **WHEN** the view lists 1 busy Gradle daemon and 4 held by a task that never ends, with their sessions open
+- **THEN** "Stop idle daemons" is disabled and the view says 1 is busy and 4 are held by a task that never ends, none is idle
 
 ### Requirement: Unknown owner in machine lists
 A row of any Machine list whose owner isn't known (a Gradle daemon without a last build folder, a Kotlin daemon, or a Maven daemon that Taxilane can't attribute) SHALL show "unknown" in its owner cell in the dimmed secondary text color, never blank and never in a status color.
@@ -535,3 +547,10 @@ On macOS, the Machine section SHALL offer the iOS simulators view when a saved p
 #### Scenario: Only Xcode declared
 - **WHEN** the only saved project declares the Xcode provider and not the iOS simulator provider
 - **THEN** Machine offers the iOS simulators view, which shows the simulator storage alone
+
+### Requirement: Held daemon whose session ended
+The line under a held daemon's row SHALL say that its session ended when the Gradle provider treats it so, and that it will be stopped by the next trim.
+
+#### Scenario: Held daemon of an ended session
+- **WHEN** a daemon is held by `hotMcpServer` and its client lost the process that started it
+- **THEN** its line names `hotMcpServer` and says its session ended and the next trim stops it

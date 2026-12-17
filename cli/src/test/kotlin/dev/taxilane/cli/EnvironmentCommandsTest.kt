@@ -256,7 +256,8 @@ class EnvironmentCommandsTest {
         val exitCode = cli(withSimulator(), input = """{"cwd": "$linked"}""").run(listOf("hook", "session-start"))
 
         assertEquals(0, exitCode, err.toString())
-        assertEquals("export IOS_SIMULATOR_UDID='UDID-1'\n", envFile.readText())
+        assertTrue(envFile.readText().startsWith("if "), envFile.readText())
+        assertFalse("IOS_SIMULATOR_UDID" in envFile.readText(), envFile.readText())
         assertEquals("Taxilane environment of worktree TASK-123: IOS_SIMULATOR_UDID", out.lines().first())
         assertTrue(out.contains("`taxilane simulator start`"), out.toString())
         assertTrue(out.contains("with `--wait` in the background when the pool is full"), out.toString())
@@ -488,7 +489,8 @@ class EnvironmentCommandsTest {
         val exitCode = cli(withEmulator(), input = """{"cwd": "$linked"}""").run(listOf("hook", "session-start"))
 
         assertEquals(0, exitCode, err.toString())
-        assertEquals("export ANDROID_SERIAL='emulator-5554'\n", envFile.readText())
+        assertTrue(envFile.readText().startsWith("if "), envFile.readText())
+        assertFalse("ANDROID_SERIAL" in envFile.readText(), envFile.readText())
         assertEquals("Taxilane environment of worktree TASK-123: ANDROID_SERIAL", out.lines().first())
         assertFalse(out.contains("emulator-5554"), out.toString())
         assertTrue(out.contains("`taxilane emulator start`"), out.toString())
@@ -745,7 +747,7 @@ class EnvironmentCommandsTest {
         assertFalse(out.contains("ANDROID_SERIAL="), out.toString())
         assertTrue(out.contains("`taxilane emulator start`"), out.toString())
         assertTrue(out.contains("never run `adb kill-server` or `adb start-server`"), out.toString())
-        assertEquals("", envFile.readText())
+        assertTrue("hook session-env '$linked'" in envFile.readText(), envFile.readText())
         assertTrue(store.portsByAdminDirectory.isEmpty())
     }
 
@@ -861,6 +863,31 @@ class EnvironmentCommandsTest {
         assertEquals(0, cli(withEmulator()).run(listOf("pool", "status")), err.toString())
 
         assertTrue(out.lines().contains("  pid 11 - busy"), out.toString())
+    }
+
+    @Test
+    fun `pool status shows held and Kotlin daemons with the memory they use`() {
+        resourceLimits.settings = ResourceSettings(CapacityProfile.CUSTOM, ResourceLimits(emulators = null, simulators = null, gradleDaemons = 5))
+        daemons.daemons = listOf(
+            FakeGradleDaemonSource.gradleDaemon(11, DaemonState.Held(sessionEnded = true)),
+            FakeGradleDaemonSource.kotlinDaemon(12, memoryBytes = 536_870_912),
+        )
+
+        assertEquals(0, cli(withEmulator()).run(listOf("pool", "status")), err.toString())
+
+        val lines = out.lines()
+        assertTrue(lines.any { it.startsWith("gradle daemons 2/5  memory=1.4 GB") }, out.toString())
+        assertTrue(lines.contains("  pid 11 - held"), out.toString())
+        assertTrue(lines.contains("  pid 12 kotlin - idle"), out.toString())
+        out.clear()
+
+        assertEquals(0, cli(withEmulator()).run(listOf("pool", "status", "--json")), err.toString())
+
+        val gradle = (jsonOut().getValue("pools") as kotlinx.serialization.json.JsonArray).last() as kotlinx.serialization.json.JsonObject
+        assertEquals("1536870912", gradle.getValue("memoryBytes").toString())
+        val holders = (gradle.getValue("holders") as kotlinx.serialization.json.JsonArray).map { it as kotlinx.serialization.json.JsonObject }
+        assertEquals(listOf("held", "idle"), holders.map { it.text("state") })
+        assertEquals(listOf("gradle", "kotlin"), holders.map { it.text("daemonKind") })
     }
 
     @Test
@@ -1040,7 +1067,7 @@ class EnvironmentCommandsTest {
         assertTrue(out.lines().contains("emulators 2/1  over the limit"), out.toString())
         assertFalse(out.contains("simulators"), out.toString())
         assertTrue(out.lines().any { it.startsWith("  pid 11 ") && !it.startsWith("  pid 11 - ") }, out.toString())
-        assertTrue(out.lines().any { it.startsWith("gradle daemons ") && it.endsWith("/no limit") }, out.toString())
+        assertTrue(out.lines().any { it.startsWith("gradle daemons ") && it.contains("/no limit  memory=") }, out.toString())
     }
 
     @Test

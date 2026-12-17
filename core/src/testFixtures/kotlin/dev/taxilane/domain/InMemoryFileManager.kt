@@ -212,6 +212,15 @@ class InMemoryFileManager(
 
     override fun lastModifiedMillis(path: String): Long? = resolved(path)?.modified
 
+    override fun setLastModifiedMillis(path: String, millis: Long) {
+        val target = real(path) ?: throw IOException("$path doesn't exist")
+        nodes[target] = when (val node = nodes.getValue(target)) {
+            is Directory -> node.copy(modified = millis)
+            is File -> node.copy(modified = millis)
+            is Link -> node.copy(modified = millis)
+        }
+    }
+
     override fun deleteRecursively(path: String) {
         val target = noFollowPath(path) ?: return
         nodes.keys.filter { it == target || (nodes[target] is Directory && it.startsWith("$target/")) }.forEach { nodes.remove(it) }

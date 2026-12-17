@@ -73,6 +73,7 @@ Status: **Available**.
 - Claude Code's worktree and session hooks.
 - [Herdr](https://herdr.dev), the terminal multiplexer for agents, whose worktrees a Taxilane plugin provisions.
 - The desktop app opens a worktree in Herdr with its environment and agent, and shows what each agent is doing.
+- Herdr's agent sidebar shows Taxilane's state for each Claude session, with the desktop app closed.
 
 #### Orca
 
@@ -158,6 +159,7 @@ In order:
 
 - Checking that turning the app's alerts off also hides its toast, as Taxilane assumes when it notifies for the app's agents.
 - Worktrees on the app's remote machines.
+- Showing Taxilane's agent state in the app's agent list, as Herdr's sidebar does, if the app gains display metadata for its terminals.
 - Running the watch of the app's worktrees folder outside the window's composables, and telling the user about its failures beyond the diagnostics log.
 
 ### Provisioning and resources of mobile stacks
@@ -292,6 +294,9 @@ Follow-ups of the pools a repository declares in `.taxilane.json`:
 - Letting cancellations through in the command-line tool and the desktop app as `core` now does, where `runCatching` still turns one into an ordinary failure.
 - Reserving a Claude session's name while `taxilane open` starts it, so two opens of the same checkout at the same moment (two `--new`, for example) can't both pick the same `-2` name.
 - Checking on a real Herdr that `herdr agent focus` brings forward the tab of a pane in another tab, as sessions opened with `taxilane open --new` live in tabs of their own; focusing the tab first if it doesn't.
+- Checking on a real Herdr, with several sessions opened with `taxilane open --new` in one checkout, that the desktop app shows each one as its own agent (covered by tests with Herdr's output only).
+- Showing each session's name in the desktop app's agent indicator and inspector, so several sessions of one agent in a worktree can be told apart.
+- Matching the sessions Orca and the Herdr app report to their Claude processes by session id, once they report it, instead of in order of urgency.
 - Importing detekt's reports into the [quality dashboard](process/quality-dashboard.md) once detekt is in `develop`: running its tasks before `sonar` in the `Quality` workflow and passing each module's reports in `sonar.kotlin.detekt.reportPaths`.
 - Running the Linux job of the `Tests` workflow under a virtual display (`xvfb-run`), so the desktop tests that need a display also run on Linux in pull requests and not only in the `Quality` analysis on `develop`.
 - Showing in the desktop app's Clean up the emulators it couldn't stop, as removing one worktree now does, and keeping a removal's resource release alive when its project's holder is replaced mid-release.

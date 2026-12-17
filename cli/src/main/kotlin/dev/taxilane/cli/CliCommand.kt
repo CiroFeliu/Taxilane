@@ -145,6 +145,7 @@ sealed interface CliCommand {
     data object HookWorktreeCreate : CliCommand
     data object HookWorktreeRemove : CliCommand
     data object HookSessionStart : CliCommand
+    data class HookSessionEnv(val worktree: String) : CliCommand
     data object HookHerdr : CliCommand
     data class HookOrca(val action: OrcaHookAction) : CliCommand
     data object HookAgentState : CliCommand
