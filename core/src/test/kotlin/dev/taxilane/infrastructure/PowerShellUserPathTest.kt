@@ -1,6 +1,7 @@
 package dev.taxilane.infrastructure
 
 import dev.taxilane.domain.FakeShellCommandExecutor
+import dev.taxilane.domain.executor.CommandTimeouts
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -61,5 +62,18 @@ class PowerShellUserPathTest {
         assertFailsWith<IllegalStateException> {
             PowerShellUserPath(FakeShellCommandExecutor { FakeShellCommandExecutor.failure(it, stderr = "denied") }).add("C:\\Tools")
         }
+    }
+
+    @Test
+    fun `reading, adding and removing give PowerShell the time a local tool needs to start`() = runTest {
+        val executor = FakeShellCommandExecutor()
+        val userPath = PowerShellUserPath(executor)
+
+        userPath.contains("C:\\Tools")
+        userPath.add("C:\\Tools")
+        userPath.remove("C:\\Tools")
+
+        assertEquals(3, executor.timeouts.size)
+        assertEquals(setOf(CommandTimeouts.LOCAL_TOOL), executor.timeouts.values.toSet())
     }
 }
