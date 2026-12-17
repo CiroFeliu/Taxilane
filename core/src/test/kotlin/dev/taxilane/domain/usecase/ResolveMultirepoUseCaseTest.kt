@@ -318,6 +318,18 @@ class ResolveMultirepoUseCaseTest {
     }
 
     @Test
+    fun `validated listing moves a declaration that breaks the rules to unavailable`() = runTest {
+        val broken = "/home/dev/projects/broken"
+        world.source.declarations[broken] = world.declaration.copy(defaultRepos = listOf("ghost"))
+        world.source.known += broken
+
+        val listing = world.resolver.validatedListing()
+
+        assertEquals(listOf(world.folder), listing.available.map { it.folder })
+        assertEquals(listOf(UnavailableMultirepo(broken, MultirepoUnavailability.InvalidDeclaration("'ghost' isn't a declared repository"))), listing.unavailable)
+    }
+
+    @Test
     fun `listing splits the known multirepos into available and unavailable with the reason`() = runTest {
         val unreachable = "/Volumes/External/main-multirepo/"
         val empty = "/home/dev/projects/empty"
