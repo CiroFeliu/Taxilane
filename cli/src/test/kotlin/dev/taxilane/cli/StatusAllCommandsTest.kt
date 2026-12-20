@@ -6,6 +6,7 @@ import dev.taxilane.domain.FakeAppleSimulators
 import dev.taxilane.domain.FakeDerivedDataSource
 import dev.taxilane.domain.FakeEnvironmentStateStore
 import dev.taxilane.domain.FakeGradleDaemonSource
+import dev.taxilane.domain.FakeHerdrClient
 import dev.taxilane.domain.FakeHerdrConfigSource
 import dev.taxilane.domain.FakeKmpTestWiring
 import dev.taxilane.domain.FakeMachineCapacity
@@ -17,10 +18,12 @@ import dev.taxilane.domain.FakeResourceLimitsRepository
 import dev.taxilane.domain.InMemoryFileManager
 import dev.taxilane.domain.ScriptedShellCommandExecutor
 import dev.taxilane.domain.executor.CommandResult
+import dev.taxilane.domain.io.AgentSessionStore
 import dev.taxilane.domain.io.FileManager
 import dev.taxilane.domain.io.ProjectRepository
 import dev.taxilane.domain.model.AgentSessionRecord
 import dev.taxilane.domain.model.AgentState
+import dev.taxilane.domain.model.HerdrAgent
 import dev.taxilane.domain.model.Project
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.ResourceSettings
@@ -65,7 +68,9 @@ class StatusAllCommandsTest {
         val calls = mutableListOf<Pair<List<String>, String?>>()
         val changes = mutableMapOf<String, Int>()
         var claudeIn: String? = null
+        var backgroundShell = ""
         val brokenRepositories = mutableSetOf<String>()
+        val failingPrograms = mutableSetOf<String>()
         var onGit: suspend () -> Unit = {}
 
         fun count(vararg prefix: String) = calls.count { it.first.take(prefix.size) == prefix.toList() }
@@ -76,19 +81,21 @@ class StatusAllCommandsTest {
             val ok = { stdout: String -> CommandResult(command, 0, stdout, "") }
             val fail = { stderr: String -> CommandResult(command, 128, "", stderr) }
             return when {
+                command.first() in failingPrograms -> fail("")
                 workingDirectory in brokenRepositories -> fail("fatal: not a git repository (or any of the parent directories): .git")
                 command.take(3) == listOf("git", "worktree", "list") -> ok(porcelain(workingDirectory))
                 "--show-toplevel" in command -> ok("$workingDirectory\n")
                 "--git-common-dir" in command -> ok("$workingDirectory/.git\n")
                 "status" in command -> ok(" M a.kt\n".repeat(changes[workingDirectory] ?: 0))
                 command.take(2) == listOf("git", "symbolic-ref") || command.take(2) == listOf("git", "rev-parse") -> fail("")
-                else -> ok(agentProcesses(command.first()))
+                else -> ok(agentProcesses(command))
             }
         }
 
-        private fun agentProcesses(program: String): String = when {
+        private fun agentProcesses(command: List<String>, program: String = command.first()): String = when {
             claudeIn == null -> ""
             program == "lsof" -> "p4242\ncclaude\nfcwd\nn$claudeIn\n"
+            command.last() == "ppid=,command=" -> backgroundShell
             program == "ps" -> "4242 /home/dev/.local/bin/claude\n"
             else -> ""
         }
@@ -101,7 +108,13 @@ class StatusAllCommandsTest {
     }
 
     private val git = Git()
+    private var sessionsUnreadable = false
     private val sessions = FakeAgentSessionStore(emptyMap())
+    private val sessionStore = object : AgentSessionStore by sessions {
+        override fun list(worktreePath: String): List<AgentSessionRecord> =
+            if (sessionsUnreadable) throw java.io.IOException("Permission denied") else sessions.list(worktreePath)
+    }
+    private var herdr = FakeHerdrClient()
 
     private fun engine(projects: ProjectRepository) = TaxilaneEngine(
         cliEnginePorts(
@@ -120,8 +133,9 @@ class StatusAllCommandsTest {
             machineCapacity = FakeMachineCapacity(),
             derivedData = FakeDerivedDataSource(),
             herdrConfig = FakeHerdrConfigSource(),
+            herdr = herdr,
             orca = FakeOrcaClient(installed = false),
-            agentSessions = sessions,
+            agentSessions = sessionStore,
             environment = hostEnvironment(home),
         ),
     )
@@ -331,6 +345,108 @@ class StatusAllCommandsTest {
         assertEquals(3, lines().size, out.toString())
         assertTrue(out.lines().last { it.isNotBlank() }.contains("\"state\":\"working\""), out.toString())
         assertEquals(2, git.count("ps"))
+    }
+
+    private fun claudeRunsIn(worktree: String, state: AgentState = AgentState.WORKING) {
+        git.claudeIn = worktree
+        sessions.write(worktree, AgentSessionRecord("s1", "claude", state, System.currentTimeMillis(), null, 4242L))
+    }
+
+    private fun failingOnTheSecondCheck(program: String) = Checks(limit = 3) { done ->
+        if (done == 1) git.failingPrograms += program else git.failingPrograms -= program
+    }
+
+    @Test
+    fun `a failed process listing between two that work prints nothing`() {
+        claudeRunsIn(task)
+
+        watch(watchingAll(), failingOnTheSecondCheck("ps"))
+
+        assertEquals(2, lines().size, out.toString())
+        assertEquals(1, sessions.list(task).size)
+    }
+
+    @Test
+    fun `a failed read of working directories between two that work prints nothing`() {
+        claudeRunsIn(task)
+
+        watch(watchingAll(), failingOnTheSecondCheck("lsof"))
+
+        assertEquals(2, lines().size, out.toString())
+        assertEquals(1, sessions.list(task).size)
+    }
+
+    @Test
+    fun `a failed scan while Herdr reports another agent prints nothing`() {
+        claudeRunsIn(task)
+        herdr = FakeHerdrClient(agents = listOf(HerdrAgent("codex", AgentState.WORKING, other, "w1:p1")))
+
+        watch(watchingAll(), failingOnTheSecondCheck("ps"))
+
+        assertEquals(2, lines().size, out.toString())
+        assertEquals(1, sessions.list(task).size)
+    }
+
+    private fun codexIn(worktree: String, state: AgentState) = HerdrAgent("codex", state, worktree, "w1:p1")
+
+    private fun agentsOf(line: JsonObject): List<Pair<String, String>> = line.getValue("worktrees").jsonArray
+        .flatMap { it.jsonObject.getValue("agents").jsonArray }
+        .map { it.jsonObject }
+        .map { (it.getValue("name") as JsonPrimitive).content to (it.getValue("state") as JsonPrimitive).content }
+
+    @Test
+    fun `an agent a runner reports still changes while the scan fails`() {
+        claudeRunsIn(task)
+        herdr = FakeHerdrClient(agents = listOf(codexIn(main, AgentState.WORKING)), laterAgents = listOf(listOf(codexIn(main, AgentState.BLOCKED))))
+
+        watch(watchingAll(), failingOnTheSecondCheck("ps"))
+
+        assertEquals(3, lines().size, out.toString())
+        assertEquals(listOf("codex" to "blocked", "claude" to "working"), agentsOf(lines().last()))
+    }
+
+    @Test
+    fun `Claude in background stays in background while the scan fails`() {
+        claudeRunsIn(task, AgentState.DONE)
+        git.backgroundShell = "4242 /bin/zsh -c source /home/dev/.claude/shell-snapshots/snapshot-zsh-1-a.sh && eval './gradlew test' < /dev/null\n"
+
+        watch(watchingAll(), failingOnTheSecondCheck("ps"))
+
+        assertEquals(2, lines().size, out.toString())
+        assertEquals(listOf("claude" to "background"), agentsOf(lines().first()))
+    }
+
+    @Test
+    fun `an agent that ends is gone with the next scan that works`() {
+        claudeRunsIn(task)
+
+        watch(watchingAll(), Checks(limit = 2) { git.claudeIn = null })
+
+        assertEquals(3, lines().size, out.toString())
+        assertEquals(emptyList(), agentsOf(lines().last()))
+    }
+
+    @Test
+    fun `when the first scan fails only the runner's agents show until one works`() {
+        claudeRunsIn(task)
+        herdr = FakeHerdrClient(agents = listOf(codexIn(other, AgentState.WORKING)))
+        git.failingPrograms += "ps"
+
+        watch(watchingAll(), Checks(limit = 2) { git.failingPrograms.clear() })
+
+        assertEquals(listOf(emptyList(), listOf("codex" to "working"), listOf("claude" to "working")), lines().map(::agentsOf))
+    }
+
+    @Test
+    fun `unreadable session records leave the agent without a state and keep reading the runner's`() {
+        claudeRunsIn(task)
+
+        herdr = FakeHerdrClient(agents = listOf(codexIn(other, AgentState.WORKING)), laterAgents = listOf(listOf(codexIn(other, AgentState.BLOCKED))))
+
+        watch(watchingAll(), Checks(limit = 2) { sessionsUnreadable = true })
+
+        assertEquals(listOf("claude" to "null"), agentsOf(lines()[2]))
+        assertEquals(listOf("codex" to "blocked"), agentsOf(lines()[3]))
     }
 
     @Test

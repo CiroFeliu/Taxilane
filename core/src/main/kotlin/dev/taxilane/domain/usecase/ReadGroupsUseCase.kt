@@ -27,13 +27,14 @@ data class MultirepoState(
     val worktrees: MultirepoWorktrees,
     val groups: List<GroupState>,
     val ungrouped: List<GroupWorktreeState>,
+    val detection: AgentDetection,
 )
 
 class ReadGroupsUseCase(
     private val detectGroups: DetectGroupsUseCase,
     private val resolveBases: suspend (MultirepoMember) -> RepositoryBases,
     private val readStatus: suspend (GroupWorktree, MainBranch?, MainBranch?) -> Result<WorktreeStatus>,
-    private val detectAgents: suspend (List<AgentSearch>) -> Result<Map<String, List<RunningAgent>>>,
+    private val detectAgents: suspend (List<AgentSearch>) -> Result<AgentDetection>,
 ) {
     suspend operator fun invoke(members: List<MultirepoMember>, withUngrouped: Boolean = true): MultirepoState {
         val worktrees = detectGroups(members)
@@ -42,17 +43,18 @@ class ReadGroupsUseCase(
         val searches = members.map { member ->
             AgentSearch(member.config.agents.map { it.agentCommand }, relevant.filter { it.alias == member.alias && !it.worktree.isPrunable }.map { it.worktree })
         }
-        val agents = detectAgents(searches).getOrNull().orEmpty()
+        val detection = detectAgents(searches).orLast(AgentDetection.NONE)
         val states = relevant.associate { member ->
             val repositoryBases = bases.getValue(member.alias)
             val base = repositoryBases.of(member.worktree.branch)
             val status = if (member.worktree.isPrunable) null else readStatus(member, repositoryBases.main, base)
-            member.worktree.path to GroupWorktreeState(member, base, status, agents[member.worktree.path].orEmpty())
+            member.worktree.path to GroupWorktreeState(member, base, status, detection.agents[member.worktree.path].orEmpty())
         }
         return MultirepoState(
             worktrees = worktrees,
             groups = worktrees.groups.map { group -> GroupState(group, group.worktrees.map { states.getValue(it.worktree.path) }) },
             ungrouped = if (withUngrouped) worktrees.ungrouped.map { states.getValue(it.worktree.path) } else emptyList(),
+            detection = detection,
         )
     }
 }

@@ -10,10 +10,12 @@ import dev.taxilane.domain.model.RunningAgent
 import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.model.WorktreeStatus
 import dev.taxilane.domain.model.runSuspendCatching
+import dev.taxilane.domain.usecase.AgentDetection
 import dev.taxilane.domain.usecase.AgentSearch
 import dev.taxilane.domain.usecase.GroupWorktreeState
 import dev.taxilane.domain.usecase.HerdrAppFolder
 import dev.taxilane.domain.usecase.classifyOrigin
+import dev.taxilane.domain.usecase.orLast
 import dev.taxilane.engine.TaxilaneEngine
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -63,7 +65,7 @@ internal class RepositoryStatusReader(
     suspend fun read(config: ProjectConfig, machineRead: Deferred<MachineReads>, permits: Semaphore): RepositoryStatus {
         val worktrees = engine.project(config).listWorktrees().getOrThrow()
         return coroutineScope {
-            val agentsRead = async { detectAgents(listOf(config to worktrees)) }
+            val agentsRead = async { detectAgents(listOf(config to worktrees), AgentDetection.NONE).agents }
             val git = readGit(config, worktrees, permits)
             assemble(config, git, agentsRead.await(), machineRead.await())
         }
@@ -72,7 +74,7 @@ internal class RepositoryStatusReader(
     suspend fun readAll(configs: List<ProjectConfig>, machineRead: Deferred<MachineReads>, permits: Semaphore): List<Result<RepositoryStatus>> = coroutineScope {
         val listed = configs.map { config -> async { permits.withPermit { listWorktrees(config) } } }.awaitAll()
         val readable = configs.zip(listed).mapNotNull { (config, worktrees) -> worktrees.getOrNull()?.let { config to it } }
-        val agentsRead = async { detectAgents(readable) }
+        val agentsRead = async { detectAgents(readable, AgentDetection.NONE).agents }
         val gitReads = configs.zip(listed).map { (config, worktrees) ->
             async { worktrees.fold({ runSuspendCatching { readGit(config, it, permits) } }, { Result.failure(it) }) }
         }.awaitAll()
@@ -104,9 +106,9 @@ internal class RepositoryStatusReader(
         }
     }
 
-    suspend fun detectAgents(repositories: List<Pair<ProjectConfig, List<Worktree>>>): Map<String, List<RunningAgent>> {
+    suspend fun detectAgents(repositories: List<Pair<ProjectConfig, List<Worktree>>>, last: AgentDetection): AgentDetection {
         val searches = repositories.map { (config, worktrees) -> AgentSearch(config.agents.map { it.agentCommand }, worktrees.filterNot { it.isPrunable }) }
-        return engine.detectRunningAgents(searches).getOrNull().orEmpty()
+        return engine.detectRunningAgents.detect(searches, last).orLast(last)
     }
 
     suspend fun assemble(config: ProjectConfig, git: GitRead, agents: Map<String, List<RunningAgent>>, machine: MachineReads): RepositoryStatus {

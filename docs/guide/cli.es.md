@@ -205,7 +205,7 @@ Con `--json` imprime un objeto JSON con un array `projects`, en el orden del cat
 taxilane status --watch --json [--all | <path>] [--interval <seconds>]
 ```
 
-Sigue en marcha e imprime una línea JSON compacta por repositorio: primero su estado actual y después una línea nueva cada vez que cambia su documento. Sin `--all` cada línea es el documento que `status --json` imprime para el repositorio (el del directorio actual o el de la ruta); con `--all` cada línea es un elemento de `status --all --json`, así que un cliente distingue los proyectos por `id`. Una comprobación que no encuentra nada nuevo no imprime nada.
+Sigue en marcha e imprime una línea JSON compacta por repositorio: primero su estado actual y después una línea nueva cada vez que cambia su documento. Sin `--all` cada línea es el documento que `status --json` imprime para el repositorio (el del directorio actual o el de la ruta); con `--all` cada línea es un elemento de `status --all --json`, así que un cliente distingue los proyectos por `id`. Una comprobación que no encuentra nada nuevo no imprime nada. Cuando una comprobación no puede listar los procesos de la máquina, se conservan los agentes de la última que pudo y no se imprime nada por ello, mientras que lo que informan Herdr, su app y Orca se sigue leyendo.
 
 Comprueba cada `--interval` segundos (5 por defecto). Cada comprobación vuelve a leer los agentes en marcha y los turnos y dispositivos de la máquina, pero los worktrees de un repositorio y su estado de Git solo se vuelven a leer cuando cambian sus metadatos de Git (un commit, un fetch, un checkout, añadir al índice, un worktree creado, eliminado o bloqueado) o una vez por minuto, así que una edición sin añadir al índice puede tardar hasta un minuto en aparecer. Con siete proyectos y el intervalo por defecto usa un pequeño porcentaje de un núcleo y unos 130 MB de memoria. Con `--all` los errores se informan como en `status --all --json`; sin él, un repositorio que no se puede leer termina el watch con código 1.
 
@@ -355,7 +355,7 @@ taxilane clean [--yes|-y] [--delete-branches] [--stop-gradle-daemons] [--stop-ma
 
 Selecciona los mismos worktrees que "Limpiar" en la app de escritorio: ni el principal, ni los bloqueados, ni uno donde se ejecute un agente, y o bien mergeados sin cambios sin commitear o bien sin carpeta. Sin `--yes` solo lista lo que haría (`would remove …`) y termina con el comando que hay que ejecutar, repitiendo las opciones que diste y nombrando solo lo que se eliminaría; con `--yes` lo hace (`removed …`). Si no hay nada que hacer imprime `Nothing to clean up.`
 
-Un worktree donde se ejecuta un agente se lista como `kept <ruta> (claude is running)`; si en la plataforma no se pueden comprobar los agentes, una nota en la salida de error lo dice. Un worktree cuyo estado no se pudo leer se lista como `skipped <ruta> (status unavailable: <motivo>)`.
+Un worktree donde se ejecuta un agente se lista como `kept <ruta> (claude is running)`; si en la plataforma no se pueden comprobar los agentes, una nota en la salida de error lo dice. Cuando listar los procesos de la máquina se queda sin tiempo, como en una máquina cargada, `clean` no selecciona ni elimina nada y sale con código `1`: vuelve a ejecutarlo, o elimina un worktree con [`remove`](#remove). Un worktree cuyo estado no se pudo leer se lista como `skipped <ruta> (status unavailable: <motivo>)`.
 
 | Opción | Además… |
 |---|---|

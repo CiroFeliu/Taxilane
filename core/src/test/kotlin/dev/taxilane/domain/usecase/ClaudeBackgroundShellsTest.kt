@@ -84,17 +84,18 @@ class ClaudeBackgroundShellsTest {
     fun `no claude process lists nothing`() = runTest {
         val executor = FakeShellCommandExecutor { success(it, stdout = psOutput) }
 
-        assertTrue(ClaudeBackgroundShells(executor).of(emptySet()).isEmpty())
+        assertTrue(ClaudeBackgroundShells(executor).of(emptySet())?.isEmpty() == true)
         assertTrue(executor.executedCommands.isEmpty())
     }
 
     @Test
-    fun `a failing listing reports no background shell`() = runTest {
+    fun `a failing listing is told apart from no background shell`() = runTest {
         val failing = ClaudeBackgroundShells(FakeShellCommandExecutor { failure(it) })
         val throwing = ClaudeBackgroundShells(FakeShellCommandExecutor { error("cannot start ps") })
 
-        assertTrue(failing.of(setOf(500L)).isEmpty())
-        assertTrue(throwing.of(setOf(500L)).isEmpty())
+        assertNull(failing.of(setOf(500L)))
+        assertNull(throwing.of(setOf(500L)))
+        assertFalse(failing.hasAny(500L))
     }
 
     @Test

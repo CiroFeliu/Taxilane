@@ -51,7 +51,7 @@ class GroupStateAndContextTest {
         DetectGroupsUseCase(world.git),
         resolveBases = { RepositoryBases(ResolveMainBranchUseCase(it.config, world.git)().getOrNull(), ResolveRecordedBasesUseCase(it.config, world.git)()) },
         readStatus = { member, mainBranch, base -> ReadWorktreeStatusUseCase(world.git, FakeFileManager())(member.worktree, mainBranch, base) },
-        detectAgents = { Result.success(agents) },
+        detectAgents = { Result.success(AgentDetection(agents, AgentProcesses(), null)) },
     )
 
     @Test
@@ -508,6 +508,7 @@ class GroupStateAndContextTest {
         assertEquals(main, bases.of("feature/OTHER"))
         assertEquals(main, bases.of(null))
         val state = failing(world.members(), withUngrouped = false)
+        assertIs<IllegalStateException>(state.detection.scanFailure)
         assertTrue(state.ungrouped.isEmpty())
         assertTrue(state.groups.single().worktrees.all { it.base == null && it.agents.isEmpty() })
         assertEquals(null, state.groups.single().worktrees.single { it.member.alias == "api" }.status)
