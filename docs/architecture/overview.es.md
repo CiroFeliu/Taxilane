@@ -88,7 +88,8 @@ Los tests de `core/src/test/kotlin/dev/taxilane/architecture/` leen los fuentes 
 Parte del código existente aún no cumple las reglas del sistema, las shells, la longitud, los modelos de worktree, los runners, los valores por defecto de los casos de uso y los errores tipados. Cada caso está en una lista de excepciones en `ArchitectureExceptions.kt`, que debe coincidir exactamente con el código: un caso nuevo falla, y también una entrada que ya no corresponde a nada, así que las listas solo pueden encoger.
 Un fichero por encima del límite de longitud tiene un tope igual a su longitud, y ese tope nunca se sube: un cambio que necesita sitio en él mueve antes código a ficheros nuevos.
 Un fichero con tope que queda más de 10 líneas por debajo de él falla hasta que el tope se baja a su longitud, así que los topes siguen a los ficheros hacia abajo.
-En una pull request, una comprobación compara los topes con los de la rama base y falla cuando uno se ha subido o añadido.
+En una pull request, una comprobación compara los topes con los del merge-base entre el cambio y su rama base, y falla cuando uno se ha subido o añadido.
+Lo que la rama base endurece después no cuenta hasta que el cambio la mergea; a partir de entonces, conservar el valor antiguo falla.
 La misma comprobación falla cuando crece el número de parámetros con valor por defecto de un caso de uso o el tope de usuarios del fake antiguo.
 Una carpeta exenta falla en cuanto ninguno de sus ficheros pasa del límite.
 

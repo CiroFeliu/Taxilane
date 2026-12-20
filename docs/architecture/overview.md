@@ -88,7 +88,8 @@ The tests in `core/src/test/kotlin/dev/taxilane/architecture/` read the sources 
 Some existing code doesn't follow the rules about the system, shells, length, worktree models, runners, use case defaults and typed throws yet. Each case is on an exception list in `ArchitectureExceptions.kt`, which must match the code exactly: a new case fails, and so does an entry that no longer matches anything, so the lists can only shrink.
 A file over the length limit is capped at its length, and its cap is never raised: a change that needs room in it moves code to new files first.
 A capped file that ends up more than 10 lines under its cap fails until the cap is lowered to its length, so the caps follow the files down.
-On a pull request, a check compares the caps with the base branch's and fails when one was raised or added.
+On a pull request, a check compares the caps with those in the merge-base of the change and its base branch, and fails when one was raised or added.
+What the base branch tightens afterwards doesn't count until the change merges it; from then on, keeping the old value fails.
 The same check fails when a use case's count of defaulted parameters or the old fake's cap of users grows.
 An exempt folder fails once none of its files is over the limit.
 
