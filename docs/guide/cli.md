@@ -8,6 +8,7 @@ taxilane new --branch hotfix/login   # worktree for an existing branch
 taxilane provision ../other-worktree # copy the declared files into a worktree made by another tool
 taxilane status                      # every worktree with its changes, divergence and merged state
 taxilane status --json               # the same, as one JSON document for scripts
+taxilane status --json ~/projects/app # the same for the repository at that path, from any directory
 taxilane base                        # the branch this worktree's branch was created from, its pull request's base
 taxilane overlap                     # the files this worktree changes that another worktree changes too
 taxilane remove TASK-123             # remove one worktree and stop its emulator and simulator
@@ -87,6 +88,10 @@ Prints what the repository asks Taxilane to run or apply, and whether it is appr
 
 ### `status`
 
+```text
+taxilane status [--json] [<path>]
+```
+
 Lists every worktree of the repository, one per line: path, branch (or `(detached)`), then details:
 
 | Detail | Meaning |
@@ -109,10 +114,12 @@ Lists every worktree of the repository, one per line: path, branch (or `(detache
 | `folder-missing` | The folder was deleted by hand. |
 | `status-unavailable (reason)` | Its status couldn't be read, with Git's reason. |
 
+With a `<path>`, it reads the repository containing that path instead of the current directory's, and prints exactly what it prints when run there, so a program that can't choose the working directory of the processes it starts doesn't need a shell to `cd` first. A relative path is resolved against the current directory; a multirepo folder prints its groups. A path that doesn't exist, isn't a folder or isn't inside a Git repository fails with exit code 1 and a message on standard error.
+
 #### `status --json`
 
 ```text
-taxilane status [--json]
+taxilane status [--json] [<path>]
 ```
 
 Prints one compact JSON object on a single line instead of the text lines. Errors still go to standard error as text, with nothing on standard output. For example (wrapped here):
