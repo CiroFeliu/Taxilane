@@ -46,7 +46,7 @@ import kotlin.test.assertTrue
 
 class StatusAllCommandsTest {
 
-    private val home = "/home/dev"
+    private val home = FICTIONAL_HOME
     private val main = "$home/projects/main-repo"
     private val task = "$home/projects/main-repo-worktrees/TASK-1"
     private val other = "$home/projects/other-repo"
@@ -166,6 +166,15 @@ class StatusAllCommandsTest {
                 "$other  main  main  changes=0\n",
             out.toString(),
         )
+    }
+
+    @Test
+    fun `what one engine remembers on disk doesn't reach the next test's engine`() {
+        val writer = engine(FakeProjectRepository()).ports.orcaWorkspaces
+        writer.remember("$home/projects")
+
+        assertEquals("$home/projects", writer.workspacesRoot())
+        assertEquals(null, engine(FakeProjectRepository()).ports.orcaWorkspaces.workspacesRoot())
     }
 
     @Test
