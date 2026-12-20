@@ -17,6 +17,7 @@ import dev.taxilane.domain.FakeResourceLimitsRepository
 import dev.taxilane.domain.InMemoryFileManager
 import dev.taxilane.domain.ScriptedShellCommandExecutor
 import dev.taxilane.domain.executor.CommandResult
+import dev.taxilane.domain.io.NotificationSetup
 import dev.taxilane.domain.io.RepositoryProvisioningSource
 import dev.taxilane.domain.model.CapacityProfile
 import dev.taxilane.domain.model.CustomPool
@@ -24,6 +25,7 @@ import dev.taxilane.domain.model.CustomPoolVariable
 import dev.taxilane.domain.model.EMULATOR_PORT_KEY
 import dev.taxilane.domain.model.EmulatorProvider
 import dev.taxilane.domain.model.EnvironmentDeclaration
+import dev.taxilane.domain.model.HostOs
 import dev.taxilane.domain.model.IOS_SIMULATOR_KEY
 import dev.taxilane.domain.model.IosSimulatorProvider
 import dev.taxilane.domain.model.Project
@@ -36,6 +38,10 @@ import dev.taxilane.domain.model.SimulatorState
 import dev.taxilane.domain.model.parseEnvironmentVariable
 import dev.taxilane.domain.model.parsePoolTemplate
 import dev.taxilane.engine.TaxilaneEngine
+import dev.taxilane.infrastructure.HostNotificationSetup
+import dev.taxilane.infrastructure.OwnProcess
+import dev.taxilane.infrastructure.SystemHostEnvironment
+import dev.taxilane.infrastructure.TaxilaneFiles
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
@@ -105,8 +111,10 @@ class SessionEnvironmentHookTest {
         source: RepositoryProvisioningSource,
         input: String = """{"cwd": "$linked"}""",
         simulators: FakeAppleSimulators = FakeAppleSimulators(),
+        variables: Map<String, String> = emptyMap(),
+        notificationSetup: NotificationSetup? = null,
     ): TaxilaneCli {
-        val environment = hostEnvironment(variables = mapOf("CLAUDE_ENV_FILE" to envFile.toString()))
+        val environment = hostEnvironment(variables = mapOf("CLAUDE_ENV_FILE" to envFile.toString()) + variables)
         return TaxilaneCli(
             engine = TaxilaneEngine(
                 cliEnginePorts(
@@ -138,6 +146,8 @@ class SessionEnvironmentHookTest {
             readInput = { input },
             canonicalPath = { it.trimEnd('/') },
             environment = environment,
+            notificationSetup = notificationSetup,
+            agentProcessId = { null },
         )
     }
 
@@ -148,6 +158,26 @@ class SessionEnvironmentHookTest {
     private fun values(): String = files.readText(live).orEmpty().substringAfter("else\n").removeSuffix("fi\n")
 
     private fun sessionStart(source: RepositoryProvisioningSource): Int = cli(source).run(listOf("hook", "session-start"))
+
+    @Test
+    fun `session-start delivers the environment and the rules when its background command can't start`() {
+        val home = Files.createTempDirectory("session-start-home").toFile()
+        val process = OwnProcess(appLauncher = File(home, "gone/Taxilane").path, javaHome = home.path, classPath = "")
+        val host = HostNotificationSetup(SystemHostEnvironment(HostOs.current(), emptyMap(), home.path, loginShell = null), TaxilaneFiles(home.path), executor, process)
+        val input = """{"session_id": "963d9441", "cwd": "$linked"}"""
+        val source = provisioning(RepositoryProvisioning(environment = EnvironmentDeclaration(listOf(parseEnvironmentVariable("PORT", "\${port}")))))
+
+        val exitCode = cli(source, input, variables = mapOf("HERDR_ENV" to "1", "HERDR_PANE_ID" to "w1:p2"), notificationSetup = host).run(listOf("hook", "session-start"))
+
+        val logged = File(home, ".taxilane/logs/diagnostics.log").readText()
+        home.deleteRecursively()
+        assertEquals(0, exitCode, err.toString())
+        assertTrue("taxilane hook herdr-state" in logged, logged)
+        assertEquals("export PORT='20000'\n", envFile.readText())
+        assertTrue(out.startsWith("Taxilane environment of worktree TASK-123: PORT\n"), out.toString())
+        assertTrue("taxilane guide" in out, out.toString())
+        assertEquals("", err.toString())
+    }
 
     private fun refresh(source: RepositoryProvisioningSource, path: String = linked): Int = cli(source).run(listOf("hook", "session-env", path))
 

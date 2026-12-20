@@ -116,7 +116,6 @@ Ninguno de los dos fallos apareció en la máquina de desarrollo, cuya propia co
 Por orden:
 
 - Arrancar los comandos en segundo plano de Taxilane en la app empaquetada, cuyo runtime no tiene `bin/java`, y que un hook de Claude Code nunca falle porque uno de ellos no pueda arrancar ([#443](https://github.com/CiroFeliu/Taxilane/issues/443)).
-- Mostrar el estado de los hooks de Claude Code en Preferencias sin esperar al de la herramienta de línea de comandos, que en Windows puede tardar hasta un minuto ([#439](https://github.com/CiroFeliu/Taxilane/issues/439)).
 - Tests que obligan al producto a cumplirlo:
   - Subir hasta el 100% los suelos de cobertura que exige CI: las líneas (hoy 97%) y ramas (97%) de la app de escritorio fuera de sus composables, que cubren los tests end to end.
     Las líneas de `core` y `cli`, las ramas de `cli`, todas las ramas de `core` a las que llega alguna entrada, y los textos y los ajustes de proyecto de la app de escritorio ya están cubiertos.

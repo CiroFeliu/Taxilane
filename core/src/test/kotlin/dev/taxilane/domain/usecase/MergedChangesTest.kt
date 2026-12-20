@@ -18,7 +18,7 @@ class MergedChangesTest {
     private val trees = listOf("git", "rev-parse", "--show-object-format", "fork123^{tree}", "$branch^{tree}", "develop^{tree}")
     private val mergeTree = mergeTreeIn("4b825dc642cb6eb9a060e54bf8d69288fbee4904")
     private fun mergeTreeIn(emptyTree: String) = listOf(
-        "git", "--attr-source=$emptyTree", "-c", "core.attributesFile=", "-c", "merge.renormalize=false",
+        "git", "--attr-source=$emptyTree", "-c", "core.attributesFile=", "-c", "merge.renormalize=false", "-c", "merge.default=",
         "merge-tree", "--write-tree", "develop", branch,
     )
     private val rebaseCount = listOf("git", "rev-list", "--cherry-pick", "--right-only", "--count", "develop...$branch")

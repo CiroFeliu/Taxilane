@@ -69,3 +69,5 @@ CREATED="$(cd "$REPOSITORY" && env -i HOME="$HOME" USER="$USER" LOGNAME="$USER" 
   "$LOGIN_SHELL" -l -c 'command -v taxilane >&2 && taxilane new smoke-cli --json')"
 echo "$CREATED"
 "$SCRIPTS/check-worktree.sh" "$REPOSITORY" "$(echo "$CREATED" | jq -r '.path')"
+
+"$SCRIPTS/check-background-command.sh" "$HOMEBREW_BIN/taxilane" "$REPOSITORY" "$WORK/background-command"

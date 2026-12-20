@@ -32,6 +32,7 @@ class ClaudeHooksE2eTest {
         val strings = setHooksSection(appContainer)
 
         awaitText(strings.claudeHooksStatus(HooksInstallState.MISSING))
+        awaitText(strings.commandLineToolStatus(CommandLineToolStatus(CommandLineToolState.AVAILABLE)))
         onNode(hasClickAction() and hasText(strings.claudeHooksInstall)).performClick()
         awaitText(strings.claudeHooksConfirm)
         onNode(hasClickAction() and hasText(strings.claudeHooksConfirm)).performClick()

@@ -305,7 +305,7 @@ class CleanUpWorktreesUseCaseTest {
                 listOf("git", "merge-base", "origin/develop", "feature/TASK-1") to { c -> success(c, "fork123\n") },
                 listOf("git", "rev-parse", "--show-object-format", "fork123^{tree}", "feature/TASK-1^{tree}", "origin/develop^{tree}") to
                     { c -> success(c, "sha1\nforkTree\nbranchTree\ndevelopTree\n") },
-                listOf("git", "--attr-source=4b825dc642cb6eb9a060e54bf8d69288fbee4904", "-c", "core.attributesFile=", "-c", "merge.renormalize=false", "merge-tree", "--write-tree", "origin/develop", "feature/TASK-1") to { c -> success(c, "developTree\n") },
+                listOf("git", "--attr-source=4b825dc642cb6eb9a060e54bf8d69288fbee4904", "-c", "core.attributesFile=", "-c", "merge.renormalize=false", "-c", "merge.default=", "merge-tree", "--write-tree", "origin/develop", "feature/TASK-1") to { c -> success(c, "developTree\n") },
             ),
         )
 
