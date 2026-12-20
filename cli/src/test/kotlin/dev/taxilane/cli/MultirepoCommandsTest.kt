@@ -62,6 +62,7 @@ import kotlin.io.path.readText
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -724,6 +725,31 @@ class MultirepoCommandsTest {
         groupTask1(merged = true)
         cli().run(listOf("clean", "--yes", "--delete-branches"))
         assertTrue(git.calls.any { it.first.take(2) == listOf("git", "branch") && it.second == apiBase })
+    }
+
+    private fun scanFailingWith(failure: (List<String>) -> Exception) = object : ScriptedShellCommandExecutor() {
+        override suspend fun respond(command: List<String>, workingDirectory: String?) =
+            if (command.first() == "ps") throw failure(command) else git.respond(command, workingDirectory)
+    }
+
+    @Test
+    fun `clean removes no group when listing the processes runs out of time`() {
+        groupTask1(merged = true)
+
+        assertEquals(1, cli(executor = scanFailingWith { CommandExecutionException.TimedOut(it, 10.seconds) }).run(listOf("clean", "--yes")))
+
+        assertTrue(err.contains("couldn't check for running agents, so nothing was cleaned up"), err.toString())
+        assertFalse(git.calls.any { it.first.take(3) == listOf("git", "worktree", "remove") })
+    }
+
+    @Test
+    fun `clean of groups says when the processes can't be listed and goes on`() {
+        groupTask1(merged = true)
+
+        assertEquals(0, cli(executor = scanFailingWith { CommandExecutionException(it, java.io.IOException("No such file")) }).run(listOf("clean")))
+
+        assertTrue(err.contains("couldn't check for running agents, so none were taken into account"), err.toString())
+        assertTrue(out.contains("would remove the group feature/TASK-1"), out.toString())
     }
 
     @Test

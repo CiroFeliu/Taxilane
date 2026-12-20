@@ -7,12 +7,12 @@ import dev.taxilane.domain.model.runSuspendCatching
 
 class ClaudeBackgroundShells(private val executor: ShellCommandExecutor) {
 
-    suspend fun of(claudePids: Set<Long>): Map<Long, List<BackgroundShell>> {
+    suspend fun of(claudePids: Set<Long>): Map<Long, List<BackgroundShell>>? {
         if (claudePids.isEmpty()) return emptyMap()
-        return listing()?.let { parseBackgroundShells(it, claudePids) }.orEmpty()
+        return listing()?.let { parseBackgroundShells(it, claudePids) }
     }
 
-    suspend fun hasAny(claudePid: Long): Boolean = of(setOf(claudePid)).isNotEmpty()
+    suspend fun hasAny(claudePid: Long): Boolean = runningFor(claudePid) == true
 
     suspend fun runningFor(claudePid: Long): Boolean? = listing()?.let { parseBackgroundShells(it, setOf(claudePid)).isNotEmpty() }
 

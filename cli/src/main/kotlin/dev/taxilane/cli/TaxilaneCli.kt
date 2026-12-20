@@ -26,6 +26,7 @@ import dev.taxilane.domain.model.DerivedDataQuota
 import dev.taxilane.domain.model.DerivedDataQuotaMode
 import dev.taxilane.domain.model.DerivedDataTrim
 import dev.taxilane.domain.model.ResourceSettings
+import dev.taxilane.domain.usecase.AgentDetection
 import dev.taxilane.domain.usecase.AgentSearch
 import dev.taxilane.domain.usecase.TrimDerivedDataUseCase
 import dev.taxilane.domain.model.BranchType
@@ -492,7 +493,7 @@ class TaxilaneCli(
             RepositoryBases(project.resolveMainBranch().getOrNull(), project.resolveRecordedBases())
         },
         readStatus = { member, mainBranch, base -> engine.readWorktreeStatus(member.worktree, mainBranch, base) },
-        detectAgents = { searches -> engine.detectRunningAgents(searches) },
+        detectAgents = { searches -> engine.detectRunningAgents.detect(searches, AgentDetection.NONE) },
     )
 
     private suspend fun multirepo(command: CliCommand.Multirepo): Int {
@@ -848,6 +849,7 @@ class TaxilaneCli(
 
     private suspend fun cleanGroups(context: MultirepoContext, command: CliCommand.Clean, say: (String) -> Unit): Int {
         val state = readGroups(members(context))
+        if (!canCleanUp(state.detection, ::warn)) return EXIT_FAILURE
         val selection = selectGroupCleanup(state.groups).let { it.copy(loose = selectLooseCleanup(state.ungrouped)) }
         selection.kept.forEach { kept ->
             val reason = when (kept.reason) {
@@ -1285,7 +1287,10 @@ class TaxilaneCli(
 
     private suspend fun clean(command: CliCommand.Clean): Int {
         val say = saying(command.json)
-        multirepoContext()?.takeIf { it.atFolder }?.let { return cleanGroups(it, command, say) }
+        return multirepoContext()?.takeIf { it.atFolder }?.let { cleanGroups(it, command, say) } ?: cleanRepository(command, say)
+    }
+
+    private suspend fun cleanRepository(command: CliCommand.Clean, say: (String) -> Unit): Int {
         val config = configFor(workingDirectory)
         val worktrees = engine.project(config).listWorktrees().getOrThrow()
         val mainBranch = engine.project(config).resolveMainBranch().getOrNull()
@@ -1295,10 +1300,9 @@ class TaxilaneCli(
             .filterNot { it.isMain || it.isPrunable || it.isLocked }
             .associateWith { worktree -> readStatus(worktree, mainBranch, worktree.branch?.let(bases::get) ?: mainBranch) }
         val statuses = statusReads.mapNotNull { (worktree, read) -> read.getOrNull()?.let { worktree.path to it } }.toMap()
-        val agents = DetectRunningAgentsUseCase(executor, herdr, sessionStore, orca = orcaReader, herdrApp = engine.herdrAppReader)(config, worktrees.filterNot { it.isMain || it.isPrunable })
-            .onFailure { err.line("taxilane: couldn't check for running agents, so none were taken into account: ${it.message}") }
-            .getOrNull()
-        val selection = selectCleanup(worktrees, statuses, agents)
+        val detection = engine.agentsForCleanup(config, worktrees)
+        if (!canCleanUp(detection, ::warn)) return EXIT_FAILURE
+        val selection = selectCleanup(worktrees, statuses, detection.agents)
         val candidates = selection.candidates
         selection.keptForRunningAgent.forEach { (worktree, running) ->
             say("kept ${worktree.path} (${running.map { it.name }.distinct().joinToString()} is running)")
@@ -1307,15 +1311,7 @@ class TaxilaneCli(
             read.exceptionOrNull()?.let { CleanSkippedJson(worktree.path, failureReason(it)) }
         }
         skipped.forEach { say("skipped ${it.path} (status unavailable: ${it.reason})") }
-        val plan = CleanJson(
-            dryRun = !command.confirmed,
-            candidates = candidates.map { CleanCandidateJson(it.path, it.branch, it.isPrunable) },
-            keptForAgents = selection.keptForRunningAgent.map { (worktree, running) ->
-                CleanKeptJson(worktree.path, running.map { it.name }.distinct())
-            },
-            skipped = skipped,
-        )
-        return cleanCandidates(config, worktrees, mainBranch, candidates, plan, command, say)
+        return cleanCandidates(config, worktrees, mainBranch, candidates, cleanPlan(selection, skipped, !command.confirmed), command, say)
     }
 
     private suspend fun cleanCandidates(

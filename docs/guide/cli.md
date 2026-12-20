@@ -205,7 +205,7 @@ With `--json` it prints one JSON object with a `projects` array, in the catalog'
 taxilane status --watch --json [--all | <path>] [--interval <seconds>]
 ```
 
-Keeps running and prints one compact JSON line per repository: first its current status, then a new line whenever its document changes. Without `--all` each line is the document `status --json` prints for the repository (the current directory's or the path's); with `--all` each line is one element of `status --all --json`, so a client tells the projects apart by `id`. A check that finds nothing new prints nothing.
+Keeps running and prints one compact JSON line per repository: first its current status, then a new line whenever its document changes. Without `--all` each line is the document `status --json` prints for the repository (the current directory's or the path's); with `--all` each line is one element of `status --all --json`, so a client tells the projects apart by `id`. A check that finds nothing new prints nothing. When a check can't list the machine's processes, the agents of the last one that could are kept and nothing is printed because of it, while what Herdr, its app and Orca report is still read.
 
 It checks every `--interval` seconds (5 by default). Every check reads the running agents and the machine's turns and devices again, but a repository's worktrees and their Git status are only read again when its Git metadata changed (a commit, a fetch, a checkout, staging, a worktree added, removed or locked) or once a minute, so an edit that isn't staged can take up to a minute to show. With seven projects and the default interval it uses a few percent of one core and about 130 MB of memory. Errors are reported as in `status --all --json` with `--all`; without it, a repository that can't be read ends the watch with exit code 1.
 
@@ -355,7 +355,7 @@ taxilane clean [--yes|-y] [--delete-branches] [--stop-gradle-daemons] [--stop-ma
 
 Selects the same worktrees as the desktop app's "Clean up": not the main one, not locked, not one where an agent is running, and either merged with no uncommitted changes or with their folder gone. Without `--yes` it only lists what it would do (`would remove …`) and ends with the command to run, repeating the options you gave and naming only what would be removed; with `--yes` it does it (`removed …`). With nothing to do it prints `Nothing to clean up.`
 
-A worktree where an agent is running is listed as `kept <path> (claude is running)`; if running agents can't be checked on the platform, a note on standard error says so. A worktree whose status couldn't be read is listed as `skipped <path> (status unavailable: <reason>)`.
+A worktree where an agent is running is listed as `kept <path> (claude is running)`; if running agents can't be checked on the platform, a note on standard error says so. When listing the machine's processes runs out of time, as on a loaded machine, `clean` selects and removes nothing and exits with code `1`: run it again, or remove a worktree with [`remove`](#remove). A worktree whose status couldn't be read is listed as `skipped <path> (status unavailable: <reason>)`.
 
 | Option | Also… |
 |---|---|

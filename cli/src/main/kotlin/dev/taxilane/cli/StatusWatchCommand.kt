@@ -4,6 +4,7 @@ import dev.taxilane.domain.io.FileManager
 import dev.taxilane.domain.model.Project
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.runSuspendCatching
+import dev.taxilane.domain.usecase.AgentDetection
 import dev.taxilane.domain.usecase.ReadGitMetadataFingerprintUseCase
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -28,6 +29,8 @@ internal class StatusWatchCommand(
     private val now: () -> Long,
     private val pause: suspend (Long) -> Unit,
 ) {
+    private var detection = AgentDetection.NONE
+
     suspend fun run(repositories: List<WatchedRepository>, intervalSeconds: Int): Int {
         while (true) {
             check(repositories)
@@ -41,10 +44,10 @@ internal class StatusWatchCommand(
         val permits = Semaphore(RepositoryStatusReader.MAX_CONCURRENT_STATUS_READS)
         val gitReads = repositories.map { repository -> async { refresh(repository, permits) } }.awaitAll()
         val readable = repositories.zip(gitReads).mapNotNull { (repository, git) -> git.getOrNull()?.let { repository.config to it.worktrees } }
-        val agents = reader.detectAgents(readable)
+        detection = reader.detectAgents(readable, detection)
         val machine = machineRead.await()
         repositories.zip(gitReads).forEach { (repository, git) ->
-            val read = git.fold({ runSuspendCatching { reader.assemble(repository.config, it, agents, machine) } }, { Result.failure(it) })
+            val read = git.fold({ runSuspendCatching { reader.assemble(repository.config, it, detection.agents, machine) } }, { Result.failure(it) })
             val line = lineOf(repository.project, read).compact()
             if (line != repository.lastLine) {
                 out.append(line).append('\n')
