@@ -94,12 +94,13 @@ The rule itself is the barrier for the failure of the issue. The script tests ar
 ## Risks / Trade-offs
 
 - [With several pull requests ready, each merge makes the rest update and run again, about 5 minutes each] → Accepted in the issue. A merge queue stays possible later: it would need the `merge_group` trigger.
+- [A pull request whose base changes, by hand or when GitHub retargets it after deleting its base, keeps the verdict computed against the old base, since changing the base starts no run] → `branching.md` asks to run the workflow again before merging. Discarded: running on `edited`, which also fires on every title or body edit, cancels the run in progress and would replace a passing verdict with one from a run that tests nothing.
 - [The suite starts some seconds later, after the scope job] → Accepted.
 - [#469 edits the same paragraph of `release.md`] → Whichever is merged second resolves it; the edits are about different sentences.
 
 ## Migration Plan
 
 1. Merge the pull request to `develop`.
-2. Update a documentation-only pull request with `develop` and check that `Tests verdict` passes on it without running the suite (#468 if it is still open).
+2. Check on the first documentation-only pull request to `develop` that `Tests verdict` passes without running the suite. #468 no longer is one: it now carries the smoke test changes of #463.
 3. Show the maintainer the command and the one that undoes it, and run it once confirmed.
 4. Read the ruleset back, check that a pull request behind `develop` is reported as behind, and set #466 to Done.
