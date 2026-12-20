@@ -77,8 +77,40 @@ jobs:
       version: ${{ needs.resolve-version.outputs.version }}
       ref: ${{ needs.resolve-version.outputs.ref }}
 
-  create-release:
+  smoke-test-verdict:
+    name: Smoke test verdict
     needs: [resolve-version, smoke-test]
+    if: ${{ !cancelled() && needs.resolve-version.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      passed: ${{ steps.verdict.outputs.passed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve-version.outputs.ref }}
+          persist-credentials: false
+          sparse-checkout: .github/smoke
+
+      - name: Judge the smoke test
+        id: verdict
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SMOKE_RESULT: ${{ needs.smoke-test.result }}
+        run: |
+          if [ "$SMOKE_RESULT" != "success" ]; then
+            JOBS_FILE="${RUNNER_TEMP}/jobs.json"
+            gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?filter=latest&per_page=100" \
+              --jq '.jobs[]' | jq -s . > "$JOBS_FILE"
+            .github/smoke/smoke-verdict.sh "$JOBS_FILE"
+          fi
+          echo "passed=true" >> "$GITHUB_OUTPUT"
+
+  create-release:
+    needs: [resolve-version, smoke-test-verdict]
+    if: ${{ !cancelled() && needs.resolve-version.result == 'success' && needs.smoke-test-verdict.outputs.passed == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -150,6 +182,7 @@ jobs:
 
   attest-assets:
     needs: create-release
+    if: ${{ !cancelled() && needs.create-release.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -173,6 +206,7 @@ jobs:
 
   publish-release:
     needs: [resolve-version, create-release, attest-assets]
+    if: ${{ !cancelled() && needs.resolve-version.result == 'success' && needs.create-release.result == 'success' && needs.attest-assets.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -202,6 +236,7 @@ jobs:
 
   update-homebrew-cask:
     needs: [resolve-version, publish-release]
+    if: ${{ !cancelled() && needs.resolve-version.result == 'success' && needs.publish-release.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -252,6 +287,7 @@ jobs:
 
   update-scoop-bucket:
     needs: [resolve-version, publish-release]
+    if: ${{ !cancelled() && needs.resolve-version.result == 'success' && needs.publish-release.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -301,6 +337,7 @@ jobs:
 
   update-winget:
     needs: [resolve-version, publish-release]
+    if: ${{ !cancelled() && needs.resolve-version.result == 'success' && needs.publish-release.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
