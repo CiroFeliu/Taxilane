@@ -19,6 +19,10 @@ When a check of `taxilane status --watch` can't read the machine's processes, th
 - **WHEN** Claude is shown as in background and a check can't list the processes
 - **THEN** no line is printed for that check
 
+#### Scenario: The agent ends while its folder can't be read
+- **WHEN** Claude ends and the next check lists the processes but can't read the folders they run in
+- **THEN** a line is printed without Claude
+
 #### Scenario: The agent ends
 - **WHEN** Claude ends and the next check lists the processes
 - **THEN** a line is printed without Claude

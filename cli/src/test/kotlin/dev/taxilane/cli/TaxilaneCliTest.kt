@@ -106,6 +106,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.delay
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -3026,6 +3027,38 @@ class TaxilaneCliTest {
 
         assertEquals(0, exitCode)
         assertTrue(err.startsWith("taxilane: couldn't check for running agents"), err.toString())
+        assertTrue(out.contains("would remove $merged"), out.toString())
+    }
+
+    private fun scanFailingWith(failure: (List<String>) -> Exception) = repositoryExecutor { command, _ ->
+        if (command.first() == "ps") throw failure(command) else null
+    }
+
+    private fun codexInDirty() = FakeHerdrClient(agents = listOf(HerdrAgent("codex", AgentState.WORKING, dirty, "w1:p1")))
+
+    @Test
+    fun `clean removes nothing when listing the processes runs out of time`() {
+        listOf(FakeHerdrClient(), codexInDirty()).forEach { herdr ->
+            listOf(listOf("clean"), listOf("clean", "--yes"), listOf("clean", "--yes", "--json")).forEach { arguments ->
+                err.setLength(0)
+                val executor = scanFailingWith { CommandExecutionException.TimedOut(it, 10.seconds) }
+
+                assertEquals(1, cli(executor, herdr = herdr).run(arguments))
+
+                assertTrue(err.startsWith("taxilane: couldn't check for running agents, so nothing was cleaned up; try again, or remove a worktree with 'taxilane remove': "), err.toString())
+                assertEquals("", out.toString())
+                assertFalse(executor.calls.any { it.first.take(3) == listOf("git", "worktree", "remove") })
+            }
+        }
+    }
+
+    @Test
+    fun `clean says when only the agents a runner reports were checked`() {
+        val executor = scanFailingWith { CommandExecutionException(it, java.io.IOException("No such file")) }
+
+        assertEquals(0, cli(executor, herdr = codexInDirty()).run(listOf("clean")))
+
+        assertTrue(err.startsWith("taxilane: couldn't check for running agents, so only the ones Herdr, the Herdr app or Orca report were taken into account: "), err.toString())
         assertTrue(out.contains("would remove $merged"), out.toString())
     }
 

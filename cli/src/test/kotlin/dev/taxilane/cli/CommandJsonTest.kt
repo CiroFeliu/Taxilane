@@ -41,6 +41,7 @@ import dev.taxilane.domain.model.WorktreeStatus
 import dev.taxilane.domain.usecase.GroupCreation
 import dev.taxilane.domain.usecase.GroupRepositoryOutcome
 import dev.taxilane.domain.usecase.GroupRepositoryResult
+import dev.taxilane.domain.usecase.AgentDetection
 import dev.taxilane.domain.usecase.GroupState
 import dev.taxilane.domain.model.GroupWorktree
 import dev.taxilane.domain.usecase.GroupWorktreeState
@@ -308,7 +309,7 @@ class CommandJsonTest {
             groupState("app", Result.failure(IllegalStateException("git failed"))),
             groupState("web", Result.success(WorktreeStatus(0, null, null, null, base = null)), MainBranch("develop", "refs/heads/develop")),
         )
-        val state = MultirepoState(MultirepoWorktrees(emptyList(), emptyList(), emptyList()), listOf(GroupState(WorktreeGroup("feature/TASK-1", emptyList()), states)), emptyList())
+        val state = MultirepoState(MultirepoWorktrees(emptyList(), emptyList(), emptyList()), listOf(GroupState(WorktreeGroup("feature/TASK-1", emptyList()), states)), emptyList(), AgentDetection.NONE)
 
         val repos = groupStatusJson(multirepo(), state).objects("groups").single().objects("repos")
 

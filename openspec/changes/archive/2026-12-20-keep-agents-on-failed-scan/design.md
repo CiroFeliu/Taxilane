@@ -22,6 +22,10 @@ A failing `ps` usually fails twice: the background shells are listed with anothe
 
 **The last good scan is merged again, not the last result.** `DetectRunningAgentsUseCase` gets `detect(searches, last)`, which returns an `AgentDetection`: the agents, the processes it used and the scan's failure, if any. When the scan fails it merges the processes of `last`, limited to the worktrees searched, with the fresh runner reads, records and registry. The same inputs give the same agents, so nothing is printed, and a change a runner reports still shows. Discarded: the watch keeping its previous agents map whenever a scan fails. It's a few lines less, but it freezes the runners' agents while scans fail, and for good on a machine without `lsof`, where the scan works until the first agent process appears.
 
+**A listing that worked is used even when the folders can't be read.** When `ps` answers and `lsof` fails, the last known agents whose process is no longer listed are dropped, so an `lsof` that keeps failing doesn't show an ended agent forever.
+
+**Unreadable session records only leave that worktree's agents without a state.** Failing the whole detection would freeze every watched project because of one folder.
+
 **The caller holds the last detection.** The watch keeps it between checks and passes it in. The use case stays without that state: it's shared by the whole app, and commands that remove worktrees must not act on remembered processes without choosing to. Discarded: a cache inside the use case.
 
 **`invoke` keeps its contract.** It calls `detect` without last known processes, and still fails only when the scan failed and nothing was reported, so the desktop app and the other commands don't change. Discarded: changing its return type everywhere, which spreads a fix needed before the next release over the app's capped files.
@@ -36,6 +40,8 @@ A failing `ps` usually fails twice: the background shells are listed with anothe
 
 ## Risks / Trade-offs
 
-- [While scans keep failing, an agent that ended is still shown] → It's what the issue asks for, and the next scan that works corrects it. With one check every 5 seconds the delay is short unless `ps` stays broken.
+- [Where the scan always fails, as on Windows, records of sessions that ended without their hook are no longer removed] → Before, every detection there removed the records of live sessions too. Readers check that the record's process is alive, so one only misleads if its process id is reused.
+- [`lsof` hangs on every run, for example on a dead network mount, and `clean` always stops] → The message points to `taxilane remove`, which takes one worktree and goes on with a warning.
+- [While scans keep failing, an agent that ended is still shown if `ps` is the one failing] → It's what the issue asks for, and the next scan that works corrects it. With one check every 5 seconds the delay is short unless `ps` stays broken.
 - [A last known process id reused by another process] → Only its state could be wrong, and only until the next scan that works.
 - [A repository that couldn't be read on the last good check has no last known processes] → Its agents appear with the next scan that works.
