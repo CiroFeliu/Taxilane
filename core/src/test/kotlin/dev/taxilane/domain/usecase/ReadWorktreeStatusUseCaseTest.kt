@@ -364,50 +364,46 @@ class ReadWorktreeStatusUseCaseTest {
         assertEquals(Divergence(ahead = 3, behind = 0), status.base)
     }
 
-    private fun cherryCommand(range: String) = listOf("git", "rev-list", "--cherry-pick", "--right-only", "--count", range)
-    private val squashCommand = listOf("git", "commit-tree", "HEAD^{tree}", "-p", "fork123", "-m", "squash")
+    private fun forkPointCommand(target: String) = listOf("git", "merge-base", target, "HEAD")
+    private fun mergeTreeCommand(target: String) = listOf("git", "--attr-source=4b825dc642cb6eb9a060e54bf8d69288fbee4904", "-c", "core.attributesFile=", "-c", "merge.renormalize=false", "merge-tree", "--write-tree", target, "HEAD")
 
-    private fun squashMerged(target: String): Map<List<String>, (List<String>) -> CommandResult> = mapOf(
-        cherryCommand("$target...HEAD") to { command -> success(command, stdout = "2\n") },
-        listOf("git", "merge-base", target, "HEAD") to { command -> success(command, stdout = "fork123\n") },
-        squashCommand to { command -> success(command, stdout = "squash456\n") },
-        cherryCommand("$target...squash456") to { command -> success(command, stdout = "0\n") },
+    private fun holdsChanges(target: String): Map<List<String>, (List<String>) -> CommandResult> = mapOf(
+        forkPointCommand(target) to { command -> success(command, stdout = "fork123\n") },
+        listOf("git", "rev-parse", "--show-object-format", "fork123^{tree}", "HEAD^{tree}", "$target^{tree}") to
+            { command -> success(command, stdout = "sha1\nforkTree\nbranchTree\ntargetTree\n") },
+        mergeTreeCommand(target) to { command -> success(command, stdout = "targetTree\n") },
     )
 
     @Test
     fun `a branch squash-merged into the main branch is merged`() = runTest {
-        val executor = executor(squashMerged("origin/develop") + mapOf(mainBranchCommand to { command -> success(command, stdout = "3\t2\n") }))
+        val executor = executor(holdsChanges("origin/develop") + mapOf(mainBranchCommand to { command -> success(command, stdout = "3\t2\n") }))
 
         val status = ReadWorktreeStatusUseCase(executor, FakeFileManager())(worktree, mainBranch).getOrThrow()
 
         assertTrue(status.isMergedIntoMainBranch)
         assertTrue(status.isMergedIntoBase)
         assertTrue(status.hasOwnCommits)
-        assertEquals(1, executor.executedCommands.count { it == cherryCommand("origin/develop...HEAD") })
-        assertEquals(SQUASH_COMMIT_ENVIRONMENT, executor.environments[squashCommand])
-        assertEquals(CommandTimeouts.GIT_READ, executor.timeouts[cherryCommand("origin/develop...HEAD")])
+        assertEquals(1, executor.executedCommands.count { it == mergeTreeCommand("origin/develop") })
+        assertEquals(CommandTimeouts.GIT_READ, executor.timeouts[mergeTreeCommand("origin/develop")])
     }
 
     @Test
     fun `a branch rebase-merged into its base is merged although the main branch lacks its changes`() = runTest {
         val executor = executor(
-            mapOf(
-                epicCommand to { command -> success(command, stdout = "5\t3\n") },
-                cherryCommand("origin/epic/redesign...HEAD") to { command -> success(command, stdout = "0\n") },
-            ),
+            holdsChanges("origin/epic/redesign") + mapOf(epicCommand to { command -> success(command, stdout = "5\t3\n") }),
         )
 
         val status = ReadWorktreeStatusUseCase(executor, FakeFileManager())(worktree, mainBranch, epic).getOrThrow()
 
         assertTrue(status.isMergedIntoBase)
         assertFalse(status.isMergedIntoMainBranch)
-        assertTrue(executor.executed(*cherryCommand("origin/develop...HEAD").toTypedArray()))
+        assertTrue(executor.executed(*forkPointCommand("origin/develop").toTypedArray()))
     }
 
     @Test
     fun `a branch squash-merged into the main branch is merged whatever its base holds`() = runTest {
         val executor = executor(
-            squashMerged("origin/develop") + mapOf(
+            holdsChanges("origin/develop") + mapOf(
                 mainBranchCommand to { command -> success(command, stdout = "3\t2\n") },
                 epicCommand to { command -> success(command, stdout = "1\t2\n") },
             ),
@@ -427,7 +423,7 @@ class ReadWorktreeStatusUseCaseTest {
         val status = ReadWorktreeStatusUseCase(executor, FakeFileManager())(worktree, mainBranch).getOrThrow()
 
         assertFalse(status.isMerged)
-        assertTrue(executor.executed(*cherryCommand("origin/develop...HEAD").toTypedArray()))
+        assertTrue(executor.executed(*forkPointCommand("origin/develop").toTypedArray()))
     }
 
     @Test
@@ -441,6 +437,6 @@ class ReadWorktreeStatusUseCaseTest {
 
         ReadWorktreeStatusUseCase(executor, FakeFileManager())(worktree, mainBranch, epic).getOrThrow()
 
-        assertTrue(executor.executedCommands.none { it.take(3) == listOf("git", "rev-list", "--cherry-pick") })
+        assertTrue(executor.executedCommands.none { "merge-base" in it || "merge-tree" in it || "--cherry-pick" in it })
     }
 }

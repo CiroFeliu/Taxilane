@@ -751,12 +751,17 @@ Remote-tracking branches are only as fresh as the user's last fetch.
 
 #### Squash and rebase merges
 
-A squash or rebase merge leaves a branch ahead of its target, because its changes land there in new commits. A branch reads as merged into a target that already holds its changes:
+A squash or rebase merge leaves a branch ahead of its target, because its changes land there in new commits. A branch reads as merged into a target that already holds its changes, that is, when merging the branch into the target wouldn't change the target's files:
 
-1. `git rev-list --cherry-pick --right-only --count <target>...<branch>` counts the branch's commits without a commit with the same changes (same `git patch-id`) in the target. `0` is a rebase merge.
-2. Otherwise, `git merge-base <target> <branch>` gives the fork point and `git commit-tree <branch>^{tree} -p <fork point> -m squash` builds one unreferenced commit holding the branch's whole change, with a fixed author, committer and date so the same branch state always gives the same object. The same count over `<target>...<that commit>` being `0` is a squash merge.
+1. `git merge-base <target> <branch>` gives the fork point.
+2. `git rev-parse --show-object-format <fork point>^{tree} <branch>^{tree} <target>^{tree}` reads the object format and the three trees. A branch whose tree equals its fork point's has a whole change that cancels out, and doesn't read as merged.
+3. `git --attr-source=<empty tree> -c core.attributesFile= -c merge.renormalize=false merge-tree --write-tree <target> <branch>` merges them without touching the index or a working tree, and without the repository's attributes, so a merge driver such as `merge=union` can't fold a branch's change away. A clean merge (exit 0) whose tree is the target's means the target holds the branch's changes; another tree, or conflicts (exit 1), means it doesn't.
 
-A failed or unreadable step means not merged. Patch ids compare each commit's own diff, so the target moving on after the merge doesn't matter; a squash whose conflict resolution changed the branch's changes, or one of several branches together, still reads as unmerged, and so does a branch whose commits cancel each other out. Branch deletion (`DeleteMergedBranchUseCase`, cleanup) applies the same check after `git merge-base --is-ancestor` fails.
+The cost is one merge of the files both sides changed, so it doesn't grow with the commits the target gained since the branch forked. A branch squash-merged together with other branches, or after resolving conflicts its own way, reads as merged; one whose lines the target changed again after the merge doesn't, so it is removed by hand. A failed or unreadable step means not merged.
+
+A Git older than 2.40 rejects `--write-tree` or `--attr-source` (any exit code other than 0 or 1), and the check falls back to comparing patches: `git rev-list --cherry-pick --right-only --count <target>...<branch>` being `0` is a rebase merge; otherwise `git commit-tree <branch>^{tree} -p <fork point> -m squash` builds one unreferenced commit holding the branch's whole change, with a fixed author, committer and date so the same branch state always gives the same object, and the same count over `<target>...<that commit>` being `0` is a squash merge. That comparison computes the patch of every commit the target gained since the fork, which takes seconds per worktree in large repositories.
+
+Branch deletion (`DeleteMergedBranchUseCase`, cleanup) applies the same check after `git merge-base --is-ancestor` fails.
 
 ### `CleanUpWorktreesUseCase`
 

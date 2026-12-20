@@ -302,10 +302,10 @@ class CleanUpWorktreesUseCaseTest {
         val executor = executor(
             mapOf(
                 listOf("git", "merge-base", "--is-ancestor", "feature/TASK-1", "origin/develop") to { c -> failure(c, stderr = "") },
-                listOf("git", "rev-list", "--cherry-pick", "--right-only", "--count", "origin/develop...feature/TASK-1") to { c -> success(c, "2\n") },
                 listOf("git", "merge-base", "origin/develop", "feature/TASK-1") to { c -> success(c, "fork123\n") },
-                listOf("git", "commit-tree", "feature/TASK-1^{tree}", "-p", "fork123", "-m", "squash") to { c -> success(c, "squash456\n") },
-                listOf("git", "rev-list", "--cherry-pick", "--right-only", "--count", "origin/develop...squash456") to { c -> success(c, "0\n") },
+                listOf("git", "rev-parse", "--show-object-format", "fork123^{tree}", "feature/TASK-1^{tree}", "origin/develop^{tree}") to
+                    { c -> success(c, "sha1\nforkTree\nbranchTree\ndevelopTree\n") },
+                listOf("git", "--attr-source=4b825dc642cb6eb9a060e54bf8d69288fbee4904", "-c", "core.attributesFile=", "-c", "merge.renormalize=false", "merge-tree", "--write-tree", "origin/develop", "feature/TASK-1") to { c -> success(c, "developTree\n") },
             ),
         )
 

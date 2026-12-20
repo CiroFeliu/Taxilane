@@ -751,12 +751,17 @@ Las ramas remotas de seguimiento están tan actualizadas como el último fetch d
 
 #### Merges por squash y rebase
 
-Un merge por squash o rebase deja la rama por delante de su destino, porque sus cambios llegan allí en commits nuevos. Una rama se lee como mergeada en un destino que ya contiene sus cambios:
+Un merge por squash o rebase deja la rama por delante de su destino, porque sus cambios llegan allí en commits nuevos. Una rama se lee como mergeada en un destino que ya contiene sus cambios, es decir, cuando mergear la rama en el destino no cambiaría los archivos del destino:
 
-1. `git rev-list --cherry-pick --right-only --count <destino>...<rama>` cuenta los commits de la rama sin un commit con los mismos cambios (mismo `git patch-id`) en el destino. `0` es un merge por rebase.
-2. Si no, `git merge-base <destino> <rama>` da el punto de bifurcación y `git commit-tree <rama>^{tree} -p <punto de bifurcación> -m squash` construye un commit sin referenciar con todo el cambio de la rama, con autor, committer y fecha fijos para que el mismo estado de la rama dé siempre el mismo objeto. Que el mismo recuento sobre `<destino>...<ese commit>` sea `0` es un merge por squash.
+1. `git merge-base <destino> <rama>` da el punto de bifurcación.
+2. `git rev-parse --show-object-format <punto de bifurcación>^{tree} <rama>^{tree} <destino>^{tree}` lee el formato de objetos y los tres árboles. Una rama cuyo árbol es igual al de su punto de bifurcación tiene un cambio total que se anula, y no se lee como mergeada.
+3. `git --attr-source=<árbol vacío> -c core.attributesFile= -c merge.renormalize=false merge-tree --write-tree <destino> <rama>` los mergea sin tocar el índice ni un árbol de trabajo, y sin los atributos del repositorio, para que un driver de merge como `merge=union` no pueda hacer desaparecer el cambio de una rama. Un merge limpio (código 0) cuyo árbol es el del destino significa que el destino contiene los cambios de la rama; otro árbol, o conflictos (código 1), significa que no.
 
-Un paso que falla o no se puede leer significa no mergeada. Los patch ids comparan el diff propio de cada commit, así que da igual que el destino avance después del merge; un squash cuya resolución de conflictos cambió los cambios de la rama, o uno de varias ramas juntas, sigue leyéndose como no mergeada, igual que una rama cuyos commits se anulan entre sí. El borrado de ramas (`DeleteMergedBranchUseCase`, la limpieza) aplica la misma comprobación cuando falla `git merge-base --is-ancestor`.
+El coste es un merge de los archivos que cambiaron ambos lados, así que no crece con los commits que ganó el destino desde que la rama se bifurcó. Una rama mergeada por squash junto con otras ramas, o tras resolver conflictos a su manera, se lee como mergeada; una cuyas líneas el destino volvió a cambiar después del merge no, así que se elimina a mano. Un paso que falla o no se puede leer significa no mergeada.
+
+Un Git anterior a 2.40 rechaza `--write-tree` o `--attr-source` (cualquier código distinto de 0 o 1), y la comprobación recurre a comparar parches: que `git rev-list --cherry-pick --right-only --count <destino>...<rama>` sea `0` es un merge por rebase; si no, `git commit-tree <rama>^{tree} -p <punto de bifurcación> -m squash` construye un commit sin referenciar con todo el cambio de la rama, con autor, committer y fecha fijos para que el mismo estado de la rama dé siempre el mismo objeto, y que el mismo recuento sobre `<destino>...<ese commit>` sea `0` es un merge por squash. Esa comparación calcula el parche de cada commit que ganó el destino desde la bifurcación, lo que tarda segundos por worktree en repositorios grandes.
+
+El borrado de ramas (`DeleteMergedBranchUseCase`, la limpieza) aplica la misma comprobación cuando falla `git merge-base --is-ancestor`.
 
 ### `CleanUpWorktreesUseCase`
 

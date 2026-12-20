@@ -211,7 +211,6 @@
     <ID>ReturnCount:MacDerivedDataSource.kt:MacDerivedDataSource$private fun plistEntry: PlistEntry?</ID>
     <ID>ReturnCount:MacDerivedDataSource.kt:MacDerivedDataSource$private suspend fun location: String</ID>
     <ID>ReturnCount:MachineUninstall.kt:MachineUninstall$private suspend fun launcher: UninstallItem?</ID>
-    <ID>ReturnCount:MergedChanges.kt:internal suspend fun holdsChangesOf: Boolean</ID>
     <ID>ReturnCount:MigrateUserFolderUseCase.kt:MigrateUserFolderUseCase$operator fun invoke: Result&lt;UserFolderMigration&gt;</ID>
     <ID>ReturnCount:Multirepo.kt:fun relativeMultirepoPath: String</ID>
     <ID>ReturnCount:NioCustomPoolLeaseStore.kt:NioCustomPoolLeaseStore$override fun read: CustomPoolLeases</ID>
