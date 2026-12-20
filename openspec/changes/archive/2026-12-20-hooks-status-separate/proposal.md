@@ -13,6 +13,7 @@ Issue: #439
 - "Remove" stays available while the tool is being checked, since removing the hooks doesn't need the tool.
 - The text that asks to install the tool first only appears once the tool is known not to be usable.
 - The notice that suggests the hooks in the worktree view still waits for the tool's status, so it never names a prerequisite that may not be missing.
+- When the tool's status can't be read, for example because PowerShell times out, the section shows the error with "Try again". Today the failure closes Preferences.
 
 ## Capabilities
 

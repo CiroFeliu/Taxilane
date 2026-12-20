@@ -263,6 +263,7 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
     override val herdrPluginDialogIntro = "Taxilane will run these Herdr commands to install it from its repository:"
     override val herdrPluginRun = "Run"
     override val commandLineToolLabel = "Command-line tool"
+    override val commandLineToolChecking = "Checking the taxilane command…"
     override fun commandLineToolStatus(status: CommandLineToolStatus) = when (status.state) {
         CommandLineToolState.AVAILABLE -> "The taxilane command is available"
         CommandLineToolState.INSTALLED_NOT_ON_PATH ->

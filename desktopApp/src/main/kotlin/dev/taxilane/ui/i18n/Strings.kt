@@ -266,6 +266,7 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     val herdrPluginDialogIntro: String
     val herdrPluginRun: String
     val commandLineToolLabel: String
+    val commandLineToolChecking: String
     fun commandLineToolStatus(status: CommandLineToolStatus): String
     val commandLineToolNeededByHooks: String
     val commandLineToolInstall: String

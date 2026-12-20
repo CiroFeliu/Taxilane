@@ -40,7 +40,7 @@ fun ClaudeHooksSection(state: ClaudeHooksState, os: HostOs = HostOs.current(), h
             NeutralTextButton(onClick = { state.request(HooksAction.REMOVE) }) { Text(strings.claudeHooksRemove) }
         }
     }
-    if (state.installAction != null && !state.canChangeHooks) {
+    if (state.installAction != null && state.toolNeedsAttention) {
         Text(strings.claudeHooksNeedsTool, style = MaterialTheme.typography.bodySmall)
     }
     CommandLineToolPrerequisite(state, os, showWhenReady = true)
@@ -60,7 +60,11 @@ private fun HooksActionButton(state: ClaudeHooksState, action: HooksAction, stri
 
 @Composable
 internal fun CommandLineToolPrerequisite(state: ClaudeHooksState, os: HostOs, showWhenReady: Boolean) {
-    val status = state.toolStatus ?: return
+    val status = state.toolStatus
+    if (status == null) {
+        if (showWhenReady) CommandLineToolUnread(state)
+        return
+    }
     val strings = LocalStrings.current
     val scope = rememberCoroutineScope()
     val needsAttention = state.toolNeedsAttention
@@ -68,6 +72,7 @@ internal fun CommandLineToolPrerequisite(state: ClaudeHooksState, os: HostOs, sh
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs), modifier = Modifier.padding(top = if (showWhenReady) Spacing.sm else 0.dp)) {
         if (showWhenReady) Text(strings.commandLineToolLabel, style = MaterialTheme.typography.labelLarge)
         Text(strings.commandLineToolStatus(status), style = MaterialTheme.typography.bodyMedium)
+        if (showWhenReady) CommandLineToolReadError(state)
         if (needsAttention && showWhenReady) {
             Text(strings.commandLineToolNeededByHooks, style = MaterialTheme.typography.bodySmall)
         }
@@ -92,6 +97,22 @@ internal fun CommandLineToolPrerequisite(state: ClaudeHooksState, os: HostOs, sh
             }
         }
     }
+}
+
+@Composable
+private fun CommandLineToolUnread(state: ClaudeHooksState) {
+    val strings = LocalStrings.current
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs), modifier = Modifier.padding(top = Spacing.sm)) {
+        Text(strings.commandLineToolLabel, style = MaterialTheme.typography.labelLarge)
+        if (state.toolReadError == null) Text(strings.commandLineToolChecking, style = MaterialTheme.typography.bodyMedium)
+        CommandLineToolReadError(state)
+    }
+}
+
+@Composable
+private fun CommandLineToolReadError(state: ClaudeHooksState) {
+    val scope = rememberCoroutineScope()
+    state.toolReadError?.let { ErrorNotice(error = it, onDismiss = null, onRetry = { scope.launch { state.refreshTool() } }) }
 }
 
 @Composable

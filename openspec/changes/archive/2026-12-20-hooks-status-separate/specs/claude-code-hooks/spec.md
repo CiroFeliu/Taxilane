@@ -21,6 +21,10 @@ Settings SHALL show the hooks' status as soon as it is read, without waiting for
 - **WHEN** Settings is opened again after both statuses were read
 - **THEN** the last statuses read stay shown until the new ones arrive
 
+#### Scenario: Tool status can't be read
+- **WHEN** reading the tool's status fails, for example because PowerShell times out
+- **THEN** Settings stays open with the hooks' status, shows the error with an action to try again, and keeps the tool's last status if there was one
+
 ## MODIFIED Requirements
 
 ### Requirement: Suggest the hooks once
