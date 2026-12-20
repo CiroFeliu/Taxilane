@@ -68,6 +68,15 @@ class MergedChangesRealGitTest {
         git("switch", "--quiet", "develop")
     }
 
+    private fun removeLineThatDevelopEdits(branch: String) {
+        git("switch", "--quiet", "-c", branch, "develop")
+        write("app.txt", (1..10).filter { it != 2 }.joinToString("\n") { "line $it" })
+        commit("remove line 2")
+        git("switch", "--quiet", "develop")
+        editLine(2, "edited in develop")
+        commit("edit line 2")
+    }
+
     private fun developCommit(file: String) {
         write(file, file)
         commit("develop $file")
@@ -142,12 +151,23 @@ class MergedChangesRealGitTest {
     fun `a merge driver that folds the branch's change away doesn't make it held`() {
         write(".gitattributes", "app.txt merge=union")
         commit("union merges")
-        git("switch", "--quiet", "-c", "feature", "develop")
-        write("app.txt", (1..10).filter { it != 2 }.joinToString("\n") { "line $it" })
-        commit("remove line 2")
-        git("switch", "--quiet", "develop")
-        editLine(2, "edited in develop")
-        commit("edit line 2")
+        removeLineThatDevelopEdits("feature")
+
+        assertFalse(holds("feature"))
+    }
+
+    @Test
+    fun `a default merge driver that folds the branch's change away doesn't make it held`() {
+        git("config", "merge.default", "union")
+        removeLineThatDevelopEdits("feature")
+
+        assertFalse(holds("feature"))
+    }
+
+    @Test
+    fun `a configured driver named like the built-in text merge doesn't make a branch held`() {
+        git("config", "merge.text.driver", "true")
+        removeLineThatDevelopEdits("feature")
 
         assertFalse(holds("feature"))
     }
