@@ -11,7 +11,6 @@
     <ID>CyclomaticComplexMethod:MultirepoArguments.kt:internal fun parseMultirepo: CliCommand.Multirepo</ID>
     <ID>CyclomaticComplexMethod:RunnerOpeningLines.kt:internal fun openingLine: String</ID>
     <ID>CyclomaticComplexMethod:SimulatorStorageCommands.kt:internal fun parseSimulatorStorage: SimulatorStorageCommand</ID>
-    <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private fun statusLine: String</ID>
     <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun cleanCandidates: Int</ID>
     <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun cleanGroups: Int</ID>
     <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun device: Int</ID>
@@ -142,10 +141,8 @@
     <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$command.device!!</ID>
     <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$command.file!!</ID>
     <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$command.taskId!!</ID>
-    <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$entry.statusProblem!!</ID>
     <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$owner!!</ID>
     <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$result.path!!</ID>
-    <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$state.status!!</ID>
     <ID>UnusedImport:TaxilaneCli.kt:import dev.taxilane.domain.model.RunnerOutcome</ID>
     <ID>UnusedPrivateProperty:TaxilaneCli.kt:TaxilaneCli$private val composeRegistry = ports.composeRegistry</ID>
     <ID>UnusedPrivateProperty:TaxilaneCli.kt:TaxilaneCli$private val contributions = engine.contributions</ID>

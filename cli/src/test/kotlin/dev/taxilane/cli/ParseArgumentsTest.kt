@@ -115,11 +115,13 @@ class ParseArgumentsTest {
     }
 
     @Test
-    fun `status takes only the json flag`() {
+    fun `status takes the json flag and at most one path`() {
         assertEquals(CliCommand.Status(), command("status"))
         assertEquals(CliCommand.Status(json = true), command("status", "--json"))
+        assertEquals(CliCommand.Status(json = true, path = "../main-repo"), command("status", "--json", "../main-repo"))
+        assertEquals(CliCommand.Status(json = true, path = "/w/a"), command("status", "/w/a", "--json"))
         assertEquals("unknown option '--yaml' for 'status'", usageError("status", "--yaml"))
-        assertEquals("'status' takes no arguments, got 'extra'", usageError("status", "extra"))
+        assertEquals("'status' takes at most one path", usageError("status", "/w/a", "/w/b"))
     }
 
     @Test

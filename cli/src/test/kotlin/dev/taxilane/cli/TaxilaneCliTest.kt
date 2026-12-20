@@ -1986,6 +1986,79 @@ class TaxilaneCliTest {
         assertEquals("taxilane: Base repository doesn't exist: $base\n", err.toString())
     }
 
+    private fun statusFrom(workingDirectory: String, vararg args: String, executor: Executor = repositoryExecutor(), folders: Set<String> = emptySet()): Int {
+        out.clear()
+        err.clear()
+        val files = FakeFileManager(existing = listOf(base, "$base/local.properties"), directories = folders)
+        return cli(executor, fileManager = files, workingDirectory = workingDirectory).run(listOf("status", *args))
+    }
+
+    @Test
+    fun `status json with a path prints what it prints inside that path`() {
+        statusFrom(base, "--json")
+        val inside = out.toString()
+
+        val exitCode = statusFrom("/home/dev", "--json", base, folders = setOf(base))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals(inside, out.toString())
+    }
+
+    @Test
+    fun `status with a path prints the same lines as inside that path`() {
+        statusFrom(base)
+        val inside = out.toString()
+
+        val exitCode = statusFrom("/home/dev", base, folders = setOf(base))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals(inside, out.toString())
+    }
+
+    @Test
+    fun `status reads the repository containing a linked worktree's subfolder`() {
+        val executor = repositoryExecutor()
+
+        val exitCode = statusFrom("/home/dev", "--json", "$merged/src", executor = executor, folders = setOf("$merged/src"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals(base, Json.parseToJsonElement(out.toString()).jsonObject.getValue("repository").jsonPrimitive.content)
+        assertTrue(executor.calls.any { (command, directory) -> "--git-common-dir" in command && directory == "$merged/src" }, executor.calls.toString())
+    }
+
+    @Test
+    fun `status resolves a relative path against the current directory`() {
+        val executor = repositoryExecutor()
+
+        val exitCode = statusFrom("/home/dev/projects/other-repo", "../main-repo", executor = executor, folders = setOf(base))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(executor.calls.any { (command, directory) -> "--git-common-dir" in command && directory == base }, executor.calls.toString())
+    }
+
+    @Test
+    fun `status with a folder outside any repository fails naming it`() {
+        val outside = repositoryExecutor { command, directory -> if (directory == "/tmp/notes") Executor.fail(command, "fatal: not a git repository", 128) else null }
+
+        val exitCode = statusFrom("/home/dev", "--json", "/tmp/notes", executor = outside, folders = setOf("/tmp/notes"))
+
+        assertEquals(1, exitCode)
+        assertEquals("", out.toString())
+        assertEquals("taxilane: No Git repository found at /tmp/notes\n", err.toString())
+    }
+
+    @Test
+    fun `status with a path that isn't a folder fails before running git`() {
+        val executor = repositoryExecutor()
+
+        val exitCode = statusFrom("/home/dev", "/home/dev/projects/missing", executor = executor)
+
+        assertEquals(1, exitCode)
+        assertEquals("", out.toString())
+        assertEquals("taxilane: no folder at /home/dev/projects/missing\n", err.toString())
+        assertTrue(executor.calls.isEmpty(), executor.calls.toString())
+    }
+
     private class ConcurrencyRecordingExecutor(private val delegate: ScriptedShellCommandExecutor) : ScriptedShellCommandExecutor() {
         private var inFlight = 0
         var maxInFlight = 0

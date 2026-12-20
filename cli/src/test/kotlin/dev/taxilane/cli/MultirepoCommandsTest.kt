@@ -376,6 +376,20 @@ class MultirepoCommandsTest {
     }
 
     @Test
+    fun `status with the multirepo folder as path prints its groups from another directory`() {
+        groupTask1()
+        cli().run(listOf("status", "--json"))
+        val inside = out.toString()
+        out.clear()
+        val files = FakeFileManager(existing = listOf(folder, appBase, apiBase, docsBase), directories = setOf(folder))
+
+        val exitCode = cli(workingDirectory = "/home/dev", files = files).run(listOf("status", "--json", folder))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals(inside, out.toString())
+    }
+
+    @Test
     fun `status with no groups says so`() {
         cli().run(listOf("status"))
 

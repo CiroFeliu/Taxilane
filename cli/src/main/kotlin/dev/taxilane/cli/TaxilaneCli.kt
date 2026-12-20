@@ -8,8 +8,6 @@ import dev.taxilane.domain.io.HostEnvironment
 import dev.taxilane.domain.io.RepositoryApproval
 import dev.taxilane.domain.io.ApprovalDecision
 import dev.taxilane.domain.model.CustomPoolWait
-import dev.taxilane.domain.model.BuildTurnState
-import dev.taxilane.domain.model.DesktopTurnState
 import dev.taxilane.domain.model.DesktopWait
 import dev.taxilane.domain.model.DevicePlatform
 import dev.taxilane.domain.model.DeviceRequest
@@ -62,7 +60,6 @@ import dev.taxilane.domain.model.ReleaseRecord
 import dev.taxilane.domain.model.ResourceKind
 import dev.taxilane.domain.model.SimulatorDevice
 import dev.taxilane.domain.model.SimulatorSettings
-import dev.taxilane.domain.model.RunningAgent
 import dev.taxilane.domain.model.ShellQuoting
 import dev.taxilane.domain.model.WorkflowContext
 import dev.taxilane.domain.model.WorkflowRules
@@ -127,7 +124,6 @@ import dev.taxilane.domain.usecase.herdrDetail
 import dev.taxilane.domain.usecase.ClaudeSessionNaming
 import dev.taxilane.domain.usecase.OrcaAgentRunner
 import dev.taxilane.domain.usecase.ResourceAcquisition
-import dev.taxilane.domain.usecase.HerdrAppFolder
 import dev.taxilane.domain.usecase.classifyOrigin
 import dev.taxilane.domain.usecase.formatEnvironment
 import dev.taxilane.domain.usecase.idleDaemonsOfRemovedWorktrees
@@ -152,7 +148,6 @@ import dev.taxilane.domain.usecase.GroupContext
 import dev.taxilane.domain.usecase.GroupKeptReason
 import dev.taxilane.domain.usecase.GroupRepositoryOutcome
 import dev.taxilane.domain.usecase.GroupTarget
-import dev.taxilane.domain.usecase.GroupWorktreeState
 import dev.taxilane.domain.usecase.MultirepoContext
 import dev.taxilane.domain.usecase.MultirepoMember
 import dev.taxilane.domain.io.AgentRunner
@@ -186,11 +181,6 @@ import java.time.Duration
 import java.time.Instant
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.currentCoroutineContext
@@ -250,7 +240,6 @@ class TaxilaneCli(
     private val kmpTestWiring = ports.kmpTestWiring
     private val resourceLimits = ports.resourceLimits
     private val derivedDataSource = ports.derivedData
-    private val herdrConfig = ports.herdrConfig
     private val herdr = ports.herdr
     private val orca = ports.orca
     private val gitHub = ports.gitHub
@@ -313,6 +302,7 @@ class TaxilaneCli(
     private val acquirePhysicalDevice = engine.acquirePhysicalDevice
     private val releasePhysicalDevice = engine.releasePhysicalDevice
     private val readCustomPools = engine.readCustomPools
+    private val statusReader = RepositoryStatusReader(engine, { configFor(it) }, ::runnerInUse)
     private val managePhysicalDevices = engine.managePhysicalDevices
 
     fun run(args: List<String>): Int = when (val parsed = parseArguments(args)) {
@@ -481,10 +471,10 @@ class TaxilaneCli(
 
     private var ignoredDeclarationNoted = false
 
-    private suspend fun multirepoContext(): MultirepoContext? {
-        val context = resolveMultirepo(workingDirectory).getOrThrow()
+    private suspend fun multirepoContext(directory: String = workingDirectory): MultirepoContext? {
+        val context = resolveMultirepo(directory).getOrThrow()
         if (context == null && !ignoredDeclarationNoted) {
-            runCatching { resolveMultirepo.nearestDeclaration(workingDirectory) }.getOrNull()?.let { ignored ->
+            runCatching { resolveMultirepo.nearestDeclaration(directory) }.getOrNull()?.let { ignored ->
                 ignoredDeclarationNoted = true
                 err.line("taxilane: ignoring ${printable(ignored.declarationPath)}: it isn't approved on this machine; review it with 'taxilane multirepo trust'")
             }
@@ -813,30 +803,6 @@ class TaxilaneCli(
         return EXIT_OK
     }
 
-    private fun groupWorktreeLine(state: GroupWorktreeState, showBranch: Boolean): String {
-        val worktree = state.member.worktree
-        val details = buildList {
-            add(state.member.alias)
-            add(worktree.path)
-            if (showBranch) add(worktree.branch ?: "(detached)")
-            state.agents.takeIf { it.isNotEmpty() }?.let { agents -> add("agents=${agents.joinToString(",") { agentLabel(it) }}") }
-            if (worktree.isPrunable) {
-                add("folder-missing")
-            } else {
-                state.status!!.fold(
-                    onSuccess = { status ->
-                        add("changes=${status.uncommittedChanges}")
-                        status.base?.let { add("ahead=${it.ahead} behind=${it.behind} of ${status.baseName}") }
-                        if (status.isMerged) add("merged")
-                        if (status.isNotStarted) add("not-started")
-                    },
-                    onFailure = { add(statusUnavailable(failureReason(it))) },
-                )
-            }
-        }
-        return details.joinToString("  ")
-    }
-
     private suspend fun openInMultirepo(context: MultirepoContext, command: CliCommand.Open): Int {
         if (command.newSession) {
             err.line("taxilane: --new opens another session in a single repository's checkout, not in a multirepo folder")
@@ -1115,58 +1081,10 @@ class TaxilaneCli(
     }
 
     private suspend fun status(command: CliCommand.Status): Int {
-        multirepoContext()?.takeIf { it.atFolder }?.let { return groupStatus(it, command.json) }
-        val config = configFor(workingDirectory)
-        val worktrees = engine.project(config).listWorktrees().getOrThrow()
-        val readStatus = engine.readWorktreeStatus
-        val herdrWorktreesRoot = herdrConfig.worktreesRoot()
-        val herdrApp = ports.herdrAppConfig.worktreesRoot()?.takeIf { ports.herdrApp.isInstalled() }?.let { HerdrAppFolder(it, inUse = runnerInUse() == RunnerId.HERDR_APP) }
-        val (mainBranch, entries) = coroutineScope {
-            val mainBranchRead = async { engine.project(config).resolveMainBranch().getOrNull() }
-            val agentsRead = async {
-                engine.detectRunningAgents(config, worktrees.filterNot { it.isPrunable }).getOrNull().orEmpty()
-            }
-            val desktopRead = async { readDesktopTurn().getOrElse { DesktopTurnState(holder = null, waiting = emptyList()) } }
-            val buildsRead = async { engine.readBuildTurn().getOrElse { BuildTurnState.EMPTY } }
-            val devicesRead = async { readPhysicalDevices.ifAnyHeld() }
-            val poolsRead = async { readCustomPools(config.baseRepositoryPath).getOrElse { emptyList() } }
-            val basesRead = async { engine.project(config).readBaseBranches().getOrElse { emptyMap() } }
-            val resolvedBasesRead = async { engine.project(config).resolveRecordedBases() }
-            val mainBranch = mainBranchRead.await()
-            val resolvedBases = resolvedBasesRead.await()
-            val permits = Semaphore(MAX_CONCURRENT_STATUS_READS)
-            val reads = worktrees.map { worktree ->
-                async {
-                    if (worktree.isPrunable) null else permits.withPermit { readStatus(worktree, mainBranch, worktree.branch?.let(resolvedBases::get) ?: mainBranch) }
-                }
-            }.awaitAll()
-            val agents = agentsRead.await()
-            val desktop = desktopRead.await()
-            val builds = buildsRead.await()
-            val devices = devicesRead.await()
-            val bases = basesRead.await()
-            val listeningPorts = orcaReader.ports(worktrees)
-            mainBranch to worktrees.zip(reads) { worktree, read ->
-                WorktreeEntry(
-                    worktree,
-                    read?.getOrNull(),
-                    classifyOrigin(worktree, config, herdrWorktreesRoot, orcaReader.origins(), herdrApp),
-                    read?.exceptionOrNull()?.let(::failureReason),
-                    agents[worktree.path].orEmpty(),
-                    desktop,
-                    worktree.branch?.let(bases::get),
-                    listeningPorts?.get(worktree.path),
-                    devices,
-                    poolsRead.await(),
-                    builds,
-                )
-            }
-        }
-        if (command.json) {
-            printJson(statusJson(config.baseRepositoryPath, mainBranch?.name, entries))
-        } else {
-            entries.forEach { out.line(statusLine(it)) }
-        }
+        val directory = if (command.path == null) workingDirectory else existingFolder(command.path)
+        multirepoContext(directory)?.takeIf { it.atFolder }?.let { return groupStatus(it, command.json) }
+        val status = statusReader.read(directory)
+        if (command.json) printJson(statusJson(status.repository, status.mainBranch, status.entries)) else status.entries.forEach { out.line(statusLine(it)) }
         return EXIT_OK
     }
 
@@ -3194,46 +3112,13 @@ class TaxilaneCli(
         return if (worktreesRoot != null) config.copy(worktreesRoot = worktreesRoot) else config
     }
 
-    private fun statusLine(entry: WorktreeEntry): String {
-        val (worktree, status, origin) = entry
-        val details = buildList {
-            add(worktree.branch ?: "(detached)")
-            if (worktree.isMain) add("main")
-            origin?.let { add("origin=${it.label}") }
-            entry.base?.let { add("base=$it") }
-            if (worktree.isLocked) add("locked")
-            entry.agents.takeIf { it.isNotEmpty() }?.let { agents -> add("agents=${agents.joinToString(",") { agentLabel(it) }}") }
-            entry.listeningPorts?.takeIf { it.isNotEmpty() }?.let { ports -> add("listening=${ports.joinToString(",") { it.port.toString() }}") }
-            desktopTurnStatusNote(entry.desktop, worktree.path)?.let(::add)
-            buildStatusNote(entry.builds, worktree.path)?.let(::add)
-            addAll(deviceStatusNotes(entry.devices, worktree.path))
-            addAll(customPoolStatusNotes(entry.pools, worktree.path))
-            when {
-                worktree.isPrunable -> add("folder-missing")
-                status == null -> add(statusUnavailable(entry.statusProblem!!))
-                else -> {
-                    add("changes=${status.uncommittedChanges}")
-                    status.upstream?.let { add("ahead=${it.ahead} behind=${it.behind}") }
-                    status.base?.let { add("base-ahead=${it.ahead} base-behind=${it.behind} of ${status.baseName}") }
-                    if (status.isMerged) add("merged")
-                    if (status.isNotStarted) add("not-started")
-                }
-            }
-        }
-        return (listOf(worktree.path) + details).joinToString("  ")
-    }
-
-    private fun statusUnavailable(problem: String): String = "status-unavailable ($problem)"
-
     private fun folderName(path: String): String =
         path.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\')
 
-    private fun agentLabel(agent: RunningAgent): String {
-        val details = listOfNotNull(agent.state?.let { it.name.lowercase() }) + agent.sessions.map { it.name }
-        return if (details.isEmpty()) agent.name else "${agent.name}(${details.joinToString(", ")})"
-    }
-
     private fun absolute(path: String): String = absolutePath(path, workingDirectory)
+
+    private fun existingFolder(path: String): String =
+        absolute(path).also { require(fileManager.isDirectory(it)) { "no folder at $it" } }
 
     private fun sameDirectory(first: String, second: String): Boolean =
         runCatching { canonicalPath(first) == canonicalPath(second) }.getOrDefault(first == second)
@@ -3254,7 +3139,6 @@ class TaxilaneCli(
         const val EXIT_USAGE = 2
         const val EXIT_DRIFT = 3
         const val EXIT_INTERRUPTED = 130
-        private const val MAX_CONCURRENT_STATUS_READS = 8
         private const val CLAUDE_CODE_WORKTREES = ".claude/worktrees"
         private const val CLAUDE_ENV_FILE = "CLAUDE_ENV_FILE"
         private const val COMPOSE_SESSION_HINT = "Start its Docker Compose services with `taxilane compose up` (`--build` to rebuild)."
