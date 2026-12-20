@@ -150,4 +150,21 @@ class PaletteMatcherTest {
         assertEquals(setOf(0, 1, 2), matchedIndices("api", "api"))
         assertEquals(setOf(0, 3, 13), matchedIndices("ft9", "feature/TASK-9"))
     }
+
+    @Test
+    fun `an empty needle matches everything equally`() {
+        assertEquals(0, matchScore(" ", "feature/TASK-9"))
+    }
+
+    @Test
+    fun `ties go to projects, then views and settings, then actions, then worktrees`() {
+        val kinds = listOf(PaletteKind.WORKTREE, PaletteKind.ACTION, PaletteKind.SETTING, PaletteKind.PROJECT)
+        val tied = kinds.map { item("$it", "docs", kind = it) }
+
+        assertEquals(
+            listOf(PaletteKind.PROJECT, PaletteKind.SETTING, PaletteKind.ACTION, PaletteKind.WORKTREE),
+            rankPaletteItems(tied, "docs", emptyList()).map { it.kind },
+        )
+        assertEquals(PaletteKind.VIEW, rankPaletteItems(listOf(tied.first(), item("view", "docs", kind = PaletteKind.VIEW)), "docs", emptyList()).first().kind)
+    }
 }

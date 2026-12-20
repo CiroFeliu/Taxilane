@@ -25,12 +25,14 @@ data class WorktreeActionContext(
 data class WorktreeCatalog(val context: WorktreeActionContext, val actions: List<ActionSpec>) {
     fun find(id: ActionId): ActionSpec? = actions.firstOrNull { it.id == id }
 
+    fun action(id: ActionId): ActionSpec = actions.first { it.id == id }
+
     val visible: List<ActionSpec> get() = actions.filter { it.isVisible }
 
     val opens: List<ActionSpec> get() = visible.filter { it.id is ActionId.Open }
 
-    val primary: ActionSpec?
-        get() = opens.firstOrNull { (it.id as ActionId.Open).target != OpenTarget.CLAUDE_DESKTOP }
+    val primary: ActionSpec
+        get() = opens.first { (it.id as ActionId.Open).target != OpenTarget.CLAUDE_DESKTOP }
 
     val agentChoices: List<ActionSpec> get() = visible.filter { it.id is ActionId.ChooseAgent }
 }

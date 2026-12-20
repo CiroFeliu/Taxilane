@@ -117,12 +117,13 @@ Por orden:
 
 - Arrancar los comandos en segundo plano de Taxilane en la app empaquetada, cuyo runtime no tiene `bin/java`, y que un hook de Claude Code nunca falle porque uno de ellos no pueda arrancar ([#443](https://github.com/CiroFeliu/Taxilane/issues/443)).
 - Tests que obligan al producto a cumplirlo:
-  - Subir hasta el 100% los suelos de cobertura que exige CI: las líneas (hoy 97%) y ramas (95%) de la app de escritorio fuera de sus composables, que cubren los tests end to end.
+  - Subir hasta el 100% los suelos de cobertura que exige CI: las líneas (hoy 97%) y ramas (97%) de la app de escritorio fuera de sus composables, que cubren los tests end to end.
     Las líneas de `core` y `cli`, las ramas de `cli`, todas las ramas de `core` a las que llega alguna entrada, y los textos y los ajustes de proyecto de la app de escritorio ya están cubiertos.
-    Los worktrees y su inspector están cubiertos salvo 41 ramas de su lista, sus filas y sus barras de acciones, que quedan para el cambio de los componentes compartidos.
+    También lo están los worktrees y su inspector, los componentes compartidos, las acciones, la paleta de comandos y el tema.
     El shell y el icono de la barra de menús están cubiertos salvo 8 líneas y 4 ramas, sobre todo de sus ventanas y de la comprobación de actualizaciones, que quedan para el cambio del cableado de la app.
-    Las vistas de la máquina y los multirepos están cubiertos por completo.
-    La app de escritorio sube un paquete por cambio, en este orden: los componentes compartidos y, por último, el cableado de la app.
+    Las vistas de la máquina y los multirepos también están cubiertos.
+    El cambio del cableado de la app recupera además las 14 líneas y 15 ramas que funciones posteriores dejaron sin cubrir en los textos y las vistas de máquina.
+    La app de escritorio sube un paquete por cambio, y solo queda el cableado de la app.
 
 ### Fin del paso desde ShogunAi
 

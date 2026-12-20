@@ -31,37 +31,37 @@ data class GroupActionContext(
 data class ViewCatalog(val actions: List<ActionSpec>, val defaultRunner: RunnerId = RunnerId.HERDR) {
     fun find(id: ActionId): ActionSpec? = actions.firstOrNull { it.id == id }
 
-    val primary: ActionSpec? get() = actions.firstOrNull { it.id == ActionId.NewWorktree || it.id == ActionId.NewChange }?.takeIf { it.isVisible }
+    val primary: ActionSpec get() = actions.first { it.id == ActionId.NewWorktree || it.id == ActionId.NewChange }
 
-    val cleanUp: ActionSpec? get() = find(ActionId.CleanUp)?.takeIf { it.isVisible }
+    val cleanUp: ActionSpec? get() = actions.first { it.id == ActionId.CleanUp }.takeIf { it.isVisible }
 
     val overflow: List<ActionSpec>
         get() = actions.filter { it.isVisible && it.id is ActionId.OpenMultirepoAgent }
 }
 
 fun viewOverflow(catalog: ViewCatalog, strings: Strings): List<ActionEntry> =
-    withDefaultRunner(catalog.overflow, catalog.defaultRunner, strings.openMultirepoAgentWith) { (it.id as? ActionId.OpenMultirepoAgent)?.target }
+    withDefaultRunner(catalog.overflow, catalog.defaultRunner, strings.openMultirepoAgentWith) { (it.id as ActionId.OpenMultirepoAgent).target }
 
 data class GroupCatalog(val context: GroupActionContext, val actions: List<ActionSpec>) {
     fun find(id: ActionId): ActionSpec? = actions.firstOrNull { it.id == id }
 
     val opens: List<ActionSpec> get() = actions.filter { it.isVisible && it.id is ActionId.OpenAll }
 
-    val primary: ActionSpec?
-        get() = opens.firstOrNull { (it.id as ActionId.OpenAll).target == context.defaultRunner.openTarget() } ?: opens.firstOrNull()
+    val primary: ActionSpec
+        get() = opens.firstOrNull { targetOf(it) == context.defaultRunner.openTarget() } ?: opens.first()
 
     val isBusy: Boolean get() = context.isAdding || opens.any { it.disabledReason != null }
 
     fun overflowEntries(strings: Strings): List<ActionEntry> = buildList {
         val others = opens.filter { it != primary }
-        if (others.isNotEmpty()) add(ActionEntry.Nested(strings.openAllWith, others.map { ActionEntry.Run(it, label = it.runnerName()) }))
+        if (others.isNotEmpty()) add(ActionEntry.Nested(strings.openAllWith, others.map { ActionEntry.Run(it, label = targetOf(it).runnerName()) }))
         val additions = actions.filter { it.isVisible && it.id is ActionId.AddRepository }
         if (additions.isNotEmpty()) add(ActionEntry.Nested(strings.addRepositoryToGroup, additions.map { ActionEntry.Run(it) }))
-        find(ActionId.CleanUpGroup)?.let { cleanUp ->
-            if (isNotEmpty()) add(ActionEntry.Divider)
-            add(ActionEntry.Run(cleanUp))
-        }
+        if (isNotEmpty()) add(ActionEntry.Divider)
+        add(ActionEntry.Run(actions.first { it.id == ActionId.CleanUpGroup }))
     }
+
+    private fun targetOf(spec: ActionSpec): OpenTarget = (spec.id as ActionId.OpenAll).target
 }
 
 fun viewCatalog(context: ViewActionContext, strings: Strings): ViewCatalog {
@@ -162,30 +162,20 @@ fun projectGroupOverflow(cleanUpBlocked: String?, strings: Strings): List<Action
 )
 
 private fun withDefaultRunner(
-    specs: List<ActionSpec>,
+    runners: List<ActionSpec>,
     defaultRunner: RunnerId,
     otherRunnersLabel: String,
-    targetOf: (ActionSpec) -> OpenTarget?,
+    targetOf: (ActionSpec) -> OpenTarget,
 ): List<ActionEntry> {
-    val (runners, rest) = specs.partition { targetOf(it) != null }
     val primary = runners.firstOrNull { targetOf(it) == defaultRunner.openTarget() } ?: runners.firstOrNull()
     val others = runners.filter { it != primary }
     return listOfNotNull(
         primary?.let { ActionEntry.Run(it) },
-        others.takeIf { it.isNotEmpty() }?.let { specs -> ActionEntry.Nested(otherRunnersLabel, specs.map { ActionEntry.Run(it, label = it.runnerName()) }) },
-    ) + rest.map { ActionEntry.Run(it) }
+        others.takeIf { it.isNotEmpty() }?.let { specs -> ActionEntry.Nested(otherRunnersLabel, specs.map { ActionEntry.Run(it, label = targetOf(it).runnerName()) }) },
+    )
 }
 
-private fun ActionSpec.runnerName(): String {
-    val target = when (val id = id) {
-        is ActionId.OpenAll -> id.target
-        is ActionId.OpenMultirepoAgent -> id.target
-        else -> null
-    }
-    return target?.runnerName() ?: label
-}
-
-private fun OpenTarget.runnerName(): String? = RunnerId.entries.firstOrNull { it.openTarget() == this }?.displayName
+private fun OpenTarget.runnerName(): String = RunnerId.entries.first { it.openTarget() == this }.displayName
 
 private fun multirepoAgent(target: OpenTarget, label: String, context: ViewActionContext, strings: Strings, installed: Boolean): ActionSpec =
     ActionSpec(

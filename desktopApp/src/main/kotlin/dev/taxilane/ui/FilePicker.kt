@@ -26,7 +26,7 @@ typealias NativeDirectoryDialog = suspend (initialFolder: File?, dialogTitle: St
 class NativeFolderPicker(
     private val owner: () -> Window? = { null },
     private val nativeDialog: NativeDirectoryDialog = ::openFileKitDirectoryPicker,
-    private val fallback: PathPicker = SwingFolderPicker,
+    private val fallback: PathPicker = SwingFolderPicker(),
 ) : PathPicker {
     private val open = Mutex()
 
@@ -46,22 +46,29 @@ class NativeFolderPicker(
     }
 }
 
-object SwingFolderPicker : PathPicker {
+class SwingFolderPicker(private val show: (JFileChooser) -> Int = { it.showOpenDialog(null) }) : PathPicker {
     override suspend fun pickDirectory(initialPath: String, dialogTitle: String): String? = withContext(Dispatchers.Swing) {
         val chooser = JFileChooser(existingFolderOrNull(initialPath)).apply {
             fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
             isFileHidingEnabled = false
             this.dialogTitle = dialogTitle
         }
-        if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFile.absolutePath else null
+        if (show(chooser) == JFileChooser.APPROVE_OPTION) chooser.selectedFile.absolutePath else null
     }
 }
 
 private suspend fun openFileKitDirectoryPicker(initialFolder: File?, dialogTitle: String, owner: Window?): String? =
-    FileKit.openDirectoryPicker(
-        directory = initialFolder?.let(::PlatformFile),
-        dialogSettings = FileKitDialogSettings(title = dialogTitle, parent = owner?.let(FileKitDialogParent::awt)),
-    )?.file?.absolutePath
+    pickWithFileKit(initialFolder, dialogTitle, owner) { directory, settings -> FileKit.openDirectoryPicker(directory, settings) }
+
+internal suspend fun pickWithFileKit(
+    initialFolder: File?,
+    dialogTitle: String,
+    owner: Window?,
+    open: suspend (PlatformFile?, FileKitDialogSettings) -> PlatformFile?,
+): String? {
+    val settings = FileKitDialogSettings(title = dialogTitle, parent = owner?.let(FileKitDialogParent::awt))
+    return open(initialFolder?.let(::PlatformFile), settings)?.let { it.file.absolutePath }
+}
 
 internal fun existingFolderOrNull(path: String): File? =
     path.takeIf { it.isNotBlank() }?.let(::File)?.takeIf { it.isDirectory }

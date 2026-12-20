@@ -95,4 +95,26 @@ class PropertyListUiTest {
 
         assertEquals(onNodeWithText("1.8 GB").getBoundsInRoot().left, onNodeWithText("emulator-5554").getBoundsInRoot().left)
     }
+
+    @Test
+    fun `the confirmation of a copy stays after the pointer leaves`() = runComposeUiTest {
+        setContent {
+            MaterialTheme {
+                Column {
+                    PropertyList(listOf(Property("PORT", "4123", copyable = true)), onCopy = {})
+                    Text("elsewhere")
+                }
+            }
+        }
+        mainClock.autoAdvance = false
+
+        onNodeWithText("4123").performMouseInput { moveTo(center) }
+        mainClock.advanceTimeBy(100)
+        onNodeWithContentDescription("Copy PORT").performClick()
+        mainClock.advanceTimeBy(100)
+        onNodeWithText("elsewhere").performMouseInput { moveTo(center) }
+        mainClock.advanceTimeBy(100)
+
+        onNodeWithContentDescription("Copied").assertIsDisplayed()
+    }
 }

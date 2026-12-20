@@ -103,6 +103,10 @@ jobs:
         shell: bash
         run: ./gradlew detektAll detektBaselineCheck
 
+      - name: Smoke test verdict
+        shell: bash
+        run: .github/smoke/smoke-verdict-test.sh
+
       - name: Ratchet against the base branch
         shell: bash
         env:

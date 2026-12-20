@@ -1,5 +1,6 @@
 package dev.taxilane.ui.actions
 
+import dev.taxilane.ui.components.MenuEntry
 import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.ui.i18n.EnglishStrings
 import kotlin.test.Test
@@ -107,7 +108,7 @@ class ActionSurfacesTest {
             strings,
         )
 
-        assertEquals(ActionId.NewChange, view.primary?.id)
+        assertEquals(ActionId.NewChange, view.primary.id)
         assertEquals(listOf(ActionId.OpenMultirepoAgent(OpenTarget.HERDR)), viewOverflow(view, strings).filterIsInstance<ActionEntry.Run>().map { it.spec.id })
         assertTrue(viewOverflow(view, strings).none { it == ActionEntry.Divider })
         assertEquals("Clean up 2", view.cleanUp?.label)
@@ -143,7 +144,7 @@ class ActionSurfacesTest {
             strings,
         )
 
-        assertEquals(ActionId.NewWorktree, view.primary?.id)
+        assertEquals(ActionId.NewWorktree, view.primary.id)
         assertTrue(view.overflow.isEmpty())
         assertTrue(view.find(ActionId.ProjectSettings)!!.isVisible)
         assertEquals(Availability.Hidden, view.find(ActionId.OpenMultirepoAgent(OpenTarget.HERDR))?.availability)
@@ -209,11 +210,11 @@ class ActionSurfacesTest {
         val herdr = groupCatalog(GroupActionContext(orcaInstalled = true, isOpeningInOrca = false), strings)
         val orca = groupCatalog(GroupActionContext(orcaInstalled = true, isOpeningInOrca = false, defaultRunner = RunnerId.ORCA), strings)
 
-        assertEquals("Open all in Herdr", herdr.primary?.label)
+        assertEquals("Open all in Herdr", herdr.primary.label)
         val others = assertIs<ActionEntry.Nested>(herdr.overflowEntries(strings).first())
         assertEquals("Open all with…", others.label)
         assertEquals(listOf("Orca"), others.entries.map { (it as ActionEntry.Run).label })
-        assertEquals("Open all in Orca", orca.primary?.label)
+        assertEquals("Open all in Orca", orca.primary.label)
         assertEquals(listOf("Herdr"), assertIs<ActionEntry.Nested>(orca.overflowEntries(strings).first()).entries.map { (it as ActionEntry.Run).label })
     }
 
@@ -221,7 +222,7 @@ class ActionSurfacesTest {
     fun `without orca a group has no open all with submenu`() {
         val group = groupCatalog(GroupActionContext(orcaInstalled = false, isOpeningInOrca = false, defaultRunner = RunnerId.ORCA), strings)
 
-        assertEquals(ActionId.OpenAll(OpenTarget.HERDR), group.primary?.id)
+        assertEquals(ActionId.OpenAll(OpenTarget.HERDR), group.primary.id)
         assertTrue(group.overflowEntries(strings).none { it is ActionEntry.Nested && it.label == strings.openAllWith })
     }
 
@@ -286,5 +287,60 @@ class ActionSurfacesTest {
         assertEquals("⇧⌘O", shortcutLabel(OpenWithShortcut, mac = true))
         assertEquals("Ctrl+Shift+O", shortcutLabel(OpenWithShortcut, mac = false))
         assertEquals("Ctrl+Backspace", shortcutLabel(RemoveWorktreeShortcut, mac = false))
+    }
+
+    @Test
+    fun `without runners there is no default one to mark or choose`() {
+        val entries = catalogFor(runners = emptyList(), defaultRunner = null).openWithEntries(strings)
+
+        assertTrue(entries.runs().none { it.marked || it.spec.id == ActionId.SetDefaultRunner })
+    }
+
+    @Test
+    fun `the main worktree has nothing destructive in any menu`() {
+        val main = catalogFor(isMain = true)
+
+        assertTrue(main.menuBarEntries().none { it.isDestructive })
+        assertTrue(main.contextMenuEntries(strings).runs().none { it.spec.isDestructive })
+    }
+
+    @Test
+    fun `with its folder missing the tray offers no primary action`() {
+        val entries = catalogFor(isFolderMissing = true).trayEntries()
+
+        assertNull(entries.primary)
+        assertTrue(entries.openWith.isEmpty())
+    }
+
+    @Test
+    fun `palette entries have one key per agent`() {
+        val entries = catalog.paletteEntries(strings).filter { it.spec.id == ActionId.CopyLaunchCommand }
+
+        assertEquals(listOf("worktree.copy.launch-command", "worktree.copy.launch-command:Codex"), entries.map { it.key })
+    }
+
+    @Test
+    fun `a group adding a repository is busy`() {
+        val group = groupCatalog(GroupActionContext(orcaInstalled = false, isOpeningInOrca = false, isAdding = true), strings)
+
+        assertTrue(group.isBusy)
+    }
+
+    @Test
+    fun `menus show a submenu's shortcut only when its own action has one`() {
+        val performed = mutableListOf<Pair<ActionId, String?>>()
+        val menu = catalog.openWithEntries(strings).toMenu(strings) { spec, agent -> performed += spec.id to agent }
+
+        val submenus = menu.filterIsInstance<MenuEntry.Submenu>()
+        assertEquals(shortcutLabel(OpenShortcut), submenus.first { it.label == "Open in Herdr" }.shortcut)
+        assertNull(submenus.first { it.label == "Open in Orca" }.shortcut)
+        submenus.first { it.label == "Open in Orca" }.onClick?.invoke()
+        assertEquals(listOf<Pair<ActionId, String?>>(ActionId.Open(OpenTarget.ORCA) to null), performed)
+        assertNull((ActionEntry.Nested("Open with", emptyList()).toMenu(strings) { _, _ -> } as MenuEntry.Submenu).shortcut)
+    }
+
+    @Test
+    fun `every action icon is drawn with its own vector`() {
+        assertEquals(ActionIcon.entries.size, ActionIcon.entries.map { it.vector() }.distinct().size)
     }
 }

@@ -117,12 +117,13 @@ In order:
 
 - Starting Taxilane's background commands in the packaged app, whose runtime has no `bin/java`, and never failing a Claude Code hook because one of them can't start ([#443](https://github.com/CiroFeliu/Taxilane/issues/443)).
 - Tests that hold the product to it:
-  - Raising the coverage floors that CI enforces up to 100%: the lines (97% today) and branches (95%) of the desktop app outside its composables, which the end-to-end tests cover.
+  - Raising the coverage floors that CI enforces up to 100%: the lines (97% today) and branches (97%) of the desktop app outside its composables, which the end-to-end tests cover.
     Lines of `core` and `cli`, branches of `cli`, every branch of `core` that some input can reach, and the desktop app's texts and project settings are already covered.
-    The worktrees and their inspector are covered but for 41 branches of their list, rows and action bars, left for the shared components' change.
+    The worktrees and their inspector, the shared components, the actions, the command palette and the theme are covered too.
     The shell and the menu bar icon are covered but for 8 lines and 4 branches, mostly of its windows and the update check, left for the app's wiring change.
-    The machine views and the multirepos are fully covered.
-    The desktop app goes up one package per change, in this order: shared components, and last the app's wiring.
+    The machine views and the multirepos are covered too.
+    The app's wiring change also recovers the 14 lines and 15 branches that later features left uncovered in the texts and the machine views.
+    The desktop app goes up one package per change, and only the app's wiring is left.
 
 ### End of the move from ShogunAi
 
