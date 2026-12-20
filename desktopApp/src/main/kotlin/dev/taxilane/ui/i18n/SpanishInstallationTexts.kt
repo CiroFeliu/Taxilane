@@ -14,6 +14,8 @@ import dev.taxilane.domain.model.ProviderToolProblem
 import dev.taxilane.domain.model.UnavailableLocalFile
 import dev.taxilane.domain.model.UnavailableReason
 import dev.taxilane.domain.model.CommandLineToolState
+import dev.taxilane.domain.model.HerdrPluginState
+import dev.taxilane.domain.model.HerdrPluginStatus
 import dev.taxilane.domain.model.HooksInstallState
 
 private const val SPANISH_PREFERENCES = "Preferencias › Claude Code"
@@ -67,6 +69,7 @@ internal fun spanishInstallationSummary(check: InstallationCheck): String = when
     }
     is InstallationFinding.AgentTool ->
         if (finding.location == null) "${finding.tool.displayName} no está instalado" else "${finding.tool.displayName} está en ${finding.location}"
+    is InstallationFinding.HerdrPluginCheck -> spanishHerdrPluginSummary(finding.status)
     is InstallationFinding.ProjectFiles -> when {
         finding.baseMissing -> "${finding.project}: su carpeta ${finding.basePath} no existe"
         finding.detail != null -> "${finding.project}: no se han podido comprobar sus archivos locales: ${finding.detail}"
@@ -92,6 +95,18 @@ internal fun spanishInstallationSummary(check: InstallationCheck): String = when
     }
 }
 
+private fun spanishHerdrPluginSummary(status: HerdrPluginStatus): String {
+    val details = listOfNotNull(status.error) + status.plugin?.warnings.orEmpty()
+    val folder = status.plugin?.root?.takeIf { status.state == HerdrPluginState.BROKEN }?.let { " ($it)" }.orEmpty()
+    return (listOf(SpanishStrings.herdrPluginStatus(status.state) + folder) + listOf(details.joinToString("; ")).filter { it.isNotEmpty() }).joinToString(": ")
+}
+
+private fun spanishHerdrPluginFix(state: HerdrPluginState): String = when (state) {
+    HerdrPluginState.UNKNOWN -> "Haz que herdr plugin list funcione en un terminal y vuelve a comprobarlo."
+    HerdrPluginState.BROKEN -> "Reinstálalo desde $SPANISH_PREFERENCES, o ejecuta taxilane hooks install --herdr."
+    else -> "Instálalo desde $SPANISH_PREFERENCES, o ejecuta taxilane hooks install --herdr."
+}
+
 internal fun spanishInstallationFix(check: InstallationCheck): String? {
     if (check.state == CheckState.PASSED) return null
     return when (val finding = check.finding) {
@@ -109,6 +124,7 @@ internal fun spanishInstallationFix(check: InstallationCheck): String? {
             else -> spanishTaxilaneFix(finding.taxilane, null, false)
         }
         is InstallationFinding.AgentTool -> "Instala ${finding.tool.displayName} si lo usas: ${finding.tool.website}"
+        is InstallationFinding.HerdrPluginCheck -> spanishHerdrPluginFix(finding.status.state)
         is InstallationFinding.ProjectFiles -> when {
             finding.baseMissing -> "Restaura ${finding.basePath}, o quita el proyecto de Taxilane."
             finding.detail != null -> "Comprueba que ${finding.basePath} es un repositorio Git que puedes leer."

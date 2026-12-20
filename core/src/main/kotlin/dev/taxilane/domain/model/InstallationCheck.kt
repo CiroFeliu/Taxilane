@@ -123,6 +123,10 @@ sealed interface InstallationFinding {
         override val id: String get() = tool.id
     }
 
+    data class HerdrPluginCheck(val status: HerdrPluginStatus) : InstallationFinding {
+        override val id: String get() = "herdr-plugin"
+    }
+
     data class ProjectFiles(
         val project: String,
         val basePath: String,

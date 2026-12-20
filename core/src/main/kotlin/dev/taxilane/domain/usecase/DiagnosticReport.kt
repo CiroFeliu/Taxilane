@@ -2,7 +2,9 @@ package dev.taxilane.domain.usecase
 
 import dev.taxilane.domain.io.DiagnosticsLog
 import dev.taxilane.domain.model.DiagnosticEntry
+import dev.taxilane.domain.model.InstallationFinding
 import dev.taxilane.domain.model.InstallationReport
+import dev.taxilane.domain.model.Redactor
 import kotlinx.coroutines.CancellationException
 
 class DiagnosticReport(
@@ -37,12 +39,19 @@ class DiagnosticReport(
     }
 
     private suspend fun installationLines(check: suspend () -> InstallationReport): List<String> = try {
-        InstallationReportText.lines(check())
+        val report = check()
+        InstallationReportText.lines(report).map { line -> hideFolders(line, pluginFolders(report)) }
     } catch (error: CancellationException) {
         throw error
     } catch (error: Exception) {
         listOf("The installation check couldn't run: ${error.message ?: error::class.simpleName}")
     }
+
+    private fun pluginFolders(report: InstallationReport): List<String> =
+        report.checks.map { it.finding }.filterIsInstance<InstallationFinding.HerdrPluginCheck>().mapNotNull { it.status.plugin?.root }
+
+    private fun hideFolders(line: String, folders: List<String>): String =
+        folders.fold(line) { hidden, folder -> hidden.replace(folder, Redactor.PATH_PLACEHOLDER) }
 
     private fun property(name: String): String = systemProperty(name).orEmpty().ifBlank { "unknown" }
 

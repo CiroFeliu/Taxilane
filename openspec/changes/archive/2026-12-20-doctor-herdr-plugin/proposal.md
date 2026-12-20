@@ -8,7 +8,7 @@ A broken Herdr plugin fails silently: Herdr keeps listing it as enabled but stop
 
 - The installation check gains a check for Taxilane's Herdr plugin, right after the one for Herdr, only when Herdr is found.
 - A broken plugin is a warning with Herdr's own warnings and the folder it points to, and the fix: `taxilane hooks install --herdr`, or the app's Preferences › Claude Code.
-- A missing plugin is reported as not found, like any other optional tool, with the same fix.
+- A missing plugin is a warning too, with the same fix.
 - An installed plugin passes. A disabled one passes too, saying it's disabled, since the user disabled it.
 - When Herdr can't list its plugins, the check warns with Herdr's message.
 - `taxilane doctor --json` lists it with the id `herdr-plugin`. The diagnostic report includes it, as it includes every check.
@@ -26,7 +26,7 @@ None.
 
 ## Impact
 
-- `core`: `CheckInstallationUseCase`, a new `InstallationFinding`, the English report texts, `FakeHerdrClient`. `HerdrPluginHealth` is reused unchanged.
+- `core`: `CheckInstallationUseCase`, a new `InstallationFinding`, the English report texts, `FakeHerdrClient`. `HerdrPluginHealth` is reused unchanged. `CliHerdrClient` tells a Herdr that can't be started from a missing one, and the diagnostic report hides the plugin's folder.
 - `cli`: the wiring of `doctor` in `TaxilaneCli.kt`. No new command or option.
 - `desktopApp`: the wiring in `AppContainer.kt` and the English and Spanish installation texts. The window itself doesn't change.
 - Docs: the CLI and desktop app guides in both languages, and the roadmap bullet, removed when archiving.

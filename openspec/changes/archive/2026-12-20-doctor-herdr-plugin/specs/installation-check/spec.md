@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Check Taxilane's Herdr plugin
-When Herdr is found, the check SHALL report the state of Taxilane's Herdr plugin right after Herdr's own check, with the same states as `taxilane hooks status`: an installed or disabled plugin passes, a broken one is a warning, and a missing one is not found. When Herdr can't list its plugins, the check SHALL warn with Herdr's message. Without Herdr, no plugin check SHALL be reported.
+When Herdr is found, the check SHALL report the state of Taxilane's Herdr plugin right after Herdr's own check, with the same states as `taxilane hooks status`: an installed or disabled plugin passes, and a broken or missing one is a warning. When Herdr can't list its plugins, the check SHALL warn with Herdr's message. Without Herdr, no plugin check SHALL be reported.
 
 #### Scenario: Broken plugin
 - **WHEN** the plugin is linked to a deleted folder, Herdr lists it with the warning `manifest unavailable: No such file or directory (os error 2)`, and the user runs `taxilane doctor`
@@ -11,7 +11,7 @@ When Herdr is found, the check SHALL report the state of Taxilane's Herdr plugin
 
 #### Scenario: Missing plugin
 - **WHEN** Herdr is installed without Taxilane's plugin
-- **THEN** the plugin is reported as not found, with the fix to install it, and the check doesn't fail because of it
+- **THEN** a warning says the Herdr plugin isn't installed, with the fix to install it, and the check doesn't fail because of it
 
 #### Scenario: Working plugin
 - **WHEN** Herdr lists the plugin enabled and without warnings

@@ -38,14 +38,22 @@ The plugin is only checked when the location was found, so the report never says
 | `INSTALLED` | passed | |
 | `DISABLED` | passed, saying so | The user disabled it, and `hooks install --herdr` leaves it alone too |
 | `BROKEN` | warning | Provisioning from Herdr silently stopped, but Taxilane itself works |
-| `MISSING` | not found | It is optional: worktrees created from Taxilane don't need it |
+| `MISSING` | warning | Worktrees created from Herdr aren't provisioned, and we don't know how each user creates theirs |
 | `UNKNOWN` | warning | Herdr is there but couldn't answer |
 
-Making `MISSING` a warning was considered. It would nag everyone who uses Herdr only to open worktrees created from Taxilane, which is the recommended flow. Not found still shows the fix. Failing on `BROKEN` was rejected because the specification keeps failures for what stops Taxilane from working, and it would turn `doctor`'s exit code into 1.
+Reporting `MISSING` as not found, like an optional tool, was considered, since worktrees created from Taxilane don't need the plugin. Rejected: Taxilane can't tell how each user creates their worktrees, so it always warns. Failing on `BROKEN` was rejected because the specification keeps failures for what stops Taxilane from working, and it would turn `doctor`'s exit code into 1.
 
 ### Texts
 
 Core's texts go in a file of their own, `HerdrPluginReportText.kt`, as `NotificationHelperReportText.kt` does, with one dispatch line per function in `InstallationReportText.kt`. The app's summaries reuse `herdrPluginStatus(state)` from each language's strings, so the window and Settings use the same words. They add Herdr's warnings and the folder. The fixes are new texts.
+
+### A Herdr that can't be started isn't a missing one
+
+`CliHerdrClient` reported every launch failure as "Herdr isn't installed", which would contradict the line above that says where Herdr is. It now says so only when the binary isn't found, and otherwise gives the launch error. `hooks status` and Settings benefit too.
+
+### The legacy plugin
+
+A machine that still has only `shogunai.worktrees` reads as `MISSING`, as in `hooks status`. The summary says only that Taxilane's plugin isn't installed, without claiming that nothing is provisioned. The migration notice every command prints already points to `taxilane migrate`, which replaces it.
 
 ### Tests
 
@@ -55,5 +63,5 @@ Everything runs on `FakeHerdrClient`, which gains a `location` parameter, and on
 
 - [Herdr may not list its plugins while its server is stopped; this wasn't tried, since it would mean touching a real server] → If so, the check warns with Herdr's message and doesn't fail, the same as `hooks status` says today.
 - [A `herdr` that hangs slows the check] → `CliHerdrClient` already limits the command's time, and the timeout becomes a warning.
-- [The diagnostic report now includes the plugin's folder] → The report already passes every installation line through the app's redaction.
+- [The diagnostic report now includes the plugin's folder] → The report passes every installation line through the app's redaction, whose path pattern stops at a space, so the report hides the plugin's folder whole first.
 - [Other branches are changing the hooks panel and the CLI] → This change doesn't touch the panel, and its edits to shared files are one line each.

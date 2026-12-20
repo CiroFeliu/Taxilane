@@ -5,6 +5,9 @@ import dev.taxilane.domain.model.CommandLineToolState
 import dev.taxilane.domain.model.DiagnosticEntry
 import dev.taxilane.domain.model.DiagnosticKind
 import dev.taxilane.domain.model.CheckState
+import dev.taxilane.domain.model.HerdrPlugin
+import dev.taxilane.domain.model.HerdrPluginState
+import dev.taxilane.domain.model.HerdrPluginStatus
 import dev.taxilane.domain.model.HooksInstallState
 import dev.taxilane.domain.model.Redactor
 import dev.taxilane.domain.model.InstallationCheck
@@ -105,6 +108,22 @@ class DiagnosticReportTest {
         assertFalse(report.contains("/Users/jane"))
         assertFalse(report.contains("jane"))
         assertFalse(report.contains("main-repo"))
+    }
+
+    @Test
+    fun `the Herdr plugin's folder is hidden whole, even with spaces`() = runBlocking {
+        val plugin = HerdrPlugin(HerdrPlugin.TAXILANE_PLUGIN_ID, enabled = true, sourceKind = "local", root = "/Volumes/Some Work/acme/herdr", warnings = listOf("manifest unavailable"))
+        val installation = InstallationReport(
+            listOf(
+                InstallationCheck(CheckState.WARNING, InstallationFinding.HerdrPluginCheck(HerdrPluginStatus(HerdrPluginState.BROKEN, plugin))),
+                InstallationCheck(CheckState.WARNING, InstallationFinding.HerdrPluginCheck(HerdrPluginStatus(HerdrPluginState.MISSING))),
+            ),
+        )
+        val redactor = Redactor("/Users/jane", "jane", { emptyList() }, { emptyList() })
+
+        val report = DiagnosticReport("1.2.3", FakeLog(), properties::get, installation = { installation }, redact = redactor::redact).build()
+
+        assertTrue(report.contains("Taxilane's Herdr plugin in <path> is broken: manifest unavailable"), report)
     }
 
     @Test

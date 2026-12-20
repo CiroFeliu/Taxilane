@@ -141,7 +141,7 @@ Taxilane 1.0.0 keeps the ShogunAi names working until January 10, 2027, and the 
 - Finding the root cause of the errors that closed the Preferences window, from the entries the isolation now leaves in the diagnostics log, and of the native crash seen on another machine that left an empty diagnostic report.
 - Checking on a real Windows machine that removing and cleaning up worktrees with build outputs deeper than 260 characters now succeeds (Git's long path support and the leftover fallback are covered by tests with fakes only).
 - Moving the per-project ports of `ProjectWorktrees` that still run on the caller's dispatcher (emulator and simulator states, ports, releasing resources) off the interface thread, as the machine views now do.
-- Reporting a broken or missing Herdr plugin in `taxilane doctor` and the installation check, which today only say whether Herdr is installed; `taxilane hooks status` and the hooks section of Settings already report it and reinstall it.
+- Hiding whole, in the diagnostics log and report, the paths with spaces other than the Herdr plugin's folder: today only the part before the first space is replaced.
 - Checking the state of Maven daemons on a real mvnd 2.x daemon: it was checked on mvnd 1.0.6, and 2.x is covered by its sources and by tests with its log argument.
 - Support for bare repositories with worktrees (the "bare clone" layout), which changes what the base repository and copying from it mean.
   Today Taxilane rejects them with a specific error.
