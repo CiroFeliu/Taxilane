@@ -42,7 +42,7 @@ On a pull request, a check SHALL compare the file length caps with those of the 
 
 #### Scenario: Conflict resolved with the old cap
 - **WHEN** the change merges a base branch that lowered a cap and keeps the old, higher cap
-- **THEN** the check fails naming the file, the base's cap and the one kept
+- **THEN** the check fails naming the file, the base's cap and the one kept, whether or not the merge is committed yet
 
 ### Requirement: Exception counts are never raised against the base branch
 On a pull request, the check SHALL also compare with the merge-base, and fail when a use case's listed count of defaulted parameters is raised or a use case is added to that list, and when the legacy file manager fake's cap is raised, naming the entry and both values.

@@ -33,6 +33,8 @@ See proposal.md for the motivation. What shapes the approach:
 
 **With several merge-bases, compare with each.** They appear when a step of an epic merges `develop` and the epic merges it too. Git's single answer is arbitrary and could be the looser one. Values only tighten, so a correct change is no looser than any of them, and the findings are joined without duplicates.
 
+**A merge not committed yet counts as merged.** The head side is the working tree, which during a merge already holds the other side, while `HEAD` doesn't. The merge-bases with `MERGE_HEAD`, when there is one, are added to those of `HEAD`, so a conflict resolved with the old value is reported before committing it too. Found by the code review.
+
 **Results are still never reused.** `core/build.gradle.kts` doesn't change: with `RATCHET_BASE_REF` set the test task is never up to date nor cached. It's still needed, since a merge can move the merge-base without changing any input file.
 
 **The regression tests use real Git repositories in temporary folders**, isolated from the user's Git configuration like the existing real-Git tests. The case that failed is written first and seen failing against the current behaviour. A fake would only repeat our assumptions about `git merge-base`.
