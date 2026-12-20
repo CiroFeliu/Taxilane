@@ -51,6 +51,8 @@ The test suite runs the code from Gradle on a machine set up like the developer'
 
 The app does the work in its smoke-test mode: started with `TAXILANE_SMOKE_TEST_REPORT=<file>`, it opens no window and, with the same objects its buttons use, installs the command and Claude Code's hooks, goes through the start of the guided tour and ends it, adds the sample repository (`TAXILANE_SMOKE_TEST_REPOSITORY`) as a project with its local files (`TAXILANE_SMOKE_TEST_LOCAL_FILES`), creates a worktree and checks the copied files. It writes a JSON report of every step and exits with a non-zero status when a step failed. Each script then compares the report with what its machine should show, and checks the files `taxilane new` copied (a `.env.local` listed in the project and a `config/local.json` declared in the repository's `.taxilane.json`).
 
+Last, each script runs `taxilane hook session-start` as inside a Herdr pane, to check that the installed app can start its [background commands](../architecture/notifications.md#background-commands), which the test suite can't see because it runs on a JDK. On macOS and Linux a stand-in `herdr` on the `PATH` records what the background command reports; on Windows, where Taxilane looks for `herdr.exe`, the script checks that the diagnostics log has no background failure.
+
 Two more jobs install the package manager manifests the release will push, rendered by the same scripts from the installers just built, before anything is published:
 
 | Runner | Installs | Then checks |
