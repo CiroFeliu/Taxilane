@@ -32,11 +32,7 @@ internal object CliHelp {
                               approved on this machine; approve them (--yes skips the question) or revoke;
                               --json prints one JSON object and approves only with --yes
 """.trimIndent(),
-        "status" to """
-  status [--json] [<path>]    List the repository's worktrees with their state; in a multirepo folder, its
-                              groups (the same branch in several repositories) and the ungrouped worktrees;
-                              with a path, the repository or multirepo folder containing it
-""".trimIndent(),
+        "status" to STATUS_HELP,
         "base" to """
   base [<task id | path | branch>] [--set <branch>] [--json]
                               Print the branch the worktree's branch was created from, the base for its pull

@@ -2,11 +2,15 @@ package dev.taxilane.cli
 
 import dev.taxilane.domain.model.BuildTurnState
 import dev.taxilane.domain.model.DesktopTurnState
+import dev.taxilane.domain.model.MainBranch
 import dev.taxilane.domain.model.PhysicalDevicesState
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.RunningAgent
+import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.model.WorktreeStatus
+import dev.taxilane.domain.model.runSuspendCatching
+import dev.taxilane.domain.usecase.AgentSearch
 import dev.taxilane.domain.usecase.GroupWorktreeState
 import dev.taxilane.domain.usecase.HerdrAppFolder
 import dev.taxilane.domain.usecase.classifyOrigin
@@ -19,6 +23,13 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
 internal data class RepositoryStatus(val repository: String, val mainBranch: String?, val entries: List<WorktreeEntry>)
+
+internal data class GitRead(
+    val worktrees: List<Worktree>,
+    val mainBranch: MainBranch?,
+    val statuses: List<Result<WorktreeStatus>?>,
+    val bases: Map<String, String>,
+)
 
 internal data class MachineReads(
     val desktop: DesktopTurnState,
@@ -50,14 +61,38 @@ internal class RepositoryStatusReader(
     }
 
     suspend fun read(config: ProjectConfig, machineRead: Deferred<MachineReads>, permits: Semaphore): RepositoryStatus {
-        val project = engine.project(config)
-        val worktrees = project.listWorktrees().getOrThrow()
+        val worktrees = engine.project(config).listWorktrees().getOrThrow()
         return coroutineScope {
-            val mainBranchRead = async { project.resolveMainBranch().getOrNull() }
-            val agentsRead = async { engine.detectRunningAgents(config, worktrees.filterNot { it.isPrunable }).getOrNull().orEmpty() }
-            val poolsRead = async { engine.readCustomPools(config.baseRepositoryPath).getOrElse { emptyList() } }
-            val basesRead = async { project.readBaseBranches().getOrElse { emptyMap() } }
-            val resolvedBasesRead = async { project.resolveRecordedBases() }
+            val agentsRead = async { detectAgents(listOf(config to worktrees)) }
+            val git = readGit(config, worktrees, permits)
+            assemble(config, git, agentsRead.await(), machineRead.await())
+        }
+    }
+
+    suspend fun readAll(configs: List<ProjectConfig>, machineRead: Deferred<MachineReads>, permits: Semaphore): List<Result<RepositoryStatus>> = coroutineScope {
+        val listed = configs.map { config -> async { permits.withPermit { listWorktrees(config) } } }.awaitAll()
+        val readable = configs.zip(listed).mapNotNull { (config, worktrees) -> worktrees.getOrNull()?.let { config to it } }
+        val agentsRead = async { detectAgents(readable) }
+        val gitReads = configs.zip(listed).map { (config, worktrees) ->
+            async { worktrees.fold({ runSuspendCatching { readGit(config, it, permits) } }, { Result.failure(it) }) }
+        }.awaitAll()
+        val agents = agentsRead.await()
+        val machine = machineRead.await()
+        configs.zip(gitReads).map { (config, git) -> git.map { assemble(config, it, agents, machine) } }
+    }
+
+    suspend fun listWorktrees(config: ProjectConfig): Result<List<Worktree>> = runSuspendCatching {
+        val repository = config.baseRepositoryPath
+        require(ports.fileManager.isDirectory(repository)) { "no folder at $repository" }
+        engine.project(config).listWorktrees().getOrThrow()
+    }
+
+    suspend fun readGit(config: ProjectConfig, worktrees: List<Worktree>, permits: Semaphore): GitRead {
+        val project = engine.project(config)
+        return coroutineScope {
+            val mainBranchRead = async { permits.withPermit { project.resolveMainBranch().getOrNull() } }
+            val basesRead = async { permits.withPermit { project.readBaseBranches().getOrElse { emptyMap() } } }
+            val resolvedBasesRead = async { permits.withPermit { project.resolveRecordedBases() } }
             val mainBranch = mainBranchRead.await()
             val resolvedBases = resolvedBasesRead.await()
             val reads = worktrees.map { worktree ->
@@ -65,28 +100,34 @@ internal class RepositoryStatusReader(
                     if (worktree.isPrunable) null else permits.withPermit { engine.readWorktreeStatus(worktree, mainBranch, worktree.branch?.let(resolvedBases::get) ?: mainBranch) }
                 }
             }.awaitAll()
-            val agents = agentsRead.await()
-            val bases = basesRead.await()
-            val pools = poolsRead.await()
-            val listeningPorts = orcaReader.ports(worktrees)
-            val machine = machineRead.await()
-            val entries = worktrees.zip(reads) { worktree, read ->
-                WorktreeEntry(
-                    worktree,
-                    read?.getOrNull(),
-                    classifyOrigin(worktree, config, machine.herdrWorktreesRoot, orcaReader.origins(), machine.herdrApp),
-                    read?.exceptionOrNull()?.let(::failureReason),
-                    agents[worktree.path].orEmpty(),
-                    machine.desktop,
-                    worktree.branch?.let(bases::get),
-                    listeningPorts?.get(worktree.path),
-                    machine.devices,
-                    pools,
-                    machine.builds,
-                )
-            }
-            RepositoryStatus(config.baseRepositoryPath, mainBranch?.name, entries)
+            GitRead(worktrees, mainBranch, reads, basesRead.await())
         }
+    }
+
+    suspend fun detectAgents(repositories: List<Pair<ProjectConfig, List<Worktree>>>): Map<String, List<RunningAgent>> {
+        val searches = repositories.map { (config, worktrees) -> AgentSearch(config.agents.map { it.agentCommand }, worktrees.filterNot { it.isPrunable }) }
+        return engine.detectRunningAgents(searches).getOrNull().orEmpty()
+    }
+
+    suspend fun assemble(config: ProjectConfig, git: GitRead, agents: Map<String, List<RunningAgent>>, machine: MachineReads): RepositoryStatus {
+        val pools = engine.readCustomPools(config.baseRepositoryPath).getOrElse { emptyList() }
+        val listeningPorts = orcaReader.ports(git.worktrees)
+        val entries = git.worktrees.zip(git.statuses) { worktree, read ->
+            WorktreeEntry(
+                worktree,
+                read?.getOrNull(),
+                classifyOrigin(worktree, config, machine.herdrWorktreesRoot, orcaReader.origins(), machine.herdrApp),
+                read?.exceptionOrNull()?.let(::failureReason),
+                agents[worktree.path].orEmpty(),
+                machine.desktop,
+                worktree.branch?.let(git.bases::get),
+                listeningPorts?.get(worktree.path),
+                machine.devices,
+                pools,
+                machine.builds,
+            )
+        }
+        return RepositoryStatus(config.baseRepositoryPath, git.mainBranch?.name, entries)
     }
 
     companion object {

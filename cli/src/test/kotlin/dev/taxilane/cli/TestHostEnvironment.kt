@@ -4,7 +4,7 @@ import dev.taxilane.domain.model.FolderCommand
 import dev.taxilane.domain.model.HostOs
 import dev.taxilane.infrastructure.SystemHostEnvironment
 
-fun hostEnvironment(home: String = "/home/dev", variables: Map<String, String> = emptyMap()) =
+fun hostEnvironment(home: String = FICTIONAL_HOME, variables: Map<String, String> = emptyMap()) =
     SystemHostEnvironment(HostOs.current(), variables, home, loginShell = null)
 
 fun typedInHerdr(folder: String, command: String): String =

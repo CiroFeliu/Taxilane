@@ -1,0 +1,32 @@
+package dev.taxilane.cli
+
+import dev.taxilane.domain.io.FileManager
+import dev.taxilane.domain.model.Project
+import dev.taxilane.domain.model.ProjectConfig
+import kotlinx.coroutines.delay
+
+internal class StatusFeed(
+    private val reader: RepositoryStatusReader,
+    private val fileManager: FileManager,
+    private val listProjects: () -> List<Project>,
+    private val configFor: suspend (String) -> ProjectConfig,
+    private val out: Appendable,
+) {
+    suspend fun run(command: CliCommand.Status, directory: String): Int = when {
+        command.watch -> StatusWatchCommand(reader, fileManager, out, System::currentTimeMillis, ::delay).run(watched(command.all, directory), command.intervalSeconds)
+        command.all -> StatusAllCommand(reader, listProjects, out).run(command.json)
+        else -> printOne(command.json, reader.read(directory))
+    }
+
+    private suspend fun watched(all: Boolean, directory: String): List<WatchedRepository> =
+        if (all) listProjects().map { WatchedRepository(it, it.config) } else listOf(WatchedRepository(null, configFor(directory)))
+
+    private fun printOne(json: Boolean, status: RepositoryStatus): Int {
+        if (json) {
+            out.append(statusJson(status.repository, status.mainBranch, status.entries).compact()).append('\n')
+        } else {
+            status.entries.forEach { out.append(statusLine(it)).append('\n') }
+        }
+        return TaxilaneCli.EXIT_OK
+    }
+}
