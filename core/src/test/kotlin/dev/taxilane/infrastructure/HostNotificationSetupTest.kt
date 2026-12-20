@@ -32,9 +32,8 @@ class HostNotificationSetupTest {
     private fun setup(
         os: HostOs = HostOs.current(),
         javaHome: String = "/opt/jdk",
-        mainClass: String = "dev.taxilane.cli.MainKt",
         executor: FakeShellCommandExecutor = FakeShellCommandExecutor(),
-    ) = HostNotificationSetup(SystemHostEnvironment(os, emptyMap(), home.path, loginShell = null), TaxilaneFiles(home.path), executor, javaHome, "/opt/taxilane/lib/*", mainClass)
+    ) = HostNotificationSetup(SystemHostEnvironment(os, emptyMap(), home.path, loginShell = null), TaxilaneFiles(home.path), executor, OwnProcess(appLauncher = null, javaHome, "/opt/taxilane/lib/*"))
 
     @Test
     fun `a helper that fails is recorded in the diagnostics log without the home folder`() = runTest {
@@ -52,17 +51,12 @@ class HostNotificationSetupTest {
     }
 
     @Test
-    fun `the background command runs the same JVM and class path`() {
-        assertEquals(
-            listOf("/opt/jdk/bin/java", "-cp", "/opt/taxilane/lib/*", "dev.taxilane.cli.MainKt", "hook", "notify-pending"),
-            setup(HostOs.LINUX).command(listOf("hook", "notify-pending")).map { it.replace('\\', '/') },
-        )
-        assertEquals("/opt/jdk/bin/java.exe", setup(HostOs.WINDOWS).command(emptyList()).first().replace('\\', '/'))
-    }
+    fun `a background command that can't start is recorded instead of thrown`() {
+        setup(javaHome = "/opt/runtime-without-bin").startInBackground(listOf("hook", "herdr-state", "w1:p1", "--session", "963d9441"))
 
-    @Test
-    fun `a background command is started without waiting for it`() {
-        setup(javaHome = System.getProperty("java.home"), mainClass = "-version").startInBackground(emptyList())
+        val logged = File(home, ".taxilane/logs/diagnostics.log").readText()
+        assertTrue("BACKGROUND_TASK" in logged && "taxilane hook herdr-state" in logged, logged)
+        assertFalse("963d9441" in logged || "w1:p1" in logged || "/opt/" in logged, logged)
     }
 
     @Test

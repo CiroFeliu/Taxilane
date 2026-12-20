@@ -37,6 +37,10 @@ The start moves from `HostNotificationSetup` to `SelfCommandLauncher`, which imp
 
 It catches the `IOException` of the start and records a `BACKGROUND_TASK` entry with the first two arguments (`hook herdr-state`, `orca sync`), which name the command; the rest hold sessions and paths. Catching it there covers the three callers and any future one. Discarded: catching in each caller, which the next one would forget.
 
+### The command line runs headless
+
+`hook notify-pending` now runs as the app's own executable, and it draws the notification's badge with AWT, which on macOS registers the process as an app: a windowless Taxilane in the Dock that opening the app could activate instead of starting it. A process that draws the same way appears in `lsappinfo list`, and doesn't with `java.awt.headless=true`. `runTaxilane` sets that property first, for both entry points; the badge is the command line's only use of AWT. An architecture test keeps the property as its first statement. The packaged app's own notification wasn't tried, since it would post a real one on the developer's machine.
+
 ### The barrier is the packaged smoke test
 
 Unit tests run on a JDK and can't see a missing `bin/java`. On macOS and Linux a shared script puts a stand-in `herdr` first on the `PATH` and waits for the pane's clear, which proves the background command ran to its end. Windows looks for `herdr.exe`, which a script can't stand in for, so there the check is the hook's result and the absence of a `BACKGROUND_TASK` entry. That is enough for the failure fixed here, and Windows never had it.

@@ -23,3 +23,10 @@ When a background command can't be started, the command that asked for it SHALL 
 #### Scenario: Session start
 - **WHEN** Claude Code's `SessionStart` hook runs inside a Herdr pane in a registered project's worktree and the background command can't be started
 - **THEN** the hook delivers the worktree's environment, prints the workflow rules and exits with code 0
+
+### Requirement: Commands never show as an app
+A `taxilane` command, in the foreground or in the background, SHALL NOT register as a running app with the desktop.
+
+#### Scenario: Notification drawn while the app is closed
+- **WHEN** on macOS the desktop app is closed and a background command draws the badge of a notification
+- **THEN** no Taxilane icon appears in the Dock, and opening Taxilane starts the app

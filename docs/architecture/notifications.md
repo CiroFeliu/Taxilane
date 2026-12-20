@@ -23,7 +23,17 @@ To avoid doubling a notification, Taxilane reads the runners' own settings, read
 ## Who observes the agents
 
 - **Desktop app.** `AgentNotificationWatch` is fed by `WorktreeBoard` after every agent detection, and asks the board for one more detection when a change's grace period ends. While the window is hidden and a switch is on, the board keeps detecting agents at the refresh cadence's unfocused interval, without reading Git or devices.
-- **Command line, while the app is closed.** `taxilane hook agent-state` sees Claude's transition between the session's previous record and the new one. It adds the session to `~/.taxilane/notifications/pending.json` and starts `taxilane hook notify-pending` in the background with the same JVM, so Claude Code isn't delayed. That process waits for the grace period, rebuilds each session's state from the session store, Herdr and the Herdr app's terminals, and notifies once for everything due. A session whose `claude` process has a background shell is in background: it isn't notified, and its record is rewritten as `background` (if no hook wrote it meanwhile), so the hook's next `Stop` sees a change from in background and schedules the notification. If the app has started meanwhile, it drops what is pending.
+- **Command line, while the app is closed.** `taxilane hook agent-state` sees Claude's transition between the session's previous record and the new one. It adds the session to `~/.taxilane/notifications/pending.json` and starts `taxilane hook notify-pending` in the background, so Claude Code isn't delayed (see [Background commands](#background-commands)). That process waits for the grace period, rebuilds each session's state from the session store, Herdr and the Herdr app's terminals, and notifies once for everything due. A session whose `claude` process has a background shell is in background: it isn't notified, and its record is rewritten as `background` (if no hook wrote it meanwhile), so the hook's next `Stop` sees a change from in background and schedules the notification. If the app has started meanwhile, it drops what is pending.
+
+## Background commands
+
+The command line leaves slow work to another `taxilane` it starts and doesn't wait for: `hook notify-pending`, `hook herdr-state` and `orca sync`. `SelfCommandLauncher` starts it from the installation it runs from:
+
+- In the packaged app, with the app's own launcher (`jpackage.app-path`), since jpackage leaves no `bin/java` in the bundled runtime on macOS and Linux.
+- On a JVM started directly (a JDK in development, or the `java.exe` that `taxilane.cmd` runs on Windows), with that JVM's `java` and class path.
+
+One that can't start never fails the command that asked for it: the failure goes to the diagnostics log, naming the command without its arguments.
+The command line runs with `java.awt.headless`, so drawing a notification's badge doesn't show Taxilane in the Dock.
 
 ## How each system shows it
 
