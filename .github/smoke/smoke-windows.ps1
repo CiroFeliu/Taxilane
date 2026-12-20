@@ -17,15 +17,18 @@ function Get-SessionPath {
     (@($machine, $user) | Where-Object { $_ }) -join ';'
 }
 
-function Start-WithSessionPath([string] $FilePath, [string[]] $Arguments, [hashtable] $Variables, [string] $Folder) {
+function Start-WithSessionPath([string] $FilePath, [string[]] $Arguments, [hashtable] $Variables, [string] $Folder, [string] $StandardInput = '') {
     $info = [System.Diagnostics.ProcessStartInfo]::new($FilePath)
     foreach ($argument in $Arguments) { $info.ArgumentList.Add($argument) }
     $info.UseShellExecute = $false
     $info.RedirectStandardOutput = $true
+    $info.RedirectStandardInput = $true
     $info.WorkingDirectory = $Folder
     $info.Environment['PATH'] = Get-SessionPath
     foreach ($name in $Variables.Keys) { $info.Environment[$name] = $Variables[$name] }
     $process = [System.Diagnostics.Process]::Start($info)
+    $process.StandardInput.Write($StandardInput)
+    $process.StandardInput.Close()
     $output = $process.StandardOutput.ReadToEnd()
     $process.WaitForExit()
     [pscustomobject]@{ ExitCode = $process.ExitCode; Output = $output }
@@ -94,6 +97,16 @@ try {
     $worktree = ($created.Output | ConvertFrom-Json).path
     & bash (Join-Path $Scripts 'check-worktree.sh') ($Repository -replace '\\', '/') ($worktree -replace '\\', '/')
     if ($LASTEXITCODE -ne 0) { throw 'The worktree created by taxilane new is missing local files.' }
+
+    Write-Host 'Running the SessionStart hook as inside a Herdr pane.'
+    $hookInput = @{ session_id = 'smoke-test'; cwd = $Repository } | ConvertTo-Json -Compress
+    $hook = Start-WithSessionPath $env:ComSpec @('/d', '/c', 'taxilane hook session-start') @{ HERDR_ENV = '1'; HERDR_PANE_ID = 'smoke:p1' } $Repository $hookInput
+    Write-Host $hook.Output
+    if ($hook.ExitCode -ne 0) { throw "taxilane hook session-start exited with $($hook.ExitCode)." }
+    if ($hook.Output -notmatch 'taxilane guide') { throw "taxilane hook session-start didn't print the workflow rules." }
+    $diagnostics = Join-Path $env:USERPROFILE '.taxilane\logs\diagnostics.log'
+    if ((Test-Path $diagnostics) -and (Select-String -Path $diagnostics -Pattern 'BACKGROUND_TASK' -Quiet)) { throw 'The background command of the SessionStart hook could not start; see diagnostics.log.' }
+    Write-Host 'ok: the SessionStart hook started its background command'
 } finally {
     Copy-Logs
 }
