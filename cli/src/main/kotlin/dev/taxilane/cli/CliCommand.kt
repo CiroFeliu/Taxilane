@@ -69,7 +69,13 @@ sealed interface CliCommand {
     ) : CliCommand, JsonOutput {
         override fun withJson() = copy(json = true)
     }
-    data class Status(val json: Boolean = false, val path: String? = null) : CliCommand
+    data class Status(
+        val json: Boolean = false,
+        val path: String? = null,
+        val all: Boolean = false,
+        val watch: Boolean = false,
+        val intervalSeconds: Int = DEFAULT_WATCH_INTERVAL_SECONDS,
+    ) : CliCommand
     data class Base(val target: String? = null, val set: String? = null, val json: Boolean = false) : CliCommand, JsonOutput {
         override fun withJson() = copy(json = true)
     }

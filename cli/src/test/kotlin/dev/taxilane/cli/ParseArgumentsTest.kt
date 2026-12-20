@@ -125,6 +125,21 @@ class ParseArgumentsTest {
     }
 
     @Test
+    fun `status takes all, watch and an interval`() {
+        assertEquals(CliCommand.Status(json = true, all = true), command("status", "--all", "--json"))
+        assertEquals(CliCommand.Status(all = true), command("status", "--all"))
+        assertEquals(CliCommand.Status(json = true, watch = true), command("status", "--watch", "--json"))
+        assertEquals(CliCommand.Status(json = true, all = true, watch = true, intervalSeconds = 2), command("status", "--all", "--watch", "--json", "--interval", "2"))
+        assertEquals(CliCommand.Status(json = true, path = "/w/a", watch = true), command("status", "--watch", "/w/a", "--json"))
+        assertEquals("'--all' can't be used with a path", usageError("status", "--all", "/w/a"))
+        assertEquals("'--watch' needs '--json'", usageError("status", "--watch"))
+        assertEquals("'--interval' needs '--watch'", usageError("status", "--json", "--interval", "2"))
+        assertEquals("the interval must be a whole number of seconds of at least 1", usageError("status", "--watch", "--json", "--interval", "0"))
+        assertEquals("the interval must be a whole number of seconds of at least 1", usageError("status", "--watch", "--json", "--interval", "soon"))
+        assertEquals("--interval needs a value", usageError("status", "--watch", "--json", "--interval"))
+    }
+
+    @Test
     fun `clean flags`() {
         assertEquals(CliCommand.Clean(), command("clean"))
         assertEquals(CliCommand.Clean(confirmed = true, deleteBranches = true), command("clean", "--delete-branches", "-y"))

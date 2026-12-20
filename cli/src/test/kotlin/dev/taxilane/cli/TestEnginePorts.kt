@@ -94,7 +94,7 @@ fun cliEnginePorts(
     derivedData: DerivedDataSource,
     herdrConfig: HerdrConfigSource,
     environment: HostEnvironment,
-    files: TaxilaneFiles = TaxilaneFiles(environment.home),
+    files: TaxilaneFiles = isolatedTaxilaneFiles(environment.home),
     findExecutable: (String) -> String? = ExecutableLocator(environment)::find,
     herdr: HerdrClient = CliHerdrClient(executor, findExecutable),
     orca: OrcaClient = CliOrcaClient(executor, findExecutable),

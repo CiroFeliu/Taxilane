@@ -9,6 +9,8 @@ taxilane provision ../otro-worktree  # copia los archivos declarados en un workt
 taxilane status                      # todos los worktrees con sus cambios, divergencia y si están mergeados
 taxilane status --json               # lo mismo, como un documento JSON para scripts
 taxilane status --json ~/projects/app # lo mismo para el repositorio de esa ruta, desde cualquier directorio
+taxilane status --all --json         # todos los proyectos registrados en una ejecución
+taxilane status --watch --json --all # sigue en marcha, una línea JSON cada vez que cambia un proyecto
 taxilane base                        # la rama de la que se creó la rama de este worktree, la base de su pull request
 taxilane overlap                     # los archivos que este worktree cambia y que otro worktree también cambia
 taxilane remove TASK-123             # elimina un worktree y para su emulador y simulador
@@ -177,6 +179,37 @@ Imprime un único objeto JSON compacto en una línea, en vez de las líneas de t
 | `status.createdAt` | Hora en que se creó el worktree, en ISO-8601 UTC, leída de la carpeta administrativa de Git para él; `null` para el checkout principal o si no se puede leer. |
 
 Todos los campos están siempre presentes, con `null` cuando no aplican. Los nombres de los campos son un contrato: las versiones futuras solo añaden campos y nunca renombran, eliminan ni cambian el tipo de uno.
+
+#### `status --all`
+
+```text
+taxilane status --all [--json]
+```
+
+Lee todos los [proyectos registrados](#project) en una sola ejecución, desde cualquier directorio, también fuera de un repositorio. En texto imprime el nombre y el repositorio de cada proyecto y después sus líneas de worktrees como las imprime `status`, con una línea en blanco entre proyectos. Una carpeta registrada que ya no existe o no es un repositorio Git muestra `error: <motivo>` en vez de sus worktrees, y los demás se leen igual; el código de salida es 0 salvo que no se pueda leer el propio archivo de proyectos.
+
+Con `--json` imprime un objeto JSON con un array `projects`, en el orden del catálogo. Cada elemento es el objeto que `status --json` imprime para ese repositorio (`repository`, `mainBranch`, `worktrees`, con todos los campos descritos arriba), más:
+
+| Campo | Significado |
+|---|---|
+| `name`, `id` | El nombre y el id del proyecto en el catálogo. |
+| `error` | `null` cuando se leyó el repositorio; si no, el motivo, con `mainBranch: null` y `worktrees: []`. |
+
+```json
+{ "projects": [ { "name": "main-repo", "id": "4b1f…", "repository": "/home/dev/projects/main-repo", "mainBranch": "main", "worktrees": [ … ], "error": null } ] }
+```
+
+#### `status --watch`
+
+```text
+taxilane status --watch --json [--all | <path>] [--interval <seconds>]
+```
+
+Sigue en marcha e imprime una línea JSON compacta por repositorio: primero su estado actual y después una línea nueva cada vez que cambia su documento. Sin `--all` cada línea es el documento que `status --json` imprime para el repositorio (el del directorio actual o el de la ruta); con `--all` cada línea es un elemento de `status --all --json`, así que un cliente distingue los proyectos por `id`. Una comprobación que no encuentra nada nuevo no imprime nada.
+
+Comprueba cada `--interval` segundos (5 por defecto). Cada comprobación vuelve a leer los agentes en marcha y los turnos y dispositivos de la máquina, pero los worktrees de un repositorio y su estado de Git solo se vuelven a leer cuando cambian sus metadatos de Git (un commit, un fetch, un checkout, añadir al índice, un worktree creado, eliminado o bloqueado) o una vez por minuto, así que una edición sin añadir al índice puede tardar hasta un minuto en aparecer. Con siete proyectos y el intervalo por defecto usa un pequeño porcentaje de un núcleo y unos 130 MB de memoria. Con `--all` los errores se informan como en `status --all --json`; sin él, un repositorio que no se puede leer termina el watch con código 1.
+
+El watch termina al interrumpirlo, como cualquier comando, y con código 0 cuando intenta imprimir una línea y su salida estándar se ha cerrado. Un cliente que deja de leer debe parar también el proceso que lanzó: mientras ningún estado cambie, el watch no tiene nada que escribir y no puede notar que ya no está.
 
 ### `base`
 
