@@ -8,9 +8,12 @@ import dev.taxilane.domain.usecase.CommandLineTool
 import dev.taxilane.domain.usecase.CommandLineToolInstallation
 import dev.taxilane.domain.usecase.CommandLineToolStatus
 import dev.taxilane.domain.model.HooksInstallState
+import dev.taxilane.domain.model.runSuspendCatching
 import dev.taxilane.domain.usecase.HooksPreview
 import dev.taxilane.domain.usecase.HooksStatus
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 enum class HooksAction { INSTALL, UPDATE, REMOVE }
@@ -36,6 +39,8 @@ class ClaudeHooksState(
         private set
     var toolError by mutableStateOf<Throwable?>(null)
         private set
+    var toolReadError by mutableStateOf<Throwable?>(null)
+        private set
     var noticeDismissed by mutableStateOf(noticeDismissedStore())
         private set
 
@@ -45,36 +50,49 @@ class ClaudeHooksState(
         else -> null
     }
 
-    val toolReady: Boolean get() = toolStatus?.usableByHooks ?: true
+    val toolReady: Boolean get() = toolStatus?.usableByHooks == true
 
-    val toolNeedsAttention: Boolean get() = !toolReady
+    val toolNeedsAttention: Boolean get() = toolStatus?.usableByHooks == false
 
     val canChangeHooks: Boolean get() = toolReady
 
     val canRemove: Boolean get() = status?.state.let { it == HooksInstallState.INSTALLED || it == HooksInstallState.OUTDATED }
 
-    val suggestsInstalling: Boolean get() = !noticeDismissed && status?.state.let { it != null && it != HooksInstallState.INSTALLED }
+    val suggestsInstalling: Boolean
+        get() = !noticeDismissed && toolStatus != null && status?.state.let { it != null && it != HooksInstallState.INSTALLED }
 
-    suspend fun refresh() {
+    suspend fun refresh() = coroutineScope {
+        launch { refreshHooks() }
+        launch { refreshTool() }
+        Unit
+    }
+
+    private suspend fun refreshHooks() {
         val path = settingsPath()
-        val read = withContext(Dispatchers.IO) { hooks.status(path) to tool.status() }
-        status = read.first.getOrNull()
-        error = read.first.exceptionOrNull()
-        toolStatus = read.second
+        val read = withContext(Dispatchers.IO) { hooks.status(path) }
+        status = read.getOrNull()
+        error = read.exceptionOrNull()
+    }
+
+    suspend fun refreshTool() {
+        toolReadError = null
+        runSuspendCatching { withContext(Dispatchers.IO) { tool.status() } }
+            .onSuccess { toolStatus = it }
+            .onFailure { toolReadError = it }
     }
 
     suspend fun installTool() {
         val result = withContext(Dispatchers.IO) { tool.install() }
         toolInstallation = result.getOrNull()
         toolError = result.exceptionOrNull()
-        toolStatus = withContext(Dispatchers.IO) { tool.status() }
+        refreshTool()
     }
 
     suspend fun removeTool() {
         val result = withContext(Dispatchers.IO) { tool.remove() }
         toolInstallation = null
         toolError = result.exceptionOrNull()
-        toolStatus = withContext(Dispatchers.IO) { tool.status() }
+        refreshTool()
     }
 
     fun dismissToolError() {
