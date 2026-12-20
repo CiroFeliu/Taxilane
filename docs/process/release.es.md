@@ -51,6 +51,8 @@ La suite de tests ejecuta el código desde Gradle en una máquina configurada co
 
 La app hace el trabajo en su modo smoke test: arrancada con `TAXILANE_SMOKE_TEST_REPORT=<fichero>`, no abre ninguna ventana y, con los mismos objetos que usan sus botones, instala el comando y los hooks de Claude Code, recorre el inicio del tour guiado y lo termina, añade el repositorio de ejemplo (`TAXILANE_SMOKE_TEST_REPOSITORY`) como proyecto con sus ficheros locales (`TAXILANE_SMOKE_TEST_LOCAL_FILES`), crea un worktree y comprueba los ficheros copiados. Escribe un informe JSON con cada paso y termina con un código distinto de cero si algún paso falló. Después, cada script compara el informe con lo que su máquina debería mostrar y comprueba los ficheros que copió `taxilane new` (un `.env.local` listado en el proyecto y un `config/local.json` declarado en el `.taxilane.json` del repositorio).
 
+Por último, cada script ejecuta `taxilane hook session-start` como dentro de un panel de Herdr, para comprobar que la app instalada puede arrancar sus [comandos en segundo plano](../architecture/notifications.md#comandos-en-segundo-plano), algo que la suite de tests no ve porque se ejecuta con un JDK. En macOS y Linux, un `herdr` de pega en el `PATH` apunta lo que informa el comando en segundo plano; en Windows, donde Taxilane busca `herdr.exe`, el script comprueba que el registro de diagnóstico no tiene ningún fallo en segundo plano.
+
 Otros dos jobs instalan los manifiestos de los gestores de paquetes que la release va a publicar, renderizados por los mismos scripts a partir de los instaladores recién compilados, antes de publicar nada:
 
 | Runner | Instala | Y comprueba |
