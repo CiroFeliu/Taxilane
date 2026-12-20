@@ -181,7 +181,7 @@ Adding a repository to a multirepo SHALL propose `<worktreesRoot>/<alias>` as it
 - **THEN** it's shown with `approved` false and a line naming `taxilane multirepo trust`
 
 #### Scenario: Not a multirepo
-- **WHEN** the user runs any `taxilane multirepo` subcommand other than `init` and `trust` where no multirepo applies and no declaration is found in the current folder or a parent
+- **WHEN** the user runs any `taxilane multirepo` subcommand other than `init`, `trust` and `list` where no multirepo applies and no declaration is found in the current folder or a parent
 - **THEN** the command says no multirepo was found and exits with code 1
 
 #### Scenario: Shared variables
@@ -856,3 +856,31 @@ When Herdr already has the multirepo's workspace open, `taxilane open --herdr` w
 #### Scenario: New pane in a busy workspace
 - **WHEN** Herdr already has that workspace open without a live agent, but with several panes or a single pane running a program
 - **THEN** `claude` runs in a new pane of that workspace in `~/projects/product`, the existing panes are kept, and the result is `started-agent`
+
+### Requirement: List the multirepos from the command line
+`taxilane multirepo list [--json]` SHALL list, from any directory, every multirepo Taxilane knows on this machine, approved or not: its name, its folder, whether it's approved, and each repository with its alias, its path and the id of the registered project whose base repository is that path, or none. Known multirepos that can't be read SHALL be listed apart with the reason. It SHALL change nothing.
+
+#### Scenario: Group projects by multirepo
+- **GIVEN** the approved multirepo `product` in `~/projects/product` declares `app` and `api`, and `app` is registered as a project
+- **WHEN** a client runs `taxilane multirepo list --json` in any directory
+- **THEN** the output is one JSON object whose `multirepos` holds `{ "name": "product", "path": "~/projects/product" expanded, "approved": true, "repos": [...] }`, where the `app` repository has `alias`, `path` and `project` set to the project's id, and `api` has `project` `null`
+
+#### Scenario: Unapproved multirepo
+- **WHEN** a known multirepo isn't approved on this machine
+- **THEN** it's listed with `approved` false, and the text output marks it `not approved`
+
+#### Scenario: Multirepo that can't be read
+- **WHEN** a known multirepo's folder can't be reached, or its declaration is missing or invalid
+- **THEN** it isn't in `multirepos` but in `unavailable`, as `{ path, reason, detail }` with `reason` `folder-unreachable`, `declaration-missing` or `invalid-declaration` and `detail` the parser's message for an invalid declaration (`null` otherwise), and the exit code is still 0
+
+#### Scenario: No multirepos
+- **WHEN** Taxilane knows no multirepo
+- **THEN** `--json` prints `{"multirepos": [], "unavailable": []}`, the text output says there are no multirepos, and the exit code is 0
+
+#### Scenario: Text output
+- **WHEN** the user runs `taxilane multirepo list`
+- **THEN** each multirepo is one line with its name and folder, followed by one indented line per repository with its alias, path and `project=<name>` or `no-project`
+
+#### Scenario: Unexpected arguments
+- **WHEN** the user runs `taxilane multirepo list` with a positional argument or an option other than `--json`
+- **THEN** the command prints its usage and exits with code 2

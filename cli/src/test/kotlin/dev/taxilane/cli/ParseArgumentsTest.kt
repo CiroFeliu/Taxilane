@@ -304,6 +304,9 @@ class ParseArgumentsTest {
         assertEquals(CliCommand.Multirepo(MultirepoAction.Delete), command("multirepo", "delete"))
         assertEquals("usage: taxilane multirepo remove-repo <alias>", usageError("multirepo", "remove-repo"))
         assertEquals("unknown multirepo action 'rename'", usageError("multirepo", "rename"))
+        assertEquals(CliCommand.Multirepo(MultirepoAction.ListAll, json = true), command("multirepo", "list", "--json"))
+        assertEquals("usage: taxilane multirepo list", usageError("multirepo", "list", "product"))
+        assertEquals("unknown option '--yes' for 'multirepo list'", usageError("multirepo", "list", "--yes"))
         assertEquals(CliCommand.Multirepo(MultirepoAction.WorkspaceDetect), command("multirepo", "workspace", "detect"))
         assertEquals(CliCommand.Multirepo(MultirepoAction.EnvList, json = true), command("multirepo", "env", "--json"))
         assertEquals(
@@ -512,7 +515,7 @@ class ParseArgumentsTest {
     @Test
     fun `multirepo usage errors`() {
         assertEquals(
-            "'multirepo' needs an action: init, show, trust, name, add-repo, remove-repo, defaults, agent, workspace, env, worktrees-root or delete",
+            "'multirepo' needs an action: init, show, list, trust, name, add-repo, remove-repo, defaults, agent, workspace, env, worktrees-root or delete",
             usageError("multirepo"),
         )
         assertEquals("unknown option '--bogus' for 'multirepo show'", usageError("multirepo", "show", "--bogus"))

@@ -492,9 +492,6 @@ class TaxilaneCli(
         return context
     }
 
-    private fun printable(text: String): String =
-        text.replace(Regex("[\\p{Cc}\\p{Cf}\\u2028\\u2029]")) { "\\u%04x".format(it.value.single().code) }
-
     private fun members(context: MultirepoContext): List<MultirepoMember> =
         multirepoMembers(context.multirepo, projectRepository.list())
 
@@ -513,6 +510,7 @@ class TaxilaneCli(
         val action = command.action
         if (action is MultirepoAction.Init) return initMultirepo(configure, action, command.json)
         if (action is MultirepoAction.Trust) return trustMultirepo(configure, action, command.json)
+        if (action == MultirepoAction.ListAll) return MultirepoListCommand(engine, ::sameDirectory) { out.line(it) }.run(command.json)
         val context = resolveMultirepo(workingDirectory).getOrThrow() ?: run {
             val nearest = resolveMultirepo.nearestDeclaration(workingDirectory) ?: throw WorktreeError.MultirepoNotFound(workingDirectory)
             if (action != MultirepoAction.Show && action != MultirepoAction.EnvList) throw WorktreeError.MultirepoNeedsReview(nearest.declarationPath)
