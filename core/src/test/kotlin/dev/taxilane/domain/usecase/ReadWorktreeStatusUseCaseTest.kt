@@ -365,7 +365,7 @@ class ReadWorktreeStatusUseCaseTest {
     }
 
     private fun forkPointCommand(target: String) = listOf("git", "merge-base", target, "HEAD")
-    private fun mergeTreeCommand(target: String) = listOf("git", "--attr-source=4b825dc642cb6eb9a060e54bf8d69288fbee4904", "-c", "core.attributesFile=", "-c", "merge.renormalize=false", "merge-tree", "--write-tree", target, "HEAD")
+    private fun mergeTreeCommand(target: String) = listOf("git", "--attr-source=4b825dc642cb6eb9a060e54bf8d69288fbee4904", "-c", "core.attributesFile=", "-c", "merge.renormalize=false", "-c", "merge.default=", "merge-tree", "--write-tree", target, "HEAD")
 
     private fun holdsChanges(target: String): Map<List<String>, (List<String>) -> CommandResult> = mapOf(
         forkPointCommand(target) to { command -> success(command, stdout = "fork123\n") },
