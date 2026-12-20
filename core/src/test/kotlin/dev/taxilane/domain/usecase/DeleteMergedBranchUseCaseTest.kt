@@ -140,7 +140,7 @@ class DeleteMergedBranchUseCaseTest {
         val executor = notContainedExecutor(mergedTree = "mainTree")
 
         assertTrue(DeleteMergedBranchUseCase(config, executor)("feature/TASK-123").getOrThrow())
-        assertTrue(executor.executed("git", "--attr-source=4b825dc642cb6eb9a060e54bf8d69288fbee4904", "-c", "core.attributesFile=", "-c", "merge.renormalize=false", "merge-tree", "--write-tree", "main", "feature/TASK-123"))
+        assertTrue(executor.executed("git", "--attr-source=4b825dc642cb6eb9a060e54bf8d69288fbee4904", "-c", "core.attributesFile=", "-c", "merge.renormalize=false", "-c", "merge.default=", "merge-tree", "--write-tree", "main", "feature/TASK-123"))
         assertTrue(executor.executed("git", "branch", "-D", "--", "feature/TASK-123"))
     }
 

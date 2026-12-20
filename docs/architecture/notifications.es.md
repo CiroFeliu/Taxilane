@@ -23,7 +23,17 @@ Para no duplicar una notificación, Taxilane lee los ajustes de los propios runn
 ## Quién observa los agentes
 
 - **App de escritorio.** `WorktreeBoard` alimenta a `AgentNotificationWatch` tras cada detección de agentes, y el vigilante le pide una detección más cuando vence el margen de un cambio. Con la ventana oculta y algún interruptor encendido, el tablero sigue detectando agentes al intervalo sin foco de la cadencia de refresco, sin leer Git ni dispositivos.
-- **Línea de comandos, con la app cerrada.** `taxilane hook agent-state` ve el cambio de Claude entre el registro anterior de la sesión y el nuevo. Añade la sesión a `~/.taxilane/notifications/pending.json` y arranca `taxilane hook notify-pending` en segundo plano con la misma JVM, para no retrasar a Claude Code. Ese proceso espera el margen, reconstruye el estado de cada sesión con el almacén de sesiones, Herdr y los terminales de la app de Herdr, y notifica una vez todo lo que vence. Una sesión cuyo proceso `claude` tiene un shell en segundo plano está en segundo plano: no se notifica, y su registro se reescribe como `background` (si ningún hook lo ha escrito entretanto), para que el siguiente `Stop` del hook vea un cambio desde en segundo plano y programe la notificación. Si entretanto se ha abierto la app, descarta lo pendiente.
+- **Línea de comandos, con la app cerrada.** `taxilane hook agent-state` ve el cambio de Claude entre el registro anterior de la sesión y el nuevo. Añade la sesión a `~/.taxilane/notifications/pending.json` y arranca `taxilane hook notify-pending` en segundo plano, para no retrasar a Claude Code (ver [Comandos en segundo plano](#comandos-en-segundo-plano)). Ese proceso espera el margen, reconstruye el estado de cada sesión con el almacén de sesiones, Herdr y los terminales de la app de Herdr, y notifica una vez todo lo que vence. Una sesión cuyo proceso `claude` tiene un shell en segundo plano está en segundo plano: no se notifica, y su registro se reescribe como `background` (si ningún hook lo ha escrito entretanto), para que el siguiente `Stop` del hook vea un cambio desde en segundo plano y programe la notificación. Si entretanto se ha abierto la app, descarta lo pendiente.
+
+## Comandos en segundo plano
+
+La línea de comandos deja el trabajo lento a otro `taxilane` que arranca y al que no espera: `hook notify-pending`, `hook herdr-state` y `orca sync`. `SelfCommandLauncher` lo arranca desde la misma instalación en la que se ejecuta:
+
+- En la app empaquetada, con el lanzador de la propia app (`jpackage.app-path`), porque jpackage no deja `bin/java` en el runtime incluido en macOS y Linux.
+- En una JVM arrancada directamente (un JDK en desarrollo, o el `java.exe` que ejecuta `taxilane.cmd` en Windows), con el `java` y el class path de esa JVM.
+
+Si uno no arranca, nunca hace fallar al comando que lo pidió: el fallo va al registro de diagnóstico, con el nombre del comando y sin sus argumentos.
+La línea de comandos se ejecuta con `java.awt.headless`, para que dibujar el distintivo de una notificación no muestre Taxilane en el Dock.
 
 ## Cómo lo muestra cada sistema
 

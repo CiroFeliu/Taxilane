@@ -3,6 +3,7 @@ package dev.taxilane.ui.shell
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -10,7 +11,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
-import dev.taxilane.domain.FakeFileManager
+import dev.taxilane.domain.InMemoryFileManager
 import dev.taxilane.domain.io.UserPathEntries
 import dev.taxilane.domain.model.HostOs
 import dev.taxilane.domain.usecase.ClaudeCodeHooks
@@ -21,13 +22,14 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class ClaudeHooksUiTest {
 
     private val path = "/home/dev/.claude/settings.json"
-    private val files = FakeFileManager()
+    private val files = InMemoryFileManager()
     private var dismissed = false
     private var dismissals = 0
 
@@ -51,7 +53,9 @@ class ClaudeHooksUiTest {
         },
     )
 
-    private fun state(tool: CommandLineTool = tool()) = ClaudeHooksState(
+    private fun state(tool: CommandLineTool = tool()) = unread(tool).also { runBlocking { it.refresh() } }
+
+    private fun unread(tool: CommandLineTool) = ClaudeHooksState(
         hooks = ClaudeCodeHooks(files),
         settingsPath = { path },
         tool = tool,
@@ -60,7 +64,7 @@ class ClaudeHooksUiTest {
             dismissed = true
             dismissals++
         },
-    ).also { runBlocking { it.refresh() } }
+    )
 
     @Test
     fun `installing from Settings shows what changes and writes after confirming`() = runComposeUiTest {
@@ -74,11 +78,11 @@ class ClaudeHooksUiTest {
         onNodeWithText("Taxilane's hooks aren't installed").assertIsDisplayed()
         onNodeWithText("Install").performClick()
         onNodeWithText("Add to Stop: taxilane hook agent-state").assertIsDisplayed()
-        assertTrue(files.writtenTexts.isEmpty())
+        assertNull(files.readText(path))
         onNodeWithText("Apply").performClick()
 
         onNodeWithText("Taxilane's hooks are installed").assertIsDisplayed()
-        assertTrue(files.writtenTexts.getValue(path).contains("taxilane hook agent-state"))
+        assertTrue(files.readText(path).orEmpty().contains("taxilane hook agent-state"))
         onNodeWithText("Remove").assertIsDisplayed()
     }
 
@@ -94,7 +98,7 @@ class ClaudeHooksUiTest {
         onNodeWithText("Install").performClick()
         onNodeWithText("Cancel").performClick()
 
-        assertTrue(files.writtenTexts.isEmpty())
+        assertNull(files.readText(path))
         onNodeWithText("Taxilane's hooks aren't installed").assertIsDisplayed()
     }
 
@@ -129,7 +133,7 @@ class ClaudeHooksUiTest {
         onNodeWithText("Apply").performClick()
 
         onNodeWithText("Taxilane's hooks aren't installed").assertIsDisplayed()
-        assertFalse(files.writtenTexts.getValue(path).contains("taxilane hook"))
+        assertFalse(files.readText(path).orEmpty().contains("taxilane hook"))
     }
 
     @Test
@@ -280,5 +284,77 @@ class ClaudeHooksUiTest {
 
         onNodeWithText(EnglishStrings.commandLineToolRepair).assertIsDisplayed()
         onNodeWithText(EnglishStrings.commandLineToolInstall).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a slow tool status shows the hooks at once and the tool as being checked`() = runComposeUiTest {
+        val userPath = SlowUserPath()
+        val state = unread(userPath.tool())
+        setContent {
+            CompositionLocalProvider(LocalStrings provides EnglishStrings) {
+                MaterialTheme {
+                    LaunchedEffect(Unit) { state.refresh() }
+                    Column { ClaudeHooksSection(state, HostOs.WINDOWS) }
+                }
+            }
+        }
+
+        waitUntil { state.status != null }
+        onNodeWithText("Taxilane's hooks aren't installed").assertIsDisplayed()
+        onNodeWithText("Install").assertIsNotEnabled()
+        onNodeWithText(EnglishStrings.commandLineToolChecking).assertIsDisplayed()
+        onNodeWithText(EnglishStrings.claudeHooksNeedsTool).assertDoesNotExist()
+        onNodeWithText(EnglishStrings.commandLineToolNeededByHooks).assertDoesNotExist()
+
+        userPath.answer(contained = true)
+        waitUntil { state.toolStatus != null }
+
+        onNodeWithText(EnglishStrings.commandLineToolChecking).assertDoesNotExist()
+        onNodeWithText(EnglishStrings.commandLineToolStatus(state.toolStatus!!)).assertIsDisplayed()
+        onNodeWithText("Install").assertIsEnabled()
+    }
+
+    @Test
+    fun `the notice waits for a slow tool status`() = runComposeUiTest {
+        val userPath = SlowUserPath()
+        val state = unread(userPath.tool())
+        setContent {
+            CompositionLocalProvider(LocalStrings provides EnglishStrings) {
+                MaterialTheme {
+                    LaunchedEffect(Unit) { state.refresh() }
+                    Column { ClaudeHooksNotice(state, claudeWithoutState = true, os = HostOs.WINDOWS) }
+                }
+            }
+        }
+
+        waitUntil { state.status != null }
+        onNodeWithText("Install").assertDoesNotExist()
+
+        userPath.answer(contained = true)
+        waitUntil { state.toolStatus != null }
+
+        onNodeWithText(EnglishStrings.claudeHooksNoticeMessage).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a tool status that can't be read shows the error and can be retried`() = runComposeUiTest {
+        val userPath = SlowUserPath().apply { fail(IllegalStateException("PowerShell timed out")) }
+        var onPath = false
+        val state = state(userPath.tool(pathFolders = { if (onPath) listOf("C:\\tools") else emptyList() }))
+        setContent {
+            CompositionLocalProvider(LocalStrings provides EnglishStrings) {
+                MaterialTheme { Column { ClaudeHooksSection(state, HostOs.WINDOWS) } }
+            }
+        }
+
+        onNodeWithText("Taxilane's hooks aren't installed").assertIsDisplayed()
+        onNodeWithText(EnglishStrings.commandLineToolChecking).assertDoesNotExist()
+        onNodeWithText("Install").assertIsNotEnabled()
+        onPath = true
+        onNodeWithText(EnglishStrings.tryAgain).performClick()
+        waitUntil { state.toolStatus != null }
+
+        onNodeWithText(EnglishStrings.tryAgain).assertDoesNotExist()
+        onNodeWithText("Install").assertIsEnabled()
     }
 }
