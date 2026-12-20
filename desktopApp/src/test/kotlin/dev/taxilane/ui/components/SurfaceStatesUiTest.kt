@@ -3,6 +3,9 @@ package dev.taxilane.ui.components
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -11,6 +14,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import dev.taxilane.ui.i18n.EnglishStrings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -71,5 +75,31 @@ class SurfaceStatesUiTest {
 
         onAllNodesWithContentDescription("Loading worktrees…").assertCountEquals(1)
         onAllNodes(hasClickAction()).assertCountEquals(0)
+    }
+
+    @Test
+    fun `an empty state without an action or a link only shows its message`() = runComposeUiTest {
+        setContent { MaterialTheme { EmptyState(icon = Icons.Default.Inbox, message = "No worktree has activity", title = "Nothing here") } }
+
+        onNodeWithText("Nothing here").assertIsDisplayed()
+        onNodeWithText("No worktree has activity").assertIsDisplayed()
+        onAllNodes(hasClickAction()).assertCountEquals(0)
+    }
+
+    @Test
+    fun `an error state without details to show doesn't offer them`() = runComposeUiTest {
+        var details by mutableStateOf<String?>(null)
+        setContent { MaterialTheme { ErrorState(message = "Docker isn't available", action = StateAction("Try again") {}, technicalDetails = details) } }
+
+        onNodeWithText("Docker isn't available").assertIsDisplayed()
+        onNodeWithText(EnglishStrings.technicalDetails).assertDoesNotExist()
+
+        details = " "
+        waitForIdle()
+        onNodeWithText(EnglishStrings.technicalDetails).assertDoesNotExist()
+
+        details = "Cannot connect to the Docker daemon"
+        waitForIdle()
+        onNodeWithText(EnglishStrings.technicalDetails).assertIsDisplayed()
     }
 }

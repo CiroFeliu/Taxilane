@@ -15,8 +15,8 @@ class WorktreeActionCatalogTest {
     fun `the default runner comes first and carries the open shortcut`() {
         val catalog = catalogFor(defaultRunner = RunnerId.ORCA)
 
-        assertEquals(ActionId.Open(OpenTarget.ORCA), catalog.primary?.id)
-        assertEquals(OpenShortcut, catalog.primary?.shortcut)
+        assertEquals(ActionId.Open(OpenTarget.ORCA), catalog.primary.id)
+        assertEquals(OpenShortcut, catalog.primary.shortcut)
         assertNull(catalog.find(ActionId.Open(OpenTarget.HERDR))?.shortcut)
         assertEquals(
             listOf(OpenTarget.ORCA, OpenTarget.HERDR, OpenTarget.HERDR_APP, OpenTarget.TERMINAL, OpenTarget.EDITOR, OpenTarget.FOLDER),
@@ -28,9 +28,9 @@ class WorktreeActionCatalogTest {
     fun `with the Herdr app in use its action comes first, then Herdr and Orca`() {
         val catalog = catalogFor(defaultRunner = RunnerId.HERDR_APP)
 
-        assertEquals(ActionId.Open(OpenTarget.HERDR_APP), catalog.primary?.id)
-        assertEquals("Open in Herdr app", catalog.primary?.label)
-        assertEquals(OpenShortcut, catalog.primary?.shortcut)
+        assertEquals(ActionId.Open(OpenTarget.HERDR_APP), catalog.primary.id)
+        assertEquals("Open in Herdr app", catalog.primary.label)
+        assertEquals(OpenShortcut, catalog.primary.shortcut)
         assertEquals(listOf(OpenTarget.HERDR_APP, OpenTarget.HERDR, OpenTarget.ORCA), catalog.openTargets().take(3))
     }
 
@@ -54,11 +54,11 @@ class WorktreeActionCatalogTest {
 
     @Test
     fun `without runners the primary action opens in the terminal, else the IDE, else the folder`() {
-        assertEquals(ActionId.Open(OpenTarget.TERMINAL), catalogFor(runners = emptyList(), defaultRunner = null).primary?.id)
-        assertEquals(ActionId.Open(OpenTarget.EDITOR), catalogFor(runners = emptyList(), defaultRunner = null, terminal = null).primary?.id)
+        assertEquals(ActionId.Open(OpenTarget.TERMINAL), catalogFor(runners = emptyList(), defaultRunner = null).primary.id)
+        assertEquals(ActionId.Open(OpenTarget.EDITOR), catalogFor(runners = emptyList(), defaultRunner = null, terminal = null).primary.id)
         assertEquals(
             ActionId.Open(OpenTarget.FOLDER),
-            catalogFor(runners = emptyList(), defaultRunner = null, terminal = null, editor = null, claudeDesktop = true).primary?.id,
+            catalogFor(runners = emptyList(), defaultRunner = null, terminal = null, editor = null, claudeDesktop = true).primary.id,
         )
     }
 

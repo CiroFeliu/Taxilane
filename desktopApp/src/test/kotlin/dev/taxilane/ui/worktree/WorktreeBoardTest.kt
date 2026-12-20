@@ -1170,6 +1170,51 @@ class WorktreeBoardTest {
     }
 
     @Test
+    fun `a newer pending change replaces the extra detection of the previous one`() = runTest(dispatcher) {
+        val observer = FakeAgentObserver(next = now.toEpochMilli() + 60_000)
+        val board = board(clock = { now }, notifications = observer)
+        advanceUntilIdle()
+        board.startWatching()
+
+        tick()
+        observer.next = now.toEpochMilli() + 1_000
+        tick()
+        board.stopWatching()
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(3, observer.observed.size)
+        advanceTimeBy(60_000)
+        runCurrent()
+
+        assertEquals(3, observer.observed.size)
+    }
+
+    @Test
+    fun `a hidden check leaves out a busy project and observes nothing when the detection fails`() = runTest(dispatcher) {
+        val observer = FakeAgentObserver()
+        val board = board(notifications = observer)
+        advanceUntilIdle()
+        mainRepo.listGate = CompletableDeferred()
+        board.holder("main-repo")!!.refresh()
+        runCurrent()
+        assertTrue(board.holder("main-repo")!!.isBusy)
+        board.startWatching()
+        board.setWindowActivity(WindowActivity.HIDDEN)
+
+        advanceTimeBy(15.seconds)
+        runCurrent()
+        assertEquals(setOf("api"), observer.observed.single().first.map { it.projectId }.toSet())
+
+        agentResult = Result.failure(IllegalStateException("ps failed"))
+        advanceTimeBy(15.seconds)
+        runCurrent()
+        board.stopWatching()
+        mainRepo.listGate?.complete(Unit)
+
+        assertEquals(1, observer.observed.size)
+    }
+
+    @Test
     fun `with notifications off the agents are not observed and hidden windows check nothing`() = runTest(dispatcher) {
         val observer = FakeAgentObserver(isWatching = false)
         val board = board(notifications = observer)
@@ -1721,7 +1766,7 @@ class WorktreeBoardTest {
         advanceUntilIdle()
         board.select(WorktreeRef("main-repo", "/home/dev/projects/TASK-123"))
 
-        board.runFromMenu(board.menuBarCatalog(EnglishStrings).primary!!.id)
+        board.runFromMenu(board.menuBarCatalog(EnglishStrings).primary.id)
         advanceUntilIdle()
 
         assertEquals(listOf("/home/dev/projects/TASK-123"), openedInHerdr)
@@ -1763,7 +1808,7 @@ class WorktreeBoardTest {
         val board = board()
         advanceUntilIdle()
 
-        board.runFromMenu(board.menuBarCatalog(EnglishStrings).primary!!.id)
+        board.runFromMenu(board.menuBarCatalog(EnglishStrings).primary.id)
         advanceUntilIdle()
 
         assertTrue(openedInHerdr.isEmpty())
@@ -1777,7 +1822,7 @@ class WorktreeBoardTest {
 
         TextInputFocus.enter()
         try {
-            board.runFromMenu(board.menuBarCatalog(EnglishStrings).primary!!.id)
+            board.runFromMenu(board.menuBarCatalog(EnglishStrings).primary.id)
             advanceUntilIdle()
             assertTrue(openedInHerdr.isEmpty())
         } finally {

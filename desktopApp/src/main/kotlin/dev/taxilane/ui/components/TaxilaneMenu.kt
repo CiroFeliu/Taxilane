@@ -63,23 +63,27 @@ import dev.taxilane.ui.theme.TaxilaneTheme
 import dev.taxilane.ui.theme.elevation
 
 sealed interface MenuEntry {
+    sealed interface Activatable : MenuEntry {
+        val onClick: (() -> Unit)?
+    }
+
     data class Item(
         val label: String,
-        val onClick: () -> Unit,
+        override val onClick: () -> Unit,
         val shortcut: String? = null,
         val mark: String? = null,
         val disabledReason: String? = null,
         val danger: Boolean = false,
         val checked: Boolean = false,
-    ) : MenuEntry
+    ) : Activatable
 
     data class Submenu(
         val label: String,
         val entries: List<MenuEntry>,
-        val onClick: (() -> Unit)? = null,
+        override val onClick: (() -> Unit)? = null,
         val shortcut: String? = null,
         val mark: String? = null,
-    ) : MenuEntry
+    ) : Activatable
 
     data class Section(val title: String) : MenuEntry
 
@@ -89,8 +93,6 @@ sealed interface MenuEntry {
 object OpenMenus {
     private val dismissals = mutableListOf<() -> Unit>()
     private var escapeClosedAt = 0L
-
-    val isAnyOpen: Boolean get() = dismissals.isNotEmpty()
 
     internal fun opened(dismiss: () -> Unit) {
         dismissals += dismiss
@@ -174,22 +176,14 @@ private fun MenuPanel(
     }
 
     fun activate(index: Int, fromKeyboard: Boolean) {
-        when (val entry = entries[index]) {
-            is MenuEntry.Item -> if (entry.disabledReason == null) {
-                onCloseAll()
-                entry.onClick()
-            }
-            is MenuEntry.Submenu -> {
-                val click = entry.onClick
-                if (click != null) {
-                    onCloseAll()
-                    click()
-                } else {
-                    submenuFocusFirst = fromKeyboard
-                    openSubmenu = index
-                }
-            }
-            else -> Unit
+        if (index !in actionable) return
+        val click = (entries[index] as MenuEntry.Activatable).onClick
+        if (click != null) {
+            onCloseAll()
+            click()
+        } else {
+            submenuFocusFirst = fromKeyboard
+            openSubmenu = index
         }
     }
 

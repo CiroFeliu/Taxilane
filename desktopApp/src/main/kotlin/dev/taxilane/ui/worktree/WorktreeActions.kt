@@ -26,7 +26,7 @@ fun rememberWorktreeActions(holder: ProjectWorktrees, worktree: Worktree, onCopy
                 clipboard.copyText(worktree.path)
                 onCopyPath()
             }
-            ActionId.SetDefaultRunner -> fixActions?.openPreferences?.invoke()
+            ActionId.SetDefaultRunner -> fixActions?.run { openPreferences() }
             else -> holder.perform(worktree, spec.id, agent)
         }
     }

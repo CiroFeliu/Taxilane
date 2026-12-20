@@ -41,7 +41,7 @@ fun changeRowMenu(
     onAction: (ActionId) -> Unit,
     onShowInMultirepo: () -> Unit,
 ): List<MenuEntry> {
-    val actions = listOfNotNull(catalog.primary?.let { ActionEntry.Run(it) }) + catalog.overflowEntries(strings)
+    val actions = listOf(ActionEntry.Run(catalog.primary)) + catalog.overflowEntries(strings)
     return actions.toMenu(strings) { spec, _ -> onAction(spec.id) } + MenuEntry.Separator + MenuEntry.Item(strings.showInMultirepo, onShowInMultirepo)
 }
 

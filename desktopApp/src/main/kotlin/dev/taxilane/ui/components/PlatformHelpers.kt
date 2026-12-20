@@ -11,12 +11,13 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import javax.imageio.ImageIO
 import java.awt.datatransfer.StringSelection
 
-private object AppIconResource
+private object AppIcon {
+    fun load(): Painter =
+        BitmapPainter(ImageIO.read(javaClass.getResource("/icons/icon.png")).toComposeImageBitmap())
+}
 
 @Composable
-fun rememberAppIconPainter(): Painter = remember {
-    BitmapPainter(ImageIO.read(checkNotNull(AppIconResource::class.java.getResourceAsStream("/icons/icon.png"))).toComposeImageBitmap())
-}
+fun rememberAppIconPainter(): Painter = remember { AppIcon.load() }
 
 @OptIn(ExperimentalComposeUiApi::class)
 suspend fun Clipboard.copyText(text: String) {

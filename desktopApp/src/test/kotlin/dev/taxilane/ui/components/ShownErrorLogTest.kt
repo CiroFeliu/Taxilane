@@ -6,6 +6,7 @@ import dev.taxilane.domain.model.WorktreeError
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class ShownErrorLogTest {
 
@@ -51,5 +52,18 @@ class ShownErrorLogTest {
         shown.record(first, "first", null)
 
         assertEquals(listOf("first", "second", "third", "first"), log.entries.map { it.message })
+    }
+
+    @Test
+    fun `an error without readable details is recorded with its stack trace`() {
+        val shown = ShownErrorLog(log)
+
+        shown.record(failure(), "with details", "Permission denied")
+        shown.record(failure(), "blank details", " ")
+        shown.record(failure(), "no details", null)
+
+        val details = log.entries.map { it.stackTrace.orEmpty() }
+        assertEquals("Permission denied", details.first())
+        details.drop(1).forEach { assertTrue("GitCommandFailed" in it) }
     }
 }

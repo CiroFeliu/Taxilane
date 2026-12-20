@@ -128,7 +128,7 @@ fun <T> DropdownSelector(
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             fieldLabel?.let { FieldLabel(it, fieldEnabled) }
             FieldInput(
-                value = selected?.let(label) ?: "",
+                value = if (selected == null) "" else label(selected),
                 onValueChange = {},
                 readOnly = true,
                 enabled = fieldEnabled,

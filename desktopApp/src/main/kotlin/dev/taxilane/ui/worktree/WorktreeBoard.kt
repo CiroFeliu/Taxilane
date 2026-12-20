@@ -564,7 +564,7 @@ class WorktreeBoard(
             if (holder.hasLoaded && worktree == null) return@mapNotNull null
             TrayWorktree(
                 ref = WorktreeRef(project.id, recent.path),
-                name = worktree?.displayName() ?: folderName(recent.path),
+                name = if (worktree == null) folderName(recent.path) else worktree.displayName(),
                 projectName = project.name,
                 activity = if (worktree != null) activityOf(holder, worktree) else Activity.Unknown,
                 isLoaded = worktree != null,

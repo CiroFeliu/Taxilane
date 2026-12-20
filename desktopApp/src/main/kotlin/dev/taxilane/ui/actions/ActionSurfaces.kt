@@ -29,8 +29,8 @@ fun WorktreeCatalog.openWithEntries(strings: Strings): List<ActionEntry> = build
     val defaultTarget = context.tools.defaultRunner?.openTarget()
     opens.forEach { add(withAgents(it, marked = (it.id as ActionId.Open).target == defaultTarget)) }
     add(ActionEntry.Divider)
-    find(ActionId.CopyLaunchCommand)?.let { add(withAgents(it)) }
-    if (context.tools.runners.isNotEmpty()) find(ActionId.SetDefaultRunner)?.let { add(ActionEntry.Run(it)) }
+    add(withAgents(action(ActionId.CopyLaunchCommand)))
+    if (context.tools.runners.isNotEmpty()) add(ActionEntry.Run(action(ActionId.SetDefaultRunner)))
     if (agentChoices.isNotEmpty()) {
         add(ActionEntry.Divider)
         add(ActionEntry.Heading(strings.withAgent))
@@ -39,30 +39,24 @@ fun WorktreeCatalog.openWithEntries(strings: Strings): List<ActionEntry> = build
 }
 
 fun WorktreeCatalog.overflowEntries(): List<ActionEntry> = buildList {
-    find(ActionId.CopyPath)?.let { add(ActionEntry.Run(it)) }
-    destructive().takeIf { it.isNotEmpty() }?.let {
-        add(ActionEntry.Divider)
-        addAll(it)
-    }
+    add(ActionEntry.Run(action(ActionId.CopyPath)))
+    addAll(destructive())
 }
 
 fun WorktreeCatalog.contextMenuEntries(strings: Strings): List<ActionEntry> = buildList {
-    primary?.let { add(ActionEntry.Run(it)) }
+    add(ActionEntry.Run(primary))
     add(ActionEntry.Nested(strings.openWithMenu, openWithEntries(strings)))
-    find(ActionId.CopyLaunchCommand)?.let { add(ActionEntry.Run(it)) }
-    find(ActionId.CopyPath)?.let { add(ActionEntry.Run(it)) }
-    destructive().takeIf { it.isNotEmpty() }?.let {
-        add(ActionEntry.Divider)
-        addAll(it)
-    }
+    add(ActionEntry.Run(action(ActionId.CopyLaunchCommand)))
+    add(ActionEntry.Run(action(ActionId.CopyPath)))
+    addAll(destructive())
 }
 
 val WorktreeCatalog.iconActions: List<ActionSpec>
     get() = listOf(ActionId.CopyLaunchCommand, ActionId.Open(OpenTarget.TERMINAL), ActionId.Open(OpenTarget.FOLDER))
-        .mapNotNull { id -> find(id)?.takeIf { it.isVisible } }
+        .map(::action).filter { it.isVisible }
 
 data class PaletteEntry(val spec: ActionSpec, val agent: String?, val title: String) {
-    val key: String get() = spec.id.key + (agent?.let { ":$it" } ?: "")
+    val key: String get() = if (agent == null) spec.id.key else "${spec.id.key}:$agent"
 }
 
 fun WorktreeCatalog.paletteEntries(strings: Strings): List<PaletteEntry> =
@@ -78,7 +72,7 @@ fun WorktreeCatalog.paletteEntries(strings: Strings): List<PaletteEntry> =
 data class TrayActionEntries(val primary: ActionSpec?, val openWith: List<ActionSpec>, val copyLaunchCommand: ActionSpec?)
 
 fun WorktreeCatalog.trayEntries(): TrayActionEntries {
-    val primary = primary?.takeIf { it.isAvailable }
+    val primary = primary.takeIf { it.isAvailable }
     return TrayActionEntries(
         primary = primary,
         openWith = opens.filter { it.isAvailable && it != primary },
@@ -88,13 +82,15 @@ fun WorktreeCatalog.trayEntries(): TrayActionEntries {
 
 fun WorktreeCatalog.menuBarEntries(): List<ActionSpec> = listOfNotNull(
     primary,
-    find(ActionId.OpenWith),
-    find(ActionId.CopyLaunchCommand),
-    find(ActionId.RemoveWorktree)?.takeIf { it.isVisible },
+    action(ActionId.OpenWith),
+    action(ActionId.CopyLaunchCommand),
+    action(ActionId.RemoveWorktree).takeIf { it.isVisible },
 )
 
-private fun WorktreeCatalog.destructive(): List<ActionEntry> =
-    visible.filter { it.isDestructive }.map { ActionEntry.Run(it) }
+private fun WorktreeCatalog.destructive(): List<ActionEntry> {
+    val entries = visible.filter { it.isDestructive }.map { ActionEntry.Run(it) }
+    return if (entries.isEmpty()) entries else listOf(ActionEntry.Divider) + entries
+}
 
 private fun ActionSpec.inPalette(): Boolean =
     !isDestructive && id !is ActionId.ChooseAgent && id != ActionId.OpenWith && id != ActionId.SetDefaultRunner
