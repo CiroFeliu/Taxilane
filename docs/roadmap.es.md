@@ -115,6 +115,8 @@ Una demo en otro Mac mostró por qué: la app, abierta desde el Dock, recibe el 
 Ninguno de los dos fallos apareció en la máquina de desarrollo, cuya propia configuración los tapa.
 Por orden:
 
+- Arrancar los comandos en segundo plano de Taxilane en la app empaquetada, cuyo runtime no tiene `bin/java`, y que un hook de Claude Code nunca falle porque uno de ellos no pueda arrancar ([#443](https://github.com/CiroFeliu/Taxilane/issues/443)).
+- Mostrar el estado de los hooks de Claude Code en Preferencias sin esperar al de la herramienta de línea de comandos, que en Windows puede tardar hasta un minuto ([#439](https://github.com/CiroFeliu/Taxilane/issues/439)).
 - Tests que obligan al producto a cumplirlo:
   - Subir hasta el 100% los suelos de cobertura que exige CI: las líneas (hoy 97%) y ramas (95%) de la app de escritorio fuera de sus composables, que cubren los tests end to end.
     Las líneas de `core` y `cli`, las ramas de `cli`, todas las ramas de `core` a las que llega alguna entrada, y los textos y los ajustes de proyecto de la app de escritorio ya están cubiertos.
@@ -131,6 +133,87 @@ Taxilane 1.0.0 mantiene los nombres de ShogunAi hasta el 10 de enero de 2027, y 
 - Quitar toda lectura de los nombres antiguos, el aviso de restos y `taxilane migrate`, junto con las specs de `legacy-name-migration`.
 - Dejar de exportar las variables de dispositivo `SHOGUN_*`.
 - Quitar el manifiesto `shogunai` del bucket de Scoop y el renombrado del cask `shogunai` del tap de Homebrew, cuando ya queden pocas instalaciones que los usen.
+
+### Robustez
+
+- Reconocer una rama mergeada por squash cuyas líneas su destino volvió a cambiar después, o cuyos conflictos se resolvieron de otra forma que en la rama, por ejemplo preguntando a GitHub si su pull request se mergeó.
+  Los merges por squash y rebase cuyos cambios el destino aún contiene ya se detectan, también junto con otras ramas.
+- Encontrar la causa raíz de los errores que cerraban la ventana de Preferencias, a partir de las entradas que el aislamiento deja ahora en el registro de diagnóstico, y del crash nativo visto en otra máquina que dejó un informe de diagnóstico vacío.
+- Comprobar en un Windows real que borrar y limpiar worktrees con salidas de build de más de 260 caracteres de profundidad funciona ahora (el soporte de rutas largas de Git y el borrado del resto solo están cubiertos con pruebas con dobles).
+- Sacar del hilo de la interfaz los puertos por proyecto de `ProjectWorktrees` que aún se ejecutan en el dispatcher de quien los llama (estados de emuladores y simuladores, puertos, liberar recursos), como ya hacen las vistas de la máquina.
+- Avisar de un plugin de Herdr roto o ausente en `taxilane doctor` y la comprobación de la instalación, que hoy solo dicen si Herdr está instalado; `taxilane hooks status` y la sección de hooks de los Ajustes ya lo indican y lo reinstalan.
+- Comprobar el estado de los daemons de Maven con un daemon real de mvnd 2.x: se comprobó con mvnd 1.0.6, y 2.x está cubierto por su código fuente y por tests con su argumento de log.
+- Soporte de repositorios bare con worktrees (el esquema «bare clone»), que cambia lo que significan el repositorio base y copiar desde él.
+  Hoy Taxilane los rechaza con un error específico.
+- Mostrar en la app de escritorio un cambio de ajustes rechazado porque `settings.json` lo escribió una versión más nueva, antes de que algún cambio suba por primera vez la versión de esquema de ese fichero.
+- Comprobar el recorrido guiado en Windows y Linux con una app instalada real: la creación del ejemplo con el Git del sistema, y el comando del agente del recorrido, cuyo prompt se entrecomilla para la shell que ejecuta cada terminal.
+- Escribir en la fuente de la interfaz los textos de estado que quedan en las vistas de Máquina: la vista de Compose aún escribe el título de los restos y un worktree eliminado como dueño en la fuente de datos.
+- Reservar el nombre de una sesión de Claude mientras `taxilane open` la arranca, para que dos aperturas del mismo checkout a la vez (dos `--new`, por ejemplo) no puedan elegir ambas el mismo nombre `-2`.
+- Comprobar en un Herdr real que `herdr agent focus` trae al frente la pestaña de un panel que está en otra pestaña, ya que las sesiones abiertas con `taxilane open --new` viven en pestañas propias; enfocar antes la pestaña si no lo hace.
+- Comprobar en un Herdr real, con varias sesiones abiertas con `taxilane open --new` en un checkout, que la app de escritorio muestra cada una como un agente propio (cubierto por tests solo con la salida de Herdr).
+- Mostrar el nombre de cada sesión en el indicador de agentes y en el inspector de la app de escritorio, para distinguir varias sesiones de un mismo agente en un worktree.
+- Emparejar las sesiones que informan Orca y la app Herdr con sus procesos de Claude por id de sesión, cuando lo informen, en vez de por orden de urgencia.
+- Mostrar en Limpiar de la app de escritorio los emuladores que no pudo parar, como ya hace eliminar un worktree, y que la liberación de recursos de un borrado siga viva cuando se sustituye el holder de su proyecto a mitad.
+
+### El turno de build en todas partes
+
+El turno de build acota cuántos builds pesados corren a la vez desde la línea de comandos y los hooks de Claude.
+Queda fuera:
+
+- Pasar los errores del turno de build a los que la app describe.
+- Mostrar el build en marcha de un worktree o su puesto en la cola de builds en su fila y en su detalle.
+- Dar peso a los builds según su tamaño, para que compilar un módulo no ocupe el mismo hueco que una ejecución completa de tests, y reconocer más invocaciones ligeras que `--version`, `--stop`, `help` y `tasks`.
+- Los builds que lanzan scripts o agentes sin los hooks de Claude Code, a los que hoy solo llega la guía.
+
+### Provisionado y recursos de los stacks móviles
+
+Provisionado y recursos acotados para los stacks en los que un worktree recién creado está más lejos de compilar:
+
+- Estudiar una integración con las herramientas que ya prestan y manejan dispositivos para agentes, [agent-device](https://github.com/callstack/agent-device) y [Simlock](https://github.com/callstackincubator/simlock).
+  Taxilane entregaría a cada worktree el dispositivo que ellas conceden o manejan, en vez de ampliar sus propias concesiones.
+- Informar del `pub get` de Flutter, las dependencias de Node y el entorno de Python de cada worktree en la salida de `taxilane new` para un grupo multirepo, como hace un `taxilane new` simple.
+- Las carpetas `.build` de los paquetes Swift que no están en la carpeta principal del worktree, que el provider de Xcode aún no lee.
+- Seguimiento de Flutter:
+  - Comprobar el provider de principio a fin en un proyecto real creado con `flutter create` (un worktree que compila con `flutter build apk --debug` y `flutter build ios --simulator` sin pasos manuales).
+  - Mostrar el tamaño de la caché de pub (`~/.pub-cache` o `PUB_CACHE`) junto a las demás cachés compartidas.
+  - Encontrar un SDK de Flutter fuera del `PATH` desde la app de escritorio abierta desde Finder.
+  - Los monorrepositorios de Dart con pub workspaces o Melos, que hoy declaran su propio bootstrap como comando post-creación.
+- Decidir si la regla del inicio de sesión de ejecutar `taxilane emulator start` antes de cada uso del emulador sigue haciendo falta ahora que la concesión del dispositivo se renueva mientras la sesión trabaja (una sesión larga que nunca envía un prompt aún puede perder su emulador), o si los fallos de `adb` deberían remitir a `taxilane emulator start`, tras observarlo en uso.
+- Esperar un dispositivo desde la app de escritorio y mostrar en sus vistas de máquina los worktrees que esperan cada pool; hoy solo esperan `taxilane emulator start --wait` y `taxilane simulator start --wait`, y la app hace fallar un arranque mientras otros esperan.
+- Seguimiento de los dispositivos físicos:
+  - Comprobarlos con dispositivos reales más allá de un móvil Android por USB: depuración inalámbrica, un iPhone o iPad por USB y por la red, y enchufar un dispositivo registrado mientras un worktree lo espera.
+  - Preferir automáticamente un dispositivo físico o uno virtual, en lugar de que el agente elija entre `taxilane device acquire` y `taxilane emulator start`.
+  - Desinstalar la app del proyecto de un dispositivo al liberarlo.
+  - Mostrar los dispositivos físicos de un worktree en su fila de la lista de worktrees.
+  - Dar más espacio al nombre del dispositivo en la vista Dispositivos, que lo corta con el ancho de ventana por defecto.
+- Seguimientos del almacenamiento de simuladores:
+  - Un aviso de `taxilane doctor` cuando runtimes de simulador sin usar desde hace tiempo ocupan mucho disco.
+  - Un elemento de la barra de estado para el almacenamiento de simuladores, para ver su tamaño sin abrir la vista de simuladores de iOS.
+- Seguimiento de las AVD por worktree:
+  - Encontrar y borrar las copias de AVD de worktrees eliminados fuera de Taxilane, como hace `taxilane clean --delete-simulators` con los simuladores huérfanos.
+  - Mostrar en la app de escritorio las copias de AVD que una limpieza o una eliminación no pudo borrar; hoy solo las indica `taxilane`.
+  - Renovar bajo demanda la copia de AVD de un worktree a partir de su AVD original.
+  - Incluir las copias de AVD que se borrarían en el plan que imprime `taxilane clean --json` sin `--yes`, como hace el plan en texto.
+  - Decir que una eliminación paró el emulador del worktree para borrar su copia de AVD, también cuando `taxilane clean` se ejecuta sin `--stop-emulators`.
+- Respaldar el pool de emuladores con `android emulator` si el CLI de Android de Google llega a aceptar un puerto de consola; hoy no lo ofrece, así que el pool sigue usando el `emulator` del SDK.
+
+### Mantenimiento interno
+
+- Watchers del sistema de ficheros en vez de polling para los cambios de metadatos de Git.
+- Dividir `ProjectWorktrees.kt` y `ProjectSettingsView.kt` en holders y secciones más pequeños.
+- Dividir `TaxilaneCli.kt` por familias de comandos, cada una sobre el `TaxilaneEngine` compartido, y revisar las pocas llamadas que aún cablea distinto del motor (detección de agentes en `remove` y `clean`, daemons de Gradle con sesiones, el reloj de `xcode trim`).
+- Sacar de `AppContainer` los estados de UI y la lógica que aún viven en él (`readComposeStates`, `startEmulatorShownInOrca`…) a holders propios, construidos sobre el `TaxilaneEngine` compartido.
+- Pasar el resto de ficheros de `~/.taxilane` (`compose-projects.json`, `orca.json`, `derived-data-sizes.json`, estado del entorno, cola de dispositivos, turno de escritorio, sesiones de agentes, registros de aprovisionamiento y dispositivos físicos) al fichero versionado de la máquina que usan `projects.json`, `settings.json`, `trust.json` y `multirepos.json`.
+- Quitar Cmd/Ctrl+E, que se mantiene una versión como alias de Cmd/Ctrl+O desde que el atajo pasó al runner por defecto.
+- Sacar el sistema del dominio: los 13 ficheros del dominio de la lista de excepciones de los tests de arquitectura aún usan `java.io.File`, `java.nio.file` o `System.getProperty` directamente, en vez de un puerto o un parámetro `osName`.
+- Vaciar las listas de excepciones de las reglas de diseño: runners montados una sola vez en el motor, resultados de worktree que no ganan un campo por cada runner o plataforma, constructores de casos de uso sin valores por defecto y casos de uso que solo lanzan errores tipados.
+- Enseñar a `FakeGitRepositories` los patrones de ignorados de `git ls-files`, con sus escenarios en la batería de contrato de git, y pasar los tests que usan `FakeFileManager` a `InMemoryFileManager`.
+- Ir pagando las baselines de detekt módulo a módulo.
+- Limpiar `~/.taxilane/notifications/pending.json`: una entrada cuyo registro de sesión de Claude ya no existe no se vuelve a observar, así que se queda en el fichero para siempre.
+- Un bloqueo de estado de la máquina que se pueda esperar sin ocupar un hilo, para que cancelar la adquisición de un dispositivo llegue al trabajo hecho con el bloqueo tomado.
+- Dejar pasar las cancelaciones en la herramienta de línea de comandos y en la app de escritorio como ya hace `core`, donde `runCatching` aún convierte una en un fallo corriente.
+- Importar los informes de detekt al [panel de calidad](process/quality-dashboard.md) cuando detekt esté en `develop`: ejecutar sus tareas antes de `sonar` en el workflow `Quality` y pasar los informes de cada módulo en `sonar.kotlin.detekt.reportPaths`.
+- Ejecutar el job de Linux del workflow `Tests` con una pantalla virtual (`xvfb-run`), para que las pruebas de escritorio que necesitan pantalla también se ejecuten en Linux en las pull requests y no solo en el análisis de `Quality` en `develop`.
 
 ### Orca, un segundo runner de primera clase
 
@@ -161,36 +244,6 @@ Por orden:
 - Worktrees en las máquinas remotas de la app.
 - Mostrar el estado de los agentes de Taxilane en la lista de agentes de la app, como hace la barra de Herdr, si la app gana metadata de presentación para sus terminales.
 - Ejecutar la vigilancia de la carpeta de worktrees de la app fuera de los composables de la ventana, y avisar al usuario de sus fallos más allá del registro de diagnóstico.
-
-### Provisionado y recursos de los stacks móviles
-
-Provisionado y recursos acotados para los stacks en los que un worktree recién creado está más lejos de compilar:
-
-- Informar del `pub get` de Flutter, las dependencias de Node y el entorno de Python de cada worktree en la salida de `taxilane new` para un grupo multirepo, como hace un `taxilane new` simple.
-- Las carpetas `.build` de los paquetes Swift que no están en la carpeta principal del worktree, que el provider de Xcode aún no lee.
-- Seguimiento de Flutter:
-  - Comprobar el provider de principio a fin en un proyecto real creado con `flutter create` (un worktree que compila con `flutter build apk --debug` y `flutter build ios --simulator` sin pasos manuales).
-  - Mostrar el tamaño de la caché de pub (`~/.pub-cache` o `PUB_CACHE`) junto a las demás cachés compartidas.
-  - Encontrar un SDK de Flutter fuera del `PATH` desde la app de escritorio abierta desde Finder.
-  - Los monorrepositorios de Dart con pub workspaces o Melos, que hoy declaran su propio bootstrap como comando post-creación.
-- Decidir si la regla del inicio de sesión de ejecutar `taxilane emulator start` antes de cada uso del emulador sigue haciendo falta ahora que la concesión del dispositivo se renueva mientras la sesión trabaja (una sesión larga que nunca envía un prompt aún puede perder su emulador), o si los fallos de `adb` deberían remitir a `taxilane emulator start`, tras observarlo en uso.
-- Esperar un dispositivo desde la app de escritorio y mostrar en sus vistas de máquina los worktrees que esperan cada pool; hoy solo esperan `taxilane emulator start --wait` y `taxilane simulator start --wait`, y la app hace fallar un arranque mientras otros esperan.
-- Seguimiento de los dispositivos físicos:
-  - Comprobarlos con dispositivos reales más allá de un móvil Android por USB: depuración inalámbrica, un iPhone o iPad por USB y por la red, y enchufar un dispositivo registrado mientras un worktree lo espera.
-  - Preferir automáticamente un dispositivo físico o uno virtual, en lugar de que el agente elija entre `taxilane device acquire` y `taxilane emulator start`.
-  - Desinstalar la app del proyecto de un dispositivo al liberarlo.
-  - Mostrar los dispositivos físicos de un worktree en su fila de la lista de worktrees.
-  - Dar más espacio al nombre del dispositivo en la vista Dispositivos, que lo corta con el ancho de ventana por defecto.
-- Seguimientos del almacenamiento de simuladores:
-  - Un aviso de `taxilane doctor` cuando runtimes de simulador sin usar desde hace tiempo ocupan mucho disco.
-  - Un elemento de la barra de estado para el almacenamiento de simuladores, para ver su tamaño sin abrir la vista de simuladores de iOS.
-- Seguimiento de las AVD por worktree:
-  - Encontrar y borrar las copias de AVD de worktrees eliminados fuera de Taxilane, como hace `taxilane clean --delete-simulators` con los simuladores huérfanos.
-  - Mostrar en la app de escritorio las copias de AVD que una limpieza o una eliminación no pudo borrar; hoy solo las indica `taxilane`.
-  - Renovar bajo demanda la copia de AVD de un worktree a partir de su AVD original.
-  - Incluir las copias de AVD que se borrarían en el plan que imprime `taxilane clean --json` sin `--yes`, como hace el plan en texto.
-  - Decir que una eliminación paró el emulador del worktree para borrar su copia de AVD, también cuando `taxilane clean` se ejecuta sin `--stop-emulators`.
-- Respaldar el pool de emuladores con `android emulator` si el CLI de Android de Google llega a aceptar un puerto de consola; hoy no lo ofrece, así que el pool sigue usando el `emulator` del SDK.
 
 ### Stacks web
 
@@ -244,16 +297,6 @@ Lo que queda:
 - Una marca en la torre de control en cada worktree cuyos archivos cambia otro worktree, con los archivos y worktrees compartidos en su inspector.
 - Saber si los archivos compartidos llegarían a dar conflicto al fusionar, en vez de solo que se comparten.
 
-### El turno de build en todas partes
-
-El turno de build acota cuántos builds pesados corren a la vez desde la línea de comandos y los hooks de Claude.
-Queda fuera:
-
-- Pasar los errores del turno de build a los que la app describe.
-- Mostrar el build en marcha de un worktree o su puesto en la cola de builds en su fila y en su detalle.
-- Dar peso a los builds según su tamaño, para que compilar un módulo no ocupe el mismo hueco que una ejecución completa de tests, y reconocer más invocaciones ligeras que `--version`, `--stop`, `help` y `tasks`.
-- Los builds que lanzan scripts o agentes sin los hooks de Claude Code, a los que hoy solo llega la guía.
-
 ### Pools propios
 
 Seguimiento de los pools que un repositorio declara en `.taxilane.json`:
@@ -264,42 +307,6 @@ Seguimiento de los pools que un repositorio declara en `.taxilane.json`:
 - Puertos en las plantillas de los pools (`${port}` y `${port:<clave>}`).
 - Pools compartidos por varios repositorios, para recursos de toda la máquina como una GPU o una licencia.
 - Adquirir una plaza automáticamente al crear un worktree.
-
-### Robustez y mantenimiento
-
-- Reconocer una rama mergeada por squash cuyas líneas su destino volvió a cambiar después, o cuyos conflictos se resolvieron de otra forma que en la rama, por ejemplo preguntando a GitHub si su pull request se mergeó.
-  Los merges por squash y rebase cuyos cambios el destino aún contiene ya se detectan, también junto con otras ramas.
-- Encontrar la causa raíz de los errores que cerraban la ventana de Preferencias, a partir de las entradas que el aislamiento deja ahora en el registro de diagnóstico, y del crash nativo visto en otra máquina que dejó un informe de diagnóstico vacío.
-- Comprobar en un Windows real que borrar y limpiar worktrees con salidas de build de más de 260 caracteres de profundidad funciona ahora (el soporte de rutas largas de Git y el borrado del resto solo están cubiertos con pruebas con dobles).
-- Sacar del hilo de la interfaz los puertos por proyecto de `ProjectWorktrees` que aún se ejecutan en el dispatcher de quien los llama (estados de emuladores y simuladores, puertos, liberar recursos), como ya hacen las vistas de la máquina.
-- Avisar de un plugin de Herdr roto o ausente en `taxilane doctor` y la comprobación de la instalación, que hoy solo dicen si Herdr está instalado; `taxilane hooks status` y la sección de hooks de los Ajustes ya lo indican y lo reinstalan.
-- Comprobar el estado de los daemons de Maven con un daemon real de mvnd 2.x: se comprobó con mvnd 1.0.6, y 2.x está cubierto por su código fuente y por tests con su argumento de log.
-- Watchers del sistema de ficheros en vez de polling para los cambios de metadatos de Git.
-- Soporte de repositorios bare con worktrees (el esquema «bare clone»), que cambia lo que significan el repositorio base y copiar desde él.
-  Hoy Taxilane los rechaza con un error específico.
-- Dividir `ProjectWorktrees.kt` y `ProjectSettingsView.kt` en holders y secciones más pequeños.
-- Dividir `TaxilaneCli.kt` por familias de comandos, cada una sobre el `TaxilaneEngine` compartido, y revisar las pocas llamadas que aún cablea distinto del motor (detección de agentes en `remove` y `clean`, daemons de Gradle con sesiones, el reloj de `xcode trim`).
-- Sacar de `AppContainer` los estados de UI y la lógica que aún viven en él (`readComposeStates`, `startEmulatorShownInOrca`…) a holders propios, construidos sobre el `TaxilaneEngine` compartido.
-- Pasar el resto de ficheros de `~/.taxilane` (`compose-projects.json`, `orca.json`, `derived-data-sizes.json`, estado del entorno, cola de dispositivos, turno de escritorio, sesiones de agentes, registros de aprovisionamiento y dispositivos físicos) al fichero versionado de la máquina que usan `projects.json`, `settings.json`, `trust.json` y `multirepos.json`.
-- Mostrar en la app de escritorio un cambio de ajustes rechazado porque `settings.json` lo escribió una versión más nueva, antes de que algún cambio suba por primera vez la versión de esquema de ese fichero.
-- Comprobar el recorrido guiado en Windows y Linux con una app instalada real: la creación del ejemplo con el Git del sistema, y el comando del agente del recorrido, cuyo prompt se entrecomilla para la shell que ejecuta cada terminal.
-- Quitar Cmd/Ctrl+E, que se mantiene una versión como alias de Cmd/Ctrl+O desde que el atajo pasó al runner por defecto.
-- Escribir en la fuente de la interfaz los textos de estado que quedan en las vistas de Máquina: la vista de Compose aún escribe el título de los restos y un worktree eliminado como dueño en la fuente de datos.
-- Sacar el sistema del dominio: los 13 ficheros del dominio de la lista de excepciones de los tests de arquitectura aún usan `java.io.File`, `java.nio.file` o `System.getProperty` directamente, en vez de un puerto o un parámetro `osName`.
-- Vaciar las listas de excepciones de las reglas de diseño: runners montados una sola vez en el motor, resultados de worktree que no ganan un campo por cada runner o plataforma, constructores de casos de uso sin valores por defecto y casos de uso que solo lanzan errores tipados.
-- Enseñar a `FakeGitRepositories` los patrones de ignorados de `git ls-files`, con sus escenarios en la batería de contrato de git, y pasar los tests que usan `FakeFileManager` a `InMemoryFileManager`.
-- Ir pagando las baselines de detekt módulo a módulo.
-- Limpiar `~/.taxilane/notifications/pending.json`: una entrada cuyo registro de sesión de Claude ya no existe no se vuelve a observar, así que se queda en el fichero para siempre.
-- Un bloqueo de estado de la máquina que se pueda esperar sin ocupar un hilo, para que cancelar la adquisición de un dispositivo llegue al trabajo hecho con el bloqueo tomado.
-- Dejar pasar las cancelaciones en la herramienta de línea de comandos y en la app de escritorio como ya hace `core`, donde `runCatching` aún convierte una en un fallo corriente.
-- Reservar el nombre de una sesión de Claude mientras `taxilane open` la arranca, para que dos aperturas del mismo checkout a la vez (dos `--new`, por ejemplo) no puedan elegir ambas el mismo nombre `-2`.
-- Comprobar en un Herdr real que `herdr agent focus` trae al frente la pestaña de un panel que está en otra pestaña, ya que las sesiones abiertas con `taxilane open --new` viven en pestañas propias; enfocar antes la pestaña si no lo hace.
-- Comprobar en un Herdr real, con varias sesiones abiertas con `taxilane open --new` en un checkout, que la app de escritorio muestra cada una como un agente propio (cubierto por tests solo con la salida de Herdr).
-- Mostrar el nombre de cada sesión en el indicador de agentes y en el inspector de la app de escritorio, para distinguir varias sesiones de un mismo agente en un worktree.
-- Emparejar las sesiones que informan Orca y la app Herdr con sus procesos de Claude por id de sesión, cuando lo informen, en vez de por orden de urgencia.
-- Importar los informes de detekt al [panel de calidad](process/quality-dashboard.md) cuando detekt esté en `develop`: ejecutar sus tareas antes de `sonar` en el workflow `Quality` y pasar los informes de cada módulo en `sonar.kotlin.detekt.reportPaths`.
-- Ejecutar el job de Linux del workflow `Tests` con una pantalla virtual (`xvfb-run`), para que las pruebas de escritorio que necesitan pantalla también se ejecuten en Linux en las pull requests y no solo en el análisis de `Quality` en `develop`.
-- Mostrar en Limpiar de la app de escritorio los emuladores que no pudo parar, como ya hace eliminar un worktree, y que la liberación de recursos de un borrado siga viva cuando se sustituye el holder de su proyecto a mitad.
 
 ## Más adelante
 
