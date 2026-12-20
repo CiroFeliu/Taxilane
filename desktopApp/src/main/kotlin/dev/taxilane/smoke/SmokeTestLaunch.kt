@@ -25,10 +25,12 @@ fun runSmokeTest(reportPath: String, variable: (String) -> String?): Int {
     return report.exitStatus
 }
 
-fun writeSmokeTestReport(reportPath: String, report: SmokeTestReport) {
+fun writeSmokeTestReport(reportPath: String, report: SmokeTestReport) = writeSmokeTestFile(reportPath, report.toJson())
+
+internal fun writeSmokeTestFile(reportPath: String, content: String) {
     val path = Paths.get(reportPath).toAbsolutePath()
     path.parent?.let(Files::createDirectories)
-    Files.writeString(path, report.toJson())
+    Files.writeString(path, content)
 }
 
 private fun smokeTestScenario(container: AppContainer) = SmokeTestScenario(

@@ -26,7 +26,7 @@ It removes what the other checks use. The script installs the Codex and Gemini g
 
 ### #463
 
-The list of commands is read into a variable before `grep`, so `grep -q` can't close the pipe early under `pipefail`. `shellcheck` is added to `Static analysis` over every script in `.github/`: it reports this mistake (SC2337). The job first checks that the runner's version does too, with the old line as a fixture, and installs a pinned version if it doesn't.
+The list of commands is read into a variable before `grep`, so `grep -q` can't close the pipe early under `pipefail`. `shellcheck` is added to `Static analysis` over every script in `.github/`: it reports this mistake (SC2337). The job downloads a pinned version and verifies its checksum, because the runner's own version may be older and not know that check.
 
 ## Risks
 

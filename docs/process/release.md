@@ -51,7 +51,14 @@ The test suite runs the code from Gradle on a machine set up like the developer'
 
 The app does the work in its smoke-test mode: started with `TAXILANE_SMOKE_TEST_REPORT=<file>`, it opens no window and, with the same objects its buttons use, installs the command and Claude Code's hooks, goes through the start of the guided tour and ends it, adds the sample repository (`TAXILANE_SMOKE_TEST_REPOSITORY`) as a project with its local files (`TAXILANE_SMOKE_TEST_LOCAL_FILES`), creates a worktree and checks the copied files. It writes a JSON report of every step and exits with a non-zero status when a step failed. Each script then compares the report with what its machine should show, and checks the files `taxilane new` copied (a `.env.local` listed in the project and a `config/local.json` declared in the repository's `.taxilane.json`).
 
-Last, each script runs `taxilane hook session-start` as inside a Herdr pane, to check that the installed app can start its [background commands](../architecture/notifications.md#background-commands), which the test suite can't see because it runs on a JDK. On macOS and Linux a stand-in `herdr` on the `PATH` records what the background command reports; on Windows, where Taxilane looks for `herdr.exe`, the script checks that the diagnostics log has no background failure.
+Each script then checks what the test suite can't see because it runs on a JDK:
+
+- **The window** (`check-window.sh`). The app is started as a user does, with `TAXILANE_SMOKE_TEST_WINDOW=<file>` added. Once its window is showing and drawn, it writes its version to the file and quits. The job fails when that takes more than a minute, the version isn't the installer's or the diagnostics log has an unhandled error. On Linux the app runs under `xvfb-run`.
+- **The installation** (`check-doctor.sh`). `taxilane doctor` must have no failed check. Tools the runner doesn't have, such as Claude Code, don't count.
+- **The hooks** (`check-hooks.sh`). The commands of `SessionStart`, `Notification` and `Stop` are read from Claude Code's settings and run with the shell Claude Code uses (`sh`, or Git Bash on Windows) as inside a Herdr pane. A stand-in `herdr` records that the session's start, "needs you" and "done" arrive, which also checks that the installed app can start its [background commands](../architecture/notifications.md#background-commands). On Windows the stand-in is a small `herdr.exe` the script compiles.
+- **Uninstalling** (`check-uninstall.sh`), last. `taxilane uninstall --yes` must leave no hooks, agents' guides, Gradle init script, `taxilane` command or `~/.taxilane`, nor its folder on Windows' `PATH`, and running it again must find nothing.
+
+`smoke-windows.ps1` has its own version of these checks.
 
 Two more jobs install the package manager manifests the release will push, rendered by the same scripts from the installers just built, before anything is published:
 
@@ -68,7 +75,7 @@ A failure fails its job with the step or file that went wrong. Every job uploads
 
 The smoke test replaces a manual rehearsal, so it has to grow with every failure it missed.
 When a bug shows only in the installed app, its fix adds the check that would have caught it to `.github/smoke/`, on every operating system it affects, and the check is seen failing on an app packaged without the fix.
-A tool the runner doesn't have is replaced by a stand-in, as `check-background-command.sh` does with `herdr`.
+A tool the runner doesn't have is replaced by a stand-in, as `check-hooks.sh` does with `herdr`.
 When the check can't be automated, the change's `design.md` says why.
 
 ### When GitHub has no runner

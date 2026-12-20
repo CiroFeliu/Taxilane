@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [ "$#" -ne 2 ]; then
-  echo "Usage: smoke-linux.sh <deb> <work folder>" >&2
+if [ "$#" -ne 3 ]; then
+  echo "Usage: smoke-linux.sh <deb> <version> <work folder>" >&2
   exit 2
 fi
 
 SOURCE_SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
 DEB="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
-WORK="$2"
+VERSION="$2"
+WORK="$3"
 SMOKE_USER="taxilane-smoke"
 SMOKE_HOME="/home/$SMOKE_USER"
 SESSION_PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games"
@@ -24,6 +25,7 @@ source "$SOURCE_SCRIPTS/report.sh"
 
 collect_logs() {
   if sudo test -d "$SMOKE_HOME/.taxilane/logs"; then
+    sudo rm -rf "$WORK/out/app-logs"
     sudo cp -R "$SMOKE_HOME/.taxilane/logs" "$WORK/out/app-logs"
     sudo chown -R "$(id -u):$(id -g)" "$WORK/out/app-logs"
   fi
@@ -158,12 +160,22 @@ expect_report "$SECOND" '.tour.reached' OPEN_AGENT
 expect_report "$SECOND" '.worktree.copiedFiles | join(",")' '.env.local,config/local.json'
 finish_report "$SECOND"
 
+as_user bash -l -c 'taxilane doctor --json' > "$WORK/out/doctor.json" || true
+"$SOURCE_SCRIPTS/check-doctor.sh" "$WORK/out/doctor.json"
+
+WINDOW="$SMOKE_HOME/window.txt"
+as_user "$SCRIPTS/check-window.sh" "$VERSION" "$WINDOW" \
+  env "TAXILANE_SMOKE_TEST_WINDOW=$WINDOW" xvfb-run --auto-servernum "$APP"
+
 echo "Running taxilane new from a new login shell of $SMOKE_USER."
 CREATED="$(as_user bash -l -c "cd '$SMOKE_HOME/main-repo' && command -v taxilane >&2 && taxilane new smoke-cli --json")"
 echo "$CREATED"
 as_user "$SCRIPTS/check-worktree.sh" "$SMOKE_HOME/main-repo" "$(echo "$CREATED" | jq -r '.path')"
 
-as_user "$SCRIPTS/check-background-command.sh" "$SMOKE_HOME/.local/bin/taxilane" "$SMOKE_HOME/main-repo" "$SMOKE_HOME/background-command"
+as_user "$SCRIPTS/check-hooks.sh" "$SMOKE_HOME/.local/bin/taxilane" "$SMOKE_HOME/main-repo" "$SMOKE_HOME/hooks"
+
+collect_logs
+as_user "$SCRIPTS/check-uninstall.sh" "$SMOKE_HOME/.local/bin/taxilane" "$APP"
 
 echo "Removing the package from the machine without $MENUS."
 remove_deb apt-remove.log

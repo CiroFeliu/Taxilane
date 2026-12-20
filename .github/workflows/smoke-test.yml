@@ -49,19 +49,25 @@ jobs:
       - name: Install the dmg and open it as the Dock does
         if: runner.os == 'macOS'
         shell: bash
-        run: .github/smoke/smoke-macos.sh "$(ls "$RUNNER_TEMP"/installer/*.dmg)" "$RUNNER_TEMP/smoke"
+        env:
+          VERSION: ${{ inputs.version }}
+        run: .github/smoke/smoke-macos.sh "$(ls "$RUNNER_TEMP"/installer/*.dmg)" "$VERSION" "$RUNNER_TEMP/smoke"
 
       - name: Install the deb and start it as a new user
         if: runner.os == 'Linux'
         shell: bash
-        run: .github/smoke/smoke-linux.sh "$(ls "$RUNNER_TEMP"/installer/*.deb)" "$RUNNER_TEMP/smoke"
+        env:
+          VERSION: ${{ inputs.version }}
+        run: .github/smoke/smoke-linux.sh "$(ls "$RUNNER_TEMP"/installer/*.deb)" "$VERSION" "$RUNNER_TEMP/smoke"
 
       - name: Install the msi and start it with the session's PATH
         if: runner.os == 'Windows'
         shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
           $msi = Get-ChildItem "$env:RUNNER_TEMP\installer\*.msi" | Select-Object -First 1
-          .github/smoke/smoke-windows.ps1 -Msi $msi.FullName -Work "$env:RUNNER_TEMP\smoke"
+          .github/smoke/smoke-windows.ps1 -Msi $msi.FullName -Version $env:VERSION -Work "$env:RUNNER_TEMP\smoke"
 
       - uses: actions/upload-artifact@v7
         if: always()
