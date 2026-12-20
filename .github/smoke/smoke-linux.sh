@@ -163,6 +163,8 @@ CREATED="$(as_user bash -l -c "cd '$SMOKE_HOME/main-repo' && command -v taxilane
 echo "$CREATED"
 as_user "$SCRIPTS/check-worktree.sh" "$SMOKE_HOME/main-repo" "$(echo "$CREATED" | jq -r '.path')"
 
+as_user "$SCRIPTS/check-background-command.sh" "$SMOKE_HOME/.local/bin/taxilane" "$SMOKE_HOME/main-repo" "$SMOKE_HOME/background-command"
+
 echo "Removing the package from the machine without $MENUS."
 remove_deb apt-remove.log
 
