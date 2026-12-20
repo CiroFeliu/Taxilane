@@ -2012,4 +2012,97 @@ class MultirepoCommandsTest {
         assertTrue(out.lines().first().startsWith("Taxilane multirepo product"), out.toString())
         assertFalse(out.contains("in the group"), out.toString())
     }
+
+    @Test
+    fun `multirepo list json groups the registered projects by multirepo from any folder`() {
+        projects.delete("docs")
+
+        assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list", "--json")))
+
+        val multirepo = json()["multirepos"]!!.jsonArray.single().jsonObject
+        assertEquals("product", multirepo["name"]!!.jsonPrimitive.content)
+        assertEquals(folder, multirepo["path"]!!.jsonPrimitive.content)
+        assertEquals("true", multirepo["approved"]!!.jsonPrimitive.content)
+        val repos = multirepo["repos"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(listOf("app", "api", "docs"), repos.map { it["alias"]!!.jsonPrimitive.content })
+        assertEquals(appBase, repos[0]["path"]!!.jsonPrimitive.content)
+        assertEquals("app", repos[0]["project"]!!.jsonPrimitive.content)
+        assertEquals(JsonNull, repos[2]["project"])
+        assertEquals(JsonArray(emptyList()), json()["unavailable"])
+    }
+
+    @Test
+    fun `multirepo list text shows each multirepo with its repositories and marks one not approved`() {
+        projects.delete("docs")
+        source.approveAll = false
+
+        assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list")))
+
+        assertEquals(
+            listOf(
+                "product  $folder  not approved",
+                "  app  $appBase  project=product-app",
+                "  api  $apiBase  project=product-api",
+                "  docs  $docsBase  no-project",
+            ),
+            out.lines().filter { it.isNotBlank() },
+        )
+    }
+
+    @Test
+    fun `multirepo list reports the known multirepos it can't read apart`() {
+        val unreachable = "/Volumes/External/main-multirepo"
+        val nested = "$folder/stray"
+        val invalid = "/home/dev/projects/invalid"
+        source.known += listOf(unreachable, nested, invalid)
+        source.unreadable[invalid] = IllegalStateException("permission denied")
+
+        assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list", "--json")))
+        val unavailable = json()["unavailable"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(listOf(unreachable, nested, invalid), unavailable.map { it["path"]!!.jsonPrimitive.content })
+        assertEquals(listOf("folder-unreachable", "declaration-missing", "invalid-declaration"), unavailable.map { it["reason"]!!.jsonPrimitive.content })
+        assertEquals(listOf(JsonNull, JsonNull), unavailable.take(2).map { it["detail"] })
+        assertEquals("permission denied", unavailable[2]["detail"]!!.jsonPrimitive.content)
+
+        out.clear()
+        assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list")))
+        assertTrue(out.contains("$unreachable  unavailable: folder-unreachable\n"))
+        assertTrue(out.contains("$invalid  unavailable: invalid-declaration (permission denied)"))
+    }
+
+    @Test
+    fun `multirepo list without multirepos says so`() {
+        val empty = FakeMultirepoSource()
+
+        assertEquals(0, cli(workingDirectory = "/home/dev", multirepos = empty).run(listOf("multirepo", "list", "--json")))
+        assertEquals("{\"multirepos\":[],\"unavailable\":[]}", out.toString().trim())
+
+        out.clear()
+        assertEquals(0, cli(workingDirectory = "/home/dev", multirepos = empty).run(listOf("multirepo", "list")))
+        assertEquals("no multirepos", out.toString().trim())
+    }
+
+    @Test
+    fun `multirepo list reports a declaration that breaks the rules as invalid and escapes what it prints`() {
+        source.declarations[folder] = declaration.copy(repos = linkedMapOf("app" to "product-app\u001b]52;c;x\u0007"), defaultRepos = listOf("app"))
+
+        assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list", "--json")))
+        val unavailable = json()["unavailable"]!!.jsonArray.single().jsonObject
+        assertEquals(JsonArray(emptyList()), json()["multirepos"])
+        assertEquals("invalid-declaration", unavailable["reason"]!!.jsonPrimitive.content)
+
+        out.clear()
+        assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list")))
+        assertEquals("$folder  unavailable: invalid-declaration (the path of 'app' contains control characters)", out.toString().trim())
+    }
+
+    @Test
+    fun `multirepo list escapes control characters in the repositories it prints`() {
+        source.declarations[folder] = declaration.copy(name = "product")
+        projects.save(Project("app", "product\u001b[2Japp", ProjectConfig(appBase, "$worktreesRoot/app", emptyList())))
+
+        assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list")))
+
+        assertTrue(out.contains("  app  $appBase  project=product\\u001b[2Japp"))
+    }
 }

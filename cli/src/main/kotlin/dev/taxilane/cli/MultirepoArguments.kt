@@ -9,6 +9,7 @@ sealed interface MultirepoAction {
     ) : MultirepoAction
     data class Name(val name: String?) : MultirepoAction
     data object Show : MultirepoAction
+    data object ListAll : MultirepoAction
     data class AddRepo(val alias: String, val path: String, val useWorktreesRoot: Boolean? = null) : MultirepoAction
     data class RemoveRepo(val alias: String) : MultirepoAction
     data class Defaults(val aliases: List<String>) : MultirepoAction
@@ -28,7 +29,7 @@ private fun multirepoName(name: String): String =
     name.trim().ifEmpty { throw UsageException("the multirepo name can't be blank") }
 
 internal fun parseMultirepo(rest: List<String>): CliCommand.Multirepo {
-    val action = rest.firstOrNull() ?: throw UsageException("'multirepo' needs an action: init, show, trust, name, add-repo, remove-repo, defaults, agent, workspace, env, worktrees-root or delete")
+    val action = rest.firstOrNull() ?: throw UsageException("'multirepo' needs an action: init, show, list, trust, name, add-repo, remove-repo, defaults, agent, workspace, env, worktrees-root or delete")
     val remaining = ArrayDeque(rest.drop(1))
     val positional = mutableListOf<String>()
     val options = mutableMapOf<String, String?>()
@@ -64,6 +65,7 @@ internal fun parseMultirepo(rest: List<String>): CliCommand.Multirepo {
                 MultirepoAction.Init(options["--worktrees-root"], options["--name"]?.let(::multirepoName), worktreesFolderChoice(), yes = "--yes" in options)
             }
             "show" -> { allow(); arguments(0, "show"); MultirepoAction.Show }
+            "list" -> { allow(); arguments(0, "list"); MultirepoAction.ListAll }
             "name" -> {
                 allow("--clear")
                 if ("--clear" in options) {

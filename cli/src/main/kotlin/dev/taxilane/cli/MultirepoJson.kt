@@ -3,7 +3,6 @@ package dev.taxilane.cli
 import dev.taxilane.domain.model.GroupRunnerOpening
 import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.Multirepo
-import dev.taxilane.domain.model.MultirepoUnavailability
 import dev.taxilane.domain.model.UnavailableMultirepo
 import dev.taxilane.domain.model.RunnerOpening
 import dev.taxilane.domain.model.ProjectConfig
@@ -78,14 +77,8 @@ fun forgottenMultirepoJson(multirepo: UnavailableMultirepo): JsonObject = buildJ
     put("declaration", multirepo.declarationPath)
     put("approved", false)
     put("changed", true)
-    when (val reason = multirepo.reason) {
-        MultirepoUnavailability.FolderUnreachable -> put("unavailable", "folder-unreachable")
-        MultirepoUnavailability.DeclarationMissing -> put("unavailable", "declaration-missing")
-        is MultirepoUnavailability.InvalidDeclaration -> {
-            put("unavailable", "invalid-declaration")
-            put("detail", reason.detail)
-        }
-    }
+    put("unavailable", multirepo.reason.label)
+    multirepo.reason.detail?.let { put("detail", it) }
 }
 
 fun sharedVariablesListJson(multirepo: Multirepo): JsonObject = buildJsonObject {

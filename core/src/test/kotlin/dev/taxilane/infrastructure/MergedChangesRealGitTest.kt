@@ -1,0 +1,164 @@
+package dev.taxilane.infrastructure
+
+import dev.taxilane.domain.usecase.holdsChangesOf
+import kotlinx.coroutines.runBlocking
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.createTempDirectory
+import kotlin.io.path.writeText
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+
+class MergedChangesRealGitTest {
+
+    private val folder: Path = createTempDirectory("merged-changes").toRealPath()
+    private val repository: Path = folder.resolve("repo")
+    private val executor = ProcessBuilderShellCommandExecutor(path = null)
+    private val environment = mapOf(
+        "GIT_CONFIG_GLOBAL" to Files.createFile(folder.resolve("empty-gitconfig")).toString(),
+        "GIT_CONFIG_NOSYSTEM" to "1",
+        "GIT_AUTHOR_NAME" to "Test",
+        "GIT_AUTHOR_EMAIL" to "test@example.com",
+        "GIT_COMMITTER_NAME" to "Test",
+        "GIT_COMMITTER_EMAIL" to "test@example.com",
+    )
+
+    init {
+        Files.createDirectories(repository)
+        git("init", "--quiet", "--initial-branch", "develop")
+        write("app.txt", (1..10).joinToString("\n") { "line $it" })
+        commit("initial")
+    }
+
+    @AfterTest
+    fun deleteFolder() {
+        NioFileManager().deleteRecursively(folder.toString())
+    }
+
+    private fun git(vararg args: String): String {
+        val result = runBlocking { executor.executeWithin(listOf("git", *args), 30.seconds, repository.toString(), environment) }
+        assertTrue(result.isSuccess, "git ${args.joinToString(" ")}: ${result.stderr}")
+        return result.stdout
+    }
+
+    private fun write(file: String, content: String) {
+        repository.resolve(file).writeText("$content\n")
+    }
+
+    private fun commit(message: String) {
+        git("add", "--all")
+        git("commit", "--quiet", "--allow-empty", "-m", message)
+    }
+
+    private fun editLine(line: Int, text: String) {
+        write("app.txt", (1..10).joinToString("\n") { if (it == line) text else currentLine(it) })
+    }
+
+    private fun currentLine(line: Int): String = Files.readAllLines(repository.resolve("app.txt"))[line - 1]
+
+    private fun branchWithLineEdit(branch: String, line: Int, text: String) {
+        git("switch", "--quiet", "-c", branch, "develop")
+        editLine(line, "$text draft")
+        commit("$branch draft")
+        editLine(line, text)
+        commit("$branch final")
+        git("switch", "--quiet", "develop")
+    }
+
+    private fun developCommit(file: String) {
+        write(file, file)
+        commit("develop $file")
+    }
+
+    private fun squashInto(branch: String) {
+        git("merge", "--squash", "--quiet", branch)
+        commit("squash $branch")
+    }
+
+    private fun holds(branch: String) = runBlocking { holdsChangesOf(executor, repository.toString(), branch, "develop") }
+
+    @Test
+    fun `a squash merge followed by more commits holds the branch's changes`() {
+        branchWithLineEdit("feature", 2, "feature")
+        developCommit("other.txt")
+        squashInto("feature")
+        developCommit("later.txt")
+
+        assertTrue(holds("feature"))
+    }
+
+    @Test
+    fun `a rebase merge holds the branch's changes`() {
+        branchWithLineEdit("feature", 2, "feature")
+        developCommit("other.txt")
+        git("switch", "--quiet", "-c", "replayed", "feature")
+        git("rebase", "--quiet", "develop")
+        git("switch", "--quiet", "develop")
+        git("merge", "--ff-only", "--quiet", "replayed")
+        developCommit("later.txt")
+
+        assertTrue(holds("feature"))
+    }
+
+    @Test
+    fun `a squash of two branches together holds each branch's changes`() {
+        branchWithLineEdit("first", 2, "first")
+        branchWithLineEdit("second", 8, "second")
+        git("switch", "--quiet", "-c", "together", "first")
+        git("merge", "--quiet", "--no-edit", "second")
+        git("switch", "--quiet", "develop")
+        developCommit("other.txt")
+        squashInto("together")
+
+        assertTrue(holds("first"))
+        assertTrue(holds("second"))
+    }
+
+    @Test
+    fun `a branch whose changes the target lacks isn't held`() {
+        branchWithLineEdit("feature", 2, "feature")
+        developCommit("other.txt")
+
+        assertFalse(holds("feature"))
+    }
+
+    @Test
+    fun `commits that cancel out aren't held`() {
+        git("switch", "--quiet", "-c", "feature", "develop")
+        write("scratch.txt", "scratch")
+        commit("add scratch")
+        Files.delete(repository.resolve("scratch.txt"))
+        commit("remove scratch")
+        git("switch", "--quiet", "develop")
+        developCommit("other.txt")
+
+        assertFalse(holds("feature"))
+    }
+
+    @Test
+    fun `a merge driver that folds the branch's change away doesn't make it held`() {
+        write(".gitattributes", "app.txt merge=union")
+        commit("union merges")
+        git("switch", "--quiet", "-c", "feature", "develop")
+        write("app.txt", (1..10).filter { it != 2 }.joinToString("\n") { "line $it" })
+        commit("remove line 2")
+        git("switch", "--quiet", "develop")
+        editLine(2, "edited in develop")
+        commit("edit line 2")
+
+        assertFalse(holds("feature"))
+    }
+
+    @Test
+    fun `a squash merge whose lines the target edited again isn't held`() {
+        branchWithLineEdit("feature", 2, "feature")
+        squashInto("feature")
+        editLine(2, "edited again")
+        commit("edit again")
+
+        assertFalse(holds("feature"))
+    }
+}
