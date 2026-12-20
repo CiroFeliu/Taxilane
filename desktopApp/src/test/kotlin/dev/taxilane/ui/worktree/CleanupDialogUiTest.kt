@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import dev.taxilane.ComposeUseCases
 import dev.taxilane.EmulatorUseCases
 import dev.taxilane.GradleUseCases
+import dev.taxilane.HerdrAppUseCases
 import dev.taxilane.HerdrUseCases
 import dev.taxilane.MavenUseCases
 import dev.taxilane.OrcaUseCases
@@ -200,5 +201,33 @@ class CleanupDialogUiTest {
         waitForText(strings.alsoDeleteSimulators)
 
         runOnIdle { assertTrue(board.cleanupProjects.single().worktrees.isEmpty()) }
+    }
+
+    @Test
+    fun `a single project's cleanup marks what the Herdr app has open and counts an unmeasured orphan as empty`() = runComposeUiTest {
+        val gate = CompletableDeferred<Unit>()
+        gate.complete(Unit)
+        val unreadable = DerivedDataFolder("/home/dev/DerivedData/App-b", "/home/dev/gone/Other.xcodeproj", null, null)
+        val derivedData = FakeDerivedDataSource(existing = listOf(unreadable)).apply { failSizeFor = setOf(unreadable.path) }
+        val board = uiBoard(listOf(api)) { repository, useCases ->
+            everyProvider(repository, useCases, gate).copy(
+                detectAgents = { Result.success(emptyMap()) },
+                herdrApp = HerdrAppUseCases.NONE.copy(withHolders = { paths -> paths.toSet() }),
+                xcode = XcodeUseCases(
+                    provider = { XcodeProvider() },
+                    supported = { true },
+                    list = ListDerivedDataUseCase(derivedData),
+                    deleteOrphans = DeleteOrphanedDerivedDataUseCase(derivedData),
+                ),
+            )
+        }
+        board.show("api")
+        show(board)
+        waitUntil(timeoutMillis = 5_000) { board.holder("api")!!.derivedDataOrphans.isNotEmpty() }
+
+        runOnIdle { board.openCleanup() }
+        waitForText(strings.openInHerdrAppMark)
+
+        waitForText(strings.orphanedDerivedData(1, formatSize(0L)))
     }
 }

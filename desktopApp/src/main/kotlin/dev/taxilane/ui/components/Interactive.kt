@@ -46,7 +46,7 @@ fun Modifier.focusRing(shape: Shape = InteractiveShape): Modifier = composed {
             }
         }
         .onFocusChanged {
-            if (it.isFocused && !focused) {
+            if (it.isFocused) {
                 focusedByPointer = System.currentTimeMillis() - lastPressMillis < PointerFocusWindowMillis
             }
             focused = it.isFocused

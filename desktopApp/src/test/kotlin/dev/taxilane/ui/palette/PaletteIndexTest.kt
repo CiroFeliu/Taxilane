@@ -199,4 +199,23 @@ class PaletteIndexTest {
         assertEquals("Ctrl+Shift+O", platformShortcutLabel("O", shift = true, mac = false))
         assertEquals("Ctrl+↵", platformShortcutLabel("↵", shift = false, mac = false))
     }
+
+    @Test
+    fun `the footer says run for every command and creation`() {
+        val items = index()
+        val creation = items.first { it.primary is PaletteAction.NewWorktreeIn }
+        val selected = creation.copy(primary = PaletteAction.RunSelected(ActionId.CopyPath, null), secondary = PaletteAction.CopyLaunchCommand(WorktreeRef("api", task9.path)))
+
+        assertEquals("↵ Run", paletteFooter(creation, EnglishStrings, secondaryShortcut = "⌘↵"))
+        assertEquals("↵ Run · ⌘↵ Copy launch command", paletteFooter(selected, EnglishStrings, secondaryShortcut = "⌘↵"))
+    }
+
+    @Test
+    fun `a worktree without a branch is listed as detached and found by its folder`() {
+        val items = index(worktrees = listOf(PaletteWorktree(api, Worktree(path = "~/projects/api-detached", branch = null), null)))
+
+        val worktree = items.single { it.kind == PaletteKind.WORKTREE }
+        assertEquals(EnglishStrings.detachedHead, worktree.title)
+        assertEquals(worktree, rankPaletteItems(items, "api-detached", emptyList()).first())
+    }
 }

@@ -1,5 +1,7 @@
 package dev.taxilane.ui.palette
 
+import androidx.compose.ui.test.performClick
+import dev.taxilane.ui.machine.MachineResource
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -162,5 +164,47 @@ class CommandPaletteUiTest {
 
         onNodeWithText("↵ Open").assertIsDisplayed()
         onNodeWithText("Copy launch command", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `clicking a result runs it`() = runComposeUiTest {
+        val ran = mutableListOf<PaletteAction>()
+        setContent { MaterialTheme { CommandPalette(listOf(project, worktree), listOf(project.id, worktree.id), { _, action -> ran += action }, {}) } }
+
+        onNodeWithText("feature/TASK-9").performClick()
+
+        assertEquals(listOf<PaletteAction>(PaletteAction.SelectWorktree(ref)), ran)
+    }
+
+    @Test
+    fun `the secondary shortcut copies a worktree's launch command and does nothing on a project`() = runComposeUiTest {
+        val ran = mutableListOf<PaletteAction>()
+        setContent { MaterialTheme { CommandPalette(listOf(project, worktree), listOf(project.id, worktree.id), { _, action -> ran += action }, {}) } }
+        val secondary = if (isMacOs) Key.MetaLeft else Key.CtrlLeft
+
+        onNode(hasSetTextAction()).performKeyInput { withKeyDown(secondary) { pressKey(Key.Enter) } }
+        assertEquals(emptyList(), ran)
+
+        onNode(hasSetTextAction()).performKeyInput {
+            pressKey(Key.DirectionDown)
+            withKeyDown(secondary) { pressKey(Key.Enter) }
+        }
+        assertEquals(listOf<PaletteAction>(PaletteAction.CopyLaunchCommand(ref)), ran)
+    }
+
+    @Test
+    fun `a machine view is listed as a view`() = runComposeUiTest {
+        val daemons = PaletteItem(
+            id = "view:gradle",
+            kind = PaletteKind.VIEW,
+            title = "Gradle daemons",
+            keys = listOf("Gradle daemons"),
+            machineResource = MachineResource.GRADLE_DAEMONS,
+            primary = PaletteAction.Open(ShellDestination.Active),
+        )
+        setContent { MaterialTheme { CommandPalette(listOf(daemons), emptyList(), { _, _ -> }, {}) } }
+
+        onNodeWithText("Gradle daemons").assertIsDisplayed()
+        onNodeWithContentDescription("View", useUnmergedTree = true).assertExists()
     }
 }

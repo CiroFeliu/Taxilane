@@ -239,8 +239,7 @@ private suspend fun LazyListState.bringIntoViewBelowHeader(index: Int) {
             scrollToItem(index, -headerHeight)
         } else {
             val delta = scrollDeltaToReveal(item.offset, item.size, headerHeight, bottom)
-            if (delta == 0) return
-            scrollBy(delta.toFloat())
+            if (delta != 0) scrollBy(delta.toFloat())
         }
     }
 }
@@ -664,8 +663,12 @@ private fun WorktreeRowFor(
         showExecution = showExecution,
         stateLabelWidth = stateLabelWidth,
         aliasWidth = aliasWidth,
-        onSelect = { board.select(ref) },
-        onCopyLaunchCommand = { holder.copyLaunchCommand(worktree) },
+        onSelect = {
+            board.select(ref)
+        },
+        onCopyLaunchCommand = {
+            holder.copyLaunchCommand(worktree)
+        },
         contextMenu = worktreeContextMenu(holder, worktree),
         onOpenGroupTag = groupTagOpener(groupTag, onOpenGroup),
         onFocusAgent = {
@@ -775,11 +778,10 @@ internal fun ChangeGroupHeaderView(
         agent?.let { AgentIndicator(it) }
         StatusChip(group.state.status, group.state.label(strings))
         if (catalog.isBusy) InlineProgress()
-        catalog.primary?.let { spec ->
-            DisabledReason(spec.disabledReason) {
-                NeutralTextButton(onClick = { onAction(spec) }, enabled = spec.isAvailable) {
-                    Text(spec.label)
-                }
+        val primary = catalog.primary
+        DisabledReason(primary.disabledReason) {
+            NeutralTextButton(onClick = { onAction(primary) }, enabled = primary.isAvailable) {
+                Text(primary.label)
             }
         }
         MoreMenuButton(label = strings.moreActions, entries = catalog.overflowEntries(strings).toMenu(strings, perform))

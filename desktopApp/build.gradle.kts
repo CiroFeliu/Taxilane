@@ -317,7 +317,7 @@ kover {
                 minBound(97, CoverageUnit.LINE)
             }
             rule("desktop app branches") {
-                minBound(95, CoverageUnit.BRANCH)
+                minBound(97, CoverageUnit.BRANCH)
             }
         }
     }

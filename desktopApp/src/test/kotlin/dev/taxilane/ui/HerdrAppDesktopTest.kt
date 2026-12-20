@@ -93,7 +93,7 @@ class HerdrAppDesktopTest {
             EnglishStrings,
         )
 
-        assertEquals(ActionId.OpenAll(OpenTarget.HERDR_APP), catalog.primary?.id)
+        assertEquals(ActionId.OpenAll(OpenTarget.HERDR_APP), catalog.primary.id)
         assertEquals(listOf(OpenTarget.HERDR, OpenTarget.ORCA, OpenTarget.HERDR_APP), catalog.opens.map { (it.id as ActionId.OpenAll).target })
         val others = assertIs<ActionEntry.Nested>(catalog.overflowEntries(EnglishStrings).first())
         assertEquals(listOf("Herdr", "Orca"), others.entries.map { (it as ActionEntry.Run).label })

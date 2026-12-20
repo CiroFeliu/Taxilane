@@ -77,8 +77,6 @@ import dev.taxilane.ui.components.OpenMenus
 import dev.taxilane.ui.machine.icon
 import dev.taxilane.ui.theme.TaxilaneTheme
 import dev.taxilane.ui.theme.PanelShape
-import dev.taxilane.ui.theme.ElevationBorderWidth
-import androidx.compose.foundation.BorderStroke
 
 private val PaletteWidth = 560.dp
 private val ResultRowHeight = 40.dp
@@ -125,7 +123,7 @@ fun CommandPalette(
             modifier = Modifier.width(PaletteWidth),
             shape = PanelShape,
             color = TaxilaneTheme.elevation.level2.container,
-            border = TaxilaneTheme.elevation.level2.border?.let { BorderStroke(ElevationBorderWidth, it) },
+            border = TaxilaneTheme.elevation.level2.stroke,
             shadowElevation = TaxilaneTheme.elevation.level2.shadow,
         ) {
             Column {
@@ -144,7 +142,12 @@ fun CommandPalette(
                         modifier = Modifier
                             .weight(1f)
                             .focusRequester(focusRequester)
-                            .onGloballyPositioned { if (!focusRequested) focusRequested = runCatching { focusRequester.requestFocus() }.isSuccess }
+                            .onGloballyPositioned {
+                                if (!focusRequested) {
+                                    focusRequester.requestFocus()
+                                    focusRequested = true
+                                }
+                            }
                             .onPreviewKeyEvent { event ->
                                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                                 when (event.key) {
@@ -180,7 +183,7 @@ fun CommandPalette(
                                 item = item,
                                 query = query,
                                 highlighted = index == highlighted,
-                                onClick = { onRun(item, item.primary) },
+                                onRun = onRun,
                             )
                         }
                     }
@@ -222,10 +225,12 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier
 }
 
 @Composable
-private fun ResultRow(item: PaletteItem, query: String, highlighted: Boolean, onClick: () -> Unit) {
+private fun ResultRow(item: PaletteItem, query: String, highlighted: Boolean, onRun: (PaletteItem, PaletteAction) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val strings = LocalStrings.current
-    val currentOnClick by rememberUpdatedState(onClick)
+    val currentOnClick by rememberUpdatedState {
+        onRun(item, item.primary)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
