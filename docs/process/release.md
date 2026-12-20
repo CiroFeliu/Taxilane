@@ -9,7 +9,7 @@ graph LR
     R["Design review"] --> A
     A["Create branch release/X.X.X"] --> B["Push to release/X.X.X"]
     B --> C["Tests + Release candidate"]
-    C --> D["PR release/X.X.X → main + rehearsal"]
+    C --> D["PR release/X.X.X → main"]
     D --> E["Merge"]
     E --> F["Release: test + build + smoke test + tag + publish"]
 ```
@@ -22,7 +22,7 @@ Before creating the branch, review the design of everything that goes into the r
       - `Release candidate` (`.github/workflows/release-candidate.yml`), which builds the installers for the version in the branch name and runs the [packaged smoke test](#packaged-smoke-test) on them. It never creates a tag, a release or a package manifest. On a `release/X.X.X` branch it also fails when the Herdr plugin manifest's `version` isn't `X.X.X`, naming both values. It can also be started by hand from the Actions tab on any branch, giving the version to package; the plugin version check only runs on `release/` branches.
 
       A fix the release needs is made on a branch from `release/X.X.X` and goes back to it through a pull request; once the fixes are in, the release branch goes back to `develop` with a merge (see [Release branches](branching.md#release-branches)).
-3. **Open the PR** from `release/X.X.X` to `main` and review it like any other. While it is open, go through the [clean account rehearsal](clean-account-rehearsal.md) with the `.dmg` built from the branch: the `installer-macos-latest` (Apple Silicon) or `installer-macos-26-intel` artifact of its latest `Release candidate` run, signed and notarized like the published one.
+3. **Open the PR** from `release/X.X.X` to `main` and review it like any other. Merge it once `Tests` and `Release candidate` are green on the branch's last commit: the [packaged smoke test](#packaged-smoke-test) is what decides whether the installed app works, with no manual rehearsal.
 4. **Merge** — when a PR whose source branch matches `release/*` is merged, the `Release` workflow (`.github/workflows/release.yml`):
       1. validates the version taken from the branch name (or the tag): it must be `X.Y.Z` with digits only, otherwise the run fails before building anything,
       2. runs the full test suite on the release commit on Linux, macOS and Windows (`.github/workflows/test-suite.yml`, the same one `Tests` uses). Nothing else runs until it passes,
@@ -63,6 +63,13 @@ Two more jobs install the package manager manifests the release will push, rende
 The release's download URLs don't exist yet, so each script copies the built installer into the package manager's download cache, where it looks for that URL (`brew --cache --cask`, Scoop's `cache_path`), and the package manager checks its checksum as it would a download. winget isn't smoke tested: its manifest is generated from the published release, and it installs the same `.msi`.
 
 A failure fails its job with the step or file that went wrong. Every job uploads a `smoke-test-<runner>` artifact (`smoke-test-homebrew-<runner>` and `smoke-test-scoop` for the manifests) with the report, the app's log and the installer's or package manager's log, to diagnose it. In the `Release` workflow a failure means no tag, no release, no attestation and no updated manifest: fix it on a new `release/` branch (or the same one, before merging) and release again.
+
+### Failures that escape to the installed app
+
+The smoke test replaces a manual rehearsal, so it has to grow with every failure it missed.
+When a bug shows only in the installed app, its fix adds the check that would have caught it to `.github/smoke/`, on every operating system it affects, and the check is seen failing on an app packaged without the fix.
+A tool the runner doesn't have is replaced by a stand-in, as `check-background-command.sh` does with `herdr`.
+When the check can't be automated, the change's `design.md` says why.
 
 ### When GitHub has no runner
 

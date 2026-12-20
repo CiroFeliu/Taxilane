@@ -9,7 +9,7 @@ graph LR
     R["Revisión de diseño"] --> A
     A["Crear rama release/X.X.X"] --> B["Push a release/X.X.X"]
     B --> C["Tests + Release candidate"]
-    C --> D["PR release/X.X.X → main + ensayo"]
+    C --> D["PR release/X.X.X → main"]
     D --> E["Merge"]
     E --> F["Release: tests + build + smoke test + tag + publish"]
 ```
@@ -22,7 +22,7 @@ Antes de crear la rama, se revisa el diseño de todo lo que entra en la release 
       - `Release candidate` (`.github/workflows/release-candidate.yml`), que compila los instaladores de la versión del nombre de la rama y les pasa el [smoke test de la app empaquetada](#smoke-test-de-la-app-empaquetada). Nunca crea un tag, una release ni un manifiesto de paquete. En una rama `release/X.X.X` también falla cuando la `version` del manifiesto del plugin de Herdr no es `X.X.X`, indicando ambos valores. También se puede lanzar a mano desde la pestaña Actions en cualquier rama, indicando la versión a empaquetar; la comprobación de la versión del plugin solo corre en ramas `release/`.
 
       Un arreglo que necesita la release se hace en una rama desde `release/X.X.X` y vuelve a ella mediante una pull request; cuando están dentro los arreglos, la rama de release vuelve a `develop` con un merge (ver [Ramas de release](branching.md#ramas-de-release)).
-3. **Abrir la PR** de `release/X.X.X` a `main` y revisarla como cualquier otra. Mientras está abierta, hacer el [ensayo en una cuenta limpia](clean-account-rehearsal.md) con el `.dmg` compilado desde la rama: el artefacto `installer-macos-latest` (Apple Silicon) o `installer-macos-26-intel` de su último run de `Release candidate`, firmado y notarizado como el publicado.
+3. **Abrir la PR** de `release/X.X.X` a `main` y revisarla como cualquier otra. Se mergea cuando `Tests` y `Release candidate` están en verde en el último commit de la rama: el [smoke test de la app empaquetada](#smoke-test-de-la-app-empaquetada) es lo que decide si la app instalada funciona, sin ensayo manual.
 4. **Mergear** — al mergearse una PR cuya rama de origen matchea `release/*`, el workflow `Release` (`.github/workflows/release.yml`):
       1. valida la versión tomada del nombre de la rama (o del tag): debe ser `X.Y.Z` solo con dígitos; si no, el run falla antes de compilar nada,
       2. ejecuta la suite completa de tests sobre el commit de la release en Linux, macOS y Windows (`.github/workflows/test-suite.yml`, el mismo que usa `Tests`). Nada más corre hasta que pasa,
@@ -63,6 +63,13 @@ Otros dos jobs instalan los manifiestos de los gestores de paquetes que la relea
 Las URLs de descarga de la release aún no existen, así que cada script copia el instalador compilado en la caché de descargas del gestor de paquetes, donde este busca esa URL (`brew --cache --cask`, el `cache_path` de Scoop), y el gestor comprueba su checksum como haría con una descarga. winget no tiene smoke test: su manifiesto se genera a partir de la release publicada, e instala el mismo `.msi`.
 
 Un fallo hace fallar su job con el paso o el fichero que falló. Cada job sube un artefacto `smoke-test-<runner>` (`smoke-test-homebrew-<runner>` y `smoke-test-scoop` para los manifiestos) con el informe, el log de la app y el del instalador o del gestor de paquetes, para diagnosticarlo. En el workflow `Release`, un fallo significa que no hay tag, ni release, ni atestación, ni manifiesto actualizado: se corrige en una nueva rama `release/` (o en la misma, antes de mergear) y se vuelve a lanzar la release.
+
+### Fallos que se escapan a la app instalada
+
+El smoke test sustituye a un ensayo manual, así que tiene que crecer con cada fallo que no detectó.
+Cuando un bug solo aparece en la app instalada, su arreglo añade a `.github/smoke/` la comprobación que lo habría detectado, en cada sistema operativo al que afecta, y esa comprobación se ve fallar con una app empaquetada sin el arreglo.
+Una herramienta que el runner no tiene se sustituye por una simulada, como hace `check-background-command.sh` con `herdr`.
+Cuando la comprobación no se puede automatizar, el `design.md` del cambio dice por qué.
 
 ### Cuando GitHub no tiene runner
 
