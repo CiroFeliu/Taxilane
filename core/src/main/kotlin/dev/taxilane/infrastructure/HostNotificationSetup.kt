@@ -11,21 +11,21 @@ import dev.taxilane.domain.io.RunnerNotificationSource
 import dev.taxilane.domain.io.SystemNotifier
 import dev.taxilane.domain.model.Redactor
 import kotlinx.coroutines.delay
-import java.io.File
 
 class HostNotificationSetup(
     private val environment: HostEnvironment,
     private val files: TaxilaneFiles,
     private val executor: ShellCommandExecutor,
-    private val javaHome: String = System.getProperty("java.home"),
-    private val classPath: String = System.getProperty("java.class.path"),
-    private val mainClass: String = TAXILANE_MAIN_CLASS,
+    private val process: OwnProcess = OwnProcess.current(),
 ) : NotificationSetup {
-    private val ports by lazy {
+    private val diagnostics by lazy {
         val redactor = Redactor(environment.home, System.getProperty("user.name", ""), projectNames = { emptyList() }, branchNames = { emptyList() })
-        val diagnostics = RotatingFileDiagnosticsLog(files.logs, redact = redactor::redact)
-        notificationPorts(environment, files, executor, resourcesDirectory = null, javaHome = javaHome, waitForClick = false, windows = { null }, diagnostics = diagnostics)
+        RotatingFileDiagnosticsLog(files.logs, redact = redactor::redact)
     }
+    private val ports by lazy {
+        notificationPorts(environment, files, executor, resourcesDirectory = null, javaHome = process.javaHome, waitForClick = false, windows = { null }, diagnostics = diagnostics)
+    }
+    private val launcher = SelfCommandLauncher(environment.os, process, { diagnostics })
     private val settings by lazy { JsonSettingsFile(files.settings) }
 
     override val notifier: SystemNotifier get() = ports.notifier
@@ -35,24 +35,9 @@ class HostNotificationSetup(
     override val preferences: NotificationPreferenceRepository by lazy { JsonNotificationPreferenceRepository(settings) }
     override val language: LanguagePreferenceRepository by lazy { JsonLanguagePreferenceRepository(settings) }
 
-    override fun startInBackground(arguments: List<String>) {
-        ProcessBuilder(command(arguments))
-            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-            .redirectError(ProcessBuilder.Redirect.DISCARD)
-            .start()
-            .outputStream.close()
-    }
-
-    fun command(arguments: List<String>): List<String> {
-        val java = File(File(javaHome, "bin"), if (environment.os.isWindows) "java.exe" else "java").path
-        return listOf(java, "-cp", classPath, mainClass) + arguments
-    }
+    override fun startInBackground(arguments: List<String>) = launcher.startInBackground(arguments)
 
     override suspend fun pause(millis: Long) = delay(millis)
 
-    override fun notificationHelper() = NotificationHelperLocator.installed(environment.os, resourcesDirectory = null, javaHome, environment.home)
-
-    private companion object {
-        const val TAXILANE_MAIN_CLASS = "dev.taxilane.cli.MainKt"
-    }
+    override fun notificationHelper() = NotificationHelperLocator.installed(environment.os, resourcesDirectory = null, process.javaHome, environment.home)
 }

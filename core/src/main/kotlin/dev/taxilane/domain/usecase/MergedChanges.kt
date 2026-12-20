@@ -15,7 +15,7 @@ internal suspend fun holdsChangesOf(
     val forkPoint = objectId(git("merge-base", target, branch)) ?: return false
     val trees = treeIds(git("rev-parse", "--show-object-format", "$forkPoint^{tree}", "$branch^{tree}", "$target^{tree}"))
     return trees != null && trees[FORK_TREE] != trees[BRANCH_TREE] &&
-        mergeLeavesTarget(execute(mergeWithoutAttributes(trees[OBJECT_FORMAT], target, branch)), trees[TARGET_TREE]) {
+        mergeLeavesTarget(execute(mergeAsPlainText(trees[OBJECT_FORMAT], target, branch)), trees[TARGET_TREE]) {
             holdsChangesByPatch(executor, workingDirectory, branch, target, forkPoint)
         }
 }
@@ -27,11 +27,12 @@ private suspend fun mergeLeavesTarget(merge: CommandResult, targetTree: String, 
         else -> olderGit()
     }
 
-private fun mergeWithoutAttributes(objectFormat: String, target: String, branch: String): List<String> = listOf(
+private fun mergeAsPlainText(objectFormat: String, target: String, branch: String): List<String> = listOf(
     "git",
     "--attr-source=${EMPTY_TREES[objectFormat] ?: EMPTY_TREES.getValue("sha1")}",
     "-c", "core.attributesFile=",
     "-c", "merge.renormalize=false",
+    "-c", "merge.default=",
     "merge-tree", "--write-tree", target, branch,
 )
 

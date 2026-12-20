@@ -29,6 +29,11 @@ fun main(args: Array<String>) {
 }
 
 fun runTaxilane(args: Array<String>): Int {
+    System.setProperty("java.awt.headless", "true")
+    return runHeadless(args)
+}
+
+private fun runHeadless(args: Array<String>): Int {
     val environment = SystemHostEnvironment.forCommandLine()
     val err = utf8Stream(FileDescriptor.err)
     MigrateUserFolderUseCase(environment.home, NioUserFolderStore())().onFailure {
