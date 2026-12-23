@@ -156,9 +156,9 @@ jobs:
           BODY_FILE="${RUNNER_TEMP}/release-notes.md"
           if [ -f "$ENGLISH_NOTES" ]; then
             {
-              printf '<!-- taxilane:notes:en -->\n<!-- shogunai:notes:en -->\n\n%s\n\n<!-- /shogunai:notes:en -->\n<!-- /taxilane:notes:en -->\n' "$(cat "$ENGLISH_NOTES")"
+              printf '<!-- taxilane:notes:en -->\n\n%s\n\n<!-- /taxilane:notes:en -->\n' "$(cat "$ENGLISH_NOTES")"
               if [ -f "$SPANISH_NOTES" ]; then
-                printf '\n<details>\n<summary>Español</summary>\n\n<!-- taxilane:notes:es -->\n<!-- shogunai:notes:es -->\n\n%s\n\n<!-- /shogunai:notes:es -->\n<!-- /taxilane:notes:es -->\n\n</details>\n' "$(cat "$SPANISH_NOTES")"
+                printf '\n<details>\n<summary>Español</summary>\n\n<!-- taxilane:notes:es -->\n\n%s\n\n<!-- /taxilane:notes:es -->\n\n</details>\n' "$(cat "$SPANISH_NOTES")"
               fi
             } > "$BODY_FILE"
             if [ ! -f "$SPANISH_NOTES" ]; then
@@ -270,13 +270,12 @@ jobs:
 
           cp "$RUNNER_TEMP/taxilane.rb" tap/Casks/taxilane.rb
           cat tap/Casks/taxilane.rb
-          jq -n '{"shogunai": "taxilane"}' > tap/cask_renames.json
 
           cd tap
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git rm --quiet --ignore-unmatch Casks/shogunai.rb
-          git add Casks/taxilane.rb cask_renames.json
+          git rm --quiet --ignore-unmatch cask_renames.json
+          git add Casks/taxilane.rb
 
           if git diff --cached --quiet; then
             echo "Cask already up to date, nothing to commit."
@@ -319,13 +318,13 @@ jobs:
           mkdir -p bucket/bucket
 
           cp "$RUNNER_TEMP/taxilane.json" bucket/bucket/taxilane.json
-          source/.github/scoop/render-legacy-manifest.sh < "$RUNNER_TEMP/taxilane.json" > bucket/bucket/shogunai.json
-          cat bucket/bucket/taxilane.json bucket/bucket/shogunai.json
+          cat bucket/bucket/taxilane.json
 
           cd bucket
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add bucket/taxilane.json bucket/shogunai.json
+          git rm --quiet --ignore-unmatch bucket/shogunai.json
+          git add bucket/taxilane.json
 
           if git diff --cached --quiet; then
             echo "Manifest already up to date, nothing to commit."

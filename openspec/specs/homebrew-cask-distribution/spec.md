@@ -65,17 +65,6 @@ The system SHALL offer a Homebrew Cask in the `CiroFeliu/homebrew-taxilane` tap 
 - **WHEN** the user installs the Cask and opens the app for the first time
 - **THEN** macOS opens it without the "the developer cannot be verified" warning, and the Cask shows no `caveats` about Gatekeeper or the quarantine attribute
 
-### Requirement: Existing Homebrew installations move to the new cask
-The tap SHALL declare the `shogunai` cask as renamed to `taxilane`, so a user who installed `shogunai` from the old tap gets Taxilane on their next upgrade once they trust the `taxilane` cask, without tapping again and without keeping ShogunAi installed next to it.
-
-#### Scenario: Upgrade from ShogunAi
-- **WHEN** a user who installed `shogunai` with `brew tap CiroFeliu/shogunai` runs `brew update && brew trust --cask cirofeliu/taxilane/taxilane && brew upgrade --cask shogunai` after the release
-- **THEN** Homebrew installs the `taxilane` cask, `ShogunAi.app` is removed, `Taxilane.app` is in `/Applications`, and `taxilane` and `shogun` work from a new terminal
-
-#### Scenario: Upgrade without trusting the new cask
-- **WHEN** that user runs `brew upgrade` without trusting the `taxilane` cask
-- **THEN** Homebrew skips the tap and ShogunAi stays installed, which is why every place that tells the user how to move includes the trust step
-
 ### Requirement: Zapping the cask removes everything Taxilane added
 The cask SHALL declare a `zap` stanza that quits the app, runs `taxilane uninstall --yes` from the installed app, or from Homebrew's copy of it when Homebrew already removed the app, and trashes `~/.taxilane`, so `brew uninstall --zap --cask taxilane` leaves nothing Taxilane added. `brew uninstall --cask taxilane` without `--zap`, `brew upgrade` and `brew reinstall` SHALL NOT run the uninstall.
 
