@@ -356,11 +356,28 @@ jobs:
             echo "::warning::CiroFeliu.Taxilane isn't in microsoft/winget-pkgs yet, so this release isn't sent to winget. Submit the first version by hand (docs/process/release.md, Windows package managers)."
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
-      - if: steps.package.outputs.exists == 'true'
-        uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54
+
+      - uses: actions/checkout@v7
+        if: steps.package.outputs.exists == 'true'
         with:
-          identifier: CiroFeliu.Taxilane
-          version: ${{ needs.resolve-version.outputs.version }}
-          release-tag: v${{ needs.resolve-version.outputs.version }}
-          installers-regex: '\.msi$'
-          token: ${{ secrets.WINGET_TOKEN }}
+          ref: ${{ needs.resolve-version.outputs.ref }}
+          persist-credentials: false
+          sparse-checkout: .github/winget
+
+      - name: Install the pinned komac
+        if: steps.package.outputs.exists == 'true'
+        run: .github/winget/install-komac.sh "$RUNNER_TEMP/komac"
+
+      - name: Open the pull request in winget-pkgs
+        if: steps.package.outputs.exists == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          VERSION: ${{ needs.resolve-version.outputs.version }}
+        run: |
+          KOMAC="$RUNNER_TEMP/komac/komac"
+          "$KOMAC" sync-fork
+          "$KOMAC" update CiroFeliu.Taxilane \
+            --version "$VERSION" \
+            --urls "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}/Taxilane-${VERSION}.msi" \
+            --submit
+          "$KOMAC" cleanup --only-merged

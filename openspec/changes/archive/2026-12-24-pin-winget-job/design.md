@@ -41,7 +41,7 @@ Option 1. It removes a layer instead of adding one.
 
 ### The checksum lives in this repository
 
-`.github/winget/install-komac.sh <folder>` holds the version and the SHA-256 of the Linux archive, downloads it with `curl --proto '=https' --tlsv1.2`, checks it, and only then extracts the binary. Comparing with the `SHA256SUMS` of the same release would prove nothing: whoever replaces the archive replaces that file too.
+`.github/winget/komac.sha256` holds the SHA-256 and the name of the Linux archive, which carries the version, in one line, so neither can change without the other. `.github/winget/install-komac.sh <folder>` reads it, downloads the archive with `curl --proto '=https' --tlsv1.2`, checks it, and only then extracts the binary. Comparing with the `SHA256SUMS` of the same release would prove nothing: whoever replaces the archive replaces that file too.
 
 *Alternative: write it in the workflow.* It saves a checkout, but could only be tried by releasing.
 
