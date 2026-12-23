@@ -319,8 +319,7 @@ jobs:
           mkdir -p bucket/bucket
 
           cp "$RUNNER_TEMP/taxilane.json" bucket/bucket/taxilane.json
-          jq --arg note "ShogunAi is now Taxilane. Move to the new manifest with: scoop uninstall shogunai; scoop install taxilane" \
-            '. + {notes: $note}' "$RUNNER_TEMP/taxilane.json" > bucket/bucket/shogunai.json
+          source/.github/scoop/render-legacy-manifest.sh < "$RUNNER_TEMP/taxilane.json" > bucket/bucket/shogunai.json
           cat bucket/bucket/taxilane.json bucket/bucket/shogunai.json
 
           cd bucket

@@ -32,12 +32,13 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
 
-      - name: Test the scripts of the checks
+      - name: Test the scripts of the checks and the Scoop manifests
         shell: bash
         run: |
           .github/tests/docs-only-test.sh
           .github/tests/tests-verdict-test.sh
           .github/tests/workflow-supply-chain-test.sh
+          .github/tests/scoop-manifests-test.sh
 
       - name: Check that actions are pinned and downloads only use HTTPS
         shell: bash
