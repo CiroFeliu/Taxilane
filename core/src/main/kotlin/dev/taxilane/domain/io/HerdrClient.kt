@@ -13,7 +13,7 @@ interface HerdrClient {
 
     fun isInstalled(): Boolean = true
 
-    fun location(): String? = null
+    fun location(): String?
 
     suspend fun openWorktree(repository: String, path: String, label: String): HerdrWorktreeOpening
 

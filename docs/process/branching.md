@@ -17,6 +17,19 @@ Each change is done in its own short-lived branch, named by its kind: `feature/`
 
 Non-trivial changes are planned with OpenSpec before being implemented (see [OpenSpec](openspec.md)).
 
+## Merging into develop
+
+Two pull requests can pass their checks separately and break `develop` together, for example when each adds a line to a file that was one line under its length cap. So `develop` only accepts a pull request that is up to date and tested with what is already there:
+
+- Its branch must contain the latest commit of `develop`, and its `Tests verdict` check must have passed on that commit.
+- `Tests verdict` is the last job of the `Tests` workflow. It passes when every job of the test suite passed, or when the suite was skipped because the pull request only changes documentation (the files listed in [Release](release.md)). So documentation-only pull requests can be merged too, once they are up to date.
+- When another pull request is merged first, update yours with **Update branch**, or `gh pr update-branch <number>`, which merge `develop` into it, and wait for the checks to run again. Never rebase a branch that is already pushed.
+- Changing a pull request's base branch, by hand or because GitHub retargets it when its base is deleted, doesn't run the checks again, and its last verdict was computed against the old base. Run the `Tests` workflow again from the pull request, or push to it, before merging.
+- Dependabot stops rebasing its pull requests once someone else pushes to them, so update them with a `@dependabot rebase` comment instead.
+- The merge method doesn't change: back-merges of a release are merged with a merge commit, as below.
+- The rule is a repository ruleset on `develop` only. Pull requests to `epic/**`, `release/**` and `main` run the same `Tests` workflow but aren't held by it; an epic is held when it goes back to `develop`.
+- An administrator can bypass the rule from a pull request, never with a direct push. It is meant for when GitHub gives no runner to a job, not to skip a failing test.
+
 ## Release branches
 
 A release branch is cut from `develop` and goes to `main` when the version is published (see [Release](release.md)).

@@ -222,7 +222,8 @@ class CliHerdrClient(
         } catch (error: CommandExecutionException.TimedOut) {
             throw WorktreeError.HerdrCommandFailed(command, error.message)
         } catch (error: CommandExecutionException) {
-            throw WorktreeError.HerdrNotInstalled
+            if (location() == null) throw WorktreeError.HerdrNotInstalled
+            throw WorktreeError.HerdrCommandFailed(command, listOfNotNull("couldn't start it", error.cause.message).joinToString(": "))
         }
         val response = parse(result.stdout)
         if (!result.isSuccess || response?.get("error") != null) {

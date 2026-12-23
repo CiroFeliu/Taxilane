@@ -4,6 +4,9 @@ import dev.taxilane.domain.model.HostPathSource
 import dev.taxilane.domain.model.AgentToolId
 import dev.taxilane.domain.model.CheckState
 import dev.taxilane.domain.model.CommandLineToolState
+import dev.taxilane.domain.model.HerdrPlugin
+import dev.taxilane.domain.model.HerdrPluginState
+import dev.taxilane.domain.model.HerdrPluginStatus
 import dev.taxilane.domain.model.HooksInstallState
 import dev.taxilane.domain.model.InstallationCheck
 import dev.taxilane.domain.model.HostOs
@@ -123,6 +126,35 @@ class InstallationReportTextTest {
         val orca = InstallationFinding.AgentTool(AgentToolId.ORCA, null)
         assertEquals("Orca not found", summary(CheckState.NOT_FOUND, orca))
         assertEquals("Install Orca if you use it: https://www.onorca.dev", fix(CheckState.NOT_FOUND, orca))
+    }
+
+    @Test
+    fun `Herdr plugin texts`() {
+        fun finding(state: HerdrPluginState, plugin: HerdrPlugin? = null, error: String? = null) =
+            InstallationFinding.HerdrPluginCheck(HerdrPluginStatus(state, plugin, error))
+
+        assertEquals("Taxilane's Herdr plugin is installed", summary(CheckState.PASSED, finding(HerdrPluginState.INSTALLED)))
+        assertNull(fix(CheckState.PASSED, finding(HerdrPluginState.INSTALLED)))
+        assertEquals("Taxilane's Herdr plugin is disabled in Herdr", summary(CheckState.PASSED, finding(HerdrPluginState.DISABLED)))
+
+        val plugin = HerdrPlugin(HerdrPlugin.TAXILANE_PLUGIN_ID, enabled = true, sourceKind = "local", root = "/home/dev/gone", warnings = listOf("manifest unavailable", "hooks skipped"))
+        val broken = finding(HerdrPluginState.BROKEN, plugin)
+        assertEquals("Taxilane's Herdr plugin in /home/dev/gone is broken: manifest unavailable; hooks skipped", summary(CheckState.WARNING, broken))
+        assertEquals("Run 'taxilane hooks install --herdr', or reinstall it from the desktop app's Preferences › Claude Code", fix(CheckState.WARNING, broken))
+        assertEquals(
+            "Taxilane's Herdr plugin is broken: manifest unavailable; hooks skipped",
+            summary(CheckState.WARNING, finding(HerdrPluginState.BROKEN, plugin.copy(root = null))),
+        )
+        assertEquals("Taxilane's Herdr plugin is broken", summary(CheckState.WARNING, finding(HerdrPluginState.BROKEN)))
+
+        val missing = finding(HerdrPluginState.MISSING)
+        assertEquals("Taxilane's Herdr plugin isn't installed", summary(CheckState.WARNING, missing))
+        assertEquals("Run 'taxilane hooks install --herdr', or install it from the desktop app's Preferences › Claude Code", fix(CheckState.WARNING, missing))
+
+        val unknown = finding(HerdrPluginState.UNKNOWN, error = "server unavailable")
+        assertEquals("Couldn't check Taxilane's Herdr plugin: server unavailable", summary(CheckState.WARNING, unknown))
+        assertEquals("Couldn't check Taxilane's Herdr plugin", summary(CheckState.WARNING, finding(HerdrPluginState.UNKNOWN)))
+        assertEquals("Make 'herdr plugin list' work, then check again", fix(CheckState.WARNING, unknown))
     }
 
     @Test

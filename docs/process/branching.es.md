@@ -17,6 +17,19 @@ Cada cambio se hace en su propia rama de corta duración, nombrada según su tip
 
 Los cambios no triviales se planifican con OpenSpec antes de implementarse (ver [OpenSpec](openspec.md)).
 
+## Mergear en develop
+
+Dos pull requests pueden pasar sus checks por separado y romper `develop` juntas, por ejemplo cuando cada una añade una línea a un fichero que estaba a una línea de su tope de longitud. Por eso `develop` solo acepta una pull request que está al día y probada con lo que ya hay:
+
+- Su rama debe contener el último commit de `develop`, y su check `Tests verdict` debe haber pasado en ese commit.
+- `Tests verdict` es el último job del workflow `Tests`. Pasa cuando todos los jobs de la suite de tests pasaron, o cuando la suite se saltó porque la pull request solo cambia documentación (los ficheros que lista [Release](release.md)). Así que las pull requests de solo documentación también se pueden mergear, una vez al día.
+- Cuando se mergea antes otra pull request, actualiza la tuya con **Update branch**, o `gh pr update-branch <número>`, que mergean `develop` en ella, y espera a que los checks vuelvan a correr. Nunca hagas rebase de una rama que ya está subida.
+- Cambiar la rama base de una pull request, a mano o porque GitHub la redirige al borrarse su base, no vuelve a correr los checks, y su último veredicto se calculó contra la base anterior. Vuelve a lanzar el workflow `Tests` desde la pull request, o sube algo a ella, antes de mergear.
+- Dependabot deja de hacer rebase de sus pull requests en cuanto otra persona sube algo a ellas, así que actualízalas con un comentario `@dependabot rebase`.
+- El método de merge no cambia: los merges de vuelta de una release se mergean con un merge commit, como se explica abajo.
+- La regla es un ruleset del repositorio solo sobre `develop`. Las pull requests hacia `epic/**`, `release/**` y `main` corren el mismo workflow `Tests`, pero la regla no las retiene; una épica queda retenida cuando vuelve a `develop`.
+- Un administrador puede saltarse la regla desde una pull request, nunca con un push directo. Es para cuando GitHub no da máquina a un job, no para saltarse un test que falla.
+
 ## Ramas de release
 
 Una rama de release se corta desde `develop` y va a `main` cuando se publica la versión (ver [Release](release.md)).

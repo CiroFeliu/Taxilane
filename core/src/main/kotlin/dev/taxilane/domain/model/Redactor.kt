@@ -30,12 +30,12 @@ class Redactor(
 
     private fun wholeWord(name: String): Regex = Regex("(?<![\\w-])${Regex.escape(name)}(?![\\w-])")
 
-    private companion object {
-        const val BRANCH = "<branch>"
-        const val PROJECT = "<project>"
+    companion object {
         const val PATH_PLACEHOLDER = "<path>"
-        const val USER = "<user>"
-        const val MIN_NAME_LENGTH = 3
+        private const val BRANCH = "<branch>"
+        private const val PROJECT = "<project>"
+        private const val USER = "<user>"
+        private const val MIN_NAME_LENGTH = 3
         private val STACK_FRAME = Regex("^\\s*(at |\\.\\.\\. \\d+ (more|common))")
         private val PATH = Regex("(?<![\\w:/.<>~-])(?:~|[A-Za-z]:[\\\\/]|/)[^\\s'\"`,;()\\[\\]{}]*")
         private val COMMON_NAMES = setOf(

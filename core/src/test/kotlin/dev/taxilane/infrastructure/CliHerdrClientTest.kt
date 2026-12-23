@@ -330,6 +330,18 @@ class CliHerdrClientTest {
     }
 
     @Test
+    fun `a Herdr that is found but can't be started is reported as failed, not as missing`() = runTest {
+        val executor = object : ScriptedShellCommandExecutor() {
+            override suspend fun respond(command: List<String>, workingDirectory: String?): CommandResult =
+                throw CommandExecutionException(command, IOException("Bad CPU type in executable"))
+        }
+
+        val error = assertFailsWith<WorktreeError.HerdrCommandFailed> { client(executor, onPath = mapOf("herdr" to "/usr/local/bin/herdr")).listPlugins() }
+
+        assertEquals("couldn't start it: Bad CPU type in executable", error.detail)
+    }
+
+    @Test
     fun `a Herdr command that times out is reported as failed, not as missing`() = runTest {
         val executor = FakeShellCommandExecutor { throw CommandExecutionException.TimedOut(it, CommandTimeouts.LOCAL_TOOL) }
 
