@@ -14,6 +14,8 @@ import dev.taxilane.domain.model.ProviderToolProblem
 import dev.taxilane.domain.model.UnavailableLocalFile
 import dev.taxilane.domain.model.UnavailableReason
 import dev.taxilane.domain.model.CommandLineToolState
+import dev.taxilane.domain.model.HerdrPluginState
+import dev.taxilane.domain.model.HerdrPluginStatus
 import dev.taxilane.domain.model.HooksInstallState
 
 private const val ENGLISH_PREFERENCES = "Preferences › Claude Code"
@@ -67,6 +69,7 @@ internal fun englishInstallationSummary(check: InstallationCheck): String = when
     }
     is InstallationFinding.AgentTool ->
         if (finding.location == null) "${finding.tool.displayName} isn't installed" else "${finding.tool.displayName} is at ${finding.location}"
+    is InstallationFinding.HerdrPluginCheck -> englishHerdrPluginSummary(finding.status)
     is InstallationFinding.ProjectFiles -> when {
         finding.baseMissing -> "${finding.project}: its folder ${finding.basePath} doesn't exist"
         finding.detail != null -> "${finding.project}: couldn't check its local files: ${finding.detail}"
@@ -92,6 +95,18 @@ internal fun englishInstallationSummary(check: InstallationCheck): String = when
     }
 }
 
+private fun englishHerdrPluginSummary(status: HerdrPluginStatus): String {
+    val details = listOfNotNull(status.error) + status.plugin?.warnings.orEmpty()
+    val folder = status.plugin?.root?.takeIf { status.state == HerdrPluginState.BROKEN }?.let { " ($it)" }.orEmpty()
+    return (listOf(EnglishStrings.herdrPluginStatus(status.state) + folder) + listOf(details.joinToString("; ")).filter { it.isNotEmpty() }).joinToString(": ")
+}
+
+private fun englishHerdrPluginFix(state: HerdrPluginState): String = when (state) {
+    HerdrPluginState.UNKNOWN -> "Make herdr plugin list work in a terminal, then check again."
+    HerdrPluginState.BROKEN -> "Reinstall it from $ENGLISH_PREFERENCES, or run taxilane hooks install --herdr."
+    else -> "Install it from $ENGLISH_PREFERENCES, or run taxilane hooks install --herdr."
+}
+
 internal fun englishInstallationFix(check: InstallationCheck): String? {
     if (check.state == CheckState.PASSED) return null
     return when (val finding = check.finding) {
@@ -109,6 +124,7 @@ internal fun englishInstallationFix(check: InstallationCheck): String? {
             else -> englishTaxilaneFix(finding.taxilane, null, false)
         }
         is InstallationFinding.AgentTool -> "Install ${finding.tool.displayName} if you use it: ${finding.tool.website}"
+        is InstallationFinding.HerdrPluginCheck -> englishHerdrPluginFix(finding.status.state)
         is InstallationFinding.ProjectFiles -> when {
             finding.baseMissing -> "Restore ${finding.basePath}, or remove the project from Taxilane."
             finding.detail != null -> "Check that ${finding.basePath} is a Git repository you can read."

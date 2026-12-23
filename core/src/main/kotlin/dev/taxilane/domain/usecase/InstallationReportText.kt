@@ -19,7 +19,7 @@ import dev.taxilane.domain.model.problemText
 import dev.taxilane.domain.model.removalText
 
 object InstallationReportText {
-    private const val PREFERENCES = "the desktop app's Preferences › Claude Code"
+    internal const val PREFERENCES = "the desktop app's Preferences › Claude Code"
     private const val GIT_DOWNLOADS = "https://git-scm.com/downloads"
 
     fun lines(report: InstallationReport): List<String> = report.checks.flatMap { check ->
@@ -50,6 +50,7 @@ object InstallationReportText {
         is InstallationFinding.Hooks -> hooksSummary(check.state, finding)
         is InstallationFinding.AgentTool ->
             if (finding.location != null) "${finding.tool.displayName} at ${finding.location}" else "${finding.tool.displayName} not found"
+        is InstallationFinding.HerdrPluginCheck -> HerdrPluginReportText.summary(finding.status)
         is InstallationFinding.ProjectFiles -> projectSummary(finding)
         is InstallationFinding.ProviderTool -> providerSummary(finding)
         is InstallationFinding.NotificationHelper -> NotificationHelperReportText.summary(finding)
@@ -74,6 +75,7 @@ object InstallationReportText {
                 else -> "The hooks run 'taxilane'. " + taxilaneFix(finding.taxilane, null, false)
             }
             is InstallationFinding.AgentTool -> "Install ${finding.tool.displayName} if you use it: ${finding.tool.website}"
+            is InstallationFinding.HerdrPluginCheck -> HerdrPluginReportText.fix(finding.status)
             is InstallationFinding.ProjectFiles -> when {
                 finding.baseMissing -> "Restore ${finding.basePath}, or remove the project from Taxilane"
                 finding.detail != null -> "Check that ${finding.basePath} is a Git repository you can read"

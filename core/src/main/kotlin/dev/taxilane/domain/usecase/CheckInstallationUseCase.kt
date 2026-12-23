@@ -4,6 +4,7 @@ import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.executor.CommandTimeouts
 import dev.taxilane.domain.executor.ShellCommandExecutor
 import dev.taxilane.domain.io.FileManager
+import dev.taxilane.domain.io.HerdrClient
 import dev.taxilane.domain.io.HostPath
 import dev.taxilane.domain.model.HostPathSource
 import dev.taxilane.domain.io.ProjectRepository
@@ -11,6 +12,8 @@ import dev.taxilane.domain.io.RepositoryProvisioningSource
 import dev.taxilane.domain.model.AgentToolId
 import dev.taxilane.domain.model.CheckState
 import dev.taxilane.domain.model.CommandLineToolState
+import dev.taxilane.domain.model.HerdrPluginState
+import dev.taxilane.domain.model.HerdrPluginStatus
 import dev.taxilane.domain.model.HooksInstallState
 import dev.taxilane.domain.model.InstallationCheck
 import dev.taxilane.domain.model.InstallationFinding
@@ -28,7 +31,7 @@ class CheckInstallationUseCase(
     private val commandLineTool: suspend () -> CommandLineToolStatus,
     private val hooks: ClaudeCodeHooks,
     private val hooksSettingsPath: String,
-    private val herdrLocation: () -> String?,
+    private val herdr: HerdrClient,
     private val orcaLocation: () -> String?,
     private val notificationHelper: suspend () -> InstallationFinding.NotificationHelper?,
     private val projects: ProjectRepository,
@@ -45,9 +48,11 @@ class CheckInstallationUseCase(
         val status = runSuspendCatching { commandLineTool() }
         val taxilane = status.fold(::taxilaneCheck) { InstallationCheck(CheckState.FAILED, InstallationFinding.TaxilaneCommand(CommandLineToolState.MISSING, null, null, false)) }
         val hooksCheck = guarded(::hooksFailure) { hooks(status.getOrNull()) }
-        val tools = listOf(
+        val herdrCheck = agentTool(AgentToolId.HERDR, herdr::location)
+        val tools = listOfNotNull(
             agentTool(AgentToolId.CLAUDE_CODE) { findExecutable("claude") },
-            agentTool(AgentToolId.HERDR, herdrLocation),
+            herdrCheck,
+            if (herdrCheck.state == CheckState.PASSED) herdrPlugin() else null,
             agentTool(AgentToolId.ORCA, orcaLocation),
         )
         val helper = listOfNotNull(runSuspendCatching { notificationHelper() }.getOrNull()?.let(::notificationHelperCheck))
@@ -114,6 +119,16 @@ class CheckInstallationUseCase(
     private suspend fun agentTool(tool: AgentToolId, locate: () -> String?): InstallationCheck {
         val location = runSuspendCatching { locate() }.getOrNull()
         return InstallationCheck(if (location == null) CheckState.NOT_FOUND else CheckState.PASSED, InstallationFinding.AgentTool(tool, location))
+    }
+
+    private suspend fun herdrPlugin(): InstallationCheck? {
+        val status = runSuspendCatching { HerdrPluginHealth(herdr).status() }
+            .getOrElse { HerdrPluginStatus(HerdrPluginState.UNKNOWN, error = it.message) } ?: return null
+        val state = when (status.state) {
+            HerdrPluginState.INSTALLED, HerdrPluginState.DISABLED -> CheckState.PASSED
+            HerdrPluginState.BROKEN, HerdrPluginState.MISSING, HerdrPluginState.UNKNOWN -> CheckState.WARNING
+        }
+        return InstallationCheck(state, InstallationFinding.HerdrPluginCheck(status))
     }
 
     private fun notificationHelperCheck(finding: InstallationFinding.NotificationHelper): InstallationCheck {

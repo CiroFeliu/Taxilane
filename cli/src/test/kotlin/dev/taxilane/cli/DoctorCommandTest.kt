@@ -26,6 +26,7 @@ import dev.taxilane.domain.model.CapacityProfile
 import dev.taxilane.domain.model.DockerComposeProvider
 import dev.taxilane.domain.model.EmulatorProvider
 import dev.taxilane.domain.model.GradleProvider
+import dev.taxilane.domain.model.HerdrPlugin
 import dev.taxilane.domain.model.HostOs
 import dev.taxilane.domain.model.InstallationFinding
 import dev.taxilane.domain.model.MavenProvider
@@ -85,6 +86,7 @@ class DoctorCommandTest {
         executor: FakeShellCommandExecutor = FakeShellCommandExecutor { command -> FakeShellCommandExecutor.success(command, "$gitVersion\n") },
         variables: Map<String, String> = emptyMap(),
         notificationSetup: NotificationSetup? = null,
+        herdr: FakeHerdrClient = FakeHerdrClient(),
     ): TaxilaneCli {
         hooks?.let { fileManager.writtenTexts[settings] = it }
         val environment = SystemHostEnvironment(HostOs.LINUX, mapOf("PATH" to "/usr/bin", "SHELL" to "/bin/bash") + variables, home, loginShell = null)
@@ -111,7 +113,7 @@ class DoctorCommandTest {
                     workingDirectory = "/",
                     environment = environment,
                     findExecutable = locator::find,
-                    herdr = FakeHerdrClient(),
+                    herdr = herdr,
                     orca = FakeOrcaClient(installed = false),
                 ),
             ),
@@ -148,6 +150,32 @@ class DoctorCommandTest {
         assertTrue("--    Claude Code not found" in lines)
         assertTrue("--    Herdr not found" in lines)
         assertTrue("--    Orca not found" in lines)
+    }
+
+    @Test
+    fun `a broken Herdr plugin warns with its fix and nothing is reinstalled`() {
+        val plugin = HerdrPlugin(HerdrPlugin.TAXILANE_PLUGIN_ID, enabled = true, sourceKind = "local", root = "$home/gone", warnings = listOf("manifest unavailable"))
+        val herdr = FakeHerdrClient(location = "/usr/bin/herdr", plugins = listOf(plugin))
+
+        val exit = cli(herdr = herdr).run(listOf("doctor"))
+
+        assertEquals(0, exit)
+        val lines = out.lines()
+        val index = lines.indexOf("ok    Herdr at /usr/bin/herdr")
+        assertEquals("warn  Taxilane's Herdr plugin in $home/gone is broken: manifest unavailable", lines[index + 1])
+        assertTrue(lines[index + 2].startsWith("      fix: Run 'taxilane hooks install --herdr'"), lines[index + 2])
+        assertTrue(herdr.pluginSteps.isEmpty())
+    }
+
+    @Test
+    fun `json lists a missing Herdr plugin after Herdr`() {
+        val exit = cli(herdr = FakeHerdrClient(location = "/usr/bin/herdr")).run(listOf("doctor", "--json"))
+
+        assertEquals(0, exit)
+        val checks = Json.parseToJsonElement(out.toString()).jsonObject.getValue("checks").jsonArray.map { it.jsonObject }
+        val index = checks.indexOfFirst { it.getValue("id").jsonPrimitive.content == "herdr" }
+        assertEquals("herdr-plugin", checks[index + 1].getValue("id").jsonPrimitive.content)
+        assertEquals("warning", checks[index + 1].getValue("state").jsonPrimitive.content)
     }
 
     @Test

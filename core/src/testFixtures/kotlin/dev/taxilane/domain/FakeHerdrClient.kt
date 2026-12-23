@@ -38,6 +38,7 @@ class FakeHerdrClient(
     private val metadataFailure: Throwable? = null,
     private val laterAgents: List<List<HerdrAgent>?> = emptyList(),
     private val acceptsConfig: Boolean = true,
+    private val location: String? = null,
 ) : HerdrClient {
 
     data class Split(val paneId: String, val cwd: String, val environment: List<Pair<String, String>>)
@@ -214,6 +215,8 @@ class FakeHerdrClient(
         paneReads += paneId
         return paneOutputs[paneId]
     }
+
+    override fun location(): String? = location
 
     override suspend fun listPlugins(): List<HerdrPlugin> {
         pluginsFailure?.let { throw it }

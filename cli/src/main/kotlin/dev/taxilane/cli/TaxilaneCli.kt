@@ -2104,7 +2104,7 @@ class TaxilaneCli(
             commandLineTool = commandLineTool::status,
             hooks = claudeHooks,
             hooksSettingsPath = userHooksSettingsPath(),
-            herdrLocation = herdr::location,
+            herdr = herdr,
             orcaLocation = orca::location,
             notificationHelper = { notificationSetup?.notificationHelper() },
             projects = projectRepository,

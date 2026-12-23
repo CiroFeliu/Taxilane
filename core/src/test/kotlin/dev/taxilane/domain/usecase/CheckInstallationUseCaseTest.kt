@@ -4,6 +4,7 @@ import dev.taxilane.domain.FakeAndroidCli
 import dev.taxilane.domain.FakeAndroidSdk
 import dev.taxilane.domain.FakeAppleSimulators
 import dev.taxilane.domain.FakeFileManager
+import dev.taxilane.domain.FakeHerdrClient
 import dev.taxilane.domain.FakeMultirepoSource
 import dev.taxilane.domain.FakeProjectRepository
 import dev.taxilane.domain.FakeRepositoryProvisioningSource
@@ -11,6 +12,7 @@ import dev.taxilane.domain.FakeShellCommandExecutor
 import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.executor.CommandTimeouts
 import dev.taxilane.domain.io.FileManager
+import dev.taxilane.domain.io.HerdrClient
 import dev.taxilane.domain.io.HostPath
 import dev.taxilane.domain.model.HostPathSource
 import dev.taxilane.domain.io.ProjectRepository
@@ -18,6 +20,9 @@ import dev.taxilane.domain.io.MultirepoSource
 import dev.taxilane.domain.model.AgentToolId
 import dev.taxilane.domain.model.CheckState
 import dev.taxilane.domain.model.CommandLineToolState
+import dev.taxilane.domain.model.HerdrPlugin
+import dev.taxilane.domain.model.HerdrPluginState
+import dev.taxilane.domain.model.HerdrPluginStatus
 import dev.taxilane.domain.model.HooksInstallState
 import dev.taxilane.domain.model.HostOs
 import dev.taxilane.domain.model.ClaudeComputerUse
@@ -35,6 +40,7 @@ import dev.taxilane.domain.model.RepositoryProvisioning
 import dev.taxilane.domain.model.Project
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.UnavailableReason
+import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.infrastructure.NioFileManager
 import dev.taxilane.infrastructure.ProcessBuilderShellCommandExecutor
 import dev.taxilane.infrastructure.RepositoryProvisioningFiles
@@ -74,13 +80,17 @@ class CheckInstallationUseCaseTest {
         }}
     """.trimIndent()
 
+    private val herdrPath = "/opt/homebrew/bin/herdr"
+
+    private val workingPlugin = HerdrPlugin(HerdrPlugin.TAXILANE_PLUGIN_ID, enabled = true, sourceKind = "github", root = "/home/dev/herdr/plugins/taxilane")
+
     private fun check(
         gitOutput: String? = "git version 2.45.1\n",
         executables: Map<String, String> = mapOf("git" to "/usr/bin/git", "claude" to "/home/dev/.local/bin/claude"),
         source: HostPathSource = HostPathSource.LOGIN_SHELL,
         tool: suspend () -> CommandLineToolStatus = { available },
         settingsText: String? = installedHooks,
-        herdr: () -> String? = { "/opt/homebrew/bin/herdr" },
+        herdr: HerdrClient = FakeHerdrClient(location = herdrPath, plugins = listOf(workingPlugin)),
         orca: () -> String? = { null },
         projects: List<Project> = emptyList(),
         projectRepository: ProjectRepository = FakeProjectRepository(projects),
@@ -104,7 +114,7 @@ class CheckInstallationUseCaseTest {
                 commandLineTool = tool,
                 hooks = ClaudeCodeHooks(hooksFiles),
                 hooksSettingsPath = settings,
-                herdrLocation = herdr,
+                herdr = herdr,
                 orcaLocation = orca,
                 notificationHelper = notificationHelper,
                 projects = projectRepository,
@@ -129,7 +139,7 @@ class CheckInstallationUseCaseTest {
     fun `every check runs in order`() {
         val report = check()
 
-        assertEquals(listOf("git", "path", "taxilane", "claude-hooks", "claude-code", "herdr", "orca"), report.checks.map { it.finding.id })
+        assertEquals(listOf("git", "path", "taxilane", "claude-hooks", "claude-code", "herdr", "herdr-plugin", "orca"), report.checks.map { it.finding.id })
         assertFalse(report.failed)
     }
 
@@ -327,12 +337,72 @@ class CheckInstallationUseCaseTest {
 
     @Test
     fun `a check that throws doesn't hide the others`() {
-        val report = check(tool = { throw IllegalStateException("boom") }, herdr = { throw IllegalStateException("boom") })
+        val unlocatableHerdr = object : HerdrClient by FakeHerdrClient() {
+            override fun location(): String? = error("boom")
+        }
+        val report = check(tool = { throw IllegalStateException("boom") }, herdr = unlocatableHerdr)
 
         assertEquals(7, report.checks.size)
         assertEquals(CheckState.FAILED, report.single<InstallationFinding.TaxilaneCommand>().state)
         assertEquals(CheckState.NOT_FOUND, report.checks.single { it.finding.id == "herdr" }.state)
         assertEquals(CheckState.PASSED, report.single<InstallationFinding.Git>().state)
+    }
+
+    @Test
+    fun `the Herdr plugin is checked without changing it`() {
+        val broken = workingPlugin.copy(sourceKind = "local", root = "/home/dev/gone", warnings = listOf("manifest unavailable"))
+        val disabled = workingPlugin.copy(enabled = false)
+        val expected = mapOf(
+            listOf(workingPlugin) to InstallationCheck(CheckState.PASSED, InstallationFinding.HerdrPluginCheck(HerdrPluginStatus(HerdrPluginState.INSTALLED, workingPlugin))),
+            listOf(disabled) to InstallationCheck(CheckState.PASSED, InstallationFinding.HerdrPluginCheck(HerdrPluginStatus(HerdrPluginState.DISABLED, disabled))),
+            listOf(broken) to InstallationCheck(CheckState.WARNING, InstallationFinding.HerdrPluginCheck(HerdrPluginStatus(HerdrPluginState.BROKEN, broken))),
+            emptyList<HerdrPlugin>() to InstallationCheck(CheckState.WARNING, InstallationFinding.HerdrPluginCheck(HerdrPluginStatus(HerdrPluginState.MISSING))),
+        )
+
+        expected.forEach { (plugins, plugin) ->
+            val herdr = FakeHerdrClient(location = herdrPath, plugins = plugins)
+            val report = check(herdr = herdr)
+
+            assertEquals(plugin, report.single<InstallationFinding.HerdrPluginCheck>())
+            assertFalse(report.failed)
+            assertTrue(herdr.pluginSteps.isEmpty())
+        }
+    }
+
+    @Test
+    fun `a Herdr that can't list its plugins warns with the reason`() {
+        val failures = mapOf(
+            WorktreeError.HerdrCommandFailed(listOf("herdr", "plugin", "list", "--json"), "server unavailable") to "server unavailable",
+            IllegalStateException("boom") to "boom",
+        )
+
+        failures.forEach { (failure, message) ->
+            val report = check(herdr = FakeHerdrClient(location = herdrPath, pluginsFailure = failure))
+
+            assertEquals(
+                InstallationCheck(CheckState.WARNING, InstallationFinding.HerdrPluginCheck(HerdrPluginStatus(HerdrPluginState.UNKNOWN, error = message))),
+                report.single<InstallationFinding.HerdrPluginCheck>(),
+            )
+            assertEquals(8, report.checks.size)
+        }
+    }
+
+    @Test
+    fun `without Herdr its plugin isn't checked`() {
+        val report = check(herdr = FakeHerdrClient())
+
+        assertEquals(CheckState.NOT_FOUND, report.checks.single { it.finding.id == "herdr" }.state)
+        assertTrue(report.checks.none { it.finding is InstallationFinding.HerdrPluginCheck })
+    }
+
+    @Test
+    fun `a Herdr removed during the check has no plugin check`() {
+        val removedHerdr = object : HerdrClient by FakeHerdrClient(location = herdrPath) {
+            override fun isInstalled(): Boolean = false
+            override fun location(): String = herdrPath
+        }
+
+        assertTrue(check(herdr = removedHerdr).checks.none { it.finding is InstallationFinding.HerdrPluginCheck })
     }
 
     @Test
@@ -399,7 +469,7 @@ class CheckInstallationUseCaseTest {
                 commandLineTool = { CommandLineToolStatus(CommandLineToolState.MISSING) },
                 hooks = ClaudeCodeHooks(NioFileManager()),
                 hooksSettingsPath = root.resolve(".claude/settings.json").toString(),
-                herdrLocation = { null },
+                herdr = FakeHerdrClient(),
                 orcaLocation = { null },
                 notificationHelper = { null },
                 projects = FakeProjectRepository(listOf(project)),
@@ -478,7 +548,7 @@ class CheckInstallationUseCaseTest {
             override fun list(): List<Project> = throw IllegalStateException("unreadable")
         }
 
-        assertEquals(7, check(projectRepository = failing).checks.size)
+        assertEquals(8, check(projectRepository = failing).checks.size)
     }
 
     @Test
@@ -512,7 +582,7 @@ class CheckInstallationUseCaseTest {
 
         val report = check(projects = listOf(project), fileManager = FakeFileManager(directories = setOf(base)), provisioning = provisioning)
 
-        assertEquals(listOf("project:main-repo", "provider:main-repo:docker-compose"), report.checks.drop(7).map { it.finding.id })
+        assertEquals(listOf("project:main-repo", "provider:main-repo:docker-compose"), report.checks.drop(8).map { it.finding.id })
         val docker = report.checks.last()
         assertEquals(CheckState.WARNING, docker.state)
         assertEquals(ProviderToolProblem.NotFound(emptyList(), listOf("docker")), (docker.finding as InstallationFinding.ProviderTool).problem)
@@ -569,7 +639,7 @@ class CheckInstallationUseCaseTest {
 
         val report = check(multirepoSource = broken)
 
-        assertEquals(7, report.checks.size)
+        assertEquals(8, report.checks.size)
     }
 
     private fun emulatorProject(): Pair<Project, FakeRepositoryProvisioningSource> {
