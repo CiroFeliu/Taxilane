@@ -184,6 +184,15 @@ class MultirepoModelsTest {
     }
 
     @Test
+    fun `the review escapes an invisible character outside the basic plane`() {
+        val multirepo = Multirepo(product, MultirepoDeclaration(mapOf("app" to "$app\uDB40\uDC67"), "../product-worktrees"))
+
+        val paths = multirepoReviewLines(multirepo, "workspace repository", "worktrees").map { it.path }
+
+        assertEquals("$app\\udb40\\udc67", paths.first())
+    }
+
+    @Test
     fun `folders that don't exist are compared by their normalized path`() {
         assertTrue(sameFolder("/nonexistent/product/../product-app/", "/nonexistent/product-app"))
         assertFalse(sameFolder("/nonexistent/product-app", "/nonexistent/product-api"))
