@@ -42,8 +42,8 @@ It takes no change in `test-suite.yml` or in the verdict script, and it fails in
 
 ### What the check accepts
 
-- `uses:` with a relative path, or `owner/repo[/path]@<40 hex digits> # v<version>`. The comment is required because Dependabot reads and updates it, and without it nobody can tell which version runs. Docker images are refused; none is used.
-- For `curl`, lines joined by a backslash count as one command line, and each must have as many `--proto '=https'` as `curl` commands. It is required without looking for `-L`, which hides in groups of options such as `-sSL`. A false positive is possible in a text that names `curl`; it fails on the safe side.
+- `uses:` with a path under `./.github/`, whose files are checked too, or `owner/repo[/path]@<40 hex digits> # v<version>`. The comment is required because Dependabot reads and updates it, and without it nobody can tell which version runs. Docker images are refused; none is used.
+- For `curl`, lines joined by a backslash count as one command line, and each command of that line, split at `;`, `&&` and pipes, needs its own `--proto '=https'` outside comments and no other protocol, since `curl` applies the last one it is given. It is required without looking for `-L`, which hides in groups of options such as `-sSL`. A false positive is possible in a text that names `curl` or a quoted separator; it fails on the safe side.
 - It reads the files as text. A YAML parser would be a dependency for a rule about single lines.
 - The scripts in `.github/tests/` are left out of the `curl` rule because the check and its cases contain the commands it looks for.
 

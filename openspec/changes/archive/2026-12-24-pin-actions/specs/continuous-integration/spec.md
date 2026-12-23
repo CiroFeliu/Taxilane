@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Pull requests can't add an unpinned action
-The system SHALL fail the `Tests verdict` of a pull request when a workflow references an external action, whoever publishes it, by anything other than a full commit SHA with its version in a comment on the same line. Workflows and actions of this repository, referenced by a relative path, SHALL be exempt. The failure SHALL name the file, the line and the reference.
+The system SHALL fail the `Tests verdict` of a pull request when a workflow references an external action, whoever publishes it, by anything other than a full commit SHA with its version in a comment on the same line. Workflows and actions of this repository under `.github/` SHALL be exempt. The failure SHALL name the file, the line and the reference.
 
 #### Scenario: Action referenced by tag
 - **WHEN** a pull request to `develop` adds `uses: gradle/actions/setup-gradle@v6` to a workflow
@@ -25,8 +25,12 @@ The system SHALL fail the `Tests verdict` of a pull request when a workflow refe
 - **WHEN** a workflow calls `./.github/workflows/test-suite.yml`
 - **THEN** the check passes
 
+#### Scenario: Local action outside the checked folder
+- **WHEN** a pull request adds `uses: ./tools/setup` to a workflow
+- **THEN** `Tests verdict` fails, since the actions it uses inside wouldn't be checked
+
 ### Requirement: Pull requests can't add a download that accepts plain HTTP
-The system SHALL fail the `Tests verdict` of a pull request when a workflow, or a shell script under `.github/` other than the CI checks themselves, runs `curl` without `--proto '=https'`, whether or not it follows redirects and also when the command spans several lines. The failure SHALL name the file and the line.
+The system SHALL fail the `Tests verdict` of a pull request when a workflow, or a shell or PowerShell script under `.github/` other than the CI checks themselves, runs `curl` without `--proto '=https'` or with another protocol allowed, whether or not it follows redirects and also when the command spans several lines. The failure SHALL name the file and the line.
 
 #### Scenario: Download that follows redirects to HTTP
 - **WHEN** a pull request adds `curl -sL -f -o SHA256SUMS "$URL"` to a workflow
@@ -35,6 +39,10 @@ The system SHALL fail the `Tests verdict` of a pull request when a workflow, or 
 #### Scenario: Command in several lines
 - **WHEN** a `curl` command continues on the next line with a backslash and has `--proto '=https'` on that second line
 - **THEN** the check passes
+
+#### Scenario: Restriction overridden
+- **WHEN** a `curl` command has `--proto '=https'` and later `--proto '=http,https'`
+- **THEN** `Tests verdict` fails
 
 #### Scenario: Two commands on one line
 - **WHEN** one line runs two `curl` commands and only one has `--proto '=https'`
