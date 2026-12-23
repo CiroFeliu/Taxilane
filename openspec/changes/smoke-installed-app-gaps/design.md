@@ -16,6 +16,16 @@ The scripts read the commands of `SessionStart`, `Notification` and `Stop` from 
 
 On Windows Taxilane only finds `herdr.exe`, so the script compiles a small stand-in with Windows PowerShell's `Add-Type`.
 
+### Windows gets a second launcher for Git Bash
+
+The first run of `Release candidate` failed on Windows with `taxilane: command not found`. Claude Code's documentation says a hook's command runs in Git Bash on Windows, and in PowerShell only when Git Bash isn't installed. The app wrote only `taxilane.cmd`, which `cmd` and PowerShell find as `taxilane` but Git Bash doesn't, so the hooks failed for every `.msi` user with Git Bash.
+
+The app now writes a `taxilane` shell script next to it, as npm does, that runs the same bundled runtime. Both are written and removed together. A script the user wrote as a workaround is kept and trusted. Only one of the two files, as earlier versions left `taxilane.cmd`, or two that run different installs read as broken, so `taxilane doctor` stops passing it and the app offers "Repair".
+
+Discarded: writing `taxilane.cmd` in the hooks' commands, because the settings file would no longer be the same on every system and a project's shared settings would break on the others. Also discarded: `"shell": "powershell"` in the hooks, which only fixes Claude Code's hooks and not `taxilane` typed by an agent in Git Bash.
+
+Scoop writes a shell script for each `.cmd` itself. Its job now runs `taxilane --version` in Git Bash to keep it so.
+
 ### The installation check fails only on failed checks
 
 Tools missing from the runner, such as Claude Code and Herdr, read as `not_found` and are accepted. Any check in state `failed` fails the job and is named.
@@ -30,6 +40,7 @@ The list of commands is read into a variable before `grep`, so `grep -q` can't c
 
 ## Risks
 
+- WSL adds the Windows `PATH` to its own, so a WSL session without a Linux `taxilane` now finds the shell script, which can't run there because its paths are Windows ones. The command didn't work there before either; it needs a WSL machine to check a better answer.
 - A window on a hosted runner may be slow or lack graphics acceleration. The wait is 60 seconds, and the app's log is kept as an artifact.
 - The smoke jobs take longer. Each has a 15-minute limit and takes under 3 minutes today.
 - #453 adds checks to `taxilane doctor`. If it lands first, its new checks run here too.

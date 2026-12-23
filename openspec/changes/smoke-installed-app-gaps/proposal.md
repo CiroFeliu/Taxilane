@@ -12,6 +12,8 @@ The packaged smoke test is now the only check between a release branch and its u
 - `taxilane uninstall --yes` runs after installing from each installer and must leave nothing behind.
 - The Cask job reads the whole list of Homebrew's commands before looking for `trust`, and `shellcheck` checks every script in `.github/`.
 
+- On Windows the app also writes a `taxilane` shell script next to `taxilane.cmd`. The new hooks' check showed that Claude Code's hooks never ran there: Claude Code runs them in Git Bash, which doesn't find a `.cmd` by its bare name. An install without that script reads as broken, and "Repair" writes it.
+
 ## Capabilities
 
 ### New Capabilities
@@ -21,10 +23,13 @@ None.
 ### Modified Capabilities
 
 - `packaged-smoke-test`: new requirements for the window, the installation check, the installed hooks, the uninstall and the scripts' static analysis.
+- `command-line-tool-setup`: the Windows launcher also works in Git Bash, and an incomplete one is broken.
+- `installation-check`: an incomplete launcher fails the check.
 
 ## Impact
 
 - `desktopApp`: a window check that only runs when its variable is set, in `smoke/`, with a dispatch line in `main.kt`.
+- `core`: `CommandLineTool`, and the texts of the broken state in every language.
 - `.github/smoke/`: the macOS, Linux, Windows and Homebrew scripts, and new shared checks.
 - `.github/workflows/test-suite.yml`: `shellcheck` in the `Static analysis` job.
 - `docs/process/release.md` and its Spanish translation.

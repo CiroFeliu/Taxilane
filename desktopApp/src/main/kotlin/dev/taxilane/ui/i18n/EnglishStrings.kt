@@ -269,7 +269,7 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
         CommandLineToolState.INSTALLED_NOT_ON_PATH ->
             if (status.restartNeeded) "The taxilane command is installed; restart your terminal and Claude Code to use it"
             else "The taxilane command is installed but its folder isn't on your PATH"
-        CommandLineToolState.BROKEN -> "The taxilane command points to an app that is no longer there"
+        CommandLineToolState.BROKEN -> "The taxilane command is incomplete or points to an app that is no longer there"
         CommandLineToolState.MISSING -> "The taxilane command isn't installed"
     }
     override val commandLineToolNeededByHooks = "Taxilane's Claude Code hooks run the taxilane command, so it must be installed first."

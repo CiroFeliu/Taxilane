@@ -6,6 +6,7 @@ import dev.taxilane.domain.io.UserPathEntries
 import dev.taxilane.domain.model.CommandLineToolState
 import dev.taxilane.domain.model.HostOs
 import dev.taxilane.domain.model.LegacyNames
+import dev.taxilane.domain.model.ShellQuoting
 import dev.taxilane.domain.model.runSuspendCatching
 
 data class CommandLineToolStatus(
@@ -46,13 +47,15 @@ class CommandLineTool(
 ) {
     private val separator = if (os == HostOs.WINDOWS) "\\" else "/"
     private val windowsFolder = "$home\\.taxilane\\bin"
+    private val windowsShellScript = "$windowsFolder\\taxilane"
+    private val windowsScripts = listOf("$windowsFolder\\taxilane.cmd", windowsShellScript)
     private val legacyWindowsFolder = "$home\\${LegacyNames.USER_FOLDER}\\bin"
     private var legacyPathEntryRemoved = false
 
     suspend fun status(): CommandLineToolStatus {
         val canInstall = appLauncher != null
         val owned = ownedLauncher()
-        if (owned != null && owned.target?.let(files::exists) != true) {
+        if (owned != null && !isComplete(owned)) {
             return CommandLineToolStatus(CommandLineToolState.BROKEN, owned.path, folderOf(owned.path), canInstall = canInstall, installedByApp = true)
         }
         val found = if (owned != null) owned.path else findTaxilane()
@@ -70,7 +73,7 @@ class CommandLineTool(
 
     suspend fun remove(): Result<Unit> = runSuspendCatching {
         val owned = ownedLauncher() ?: return@runSuspendCatching
-        runSuspendCatching { files.delete(owned.path) }.getOrElse { throw CommandLineToolError.WriteFailed(owned.path, it) }
+        if (os == HostOs.WINDOWS) windowsScripts.filter(::isOwnScript).forEach(::delete) else delete(owned.path)
         if (os == HostOs.WINDOWS) userPath.remove(folderOf(owned.path))
     }
 
@@ -133,11 +136,35 @@ class CommandLineTool(
     private suspend fun installShim(launcher: String): CommandLineToolInstallation {
         val shim = "$windowsFolder\\taxilane.cmd"
         val installFolder = launcher.substringBeforeLast('\\')
-        if (files.exists(shim) && files.readText(shim)?.contains(ShimMarker) != true) throw CommandLineToolError.ForeignFile(shim)
+        if (isForeignScript(shim)) throw CommandLineToolError.ForeignFile(shim)
         val body = "@\"$installFolder\\runtime\\bin\\java.exe\" -cp \"$installFolder\\app\\*\" $ShimMarker %*\r\n"
-        runSuspendCatching { files.writeText(shim, body) }.getOrElse { throw CommandLineToolError.WriteFailed(shim, it) }
+        write(shim, body)
+        if (!isForeignScript(windowsShellScript)) write(windowsShellScript, shellScript(installFolder))
         if (!userPath.contains(windowsFolder)) userPath.add(windowsFolder)
         return CommandLineToolInstallation(shim, windowsFolder, restartNeeded = true, folderOnPath = isOnPath(windowsFolder))
+    }
+
+    private fun shellScript(installFolder: String): String {
+        val java = shellPath("$installFolder\\runtime\\bin\\java.exe")
+        val classPath = shellPath("$installFolder\\app\\*")
+        return "#!/bin/sh\nexec $java -cp $classPath $ShimMarker \"$@\"\n"
+    }
+
+    private fun shellPath(windowsPath: String): String = ShellQuoting.posix(windowsPath.replace('\\', '/'))
+
+    private fun write(path: String, text: String) =
+        runSuspendCatching { files.writeText(path, text) }.getOrElse { throw CommandLineToolError.WriteFailed(path, it) }
+
+    private fun delete(path: String) =
+        runSuspendCatching { files.delete(path) }.getOrElse { throw CommandLineToolError.WriteFailed(path, it) }
+
+    private fun isOwnScript(path: String): Boolean = files.readText(path)?.contains(ShimMarker) == true
+
+    private fun isForeignScript(path: String): Boolean = files.exists(path) && !isOwnScript(path)
+
+    private fun isComplete(owned: OwnedLauncher): Boolean {
+        val target = owned.target?.takeIf(files::exists) ?: return false
+        return os != HostOs.WINDOWS || isForeignScript(windowsShellScript) || files.readText(windowsShellScript)?.contains(shellPath(target)) == true
     }
 
     private fun linkFolders(): List<String> = userBinFolders
@@ -150,8 +177,9 @@ class CommandLineTool(
 
     private fun ownedShim(): OwnedLauncher? {
         val shim = "$windowsFolder\\taxilane.cmd"
-        val body = files.readText(shim)?.takeIf { it.contains(ShimMarker) } ?: return null
-        return OwnedLauncher(shim, windowsJava(body))
+        val body = files.readText(shim)?.takeIf { it.contains(ShimMarker) }
+        if (body != null) return OwnedLauncher(shim, windowsJava(body))
+        return windowsShellScript.takeIf(::isOwnScript)?.let { OwnedLauncher(it, target = null) }
     }
 
     private fun ownedLink(link: String): OwnedLauncher? {
