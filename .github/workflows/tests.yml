@@ -39,6 +39,7 @@ jobs:
           .github/tests/tests-verdict-test.sh
           .github/tests/action-publishers-test.sh
           .github/tests/install-komac-test.sh
+          .github/tests/scoop-manifests-test.sh
 
       - name: Check who publishes the actions
         shell: bash

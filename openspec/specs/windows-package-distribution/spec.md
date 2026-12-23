@@ -81,14 +81,19 @@ Every `.msi` the release builds SHALL declare the same Windows Installer upgrade
 - **THEN** ShogunAi is removed and only Taxilane remains installed
 
 ### Requirement: Existing Scoop installations keep upgrading
-During the transition, the bucket's `shogunai` manifest SHALL install the latest Taxilane release, so `scoop update shogunai` keeps working. Its notes SHALL tell the user to move to the `taxilane` manifest with `scoop uninstall shogunai` and `scoop install taxilane`.
+During the transition, the bucket's `shogunai` manifest SHALL install the latest Taxilane release, so `scoop update shogunai` keeps working. Its notes SHALL tell the user to run `taxilane migrate` and then move to the `taxilane` manifest with `scoop uninstall shogunai` and `scoop install taxilane`. Uninstalling it SHALL keep `~/.taxilane`.
 
 #### Scenario: Update from ShogunAi
 - **WHEN** a user who installed `shogunai` from the renamed bucket runs `scoop update shogunai` after the release
 - **THEN** Scoop installs Taxilane, `taxilane` and `shogun` work from a new terminal, and Scoop shows the note about moving to the `taxilane` manifest
 
+#### Scenario: Moving to the taxilane manifest
+- **GIVEN** the latest `shogunai` manifest installed and a setup in `~/.taxilane`
+- **WHEN** the user runs `scoop uninstall shogunai` and `scoop install taxilane`
+- **THEN** the latest Taxilane is installed and it lists the same projects
+
 ### Requirement: Uninstalling with Scoop removes everything Taxilane added
-The Scoop manifest SHALL run `taxilane uninstall --yes` before Scoop removes the app when the command is `scoop uninstall`, and SHALL NOT run it on `scoop update`.
+The `taxilane` Scoop manifest SHALL run `taxilane uninstall --yes` before Scoop removes the app when the command is `scoop uninstall`, and SHALL NOT run it on `scoop update`.
 
 #### Scenario: Scoop uninstall
 - **GIVEN** Taxilane installed with Scoop, with its Claude Code hooks, guide blocks, Gradle init script and `~/.taxilane`
