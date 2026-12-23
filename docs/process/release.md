@@ -191,9 +191,16 @@ Every installer and the CLI zip have a signed build provenance attestation that 
 
 ## Pinned actions
 
+Every action in the workflows, GitHub's own included, is referenced by its full commit SHA with its version in a comment on the same line (`uses: actions/checkout@<sha> # v7.0.1`), because a tag can be moved to other code. Every `curl` only accepts HTTPS, redirects included (`--proto '=https'`).
+
 Workflows only use actions from `actions/*` and `gradle/*`. Pinning an action to a commit doesn't pin what it downloads or the other actions it runs, so a tool from anyone else is downloaded in a fixed version and verified against a checksum kept in the repository, as the winget job does with `komac`.
 
-`.github/tests/action-publishers.sh` checks it on every pull request, in the `Scope` job. Accepting another publisher means adding it there, with the reason in the change's design. Dependabot (`.github/dependabot.yml`) proposes updates weekly.
+- `.github/tests/workflow-supply-chain.sh` checks the commits and the HTTPS downloads on every pull request, in the `Scope` job of the `Tests` workflow, and names the file and the line that fail. It also runs locally, from the root of the repository.
+- `.github/tests/action-publishers.sh` checks who publishes the actions, in the same job. Accepting another publisher means adding it there, with the reason in the change's design.
+- A local action must live under `.github/`, where its own actions are checked too.
+- To add an action, read the commit of its version from its official repository with `git ls-remote --tags https://github.com/<owner>/<repo>`. When the version has a second line ending in `^{}`, the commit is that one.
+- Dependabot (`.github/dependabot.yml`) proposes the updates of all the actions in one weekly pull request, and changes the commit and the comment together.
+- Dependabot raises no vulnerability alerts for actions pinned by commit, so don't leave that pull request waiting.
 
 ## Installer version
 

@@ -191,9 +191,16 @@ Cada instalador y el zip del CLI tienen una atestación de procedencia de build 
 
 ## Acciones fijadas
 
+Todas las acciones de los workflows, incluidas las de GitHub, se referencian por el SHA completo de su commit, con su versión en un comentario en la misma línea (`uses: actions/checkout@<sha> # v7.0.1`), porque una etiqueta se puede mover a otro código. Todos los `curl` aceptan solo HTTPS, también en las redirecciones (`--proto '=https'`).
+
 Los workflows solo usan acciones de `actions/*` y `gradle/*`. Fijar una acción a un commit no fija lo que descarga ni las otras acciones que ejecuta, así que una herramienta de cualquier otro se descarga en una versión fija y se verifica con un checksum guardado en el repositorio, como hace el job de winget con `komac`.
 
-`.github/tests/action-publishers.sh` lo comprueba en cada pull request, en el job `Scope`. Aceptar a otro autor supone añadirlo ahí, con el motivo en el diseño del cambio. Dependabot (`.github/dependabot.yml`) propone actualizaciones cada semana.
+- `.github/tests/workflow-supply-chain.sh` comprueba los commits y las descargas por HTTPS en cada pull request, en el job `Scope` del workflow `Tests`, y nombra el archivo y la línea que fallan. También se puede ejecutar en local, desde la raíz del repositorio.
+- `.github/tests/action-publishers.sh` comprueba quién publica las acciones, en el mismo job. Aceptar a otro autor supone añadirlo ahí, con el motivo en el diseño del cambio.
+- Una acción local debe estar en `.github/`, donde también se comprueban las acciones que usa.
+- Para añadir una acción, lee el commit de su versión en su repositorio oficial con `git ls-remote --tags https://github.com/<owner>/<repo>`. Si la versión tiene una segunda línea terminada en `^{}`, el commit es ese.
+- Dependabot (`.github/dependabot.yml`) propone las actualizaciones de todas las acciones en una pull request semanal, y cambia a la vez el commit y el comentario.
+- Dependabot no da alertas de vulnerabilidad para las acciones fijadas por commit, así que no dejes esa pull request esperando.
 
 ## Versión del instalador
 

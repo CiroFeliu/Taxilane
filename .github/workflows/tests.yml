@@ -27,7 +27,7 @@ jobs:
     outputs:
       docs-only: ${{ steps.scope.outputs.docs-only }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
@@ -40,10 +40,15 @@ jobs:
           .github/tests/action-publishers-test.sh
           .github/tests/install-komac-test.sh
           .github/tests/scoop-manifests-test.sh
+          .github/tests/workflow-supply-chain-test.sh
 
       - name: Check who publishes the actions
         shell: bash
         run: .github/tests/action-publishers.sh .
+
+      - name: Check that actions are pinned and downloads only use HTTPS
+        shell: bash
+        run: .github/tests/workflow-supply-chain.sh
 
       - name: Tell whether only documentation changed
         id: scope
@@ -75,7 +80,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: .github/tests
