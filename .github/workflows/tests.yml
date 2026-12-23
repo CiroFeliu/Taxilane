@@ -32,11 +32,12 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
 
-      - name: Test the scope and verdict scripts
+      - name: Test the scope, verdict and Scoop manifest scripts
         shell: bash
         run: |
           .github/tests/docs-only-test.sh
           .github/tests/tests-verdict-test.sh
+          .github/tests/scoop-manifests-test.sh
 
       - name: Tell whether only documentation changed
         id: scope
