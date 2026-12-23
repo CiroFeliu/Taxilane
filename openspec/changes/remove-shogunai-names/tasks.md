@@ -5,7 +5,7 @@ Not before 2027-01-11 (design, decision 1). Groups 2, 3 and 4 are one pull reque
 ## 1. Before starting
 
 - [ ] 1.1 Merge `origin/develop`, repeat the inventory (`grep -rniE 'shogun|LegacyNames'` over the modules, `.github/`, `docs/` and `openspec/specs/`) and update design.md and the deltas with anything new; `openspec validate remove-shogunai-names --strict` passes
-- [ ] 1.2 Check the state of #351, #380 and #468 and write the last migrating release's number in design.md; the three states and the number are in the handoff section
+- [ ] 1.2 Check the state of #351, #380, #468 and the Scoop fix (`fix/scoop-shogunai-uninstall`) and write the last migrating release's number in design.md; the states and the number are in the handoff section
 
 ## 2. Pull request 1: readers
 
@@ -22,7 +22,7 @@ Not before 2027-01-11 (design, decision 1). Groups 2, 3 and 4 are one pull reque
 - [ ] 3.2 Delete `cli/src/launchers`, its copy into the zip and into the app's resources, the execute-bit rule for `shogun`, `TAXILANE_INVOKED_AS` and `TransitionEndToEndTest`; `./gradlew :cli:installDist :cli:e2eTest` passes and the distribution's `bin` has only `taxilane` scripts
 - [ ] 3.3 Remove `shogun` from `.github/homebrew/taxilane.rb` and `.github/scoop/taxilane.json`; both render scripts produce a valid cask and valid JSON without the name
 - [ ] 3.4 Make the smoke tests check that no `shogun` command is installed instead of running it; the `Release candidate` workflow, run by hand on the branch, passes its Homebrew and Scoop jobs
-- [ ] 3.5 Stop generating and committing `bucket/shogunai.json` in `release.yml`, keeping `cask_renames.json` and the note markers; `actionlint` passes and the job's script, run against a local copy of the bucket, changes only `taxilane.json`
+- [ ] 3.5 Stop generating and committing `bucket/shogunai.json` in `release.yml`, delete `render-legacy-manifest.sh` and its cases in the Scoop manifest test, keeping `cask_renames.json` and the note markers; `actionlint` passes and the job's script, run against a local copy of the bucket, changes only `taxilane.json`
 - [ ] 3.6 Update `docs/architecture/notifications.md` and the packaging parts of `docs/process/release.md`, with their Spanish pages; `mkdocs build --strict` passes
 - [ ] 3.7 `./gradlew test koverVerify detekt detektBaselineCheck` and the ratchet pass, and the diff doesn't include `TaxilaneCli.kt` or `AppContainer.kt`
 
@@ -44,4 +44,4 @@ Not before 2027-01-11 (design, decision 1). Groups 2, 3 and 4 are one pull reque
 - Each pull request: `code-review high` on the uncommitted change, then the commit, the push, the update with `develop` and the pull request to `develop`. The first two are opened without archiving (design, decision 3).
 - Before the third is opened: archive the change and update both roadmaps. Remove the bullets this change completes, and leave the clean-up of the tap, the bucket and the workflow with its date, 2027-04-10.
 - Release notes of that version, in both languages: start with what stops working and link the recovery steps.
-- For the maintainer, before publishing: the pinned Scoop manifest (design, decision 4).
+- Before publishing: check that the bucket's pinned `shogunai.json` has no `pre_uninstall` (design, decision 4).

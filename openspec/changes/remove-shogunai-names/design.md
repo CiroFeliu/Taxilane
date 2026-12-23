@@ -83,15 +83,15 @@ Nothing external is edited by an agent. The maintainer does what the table says.
 | What | When | Who |
 |---|---|---|
 | `scoop-taxilane`: `bucket/shogunai.json` stops being regenerated and stays at the last migrating release | From the first release that includes pull request 2, by itself | Workflow |
-| `scoop-taxilane`: edit that pinned manifest. Remove `pre_uninstall` and change the note to "run `taxilane migrate` first" | Before the first release without the old names | Maintainer |
+| `scoop-taxilane`: the pinned manifest has no `pre_uninstall` and its note asks to run `taxilane migrate` first | With the last migrating release, through the branch `fix/scoop-shogunai-uninstall`. If that fix doesn't ship in time, the maintainer edits the manifest by hand | Workflow |
 | `homebrew-taxilane`: `cask_renames.json` stays, and so do the ShogunAi note markers in release bodies | No change now | — |
-| Remove `bucket/shogunai.json`, `cask_renames.json`, the workflow step that writes it and the note markers | From 2027-04-10, in a small change of its own: first the workflow, then the files | Maintainer |
+| Remove `bucket/shogunai.json`, `cask_renames.json`, the workflow step that writes it and the note markers | From 2027-04-10, in a small change of its own: first the workflow, then the files. Releases will be published before that date, so its pull request isn't merged earlier | Maintainer |
 | Both READMEs still present ShogunAi and its old addresses | Any time | Maintainer |
-| winget: the pending submission of `CiroFeliu.ShogunAi` 0.14.0 (microsoft/winget-pkgs#497403) would publish a version that can no longer be migrated by upgrading | Before 2027-01-11 | Maintainer |
+| winget: the pending submission of `CiroFeliu.ShogunAi` 0.14.0 (microsoft/winget-pkgs#497403) | Closed on 2026-12-24 | Done |
 
 **Why pin the Scoop manifest.** Someone on ShogunAi 0.x who runs `scoop update shogunai` gets a release that still migrates, instead of one that starts empty. Homebrew can't do the same, because a rename always leads to the latest cask. Dropping the rename would leave those people on ShogunAi with a failing upgrade command, so it stays and the guide covers them.
 
-**Why the pinned manifest must lose `pre_uninstall`.** Since 1.2.0 the `shogunai` manifest is rendered from the same template as `taxilane`, so `scoop uninstall shogunai` runs `taxilane uninstall --yes`, which deletes `~/.taxilane`. The manifest's note, the update notice and the guide all tell people to run exactly that command to move. This was found by reading the code and the published manifest, not by running it. It is a bug today, independent of this change, and best fixed in the workflow before the last migrating release. The manual edit is the fallback. Scoop uninstalls with the manifest saved at install time, so people already on 1.2.0 or later need `scoop update shogunai` first, and that only downloads the fix if the version goes up.
+**Why the pinned manifest must lose `pre_uninstall`.** Since 1.2.0 the `shogunai` manifest is rendered from the same template as `taxilane`, so `scoop uninstall shogunai` runs `taxilane uninstall --yes`, which deletes `~/.taxilane`. The manifest's note, the update notice and the guide all tell people to run exactly that command to move. This was found by reading Taxilane's code, the published manifest and Scoop's `scoop-uninstall.ps1`, not by running it. It is a bug today, independent of this change, so it has its own branch, `fix/scoop-shogunai-uninstall`. Scoop uninstalls with the manifest saved at install time, so people already on 1.2.0 or later need `scoop update shogunai` first, and that only downloads the fix if the version goes up.
 
 **Why three months for the rest.** The roadmap says "once few installations still use them", but nothing measures that: there is no telemetry, and download counts don't tell which manifest asked. A date is the only criterion that can be checked.
 
@@ -121,7 +121,7 @@ Every 1.x release body has ShogunAi's markers nested inside Taxilane's. If the p
 
 ## Migration Plan
 
-1. Before 2027-01-11: publish the last migrating release, ideally with the Scoop fix of decision 4. Its number goes into the guide.
+1. Before 2027-01-11: publish the last migrating release, with the Scoop fix of decision 4. Its number goes into the guide.
 2. From 2027-01-11: #351, then pull requests 1, 2 and 3.
 3. The maintainer edits the pinned Scoop manifest if the fix didn't ship.
 4. Cut the release once the three are in. It is a **2.0.0**, because it removes commands and stops reading files.
@@ -133,6 +133,6 @@ Rollback: install the last migrating release. The new one doesn't change or dele
 
 - **Can be implemented from 2027-01-11.** Not before, not even merged with a pending release.
 - State: planning only. Nothing is implemented and no pull request is open. This branch, `feature/remove-shogunai-names`, comes from `develop` at `577872d7` and holds only these artifacts.
-- The plan waits for the maintainer's approval, in particular decisions 2 and 4 and the version number.
-- First steps when resuming: check that the plan was approved, merge `origin/develop` into this branch, see whether #351, #380 and #468 are merged, and repeat the inventory (task 1.1).
+- The maintainer approved the plan on 2026-12-24, including decision 2 (no warning is left) and 2.0.0 as the version.
+- First steps when resuming: merge `origin/develop` into this branch, see whether #351, #380, #468 and the Scoop fix are merged, and repeat the inventory (task 1.1).
 - Pull request 1 comes from this branch and carries the artifacts. Pull requests 2 and 3 get a new branch each, from `develop`, once the previous one is merged.

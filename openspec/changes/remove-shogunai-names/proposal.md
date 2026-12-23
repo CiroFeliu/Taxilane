@@ -44,5 +44,5 @@ None.
 - **People who never ran a 1.x release**: Taxilane starts empty. Their data isn't lost, and the guide says how to recover it (design, decision 2).
 - **Code**: `core` (readers, migration use cases, launcher, install channels), `cli` (`LegacyCli`, `LegacyText`, `migrate`), `desktopApp` (startup, notice, translations). `TaxilaneCli.kt` and `AppContainer.kt` are only touched in the last of three pull requests.
 - **Packaging**: cask and Scoop templates, release workflow, smoke tests, app resources.
-- **External repositories**: `CiroFeliu/scoop-taxilane` needs one manual edit by the maintainer. `CiroFeliu/homebrew-taxilane` needs none now.
+- **External repositories**: neither needs a manual edit now, as long as the Scoop fix ships in the last migrating release (design, decision 4).
 - **Docs**: installation, CLI, release and roadmap pages, in English and Spanish, and both READMEs.
