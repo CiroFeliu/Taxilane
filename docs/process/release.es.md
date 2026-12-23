@@ -185,11 +185,14 @@ Cada instalador y el zip del CLI tienen una atestación de procedencia de build 
 
 ## Acciones fijadas
 
-Las acciones ajenas a `actions/*` y `gradle/*` se referencian por SHA de commit, porque reciben secretos. Dependabot (`.github/dependabot.yml`) propone actualizaciones cada semana.
+Todas las acciones de los workflows, incluidas las de GitHub, se referencian por el SHA completo de su commit, con su versión en un comentario en la misma línea (`uses: actions/checkout@<sha> # v7.0.1`), porque una etiqueta se puede mover a otro código. Todos los `curl` aceptan solo HTTPS, también en las redirecciones (`--proto '=https'`).
 
-| Acción | Tag | Commit |
-|---|---|---|
-| `vedantmgoyal9/winget-releaser` | `v2` | `b7370d4d152efdce803a26cc6ca9eee58cb2ad54` |
+- `.github/tests/workflow-supply-chain.sh` comprueba ambas cosas en cada pull request, en el job `Scope` del workflow `Tests`, y nombra el archivo y la línea que fallan. También se puede ejecutar en local, desde la raíz del repositorio.
+- Una acción local debe estar en `.github/`, donde también se comprueban las acciones que usa.
+- `vedantmgoyal9/winget-releaser` está fijada, pero las acciones y herramientas que usa por dentro no, y la comprobación no puede verlas ([#481](https://github.com/CiroFeliu/Taxilane/issues/481)).
+- Para añadir una acción, lee el commit de su versión en su repositorio oficial con `git ls-remote --tags https://github.com/<owner>/<repo>`. Si la versión tiene una segunda línea terminada en `^{}`, el commit es ese.
+- Dependabot (`.github/dependabot.yml`) propone las actualizaciones de todas las acciones en una pull request semanal, y cambia a la vez el commit y el comentario.
+- Dependabot no da alertas de vulnerabilidad para las acciones fijadas por commit, así que no dejes esa pull request esperando.
 
 ## Versión del instalador
 
