@@ -53,6 +53,11 @@ class RepositoryArchitectureTest {
     }
 
     @Test
+    fun `the agent detector is constructed only in the engine`() {
+        assertEquals(emptyList(), AgentDetectorConstruction.violations(tree))
+    }
+
+    @Test
     fun `use case constructors have no defaults`() {
         assertEquals(emptyList(), UseCaseDefaults.violations(tree, USE_CASE_DEFAULT_EXCEPTIONS))
     }

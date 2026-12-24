@@ -880,6 +880,7 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
     override fun composeProjectsTakenDown(count: Int) = if (count == 1) "1 project taken down" else "$count projects taken down"
     override fun composeProjectDownFailed(name: String, detail: String) = "Couldn't take down $name: $detail"
     override val alsoTakeDownComposeProjects = "Also take down the Compose projects of the worktrees being removed and remove their networks and built images"
+    override val cleanupAgentsUnchecked = "Couldn't check for running agents before cleaning up; only the last known ones and the ones Herdr, the Herdr app or Orca report were taken into account"
     override fun cleanupComposeKept(reason: String?) =
         "The Compose projects were kept because Docker isn't available" + if (reason.isNullOrBlank()) "" else " ($reason)"
     override val composeSectionTitle = "Compose"

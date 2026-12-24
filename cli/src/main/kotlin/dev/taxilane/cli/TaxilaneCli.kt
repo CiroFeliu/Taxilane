@@ -21,7 +21,6 @@ import dev.taxilane.domain.model.ANDROID_SERIAL
 import dev.taxilane.domain.model.AgentSessionRecord
 import dev.taxilane.domain.model.AgentState
 import dev.taxilane.domain.usecase.ClaudeBackgroundShells
-import dev.taxilane.domain.usecase.keepsWorktreeInUse
 import dev.taxilane.domain.model.DerivedDataQuota
 import dev.taxilane.domain.model.DerivedDataQuotaMode
 import dev.taxilane.domain.model.DerivedDataTrim
@@ -87,7 +86,6 @@ import dev.taxilane.domain.usecase.ComposeTeardown
 import dev.taxilane.domain.usecase.worktreeComposeProjectName
 import dev.taxilane.domain.usecase.RepositoryBases
 import dev.taxilane.domain.usecase.DeleteMergedBranchUseCase
-import dev.taxilane.domain.usecase.DetectRunningAgentsUseCase
 import dev.taxilane.domain.usecase.DerivedDataMeasure
 import dev.taxilane.domain.usecase.ListGradleDaemonsUseCase
 import dev.taxilane.domain.usecase.findWorktreeTarget
@@ -256,8 +254,6 @@ class TaxilaneCli(
     private val userHome: String = environment.home
 
     private fun environmentVariable(name: String): String? = environment.variable(name)
-
-    private val orcaReader = engine.orcaReader
 
     private val terminalApproval = RepositoryApproval { repository, subject ->
         if (confirm("${subjectLines(repository, subject)}$APPROVAL_QUESTION")) ApprovalDecision.APPROVE else ApprovalDecision.SKIP
@@ -1140,11 +1136,8 @@ class TaxilaneCli(
         val worktrees = engine.project(config).listWorktrees().getOrThrow()
         val worktree = resolveWorktreeTarget(command.target, worktrees, config, ::canonical)
         if (!command.force && !worktree.isPrunable) {
-            val agents = DetectRunningAgentsUseCase(executor, sessionStore = sessionStore)(config, listOf(worktree))
-                .onFailure { err.line("taxilane: couldn't check for running agents, so none were taken into account: ${it.message}") }
-                .getOrNull()?.get(worktree.path).orEmpty()
-            if (agents.isNotEmpty()) {
-                err.line("taxilane: ${agents.map { it.name }.distinct().joinToString()} is running in ${worktree.path}; use --force to remove it anyway")
+            engine.removalRefusal(config, worktree, ::warn)?.let {
+                err.line("taxilane: $it")
                 return EXIT_FAILURE
             }
         }
@@ -2440,9 +2433,9 @@ class TaxilaneCli(
     private suspend fun xcodeCleanSwiftBuilds(command: CliCommand.XcodeClean): Int {
         val config = configFor(workingDirectory)
         val worktrees = engine.project(config).listWorktrees().getOrThrow().filterNot { it.isPrunable }
-        val search = AgentSearch(config.agents.map { it.agentCommand }, worktrees)
-        val active = activeWorktrees(listOf(search))
-        val deletion = engine.deleteUnusedSwiftBuilds(worktrees, active).getOrThrow()
+        val agents = engine.detectRunningAgents.detectOnce(config, worktrees)
+        warnWhenUnchecked(agents, ::warn)
+        val deletion = engine.deleteUnusedSwiftBuilds(worktrees, agents).getOrThrow()
         if (command.json) {
             printJson(xcodeCleanSwiftBuildJson(active = true, deletion = deletion))
         } else {
@@ -2453,11 +2446,6 @@ class TaxilaneCli(
         }
         deletion.failures.forEach { err.line("taxilane: couldn't delete ${it.path}: ${it.detail}") }
         return if (deletion.failures.isEmpty()) EXIT_OK else EXIT_FAILURE
-    }
-
-    private suspend fun activeWorktrees(searches: List<AgentSearch>): Set<String> {
-        val agents = DetectRunningAgentsUseCase(executor, herdr, sessionStore, orca = orcaReader, herdrApp = engine.herdrAppReader)(searches).getOrNull().orEmpty()
-        return agents.filterValues { running -> running.any { it.keepsWorktreeInUse } }.keys
     }
 
     private suspend fun xcodeTrim(command: CliCommand.XcodeTrim): Int {
@@ -2480,8 +2468,9 @@ class TaxilaneCli(
         val listing = listDerivedData(worktrees, false, DerivedDataMeasure.ALL, packageWorktrees).getOrThrow()
         val quota = engine.resolveDerivedDataQuota(settings, listing.folders.sumOf { it.folder.sizeOrZero() })
         val quotaBytes = quota.bytes ?: return noDerivedDataQuota(command, quota)
-        val active = activeWorktrees(searches)
-        val trim = TrimDerivedDataUseCase(derivedDataSource, listDerivedData, ports.swiftBuilds, now)(quotaBytes, worktrees, active, command.dryRun, listing, quota.mode).getOrThrow()
+        val agents = engine.detectRunningAgents.detectOnce(searches)
+        warnWhenUnchecked(agents, ::warn)
+        val trim = TrimDerivedDataUseCase(derivedDataSource, listDerivedData, ports.swiftBuilds, now)(quotaBytes, worktrees, agents, command.dryRun, listing, quota.mode).getOrThrow()
         if (command.json) {
             printJson(xcodeTrimJson(active = true, trim = trim))
             trim.failures.forEach { err.line("taxilane: couldn't delete ${it.path}: ${it.detail}") }

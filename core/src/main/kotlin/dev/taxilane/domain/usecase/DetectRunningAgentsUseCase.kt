@@ -57,6 +57,12 @@ class DetectRunningAgentsUseCase(
             detection.agents
         }
 
+    suspend fun detectOnce(config: ProjectConfig, worktrees: List<Worktree>): AgentDetection =
+        detectOnce(listOf(AgentSearch(config.agents.map { it.agentCommand }, worktrees)))
+
+    suspend fun detectOnce(searches: List<AgentSearch>): AgentDetection =
+        detect(searches, AgentDetection.NONE).orLast(AgentDetection.NONE)
+
     suspend fun detect(searches: List<AgentSearch>, last: AgentDetection): Result<AgentDetection> = runSuspendCatching {
         val worktrees = searches.flatMap { it.worktrees }
         if (worktrees.isEmpty()) return@runSuspendCatching AgentDetection(emptyMap(), last.processes, null)

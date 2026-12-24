@@ -27,6 +27,8 @@ The desktop app also detects agents on every periodic check, and each check repl
 
 **The desktop app remembers the last scan that worked, per project.** A small class next to `ProjectWorktrees` keeps the agents of the last complete detection. While scans fail, the cleanup selection adds them to the ones reported now, so the confirmation dialog lists those worktrees as kept too. Discarded: passing the last detection to `detect`, as the watch does. The board detects many projects at once and each project alone, so there isn't one last detection to pass, and it would change what the app shows.
 
+**A cleanup of several projects checks them all first.** If one scan runs out of time no project is cleaned up, so a multirepo group isn't left half removed. Discarded: checking each project right before its own removals.
+
 **`RunningAgentsUnchecked` is a `WorktreeError` in a file of its own**, since `WorktreeError.kt` is at its length cap.
 
 **Barrier.** An architecture rule allows constructing `DetectRunningAgentsUseCase` only in the engine. It starts without exceptions, because this change removes both cases, so it has no exception list. The signatures of the two use cases are the other half.

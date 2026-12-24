@@ -7,6 +7,10 @@ The desktop app's cleanup SHALL check the running agents right before removing. 
 - **WHEN** the user confirms the cleanup of a merged worktree and listing the processes runs out of time
 - **THEN** nothing is removed and the app says that running agents couldn't be checked
 
+#### Scenario: Several projects
+- **WHEN** the user confirms the cleanup of a multirepo group and the scan of one of its repositories runs out of time
+- **THEN** no worktree of the group is removed
+
 #### Scenario: The scan fails while a runner reports an agent
 - **WHEN** an agent outside the runners was working in a merged worktree, and the scan before the cleanup fails while Herdr reports an agent in another one
 - **THEN** both worktrees are kept and the app says that running agents couldn't be checked
