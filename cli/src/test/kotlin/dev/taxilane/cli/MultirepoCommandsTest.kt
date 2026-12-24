@@ -61,6 +61,7 @@ import java.nio.file.Files
 import kotlin.io.path.readText
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.test.assertEquals
@@ -1400,7 +1401,7 @@ class MultirepoCommandsTest {
         val silent = "/home/dev/projects/silent"
         source.known += listOf(invalid, silent)
         source.unreadable[invalid] = WorktreeError.InvalidMultirepo("$invalid/.taxilane-multirepo.json", "unexpected end of input")
-        source.unreadable[silent] = IllegalStateException()
+        source.unreadable[silent] = WorktreeError.InvalidMultirepo("$silent/.taxilane-multirepo.json", "")
 
         assertEquals(0, cli().run(listOf("multirepo", "trust", invalid, "--revoke")))
         assertEquals(0, cli().run(listOf("multirepo", "trust", silent, "--revoke")))
@@ -1408,6 +1409,18 @@ class MultirepoCommandsTest {
         assertEquals(listOf(folder), source.known)
         assertTrue(out.contains("forgot $invalid/.taxilane-multirepo.json; its declaration is invalid: unexpected end of input"))
         assertTrue(out.lines().contains("forgot $silent/.taxilane-multirepo.json; its declaration is invalid"))
+    }
+
+    @Test
+    fun `trust --revoke forgets a known multirepo whose declaration can't be opened and says so`() {
+        val locked = "/home/dev/projects/locked"
+        source.known += locked
+        source.unreadable[locked] = WorktreeError.LocalFileUnreadable("$locked/.taxilane-multirepo.json", "permission denied")
+
+        assertEquals(0, cli().run(listOf("multirepo", "trust", locked, "--revoke")))
+
+        assertEquals(listOf(folder), source.known)
+        assertTrue(out.contains("forgot $locked/.taxilane-multirepo.json; its declaration couldn't be read: permission denied"))
     }
 
     @Test
@@ -1428,7 +1441,7 @@ class MultirepoCommandsTest {
         assertEquals("$unreachable/.taxilane-multirepo.json", reports[0]["declaration"]!!.jsonPrimitive.content)
         assertEquals("false", reports[0]["approved"]!!.jsonPrimitive.content)
         assertEquals("true", reports[0]["changed"]!!.jsonPrimitive.content)
-        assertEquals(listOf("folder-unreachable", "declaration-missing", "invalid-declaration"), reports.map { it["unavailable"]!!.jsonPrimitive.content })
+        assertEquals(listOf("folder-unreachable", "declaration-missing", "read-failed"), reports.map { it["unavailable"]!!.jsonPrimitive.content })
         assertEquals("permission denied", reports[2]["detail"]!!.jsonPrimitive.content)
         assertNull(reports[0]["detail"])
         assertEquals(listOf(folder), source.known)
@@ -2086,14 +2099,33 @@ class MultirepoCommandsTest {
         assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list", "--json")))
         val unavailable = json()["unavailable"]!!.jsonArray.map { it.jsonObject }
         assertEquals(listOf(unreachable, nested, invalid), unavailable.map { it["path"]!!.jsonPrimitive.content })
-        assertEquals(listOf("folder-unreachable", "declaration-missing", "invalid-declaration"), unavailable.map { it["reason"]!!.jsonPrimitive.content })
+        assertEquals(listOf("folder-unreachable", "declaration-missing", "read-failed"), unavailable.map { it["reason"]!!.jsonPrimitive.content })
         assertEquals(listOf(JsonNull, JsonNull), unavailable.take(2).map { it["detail"] })
         assertEquals("permission denied", unavailable[2]["detail"]!!.jsonPrimitive.content)
 
         out.clear()
         assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list")))
         assertTrue(out.contains("$unreachable  unavailable: folder-unreachable\n"))
-        assertTrue(out.contains("$invalid  unavailable: invalid-declaration (permission denied)"))
+        assertTrue(out.contains("$invalid  unavailable: read-failed (permission denied)"))
+    }
+
+    @Test
+    fun `multirepo list reports a multirepo whose check timed out as read-failed, not as an invalid declaration`() {
+        val timingOut = object : ShellCommandExecutor by git {
+            override suspend fun executeWithin(
+                command: List<String>,
+                timeout: Duration,
+                workingDirectory: String?,
+                environment: Map<String, String>,
+            ): CommandResult = throw CommandExecutionException.TimedOut(command, timeout)
+        }
+
+        assertEquals(0, cli(workingDirectory = "/home/dev", executor = timingOut).run(listOf("multirepo", "list", "--json")))
+
+        val unavailable = json()["unavailable"]!!.jsonArray.single().jsonObject
+        assertEquals(folder, unavailable["path"]!!.jsonPrimitive.content)
+        assertEquals("read-failed", unavailable["reason"]!!.jsonPrimitive.content)
+        assertTrue(unavailable["detail"]!!.jsonPrimitive.content.startsWith("The command did not finish within"))
     }
 
     @Test

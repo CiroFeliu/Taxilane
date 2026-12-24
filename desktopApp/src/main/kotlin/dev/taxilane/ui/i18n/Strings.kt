@@ -896,6 +896,7 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     fun multirepoFolderUnreachable(folder: String): String
     fun multirepoDeclarationMissing(folder: String): String
     fun multirepoDeclarationInvalid(detail: String): String
+    fun multirepoReadFailed(detail: String): String
     val removeMultirepoTitle: String
     fun removeMultirepoMessage(name: String): String
     val trustMultirepo: String

@@ -162,7 +162,7 @@ fun AppShell(
             .drop(1)
             .filter { it }
             .collectLatest {
-                viewModel.refresh()
+                viewModel.refreshInBackground()
                 board.refreshOnFocus()
             }
     }

@@ -20,5 +20,9 @@ The sidebar SHALL list each known multirepo that `taxilane multirepo list` repor
 - **THEN** the sidebar shows it as unavailable with that problem, as `taxilane multirepo list` does
 
 #### Scenario: Read that fails
-- **WHEN** Git doesn't answer in time while a healthy multirepo is checked
+- **WHEN** the app opens and Git doesn't answer in time while a healthy multirepo is checked
 - **THEN** the sidebar shows it as unavailable because it couldn't be read, with the error and without saying that its declaration is invalid, and "Try again" checks it again
+
+#### Scenario: Later read that fails
+- **WHEN** a multirepo is shown in the sidebar, the user returns to the window and Git doesn't answer in time
+- **THEN** the multirepo stays as it was, its settings stay open with their unsaved edits, and reading the list doesn't block the window

@@ -281,7 +281,6 @@
     <ID>SwallowedException:AvdFolders.kt:AvdFolders$error: CommandExecutionException</ID>
     <ID>SwallowedException:AvdFolders.kt:AvdFolders$error: IOException</ID>
     <ID>SwallowedException:AvdFolders.kt:AvdFolders$error: UncheckedIOException</ID>
-    <ID>SwallowedException:CheckMultireposUseCase.kt:CheckMultireposUseCase$error: Exception</ID>
     <ID>SwallowedException:ClaudeCodeHooks.kt:ClaudeCodeHooks$error: SerializationException</ID>
     <ID>SwallowedException:ClaudeSessionNaming.kt:ClaudeSessionNaming$error: Exception</ID>
     <ID>SwallowedException:CliAndroidCli.kt:CliAndroidCli$error: CommandExecutionException</ID>
@@ -363,7 +362,6 @@
     <ID>ThrowsCount:WorktreeFolderRemoval.kt:WorktreeFolderRemoval$private suspend fun finishLeftover</ID>
     <ID>ThrowsCount:WorktreeFolderRemoval.kt:WorktreeFolderRemoval$private suspend fun removeFolder: HolderClosing</ID>
     <ID>TooGenericExceptionCaught:AcquireWorktreeResourceUseCase.kt:AcquireWorktreeResourceUseCase$error: Throwable</ID>
-    <ID>TooGenericExceptionCaught:CheckMultireposUseCase.kt:CheckMultireposUseCase$error: Exception</ID>
     <ID>TooGenericExceptionCaught:CheckProviderToolsUseCase.kt:CheckProviderToolsUseCase$error: Exception</ID>
     <ID>TooGenericExceptionCaught:ClaudeSessionNaming.kt:ClaudeSessionNaming$error: Exception</ID>
     <ID>TooGenericExceptionCaught:CloseHerdrAppSpacesUseCase.kt:CloseHerdrAppSpacesUseCase$error: Exception</ID>
