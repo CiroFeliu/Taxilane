@@ -8,6 +8,7 @@ import org.junit.Assume.assumeTrue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -42,6 +43,22 @@ abstract class FileManagerContract {
         assertTrue(files.isDirectory(at("a/b")))
         assertFalse(files.isDirectory(at("a/b/c.txt")))
         assertNull(files.unavailableReason(at("a/b/c.txt")))
+    }
+
+    @Test
+    fun `each temporary directory is new, empty and can be deleted with its content`() {
+        val first = files.createTemporaryDirectory("contract")
+        val second = files.createTemporaryDirectory("contract")
+        try {
+            assertNotEquals(first, second)
+            assertEquals(emptyList(), files.listNames(first))
+            files.writeText("$first/nested/file.txt", "content")
+        } finally {
+            files.deleteRecursively(first)
+            files.deleteRecursively(second)
+        }
+        assertFalse(files.exists(first))
+        assertFalse(files.exists(second))
     }
 
     @Test

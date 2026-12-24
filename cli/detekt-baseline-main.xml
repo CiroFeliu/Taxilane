@@ -143,7 +143,6 @@
     <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$command.taskId!!</ID>
     <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$owner!!</ID>
     <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$result.path!!</ID>
-    <ID>UnusedImport:TaxilaneCli.kt:import dev.taxilane.domain.model.RunnerOutcome</ID>
     <ID>UnusedPrivateProperty:TaxilaneCli.kt:TaxilaneCli$private val composeRegistry = ports.composeRegistry</ID>
     <ID>UnusedPrivateProperty:TaxilaneCli.kt:TaxilaneCli$private val contributions = engine.contributions</ID>
     <ID>UnusedPrivateProperty:TaxilaneCli.kt:TaxilaneCli$private val desktopTurns = engine.desktopTurnLedger</ID>

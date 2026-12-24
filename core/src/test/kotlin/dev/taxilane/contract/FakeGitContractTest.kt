@@ -21,6 +21,8 @@ class FakeGitContractTest : GitContract() {
         fake.repositories.single { it.base == repository }.branches += name
     }
 
+    override fun folder(path: String) = Unit
+
     @Test
     fun `a git command the fake doesn't model fails naming it`() {
         repository(base, "develop")
