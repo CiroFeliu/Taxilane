@@ -24,6 +24,7 @@ class PrepareCocoaPodsUseCase(
     private val fileManager: FileManager,
     private val provisioningSource: RepositoryProvisioningSource,
     private val isMacOs: Boolean,
+    private val dependencyFolders: DependencyFolders,
 ) : CocoaPodsPreparer {
 
     override suspend fun prepare(repositoryPath: String, worktreePath: String): PodsPreparation = try {
@@ -42,8 +43,7 @@ class PrepareCocoaPodsUseCase(
         val cloned = mutableListOf<String>()
         val installNeeded = mutableListOf<PodsInstallNeeded>()
         trackedPodFolders(worktreePath).forEach { folder ->
-            val worktreePods = podsPath(worktreePath, folder)
-            if (fileManager.exists(worktreePods)) return@forEach
+            if (dependencyFolders.isPresent(worktreePath, podsIn(folder))) return@forEach
             when (val reason = clonePods(repositoryPath, worktreePath, folder)) {
                 null -> cloned += folder
                 else -> installNeeded += PodsInstallNeeded(folder, reason)
@@ -73,7 +73,10 @@ class PrepareCocoaPodsUseCase(
             return PodsInstallReason.BASE_PODS_DIFFER
         }
         val worktreePods = podsPath(worktreePath, folder)
-        val clone = executor.executeWithin(command = listOf("cp", "-c", "-R", basePods, worktreePods), timeout = CommandTimeouts.LOCAL_WORK)
+        val clone = dependencyFolders.creating(worktreePath, podsIn(folder), { it.isSuccess }) {
+            if (fileManager.exists(worktreePods)) fileManager.deleteRecursively(worktreePods)
+            executor.executeWithin(command = listOf("cp", "-c", "-R", basePods, worktreePods), timeout = CommandTimeouts.LOCAL_WORK)
+        }
         if (clone.isSuccess) return null
         runSuspendCatching { fileManager.deleteRecursively(worktreePods) }
         return PodsInstallReason.CLONE_FAILED
@@ -81,6 +84,8 @@ class PrepareCocoaPodsUseCase(
 
     private fun folderPath(root: String, folder: String): String =
         if (folder == ROOT_FOLDER) root else joinPath(root, folder)
+
+    private fun podsIn(folder: String): String = if (folder == ROOT_FOLDER) PODS else joinPath(folder, PODS)
 
     private fun podsPath(root: String, folder: String): String = joinPath(folderPath(root, folder), PODS)
 

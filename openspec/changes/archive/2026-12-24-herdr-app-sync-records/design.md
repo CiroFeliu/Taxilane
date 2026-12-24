@@ -31,11 +31,15 @@ Discarded: a second file for the in-progress state, which leaves two files that 
 
 **One helper settles the mark** for creation and provisioning: done at the end or after a failed post-creation command, cleared after any other failure or a cancellation. A worktree already done keeps its mark whatever happens to a later provisioning. If the final mark can't be written the operation fails with the copy error and the worktree isn't rolled back, since everything in it is ready.
 
-**A checkout in progress elsewhere stays in `pending`.** Recording it would lose it if that process died later.
+**An interrupted dependency install is run again, not deleted.** The Node, Python and CocoaPods providers skip a dependency folder that already exists, so resuming would accept a half-made `node_modules`, `.venv` or `Pods`. While creating one, Taxilane records it with its owner in `taxilane-folders-in-progress.json`, next to the mark. It stays recorded as interrupted when the owner dies, the step is cancelled or it throws, and a recorded folder doesn't count as present. The installer then runs over it, since every one of them repairs or replaces what it finds. Deleting the folder first was discarded: the user may have repaired it since, and without approval nothing would replace it. Only `Pods` is replaced, right before cloning an equal copy from the base. An interrupted `node_modules` isn't cloned again, because an install may also have left nested ones that only the installer repairs, and a clone never writes over a folder that exists. It is a separate file, since the mark doesn't exist while a worktree already done is provisioned again. Found by the code review.
+
+**The final mark empties the file in place.** An empty file needs no disk space, so a disk the install filled doesn't turn a finished creation into an error.
+
+**A checkout in progress elsewhere stays in `pending`.** Recording it would lose it if that process died later. The state is read again right before provisioning each checkout, since provisioning the ones before it can take minutes.
 
 **Removals are recorded by folder.** `recordTaxilaneRemoval` accepts any path inside the watched folder. At the end of a check, a removal is dropped only if the check had read it at its start and the checkout is gone. One recorded meanwhile is kept for the next check, which is the one that will see the checkout gone. An entry that ends up matching nothing is dropped by the next check.
 
-**The report goes through `EngineOptions.reportDiagnostic`.** The desktop app passes its diagnostics log, which already redacts, and the command line prints a warning. Discarded: the command line writing to the desktop's log, which would need the same redaction and two processes rotating one file. `CloseHerdrAppSpacesUseCase` takes the callback without a default, so its cap of defaults doesn't grow.
+**The report goes through `EngineOptions.reportDiagnostic`.** The desktop app passes its diagnostics log, which already redacts, and the command line prints a warning. Discarded: the command line writing to the desktop's log, which would need the same redaction and two processes rotating one file. It is only reported when the Herdr app is installed and the worktree is inside its folder: every removal goes through this step, and elsewhere the warning would be false. `CloseHerdrAppSpacesUseCase` takes the callback without a default, so its cap of defaults doesn't grow.
 
 **The barrier is an architecture rule, not detekt.** detekt's `IgnoredReturnValue` can check `kotlin.Result`, but it would need new baseline entries for the discards that already exist, and baselines never gain entries. The new rule scans `domain/usecase` for `runSuspendCatching` calls whose value nobody reads.
 
@@ -50,6 +54,8 @@ Discarded: a second file for the in-progress state, which leaves two files that 
 - [The rule reads text, not types] → It has its own tests for each position a call can take. A value returned from a lambda counts as read, so some discards can escape it; it doesn't report false ones.
 - [An older `taxilane` completes a worktree over an interrupted mark and doesn't mark it as done] → The sync provisions it once more. It needs two versions installed at once.
 - [A removal that fails is still recorded] → As before, it only keeps a branch.
+- An installer can outlive a Taxilane that is force-quit, so the next provisioning may run a second one in the same folder. Telling them apart needs the child's identity, which the command port doesn't expose. It is left out: it needs a force-quit and a retry within that install, and the folder can be installed again.
+- After an interruption, a folder the user repaired by hand is installed once more by the next provisioning, since Taxilane can't tell it is complete.
 
 ## Migration Plan
 

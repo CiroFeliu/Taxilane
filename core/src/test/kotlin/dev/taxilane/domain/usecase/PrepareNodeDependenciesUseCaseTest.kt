@@ -1,5 +1,8 @@
 package dev.taxilane.domain.usecase
 
+import dev.taxilane.domain.model.ProcessIdentity
+import dev.taxilane.domain.FakeProvisioningRecordStore
+import dev.taxilane.domain.FakeProcessLiveness
 import dev.taxilane.domain.FakeFileManager
 import dev.taxilane.domain.FakeRepositoryProvisioningSource
 import dev.taxilane.domain.FakeShellCommandExecutor
@@ -29,6 +32,8 @@ import kotlin.test.assertTrue
 
 class PrepareNodeDependenciesUseCaseTest {
 
+    private val liveness = FakeProcessLiveness()
+    private val records = FakeProvisioningRecordStore(liveness = liveness)
     private val repository = "/home/dev/projects/main-repo"
     private val worktree = "/home/dev/projects/TASK-123"
     private val npm = NodeProject(NodePackageManager.NPM, "package-lock.json")
@@ -61,7 +66,7 @@ class PrepareNodeDependenciesUseCaseTest {
         approved: Boolean = true,
         isMacOs: Boolean = true,
         source: RepositoryProvisioningSource = nodeRepository,
-    ): NodeDependencies? = PrepareNodeDependenciesUseCase(executor, fileManager, source, isMacOs).prepare(repository, worktree, approved)
+    ): NodeDependencies? = PrepareNodeDependenciesUseCase(executor, fileManager, source, isMacOs, DependencyFolders(fileManager, records)).prepare(repository, worktree, approved)
 
     @Test
     fun `does nothing when the repository doesn't declare the provider`() = runTest {
@@ -263,5 +268,56 @@ class PrepareNodeDependenciesUseCaseTest {
         assertEquals(listOf(ProviderToolId.NODE, ProviderToolId.PNPM), tools("pnpm-lock.yaml"))
         assertEquals(listOf(ProviderToolId.NODE, ProviderToolId.YARN), tools("yarn.lock"))
         assertEquals(listOf(ProviderToolId.BUN), tools("bun.lockb"))
+    }
+
+    private fun killedWhileCreating(folder: String) {
+        records.startFolder(worktree, folder)
+        liveness.dead += liveness.currentProcess
+        liveness.currentProcess = ProcessIdentity(2000, 2)
+    }
+
+    @Test
+    fun `an install whose process was killed midway is run again over what it left`() = runTest {
+        val executor = FakeShellCommandExecutor(ignoredFolders("node_modules/"))
+        val fileManager = installedBase().apply { writeText("$worktree/node_modules", "") }
+        killedWhileCreating("node_modules")
+
+        assertEquals(NodeDependencies.Installed(NodePackageManager.NPM), prepare(executor, fileManager))
+        assertEquals(listOf(listOf("npm", "ci")), executor.executedCommands)
+        assertEquals(NodeDependencies.Present, prepare(executor, fileManager))
+    }
+
+    @Test
+    fun `an interrupted install that isn't approved deletes nothing`() = runTest {
+        val executor = FakeShellCommandExecutor()
+        val fileManager = installedBase().apply { writeText("$worktree/node_modules", "") }
+        killedWhileCreating("node_modules")
+
+        assertEquals(NodeDependencies.Needed(npm, NodeDependenciesFailure.NotApproved), prepare(executor, fileManager, approved = false))
+        assertTrue(executor.executedCommands.isEmpty())
+        assertTrue(fileManager.deletedRecursively.isEmpty())
+    }
+
+    @Test
+    fun `a clone leaves alone the nested node_modules the worktree already has`() = runTest {
+        val executor = FakeShellCommandExecutor(ignoredFolders("node_modules/", "packages/api/node_modules/"))
+        val fileManager = installedBase(directories = setOf(worktree, "$worktree/packages/api")).apply { writeText("$worktree/packages/api/node_modules", "") }
+
+        assertEquals(NodeDependencies.Cloned(NodePackageManager.NPM, listOf("node_modules")), prepare(executor, fileManager))
+    }
+
+    @Test
+    fun `a clone that runs out of time isn't taken as present`() = runTest {
+        val fileManager = installedBase()
+        val executor = FakeShellCommandExecutor { command ->
+            if (command.first() == "cp") {
+                fileManager.writeText("$worktree/node_modules", "")
+                throw CommandExecutionException.TimedOut(command, CommandTimeouts.LOCAL_WORK)
+            }
+            ignoredFolders("node_modules/")(command)
+        }
+
+        assertIs<NodeDependencies.Needed>(prepare(executor, fileManager))
+        assertEquals(NodeDependencies.Installed(NodePackageManager.NPM), prepare(executor, fileManager))
     }
 }

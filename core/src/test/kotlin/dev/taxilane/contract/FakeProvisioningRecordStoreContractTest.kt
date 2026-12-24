@@ -5,7 +5,7 @@ import dev.taxilane.domain.io.ProvisioningRecordStore
 
 class FakeProvisioningRecordStoreContractTest : ProvisioningRecordStoreContract() {
 
-    override val store: ProvisioningRecordStore = FakeProvisioningRecordStore(withoutAdminFolder = setOf(folder("plain")))
+    override val store: ProvisioningRecordStore = FakeProvisioningRecordStore(withoutAdminFolder = setOf(folder("plain")), liveness = liveness)
 
     override fun linkedWorktree(name: String): String = folder(name)
 

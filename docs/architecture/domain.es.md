@@ -385,10 +385,22 @@ Lee el provisionado del repositorio (lanzando `InvalidRepositoryConfig` si `.tax
 interface ProvisioningRecordStore {
     fun read(worktreePath: String): Map<String, List<String>>
     fun write(worktreePath: String, localFolders: Map<String, List<String>>)
+    fun startProvisioning(worktreePath: String)
+    fun markProvisioned(worktreePath: String)
+    fun provisioningState(worktreePath: String): ProvisioningState
+    fun isProvisioned(worktreePath: String): Boolean
+    fun clearProvisioned(worktreePath: String)
+    fun startFolder(worktreePath: String, folder: String)
+    fun endFolder(worktreePath: String, folder: String, complete: Boolean)
+    fun isInterrupted(worktreePath: String, folder: String): Boolean
 }
 ```
 
 Recuerda, por worktree, los archivos que el provisionado copió de cada carpeta local (entrada de carpeta → archivos relativos a ella). `NioProvisioningRecordStore` lo guarda en `taxilane-provisioning.json` dentro de la carpeta de administración de Git del worktree (que encuentra a través de su fichero `.git`), así que nunca está en el árbol de trabajo y desaparece con el worktree. Un registro que falta o no se puede leer se lee vacío; un registro vacío borra el fichero. `ProvisioningRecordStore.NONE` no guarda nada, para quien no lo necesita. `fingerprint` es un hash del contenido del fichero; una escritura que recibe la huella leída antes falla con `RepositoryConfigChanged` si el fichero cambió entretanto.
+
+También recuerda si el worktree se provisionó, como un `ProvisioningState`: `NONE`, `IN_PROGRESS` o `DONE`. La creación y el provisionado lo inician antes de copiar y lo dan por terminado después de los comandos posteriores a la creación, o cuando uno de ellos falla, para que no se ejecuten dos veces; cualquier otro fallo y una cancelación lo borran. `NioProvisioningRecordStore` lo guarda en `taxilane-provisioned`, junto al registro: el fichero está vacío cuando ha terminado, como lo escribían las versiones anteriores, y contiene el id y la hora de inicio del proceso dueño mientras está en curso. Un dueño que ya no se está ejecutando (`ProcessLiveness`) se lee como `NONE`, así que la sincronización con la app de Herdr completa un provisionado que se cortó a medias; si sigue en marcha, la sincronización espera a su siguiente comprobación.
+
+`startFolder` apunta, con su dueño, una carpeta de dependencias (`node_modules`, `.venv`, `Pods`) que un provider está a punto de crear, en `taxilane-folders-in-progress.json`, y `endFolder` la olvida cuando está completa. Una carpeta cuyo dueño ya no existe, o cuya creación se canceló o falló, está interrumpida: `DependencyFolders` no la da por presente, así que el provider vuelve a crearla. Nunca se borra salvo que una copia la sustituya en el momento.
 
 ### `EnvironmentStateStore` / `PortProbe`
 

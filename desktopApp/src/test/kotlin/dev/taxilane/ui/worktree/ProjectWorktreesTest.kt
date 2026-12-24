@@ -4001,7 +4001,7 @@ class ProjectWorktreesTest {
 
     private fun withHerdrApp(responder: (List<String>) -> CommandResult, app: FakeHerdrAppClient): WorktreeUseCases {
         val executor = FakeShellCommandExecutor(responder)
-        val close = CloseHerdrAppSpacesUseCase(app, {}) { path, root -> path == root || path.startsWith("$root/") }
+        val close = CloseHerdrAppSpacesUseCase(app, {}, { _, _ -> }) { path, root -> path == root || path.startsWith("$root/") }
         return useCasesWith(executor).copy(
             remove = RemoveWorktreeUseCase(config, executor, closeHerdrAppSpaces = close),
             cleanUp = CleanUpWorktreesUseCase(config, executor, closeHerdrAppSpaces = close),

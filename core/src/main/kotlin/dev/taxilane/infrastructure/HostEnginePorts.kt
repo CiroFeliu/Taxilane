@@ -21,13 +21,14 @@ fun hostEnginePorts(
     val gradleUserHome = defaultGradleUserHome(environment)
     val localSdk = LocalAndroidSdk(executor, fileManager, environment::variable, home, logDirectory = files.logs)
     val androidSdk: AndroidSdk = if (shareDeviceStates) SharedDeviceStatesAndroidSdk(localSdk) else localSdk
+    val processLiveness = ProcessHandleLiveness()
     return EnginePorts(
         executor = executor,
         fileManager = fileManager,
         userHome = home,
         projectRepository = JsonProjectRepository(files.projects),
         provisioningSource = RepositoryProvisioningFiles(),
-        provisioningRecords = NioProvisioningRecordStore(),
+        provisioningRecords = NioProvisioningRecordStore(processLiveness),
         trust = JsonRepositoryTrust(files.trust),
         environmentStateStore = NioEnvironmentStateStore(files.folder),
         portProbe = SocketPortProbe(),
@@ -54,7 +55,7 @@ fun hostEnginePorts(
         claudeSessions = FileClaudeSessionRegistry(claudeSessionsDirectory(environment.variable(CLAUDE_CONFIG_DIR), home)),
         multirepos = JsonMultirepoSource(files.multirepos),
         deviceWaitQueue = NioDeviceWaitQueue(files.folder),
-        processLiveness = ProcessHandleLiveness(),
+        processLiveness = processLiveness,
         headlessLauncher = GradleHeadlessAppLauncher(executor, files.headless.toString()),
         hotMcpLaunchReader = GradleHotMcpLaunchReader(executor, files.headless.toString()),
         appWindows = MacAppWindowService(executor, files.headless.toString()),

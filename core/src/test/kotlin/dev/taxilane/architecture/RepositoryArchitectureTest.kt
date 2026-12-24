@@ -63,6 +63,11 @@ class RepositoryArchitectureTest {
     }
 
     @Test
+    fun `use cases don't discard failures`() {
+        assertEquals(emptyList(), DiscardedFailures.violations(tree, DISCARDED_FAILURE_EXCEPTIONS))
+    }
+
+    @Test
     fun `code text is in English`() {
         assertEquals(emptyList(), EnglishText.violations(tree, FILE_LENGTH_EXEMPT_FOLDERS.keys, ENGLISH_TEXT_EXCEPTIONS))
     }

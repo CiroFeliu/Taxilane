@@ -7,6 +7,7 @@ import dev.taxilane.domain.io.ProvisioningRecordStore
 import dev.taxilane.domain.model.HerdrAppCheckout
 import dev.taxilane.domain.model.Project
 import dev.taxilane.domain.model.ProjectConfig
+import dev.taxilane.domain.model.ProvisioningState
 import dev.taxilane.domain.model.runSuspendCatching
 
 class HerdrAppWorktreeGitActions(
@@ -20,7 +21,7 @@ class HerdrAppWorktreeGitActions(
 
     override fun projects(): List<Project> = runSuspendCatching { projectRepository.list() }.getOrDefault(emptyList())
 
-    override fun isProvisioned(path: String): Boolean = records.isProvisioned(path)
+    override fun provisioningState(path: String): ProvisioningState = records.provisioningState(path)
 
     override suspend fun describe(path: String): HerdrAppCheckout {
         return HerdrAppCheckout(path, git(path, "symbolic-ref", "--short", "-q", "HEAD"), resolveRepository(path).getOrNull())

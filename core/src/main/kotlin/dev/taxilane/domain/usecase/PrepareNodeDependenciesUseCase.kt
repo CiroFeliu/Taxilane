@@ -40,6 +40,7 @@ class PrepareNodeDependenciesUseCase(
     private val fileManager: FileManager,
     private val provisioningSource: RepositoryProvisioningSource,
     private val isMacOs: Boolean,
+    private val dependencyFolders: DependencyFolders,
 ) : NodeDependenciesPreparer {
 
     override suspend fun prepare(repositoryPath: String, worktreePath: String, approved: Boolean): NodeDependencies? = try {
@@ -51,18 +52,23 @@ class PrepareNodeDependenciesUseCase(
     }
 
     private suspend fun dependencies(repositoryPath: String, worktreePath: String, approved: Boolean): NodeDependencies {
-        if (fileManager.exists(joinPath(worktreePath, NODE_MODULES))) return NodeDependencies.Present
+        if (dependencyFolders.isPresent(worktreePath, NODE_MODULES)) return NodeDependencies.Present
         val project = findNodeProject(fileManager, worktreePath)
             ?: return NodeDependencies.Needed(null, NodeDependenciesFailure.NoLockfile)
-        if (isMacOs) cloneFromBase(repositoryPath, worktreePath, project)?.let { return it }
+        if (isMacOs && !dependencyFolders.isInterrupted(worktreePath, NODE_MODULES)) cloneFromBase(repositoryPath, worktreePath, project)?.let { return it }
         if (!approved) return NodeDependencies.Needed(project, NodeDependenciesFailure.NotApproved)
-        return install(worktreePath, project)
+        return dependencyFolders.creating(worktreePath, NODE_MODULES, { it is NodeDependencies.Installed }) { install(worktreePath, project) }
     }
 
     private suspend fun cloneFromBase(repositoryPath: String, worktreePath: String, project: NodeProject): NodeDependencies? {
         if (!baseInstallMatches(repositoryPath, worktreePath, project)) return null
-        val folders = baseNodeModules(repositoryPath).filter { fileManager.isDirectory(parentIn(worktreePath, it)) }
+        val folders = baseNodeModules(repositoryPath)
+            .filter { fileManager.isDirectory(parentIn(worktreePath, it)) && !fileManager.exists(joinPath(worktreePath, it)) }
         if (folders.isEmpty()) return null
+        return dependencyFolders.creating(worktreePath, NODE_MODULES, { true }) { clone(repositoryPath, worktreePath, project, folders) }
+    }
+
+    private suspend fun clone(repositoryPath: String, worktreePath: String, project: NodeProject, folders: List<String>): NodeDependencies? {
         val cloned = mutableListOf<String>()
         for (folder in folders) {
             val destination = joinPath(worktreePath, folder)

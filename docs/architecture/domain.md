@@ -385,10 +385,22 @@ Reads the repository's provisioning (throwing `InvalidRepositoryConfig` for an u
 interface ProvisioningRecordStore {
     fun read(worktreePath: String): Map<String, List<String>>
     fun write(worktreePath: String, localFolders: Map<String, List<String>>)
+    fun startProvisioning(worktreePath: String)
+    fun markProvisioned(worktreePath: String)
+    fun provisioningState(worktreePath: String): ProvisioningState
+    fun isProvisioned(worktreePath: String): Boolean
+    fun clearProvisioned(worktreePath: String)
+    fun startFolder(worktreePath: String, folder: String)
+    fun endFolder(worktreePath: String, folder: String, complete: Boolean)
+    fun isInterrupted(worktreePath: String, folder: String): Boolean
 }
 ```
 
 Remembers, per worktree, the files provisioning copied from each local folder (folder entry → files relative to it). `NioProvisioningRecordStore` keeps it in `taxilane-provisioning.json` inside the worktree's Git admin folder (found through the worktree's `.git` file), so it's never in the working tree and goes away with the worktree. A missing or unreadable record reads as empty; an empty record removes the file. `ProvisioningRecordStore.NONE` keeps nothing, for callers that don't need it. `fingerprint` is a hash of the file's content; a write given the fingerprint read earlier fails with `RepositoryConfigChanged` when the file changed meanwhile.
+
+It also remembers whether the worktree was provisioned, as a `ProvisioningState`: `NONE`, `IN_PROGRESS` or `DONE`. Creation and provisioning start it before copying and mark it as done after the post-creation commands, or when one of them fails, so they don't run twice; any other failure and a cancellation clear it. `NioProvisioningRecordStore` keeps it in `taxilane-provisioned`, next to the record: the file is empty when done, as earlier versions wrote it, and holds the owner's process id and start time while in progress. An owner that no longer runs (`ProcessLiveness`) reads as `NONE`, so the Herdr app sync completes a provisioning that was killed midway; one still running makes the sync wait for its next check.
+
+`startFolder` records, with its owner, a dependency folder (`node_modules`, `.venv`, `Pods`) a provider is about to create, in `taxilane-folders-in-progress.json`, and `endFolder` forgets it once complete. A folder whose owner is gone, or whose creation was cancelled or failed, is interrupted: `DependencyFolders` doesn't count it as present, so the provider creates it again. It is never deleted unless a copy replaces it right away.
 
 ### `EnvironmentStateStore` / `PortProbe`
 

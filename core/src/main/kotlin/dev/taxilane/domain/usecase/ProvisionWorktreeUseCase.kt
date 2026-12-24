@@ -16,8 +16,6 @@ import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.normalizePath
 import dev.taxilane.domain.model.runSuspendCatching
-import java.io.IOException
-import kotlin.coroutines.cancellation.CancellationException
 
 class ProvisionWorktreeUseCase(
     private val config: ProjectConfig,
@@ -32,15 +30,15 @@ class ProvisionWorktreeUseCase(
     suspend operator fun invoke(worktreePath: String): Result<ProvisionResult> = runSuspendCatching {
         val worktree = findLinkedWorktree(config, executor, worktreePath)
         val provisioned = checkLocalFilesAndResolve(config, executor, fileManager, provisioningSource)
-        val (applied, approved, prepared) = clearingMarkerOnFailure(worktree.path) {
-            Triple(
-                applyProvisionedFiles(config, fileManager, records, worktree.path, provisioned),
-                settleApproval(config, trust, approval, provisioned.approvalSubject),
-                environment.prepare(config.baseRepositoryPath, worktree.path),
-            )
-        }
-        val skipped = runPostCreateCommandsIfApproved(executor, approved, worktree.path, provisioned.approvalSubject)
-        ProvisionResult(
+        settlingProvisioningMark(records, worktree.path) { provision(worktree.path, provisioned) }
+    }
+
+    private suspend fun provision(worktreePath: String, provisioned: ProvisionedFiles): ProvisionResult {
+        val applied = applyProvisionedFiles(config, fileManager, records, worktreePath, provisioned)
+        val approved = settleApproval(config, trust, approval, provisioned.approvalSubject)
+        val prepared = environment.prepare(config.baseRepositoryPath, worktreePath)
+        val skipped = runPostCreateCommandsIfApproved(executor, approved, worktreePath, provisioned.approvalSubject)
+        return ProvisionResult(
             files = applied.files,
             skippedPostCreateCommands = skipped.commands,
             skippedVariables = skipped.variables,
@@ -51,24 +49,6 @@ class ProvisionWorktreeUseCase(
             node = prepared.node,
             python = prepared.python,
         )
-    }
-
-    private inline fun <T> clearingMarkerOnFailure(worktreePath: String, steps: () -> T): T {
-        if (records.isProvisioned(worktreePath)) return steps()
-        return try {
-            runSuspendCatching(steps).onFailure { clearMarker(worktreePath, it) }.getOrThrow()
-        } catch (cancelled: CancellationException) {
-            clearMarker(worktreePath, cancelled)
-            throw cancelled
-        }
-    }
-
-    private fun clearMarker(worktreePath: String, cause: Throwable) {
-        try {
-            records.clearProvisioned(worktreePath)
-        } catch (clearError: IOException) {
-            cause.addSuppressed(clearError)
-        }
     }
 }
 

@@ -20,8 +20,12 @@ Taxilane SHALL recognise its own removal of a checkout in the Herdr app's worktr
 - **THEN** the branch is kept
 
 #### Scenario: Removal that can't be recorded
-- **WHEN** the user removes a worktree and the record of Taxilane's removals can't be written
+- **WHEN** the user removes a worktree in the app's folder and the record of Taxilane's removals can't be written
 - **THEN** the worktree is removed and the failure is reported with its reason
+
+#### Scenario: Removal outside the app's folder
+- **WHEN** the record can't be written while removing a worktree outside the app's folder, or without the Herdr app installed
+- **THEN** the worktree is removed and nothing is reported
 
 ## ADDED Requirements
 

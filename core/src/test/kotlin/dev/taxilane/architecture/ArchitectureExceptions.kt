@@ -134,6 +134,23 @@ val TYPED_THROW_EXCEPTIONS: Set<String> = setOf(
     domain("usecase/WorktreeCreation.kt"),
 )
 
+val DISCARDED_FAILURE_EXCEPTIONS: Map<String, Int> = mapOf(
+    domain("usecase/AcquireWorktreeResourceUseCase.kt") to 1,
+    domain("usecase/ComposeProjectUseCases.kt") to 3,
+    domain("usecase/DesktopTurnUseCases.kt") to 1,
+    domain("usecase/DetectRunningAgentsUseCase.kt") to 1,
+    domain("usecase/MeasureDerivedDataUseCase.kt") to 1,
+    domain("usecase/OrcaWorktreeReader.kt") to 1,
+    domain("usecase/OrcaWorktreeSync.kt") to 1,
+    domain("usecase/PhysicalDeviceUseCases.kt") to 1,
+    domain("usecase/PrepareCocoaPodsUseCase.kt") to 1,
+    domain("usecase/PrepareNodeDependenciesUseCase.kt") to 1,
+    domain("usecase/PreparePythonEnvironmentUseCase.kt") to 1,
+    domain("usecase/ResolveWorktreeEnvironmentUseCase.kt") to 1,
+    domain("usecase/TourUseCases.kt") to 1,
+    domain("usecase/WorktreeSimulatorUseCases.kt") to 1,
+)
+
 val ENGLISH_TEXT_EXCEPTIONS: Map<String, Map<String, String>> = mapOf(
     domain("usecase/TourScript.kt") to mapOf(
         "Speak to the user in Spanish (español), whatever language this file is written in." to "names the language to the agent in that language",

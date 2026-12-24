@@ -25,3 +25,18 @@ A failure or a cancellation SHALL leave a worktree that wasn't provisioned befor
 #### Scenario: Later provisioning fails
 - **WHEN** provisioning again a worktree that was already provisioned fails
 - **THEN** it still counts as provisioned
+
+### Requirement: An interrupted dependency install runs again
+When the creation of a `node_modules`, `.venv` or `Pods` folder is killed, cancelled or fails unexpectedly, the next provisioning SHALL create it again instead of taking it as present. The system SHALL NOT delete such a folder unless it replaces it right away, and SHALL leave alone a dependency folder it wasn't creating or that a running process is still creating.
+
+#### Scenario: Killed during npm install
+- **WHEN** Taxilane is killed while the Node provider installs a worktree's dependencies, leaving part of `node_modules`, and the worktree is provisioned again
+- **THEN** the dependencies are installed again
+
+#### Scenario: Interrupted install without approval
+- **WHEN** a worktree has an interrupted `node_modules` and the repository's configuration isn't approved
+- **THEN** the folder is kept and the user is told the dependencies need installing
+
+#### Scenario: Folder that was already there
+- **WHEN** a worktree has a `node_modules` Taxilane wasn't creating
+- **THEN** it is left as it is
