@@ -15,12 +15,19 @@ plugins {
     alias(libs.plugins.sonarqube)
 }
 
+val herdrPluginManifest = providers.fileContents(layout.projectDirectory.file("integrations/herdr/herdr-plugin.toml")).asText
+
+fun declaredAppVersion(): String? =
+    Regex("""(?m)^\s*version\s*=\s*"(\d+\.\d+\.\d+)"""").find(herdrPluginManifest.orNull.orEmpty())?.groupValues?.get(1)
+
 sonar {
     properties {
+        declaredAppVersion()?.let { property("sonar.projectVersion", it) }
         property("sonar.projectKey", "CiroFeliu_Taxilane")
         property("sonar.organization", "cirofeliu")
         property("sonar.exclusions", "**/build/generated/**")
         property("sonar.cpd.exclusions", "**/dev/taxilane/ui/i18n/**,**/dev/taxilane/cli/CliHelp.kt")
+        property("sonar.coverage.exclusions", ".github/**")
     }
 }
 
@@ -35,7 +42,7 @@ tasks.named("sonar") {
 
 tasks.register("sonarConfigCheck") {
     group = "verification"
-    description = "Fails when a source or test path in SonarQube's configuration dump doesn't exist."
+    description = "Fails when SonarQube's configuration dump names a source or test path that doesn't exist or has no version."
     mustRunAfter("sonar")
     val dumpPath = sonarDumpProperty
     doLast {
@@ -63,6 +70,10 @@ tasks.register("sonarConfigCheck") {
         }
         if (missing.isNotEmpty()) {
             throw GradleException("SonarQube's configuration names paths that don't exist:\n" + missing.joinToString("\n"))
+        }
+        val version = properties.getProperty("sonar.projectVersion")
+        if (version == null || !Regex("""\d+\.\d+\.\d+""").matches(version)) {
+            throw GradleException("SonarQube's configuration needs an X.Y.Z sonar.projectVersion, found: ${version ?: "none"}. It's read from integrations/herdr/herdr-plugin.toml.")
         }
     }
 }
