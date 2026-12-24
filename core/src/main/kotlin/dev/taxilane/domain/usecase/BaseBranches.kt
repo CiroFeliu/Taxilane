@@ -42,8 +42,10 @@ class ResolveRecordedBasesUseCase(
     private val config: ProjectConfig,
     private val executor: ShellCommandExecutor,
 ) {
-    suspend operator fun invoke(): Map<String, MainBranch> {
-        val recorded = ReadBaseBranchesUseCase(config, executor)().getOrElse { return emptyMap() }
+    suspend operator fun invoke(): Map<String, MainBranch> =
+        resolve(ReadBaseBranchesUseCase(config, executor)().getOrElse { emptyMap() })
+
+    suspend fun resolve(recorded: Map<String, String>): Map<String, MainBranch> {
         val resolved = recorded.values.distinct()
             .mapNotNull { base -> resolveBranchRef(executor, config.baseRepositoryPath, base)?.let { base to it } }
             .toMap()

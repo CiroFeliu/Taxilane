@@ -728,7 +728,7 @@ Ejecuta `git fetch --prune origin` en el repositorio base con el timeout de red,
 
 ### `ListWorktreesUseCase`
 
-Ejecuta `git worktree list --porcelain` (formato estable pensado para parsear, a diferencia de la salida legible por defecto) y parsea el resultado con `parseWorktreeList`. Marca `isMain = true` en el worktree cuya ruta es el mismo directorio que `config.baseRepositoryPath` (`sameDirectory`: symlinks resueltos, barras finales y separadores ignorados, sin distinguir mayúsculas en macOS y Windows). Cuando recibe un `FileManager` (la app de escritorio se lo pasa), un repositorio base que ya no existe falla con `BaseRepositoryNotFound` sin ejecutar Git.
+Ejecuta `git worktree list --porcelain` (formato estable pensado para parsear, a diferencia de la salida legible por defecto) y parsea el resultado con `parseWorktreeList`. Marca `isMain = true` en el worktree cuya ruta es el mismo directorio que `config.baseRepositoryPath` (`sameDirectory`: symlinks resueltos, barras finales y separadores ignorados, sin distinguir mayúsculas en macOS y Windows). Cuando recibe un `FileManager` (la app de escritorio se lo pasa), un repositorio base que ya no existe falla con `BaseRepositoryNotFound` sin ejecutar Git. Cuando ningún worktree listado es ese directorio, pregunta a `git rev-parse --show-prefix` y falla con `RepositoryNotFound` si la carpeta está por debajo de la raíz de otro checkout: Git sube hasta el repositorio que la contiene y listaría los worktrees de ese otro.
 
 ### `ResolveMainBranchUseCase`
 
