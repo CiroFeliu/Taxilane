@@ -45,7 +45,7 @@ class DockLaunchedChildProcessTest {
         val executor = ProcessBuilderShellCommandExecutor(path = { environment.path.folders })
         val herdr = CliHerdrClient(executor, ExecutableLocator(environment)::find)
 
-        val opening = runBlocking { herdr.openWorktree("/projects/main-repo", "/projects/worktrees/TASK-1", "TASK-1") }
+        val opening = runBlocking { herdr.openWorktree("/projects/main-repo", "/projects/worktrees/TASK-1", "TASK-1", focus = true) }
 
         assertEquals(taxilane.toString(), opening.workspaceId)
     }

@@ -73,11 +73,11 @@ The `parallel` topic SHALL tell agents to open another session with `taxilane op
 
 #### Scenario: Talking to another session
 - **WHEN** Herdr is the runner in use and available, and the user runs `taxilane guide parallel`
-- **THEN** the output says to open the session with `taxilane open <id> --herdr` and to talk to it with messages, not by typing into its terminal
+- **THEN** the output says to open the session with `taxilane open <id> --herdr --no-focus` and to talk to it with messages, not by typing into its terminal
 
 #### Scenario: Session start with Orca in use
 - **WHEN** the runner in use is Orca, Orca is installed, and a Claude Code session starts in a worktree
-- **THEN** the context says to open another session with `taxilane open <id> --orca`
+- **THEN** the context says to open another session with `taxilane open <id> --orca` and doesn't mention `--no-focus`
 
 ### Requirement: Rules for shared resources and cleanup
 The `resources` and `cleanup` topics SHALL tell agents that each worktree uses its own emulator and simulator and stops them when done, that a worktree's Compose services are started and built with `taxilane compose up` and `taxilane compose build` and taken down with `taxilane compose down <worktree>`, that `taxilane gradle stop` and `taxilane xcode clean` are run showing what they free and asking first, and that `taxilane clean --yes` is run only after asking.
@@ -277,11 +277,11 @@ The `resources` topic SHALL tell agents, in every repository and on every platfo
 - **THEN** the session-start context of a worktree that declares the emulator, simulator, docker-compose, desktop-app and flutter providers still fits twelve lines
 
 ### Requirement: Rule for another session in the same checkout
-The `parallel` topic SHALL tell agents, when the runner in use is available, that another session in a checkout that already has one (for example the main checkout, when a worktree doesn't fit) is opened with `taxilane open <id | path> --<runner> --new`, naming the runner in use, and that it reports the new session's name to message it. The context injected at session start SHALL NOT carry this rule.
+The `parallel` topic SHALL tell agents, when the runner in use is available, that another session in a checkout that already has one (for example the main checkout, when a worktree doesn't fit) is opened with `taxilane open <id | path> --<runner> --new`, naming the runner in use and adding `--no-focus` when it's Herdr, and that it reports the new session's name to message it. The context injected at session start SHALL NOT carry this rule.
 
 #### Scenario: Herdr in use
 - **WHEN** Herdr is the runner in use and available, and the user runs `taxilane guide parallel`
-- **THEN** the output says to open another session in a checkout that already has one with `taxilane open <id | path> --herdr --new`
+- **THEN** the output says to open another session in a checkout that already has one with `taxilane open <id | path> --herdr --new --no-focus`
 
 #### Scenario: Runner not available
 - **WHEN** no runner is available and the user runs `taxilane guide parallel`
@@ -317,3 +317,14 @@ The workflow rules the session-start context carries SHALL fit at most twelve li
 #### Scenario: Guide unchanged
 - **WHEN** the user runs `taxilane guide resources` in a repository that declares the emulator provider
 - **THEN** the output still includes the full emulator rule, with `adb start-server` and the `-s`, `-e` and `-d` flags
+
+### Requirement: Agents open sessions in Herdr without taking the focus
+When the runner in use is Herdr, the `parallel` topic and the context injected at session start SHALL include `--no-focus` in the commands that open another session, and the topic SHALL say to leave it out when the person asks to be taken there. With another runner they SHALL NOT mention it.
+
+#### Scenario: Session start with Herdr in use
+- **WHEN** the runner in use is Herdr, Herdr is installed, and a Claude Code session starts in a worktree
+- **THEN** the context says to open another session with `taxilane open <id> --herdr --no-focus`
+
+#### Scenario: The person wants to go there
+- **WHEN** Herdr is the runner in use and available, and the user runs `taxilane guide parallel`
+- **THEN** the output says to leave `--no-focus` out when the person asks to be taken to the session

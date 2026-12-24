@@ -33,7 +33,7 @@ val ARGV_EXCEPTIONS: Set<String> = setOf(
 
 val FILE_LENGTH_CAPS: Map<String, Int> = mapOf(
     cli("CommandJson.kt") to 948,
-    cli("TaxilaneCli.kt") to 3187,
+    cli("TaxilaneCli.kt") to 3152,
     core("domain/model/WorktreeError.kt") to 456,
     desktop("AppContainer.kt") to 1015,
     desktop("main.kt") to 453,
@@ -74,7 +74,6 @@ val MODEL_VOCABULARY_EXCEPTIONS: Set<String> = setOf(
 )
 
 val RUNNER_CONSTRUCTION_EXCEPTIONS: Set<String> = setOf(
-    cli("TaxilaneCli.kt"),
     desktop("AppContainer.kt"),
 )
 

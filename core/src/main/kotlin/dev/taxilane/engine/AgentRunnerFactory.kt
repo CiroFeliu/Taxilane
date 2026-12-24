@@ -1,0 +1,52 @@
+package dev.taxilane.engine
+
+import dev.taxilane.domain.io.AgentRunner
+import dev.taxilane.domain.io.ProcessEnvironmentReader
+import dev.taxilane.domain.model.RunnerId
+import dev.taxilane.domain.usecase.ClaudeSessionNaming
+import dev.taxilane.domain.usecase.HerdrAgentLauncher
+import dev.taxilane.domain.usecase.HerdrAgentRunner
+import dev.taxilane.domain.usecase.HerdrAppAgentLauncher
+import dev.taxilane.domain.usecase.HerdrAppAgentRunner
+import dev.taxilane.domain.usecase.OrcaAgentRunner
+import kotlin.time.Duration
+
+class AgentRunnerFactory(
+    private val engine: TaxilaneEngine,
+    private val processEnvironment: ProcessEnvironmentReader,
+    private val agentStartTimeout: Duration,
+    private val isClaudeProcessAlive: (Long) -> Boolean,
+    private val isWindows: Boolean,
+) {
+    private val ports = engine.ports
+
+    fun create(id: RunnerId, takesFocus: Boolean): AgentRunner = when (id) {
+        RunnerId.HERDR -> HerdrAgentRunner(ports.herdr, engine.resolveEnvironment, herdrLauncher(takesFocus))
+        RunnerId.ORCA -> OrcaAgentRunner(
+            ports.orca,
+            engine.resolveEnvironment,
+            sessionNaming(),
+            runningEmulator = engine.readEmulatorStates::runningSerial,
+            runningSimulator = engine.readSimulatorStates::runningUdid,
+            heldPhysicalDevice = engine.physicalDeviceLedger::connectedAndroidSerial,
+        )
+        RunnerId.HERDR_APP -> HerdrAppAgentRunner(
+            ports.herdrApp,
+            engine.resolveEnvironment,
+            HerdrAppAgentLauncher(ports.herdrApp, sessionNaming(), isWindows, timeout = agentStartTimeout),
+        )
+    }
+
+    private fun sessionNaming() =
+        ClaudeSessionNaming(ports.claudeSessions, isClaudeProcessAlive, agentStartTimeout, processEnvironment = processEnvironment)
+
+    private fun herdrLauncher(takesFocus: Boolean) =
+        HerdrAgentLauncher(
+            ports.herdr,
+            agentStartTimeout,
+            registry = ports.claudeSessions,
+            isClaudeProcessAlive = isClaudeProcessAlive,
+            usesPowerShell = isWindows,
+            takesFocus = takesFocus,
+        )
+}

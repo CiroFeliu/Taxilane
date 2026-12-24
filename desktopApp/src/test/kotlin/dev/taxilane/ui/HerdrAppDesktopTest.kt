@@ -49,6 +49,7 @@ class HerdrAppDesktopTest {
                 "Opened \"TASK-123\" in the Herdr app with its agent",
                 "\"TASK-123\" was open in the Herdr app without an agent; started its agent in a new tab",
                 "\"TASK-123\" already had an agent running in the Herdr app; switched to it",
+                "\"TASK-123\" already had an agent running in the Herdr app; switched to it",
             ),
             outcomes.map { EnglishStrings.successMessage(it) },
         )

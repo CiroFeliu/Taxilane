@@ -417,7 +417,7 @@ When creating the worktree of one repository fails, Taxilane SHALL handle that r
 - **THEN** the context is the same as before
 
 ### Requirement: Tell the multirepo agent about the multirepo
-`taxilane hook session-start` in the multirepo folder SHALL print a context naming the multirepo, its repositories with their paths, the multirepo folder's `AGENTS.md` when it exists, and saying that `taxilane status` lists the groups, `taxilane new <id>` creates one and `taxilane open <id> --<runner>`, naming the runner in use, opens its worktrees, without writing to `CLAUDE_ENV_FILE`.
+`taxilane hook session-start` in the multirepo folder SHALL print a context naming the multirepo, its repositories with their paths, the multirepo folder's `AGENTS.md` when it exists, and saying that `taxilane status` lists the groups, `taxilane new <id>` creates one and `taxilane open <id> --<runner>`, naming the runner in use and adding `--no-focus` when it's Herdr, opens its worktrees, without writing to `CLAUDE_ENV_FILE`.
 
 #### Scenario: Session in the multirepo folder
 - **WHEN** Claude Code starts a session in `~/projects/product`
@@ -430,6 +430,10 @@ When creating the worktree of one repository fails, Taxilane SHALL handle that r
 #### Scenario: Shared instructions
 - **WHEN** `~/projects/product/AGENTS.md` exists
 - **THEN** the context says to read it for what all the repositories share
+
+#### Scenario: Herdr in use
+- **WHEN** Herdr is the runner in use and Claude Code starts a session in `~/projects/product`
+- **THEN** the context says `taxilane open <id> --herdr --no-focus` opens a group's worktrees
 
 ### Requirement: Show groups from the command line
 `taxilane status` in the multirepo folder SHALL list every group by branch with, per repository, its alias, path, uncommitted changes, commits ahead and behind its base (its branch's recorded base in that repository, or the repository's base branch), whether it's merged into its base or the repository's base branch and the agents running in it, then the ungrouped worktrees of each repository, and with `--json` print the same data as one JSON object. Inside a repository it SHALL behave as before.
@@ -832,7 +836,7 @@ In a multirepo declaration, aliases SHALL use only lowercase letters, digits and
 - **THEN** the declaration is invalid and the problem names the `name`
 
 ### Requirement: Report each worktree of an opened group
-Opening a group's worktrees in Herdr SHALL report each worktree as `opened`, `started-agent`, `focused` or failed, with its agent's pane. A worktree that fails SHALL NOT stop the others.
+Opening a group's worktrees in Herdr SHALL report each worktree as `opened`, `started-agent`, `focused`, `already-open` (a live agent left without the focus by `--no-focus`) or failed, with its agent's pane. A worktree that fails SHALL NOT stop the others.
 
 #### Scenario: Failure doesn't stop the others
 - **WHEN** opening `api` fails in Herdr, or its agent doesn't start in time
@@ -884,3 +888,18 @@ When Herdr already has the multirepo's workspace open, `taxilane open --herdr` w
 #### Scenario: Unexpected arguments
 - **WHEN** the user runs `taxilane multirepo list` with a positional argument or an option other than `--json`
 - **THEN** the command prints its usage and exits with code 2
+
+### Requirement: Open a group or the multirepo agent without taking the focus
+In a multirepo folder, `taxilane open <id-or-branch> --no-focus` in Herdr SHALL open every worktree of the group, and `taxilane open --no-focus` in Herdr SHALL open the multirepo's agent, as `taxilane open --herdr --no-focus` opens one worktree: the focus stays in the pane that had it during the whole command, and a live agent is reported as `already-open` without being focused.
+
+#### Scenario: Group
+- **WHEN** the user runs `taxilane open TASK-123 --herdr --no-focus --json` in `~/projects/product`, `app` has a live agent and `api` isn't open
+- **THEN** `api` opens with its agent, `app`'s entry has `result` `already-open` with its `pane_id`, `api`'s has `opened`, and the focus doesn't move
+
+#### Scenario: Multirepo agent not open
+- **WHEN** the user runs `taxilane open --herdr --no-focus` in `~/projects/product` and Herdr has no workspace there
+- **THEN** the workspace opens with the multirepo's agent and the focus doesn't move
+
+#### Scenario: Multirepo agent already running
+- **WHEN** the multirepo's agent is live in Herdr and the user runs `taxilane open --herdr --no-focus --json`
+- **THEN** the output has `"opened": false` and `"herdr": "already-open"` with the agent's pane, and the focus doesn't move

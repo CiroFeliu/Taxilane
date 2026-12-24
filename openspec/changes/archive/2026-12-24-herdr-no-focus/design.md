@@ -40,7 +40,7 @@
 
 ### The focused pane is never reused without focus
 
-`HerdrPane` gets `focused`, false when Herdr doesn't report it. In `paneForAgent`, without focus, a focused pane gives `Split`, before looking at its processes, so it's neither typed into nor closed. The issue doesn't mention this case, but its criterion that what the person types never mixes with the launch needs it.
+`HerdrPane` gets `focused`, false when Herdr doesn't report it. In `paneForAgent`, without focus, a focused pane gives `Split`, so it's neither typed into nor closed. The focus is read after the processes, right before the choice is used, and again right before a pane is closed (`closeReplacedPane`), because resolving the environment takes long enough for the person to enter the pane meanwhile. A pane they entered stays open next to the agent's. The issue doesn't mention this case, but its criterion that what the person types never mixes with the launch needs it.
 
 ### Refused in Orca and the Herdr app
 
@@ -55,7 +55,7 @@ The check runs first in `open`, on the resolved runner, before looking for the t
 
 ### Code moves out of the capped files
 
-- The runner wiring of `TaxilaneCli.kt` (`agentRunner`, `runnerFor`, `runnerInUse`, the launchers, the session naming) and the new check go to `OpenRunners.kt`. The cap of `TaxilaneCli.kt` is lowered to its new length.
+- The runner construction of `TaxilaneCli.kt` (the runners, their launchers and the session naming) goes to `AgentRunnerFactory` in `engine`, where the architecture rules want it, so `TaxilaneCli.kt` leaves `RUNNER_CONSTRUCTION_EXCEPTIONS`. Which runner a command uses, and the new check, go to `OpenRunners.kt` in the CLI. The desktop app keeps building its own runners. The cap of `TaxilaneCli.kt` is lowered to its new length.
 - The help of `open` goes from `CliHelp.kt` to `OpenHelp.kt`.
 
 ## Risks / Trade-offs
