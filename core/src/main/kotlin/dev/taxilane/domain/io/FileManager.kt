@@ -42,6 +42,8 @@ interface FileManager {
 
     fun setLastModifiedMillis(path: String, millis: Long)
 
+    fun createTemporaryDirectory(prefix: String): String
+
     fun deleteRecursively(path: String)
 
     fun listNames(path: String): List<String>?

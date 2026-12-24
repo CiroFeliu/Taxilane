@@ -223,6 +223,8 @@ class InMemoryFileManager(
         }
     }
 
+    override fun createTemporaryDirectory(prefix: String): String = "/tmp/$prefix${tick()}".also(::createDirectories)
+
     override fun deleteRecursively(path: String) {
         val target = noFollowPath(path) ?: return
         nodes.keys.filter { it == target || (nodes[target] is Directory && it.startsWith("$target/")) }.forEach { nodes.remove(it) }

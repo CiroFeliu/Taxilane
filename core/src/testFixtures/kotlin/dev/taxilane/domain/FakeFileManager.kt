@@ -52,6 +52,8 @@ class FakeFileManager(
         modifiedAt[path] = millis
     }
 
+    override fun createTemporaryDirectory(prefix: String): String = "/tmp/$prefix"
+
     val deletedRecursively = mutableListOf<String>()
     var lockedFolders: Set<String> = emptySet()
 

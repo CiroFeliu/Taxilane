@@ -32,7 +32,7 @@ internal fun overlapLines(overlap: WorktreeOverlap, scopedBranch: String?, scope
             if (scoped) "No file of ${scopedBranch ?: DETACHED} is changed by another worktree." else "No file is changed by more than one worktree.",
         )
     }
-    return overlap.files.flatMap { file -> listOf(file.path) + file.worktrees.map { "  ${overlapWorktreeLine(it)}" } }
+    return overlap.files.flatMap { file -> listOf(file.path) + (file.worktrees.map(::overlapWorktreeLine) + mergeLines(file)).map { "  $it" } }
 }
 
 private fun overlapWorktreeLine(worktree: OverlapWorktree): String =
@@ -62,6 +62,8 @@ internal fun overlapJson(repository: String, worktree: String?, overlap: Worktre
                         }
                     }
                 }
+                put("merge", mergeName(file.merge))
+                putJsonArray("pairs") { file.pairs.forEach { add(pairJson(it)) } }
             }
         }
     }

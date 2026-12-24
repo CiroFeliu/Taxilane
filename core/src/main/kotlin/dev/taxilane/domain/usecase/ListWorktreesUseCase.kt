@@ -27,13 +27,26 @@ class ListWorktreesUseCase(
         if (!result.isSuccess) {
             throw WorktreeError.GitCommandFailed(result.command, result.exitCode, result.stderr)
         }
-        parseWorktreeList(result.stdout).mapIndexed { index, worktree ->
+        val listed = parseWorktreeList(result.stdout)
+        if (listed.none { sameDirectory(it.path, config.baseRepositoryPath) } && isInsideAnotherRepository()) {
+            throw WorktreeError.RepositoryNotFound(config.baseRepositoryPath)
+        }
+        listed.mapIndexed { index, worktree ->
             when {
                 sameDirectory(worktree.path, config.baseRepositoryPath) -> worktree.copy(isMain = true)
                 index == 0 && normalizePath(worktree.path).contains("/.git/modules/") -> worktree.copy(path = config.baseRepositoryPath, isMain = true)
                 else -> worktree
             }
         }
+    }
+
+    private suspend fun isInsideAnotherRepository(): Boolean {
+        val prefix = executor.executeWithin(
+            command = listOf("git", "rev-parse", "--show-prefix"),
+            timeout = CommandTimeouts.GIT_READ,
+            workingDirectory = config.baseRepositoryPath,
+        )
+        return prefix.isSuccess && prefix.stdout.isNotBlank()
     }
 }
 
