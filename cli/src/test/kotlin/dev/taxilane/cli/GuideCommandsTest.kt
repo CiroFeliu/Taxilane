@@ -224,7 +224,7 @@ class GuideCommandsTest {
         assertEquals(0, cli().run(listOf("guide", "worktrees")))
 
         assertTrue(out.contains("Before opening a pull request, run `taxilane overlap`"), out.toString())
-        assertTrue(out.contains("tell the person which files and worktrees your change shares"), out.toString())
+        assertTrue(out.contains("tell the person which files and worktrees your change shares and which of them it says would conflict"), out.toString())
     }
 
     @Test

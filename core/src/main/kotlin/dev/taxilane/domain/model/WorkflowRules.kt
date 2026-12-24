@@ -137,7 +137,7 @@ object WorkflowRules {
             "worktrees.overlap",
             WorkflowTopic.WORKTREES,
             "Before opening a pull request, run `taxilane overlap`; if it lists files, tell the person which files " +
-                "and worktrees your change shares, since those pull requests may conflict.",
+                "and worktrees your change shares and which of them it says would conflict.",
         ),
         WorkflowRule(
             "worktrees.handoff",
