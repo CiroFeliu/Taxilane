@@ -292,10 +292,10 @@ Left out:
 ### Parallel changes that don't collide
 
 `taxilane overlap` lists the files that several worktrees of a repository change at once, and the guide tells agents to check it before their pull request.
+It also says which of those files would conflict when merged.
 What's left:
 
 - A mark in the control tower on each worktree whose files another worktree changes, with the shared files and worktrees in its inspector.
-- Telling whether the shared files would actually conflict when merged, instead of only that they are shared.
 
 ### Custom pools
 

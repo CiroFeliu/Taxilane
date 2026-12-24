@@ -345,10 +345,11 @@ interface FileManager {
     fun writeText(path: String, text: String)
     fun readText(path: String): String?
     fun lastModifiedMillis(path: String): Long?
+    fun createTemporaryDirectory(prefix: String): String
 }
 ```
 
-Abstracts the filesystem so that copying secrets and measuring worktrees is unit-testable without touching disk. `isInside` tells whether `path`, once its nearest existing ancestor is resolved through symlinks, is inside `root`; provisioning checks it before every copy, link and environment file write, so a hostile symlink in a branch can't make Taxilane write outside the worktree. `copy` creates the destination's missing parent folders. `createSymbolicLink` replaces whatever is at `link` with a symlink, or throws `SymbolicLinksNotSupported` where links can't be created (e.g. Windows without the privilege); `isSymbolicLinkTo` and `hasSameContent` are what the provisioning check compares. `listTree` returns a `DirectoryListing` of a folder: its regular `files` and the symbolic links it skips (`skippedLinks`), both as relative, `/`-separated paths, hidden files included, without following links, and nothing if the folder is missing. `isSymbolicLink` tells a link apart without following it, and `deleteFile` removes one file or link, doing nothing if it's missing. `directorySize` adds up the regular files under `path`, skipping the folders in `excluding`. `modificationStamps` returns every file and folder under `path` (or `path` itself if it's a file) with its last-modified time, and nothing if it doesn't exist. `readProperties` reads a Java properties file (such as `gradle.properties`), empty if it's missing or unreadable. `writeText` replaces a file atomically, creating its folders; `readText` returns its content, or `null` if it's missing or unreadable. `lastModifiedMillis` returns a file's last-modified time, or `null` if it's missing or unreadable.
+Abstracts the filesystem so that copying secrets and measuring worktrees is unit-testable without touching disk. `isInside` tells whether `path`, once its nearest existing ancestor is resolved through symlinks, is inside `root`; provisioning checks it before every copy, link and environment file write, so a hostile symlink in a branch can't make Taxilane write outside the worktree. `copy` creates the destination's missing parent folders. `createSymbolicLink` replaces whatever is at `link` with a symlink, or throws `SymbolicLinksNotSupported` where links can't be created (e.g. Windows without the privilege); `isSymbolicLinkTo` and `hasSameContent` are what the provisioning check compares. `listTree` returns a `DirectoryListing` of a folder: its regular `files` and the symbolic links it skips (`skippedLinks`), both as relative, `/`-separated paths, hidden files included, without following links, and nothing if the folder is missing. `isSymbolicLink` tells a link apart without following it, and `deleteFile` removes one file or link, doing nothing if it's missing. `directorySize` adds up the regular files under `path`, skipping the folders in `excluding`. `modificationStamps` returns every file and folder under `path` (or `path` itself if it's a file) with its last-modified time, and nothing if it doesn't exist. `readProperties` reads a Java properties file (such as `gradle.properties`), empty if it's missing or unreadable. `writeText` replaces a file atomically, creating its folders; `readText` returns its content, or `null` if it's missing or unreadable. `lastModifiedMillis` returns a file's last-modified time, or `null` if it's missing or unreadable. `createTemporaryDirectory` creates a new empty folder only the user can read, which the caller deletes.
 
 ### `ClipboardWriter`
 
@@ -859,6 +860,17 @@ The branch a new branch starts from is recorded in the repository's Git config a
 - `ReadBaseBranchesUseCase` reads every record with one `git config --get-regexp`, returning a map from branch to base (exit code 1 without output is an empty map).
 - `ResolveRecordedBasesUseCase` returns, per branch, the `MainBranch` of its recorded base: one `ReadBaseBranchesUseCase` read plus one `resolveBranchRef` per distinct base. Unresolvable bases are left out and a failed read gives an empty map, so callers fall back to the main branch (`recordedBases[branch] ?: mainBranch`). `taxilane status`, `taxilane clean`, the desktop app's list and each repository of a multirepo group (`RepositoryBases`) use it to pass each worktree's base to `ReadWorktreeStatusUseCase`.
 - `SetBaseBranchUseCase` validates a branch with `ResolveBaseBranchUseCase` in the base repository (`NotABranch` otherwise) and writes the same key.
+
+### `ReadWorktreeOverlapUseCase`
+
+Finds the files that more than one worktree changes against its own base, and forecasts whether merging those worktrees would conflict. The list comes from one `git merge-base`, `git diff --name-only` and `git ls-files --others` per worktree. The forecast (`OverlapMergeForecaster`) merges each pair of worktrees that shares a file, in a temporary folder:
+
+1. An empty bare repository borrows the real one's objects through `objects/info/alternates`. It has no attributes and no configuration, so no merge driver runs and every merge is Git's text merge.
+2. Each worktree becomes a temporary commit: its index is copied, and `git add --all`, `git write-tree` and `git commit-tree` run on the copy, with the new objects and no hooks in the temporary folder. This is how uncommitted changes and new files count.
+3. `git merge-tree --write-tree --name-only` gives the files in conflict of each pair, and `git diff-tree --raw` from their common commit what each side changed.
+4. `git check-attr merge` and `merge.default` (`MergeAttributes`) tell which files the text merge can't answer for: a driver makes the answer unknown, and an unset or `binary` attribute makes two different changes a conflict.
+
+`MergeForecast` is `Clean`, `Conflict` or one of the `Unknown` reasons: `GitTooOld` (below 2.38), `MergeDriver`, `MovedOnOneSide` and `Failed`. A failure stays in its pair and never hides the list of files.
 
 ### `ResolveStartPointUseCase`
 
