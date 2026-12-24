@@ -22,7 +22,7 @@ For each Claude Code session whose hooks run in a Herdr pane, Taxilane SHALL rep
 - **THEN** the visible agent name is `claude · terminado` and its state label is `terminado`
 
 ### Requirement: Transitions without a hook are followed
-After reporting `needs you` or `in background`, the background report SHALL keep watching the pane, every 5 seconds and for at most 12 hours. After `needs you`, it SHALL go back to Herdr's own state, as for a working agent, once Herdr shows the agent neither blocked nor, before Herdr saw it blocked, working, except for a permission prompt (see "A resolved permission prompt stops needing you"). After `in background`, it SHALL report `done` once a process listing shows the background shells ended, unless the turn left a subagent running (see "A turn waiting for a subagent is in background"). It SHALL stop as soon as the pane shows something else than what it reported.
+After reporting `needs you` or `in background`, the background report SHALL watch the pane every 5 seconds for at most 12 hours, and stop once the pane shows something else than what it reported. After `needs you`, it SHALL go back to Herdr's own state, as for a working agent, once Herdr shows the agent neither blocked nor, before Herdr saw it blocked, working. After `in background`, with no subagent left running, it SHALL report `done` once a process listing shows the background shells ended.
 
 #### Scenario: Permission granted
 - **WHEN** Taxilane reported `claude · needs you` to a pane, Herdr saw the agent blocked, and the user answers the permission prompt, so Herdr sees it working
