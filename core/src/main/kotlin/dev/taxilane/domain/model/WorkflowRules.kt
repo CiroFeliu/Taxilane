@@ -27,6 +27,7 @@ enum class WorkflowCondition(val label: String) {
     MOBILE_PROVIDER("when the repository declares the emulator or ios-simulator provider"),
     CUSTOM_POOLS("when the repository declares pools in .taxilane.json"),
     ANDROID_CLI("when the repository declares the emulator provider and Google's `android` CLI is installed"),
+    AGENT_DEVICE("when the repository declares the emulator or ios-simulator provider and `agent-device` is installed"),
 }
 
 data class WorkflowRule(
@@ -56,6 +57,7 @@ data class WorkflowContext(
     val pythonProject: PythonProject? = null,
     val androidCliInstalled: Boolean = false,
     val androidCliMetrics: Boolean = false,
+    val agentDeviceInstalled: Boolean = false,
 ) {
     fun holds(condition: WorkflowCondition): Boolean = when (condition) {
         WorkflowCondition.ALWAYS -> true
@@ -72,6 +74,7 @@ data class WorkflowContext(
         WorkflowCondition.MOBILE_PROVIDER -> emulatorProvider || simulatorProvider
         WorkflowCondition.CUSTOM_POOLS -> customPools.isNotEmpty()
         WorkflowCondition.ANDROID_CLI -> emulatorProvider && androidCliInstalled
+        WorkflowCondition.AGENT_DEVICE -> agentDeviceInstalled && (emulatorProvider || simulatorProvider)
     }
 }
 
@@ -98,6 +101,7 @@ object WorkflowRules {
     private const val NODE_RULE_ID = "resources.node"
     private const val PYTHON_RULE_ID = "resources.python"
     private const val ANDROID_CLI_RULE_ID = "resources.android-cli"
+    private const val AGENT_DEVICE_RULE_ID = "resources.agent-device"
 
     val all: List<WorkflowRule> = listOf(
         WorkflowRule(
@@ -202,6 +206,13 @@ object WorkflowRules {
             onlyWhenApplicable = true,
         ),
         WorkflowRule(
+            AGENT_DEVICE_RULE_ID,
+            WorkflowTopic.RESOURCES,
+            agentDeviceRuleText(android = true, ios = true),
+            WorkflowCondition.AGENT_DEVICE,
+            onlyWhenApplicable = true,
+        ),
+        WorkflowRule(
             FLUTTER_RULE_ID,
             WorkflowTopic.RESOURCES,
             flutterRuleText(usesFvm = false, android = true, ios = true),
@@ -296,6 +307,7 @@ object WorkflowRules {
         NODE_RULE_ID -> copy(text = nodeRuleText(context.nodeProject))
         PYTHON_RULE_ID -> copy(text = pythonRuleText(context.pythonProject))
         ANDROID_CLI_RULE_ID -> copy(text = androidCliRuleText(context.androidCliMetrics))
+        AGENT_DEVICE_RULE_ID -> copy(text = agentDeviceRuleText(context.emulatorProvider, context.simulatorProvider))
         else -> this
     }
 
