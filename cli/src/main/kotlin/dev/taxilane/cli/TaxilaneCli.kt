@@ -2790,7 +2790,7 @@ class TaxilaneCli(
             }
             if (folder == null && event in DESKTOP_RELEASING_EVENTS) releaseDesktopTurn.ifHeldBy(sessionPath)
             notify(state)
-            if (folder == null) owner!!.second.let { orcaBoard.startSync(it); herdrState.start(state, sessionId, agentProcessId, now().toEpochMilli()) }
+            if (folder == null) owner!!.second.let { orcaBoard.startSync(it); herdrState.start(state, sessionId, agentProcessId, now().toEpochMilli(), input) }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {

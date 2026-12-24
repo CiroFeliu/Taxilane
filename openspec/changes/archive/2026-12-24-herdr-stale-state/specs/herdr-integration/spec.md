@@ -66,7 +66,7 @@ After reporting `needs you` for a permission prompt, the background report SHALL
 - **THEN** the label stays
 
 ### Requirement: A turn waiting for a subagent is in background
-When Claude Code's `Stop` hook lists a running subagent among its background tasks, Taxilane SHALL report `in background` to the session's pane. It SHALL report `done` only once the background shells ended and Herdr showed the agent not working in two consecutive checks. When the hook lists no background tasks or doesn't say, only the background shells SHALL decide.
+When Claude Code's `Stop` hook lists a running subagent among its background tasks, Taxilane SHALL report `in background` to the session's pane. It SHALL report `done` only once the background shells ended and Herdr showed the agent idle or done in two consecutive checks. An idle notification SHALL NOT replace `in background`. When the hook lists no background tasks or doesn't say, only the background shells SHALL decide.
 
 #### Scenario: Turn ends with a subagent running
 - **WHEN** a Claude turn ends while a subagent it started runs in the background, with no background shell
@@ -82,6 +82,10 @@ When Claude Code's `Stop` hook lists a running subagent among its background tas
 
 #### Scenario: Shell ends before the subagent
 - **WHEN** a turn ended with a background shell and a subagent, the shell ends and Herdr still shows the agent working
+- **THEN** the label stays `in background`
+
+#### Scenario: Idle notification while the subagent runs
+- **WHEN** a pane shows `claude · in background` and Claude Code notifies that the session is idle
 - **THEN** the label stays `in background`
 
 #### Scenario: Claude Code without the list

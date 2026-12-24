@@ -25,6 +25,6 @@ None.
 
 ## Impact
 
-- `HerdrAgentStateReporter` in `core`; `HerdrStateHook.kt` and one call in `TaxilaneCli.kt` in `cli`. The internal `hook herdr-state` command gains two flags.
+- `HerdrAgentStateReporter` in `core`; `HerdrStateHook.kt` and one call in `TaxilaneCli.kt` in `cli`. The internal `hook herdr-state` command gains three flags.
 - `docs/agents.md` and its Spanish translation.
 - No change to the hooks users have installed, to the desktop app or to `taxilane status`.

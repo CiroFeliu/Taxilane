@@ -268,6 +268,8 @@ Taxilane's view is only neutral if it sees every agent:
 
 - Agent states for agents other than Claude Code (Codex, Gemini…), which have no equivalent hooks today.
 - The "in background" state for agents other than Claude Code, once their background commands have a recognisable process signature; today only Claude Code's background shells are detected.
+- Counting a Claude turn that waits for a background subagent as in background in the desktop app, `taxilane status` and the notifications, as Herdr's sidebar now does; today they show it as done.
+- Checking which of Claude Code's notifications don't wait for you (such as `agent_completed`) and no longer showing them as "needs you".
 - An "out of quota" state for an agent stopped because it used up its plan's usage limit, told apart from one that waits or is idle, with the time the limit resets when the agent reports it, in `taxilane status` (and its `--json`) and the control tower; today Taxilane has no such state.
   Taxilane only gives the signal: resuming the work is still up to the agent or its runner, since Taxilane doesn't run agents.
 - Notifying in the desktop app the turns shorter than its agent check (up to a minute with the window hidden), which go from idle to done without being seen working, by reading Herdr's completion counter.
