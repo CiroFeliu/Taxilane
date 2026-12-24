@@ -115,7 +115,6 @@ Una demo en otro Mac mostró por qué: la app, abierta desde el Dock, recibe el 
 Ninguno de los dos fallos apareció en la máquina de desarrollo, cuya propia configuración los tapa.
 Por orden:
 
-- Arrancar los comandos en segundo plano de Taxilane en la app empaquetada, cuyo runtime no tiene `bin/java`, y que un hook de Claude Code nunca falle porque uno de ellos no pueda arrancar ([#443](https://github.com/CiroFeliu/Taxilane/issues/443)).
 - Tests que obligan al producto a cumplirlo:
   - Subir hasta el 100% los suelos de cobertura que exige CI: las líneas (hoy 97%) y ramas (97%) de la app de escritorio fuera de sus composables, que cubren los tests end to end.
     Las líneas de `core` y `cli`, las ramas de `cli`, todas las ramas de `core` a las que llega alguna entrada, y los textos y los ajustes de proyecto de la app de escritorio ya están cubiertos.
@@ -141,7 +140,6 @@ Taxilane 1.0.0 mantiene los nombres de ShogunAi hasta el 10 de enero de 2027, y 
 - Encontrar la causa raíz de los errores que cerraban la ventana de Preferencias, a partir de las entradas que el aislamiento deja ahora en el registro de diagnóstico, y del crash nativo visto en otra máquina que dejó un informe de diagnóstico vacío.
 - Comprobar en un Windows real que borrar y limpiar worktrees con salidas de build de más de 260 caracteres de profundidad funciona ahora (el soporte de rutas largas de Git y el borrado del resto solo están cubiertos con pruebas con dobles).
 - Sacar del hilo de la interfaz los puertos por proyecto de `ProjectWorktrees` que aún se ejecutan en el dispatcher de quien los llama (estados de emuladores y simuladores, puertos, liberar recursos), como ya hacen las vistas de la máquina.
-- Ocultar enteras, en el registro y el informe de diagnóstico, las rutas con espacios que no sean la carpeta del plugin de Herdr: hoy solo se sustituye la parte anterior al primer espacio.
 - Comprobar el estado de los daemons de Maven con un daemon real de mvnd 2.x: se comprobó con mvnd 1.0.6, y 2.x está cubierto por su código fuente y por tests con su argumento de log.
 - Soporte de repositorios bare con worktrees (el esquema «bare clone»), que cambia lo que significan el repositorio base y copiar desde él.
   Hoy Taxilane los rechaza con un error específico.

@@ -2,6 +2,11 @@ package dev.taxilane.domain.usecase
 
 import dev.taxilane.domain.io.DiagnosticsLog
 import dev.taxilane.domain.model.CommandLineToolState
+import dev.taxilane.domain.model.ProviderToolProblem
+import dev.taxilane.domain.model.ProviderToolId
+import dev.taxilane.domain.model.MultirepoProblem
+import dev.taxilane.domain.model.HostPathSource
+import dev.taxilane.domain.model.AgentToolId
 import dev.taxilane.domain.model.DiagnosticEntry
 import dev.taxilane.domain.model.DiagnosticKind
 import dev.taxilane.domain.model.CheckState
@@ -100,7 +105,7 @@ class DiagnosticReportTest {
         val installation = InstallationReport(
             listOf(InstallationCheck(CheckState.FAILED, InstallationFinding.ProjectFiles("main-repo", base, false, 1, listOf(missing)))),
         )
-        val redactor = Redactor("/Users/jane", "jane", { listOf("main-repo") }, { emptyList() })
+        val redactor = Redactor("/Users/jane", "jane", { listOf("main-repo") }, { emptyList() }, { emptyList() })
 
         val report = DiagnosticReport("1.2.3", FakeLog(), properties::get, installation = { installation }, redact = redactor::redact).build()
 
@@ -119,11 +124,68 @@ class DiagnosticReportTest {
                 InstallationCheck(CheckState.WARNING, InstallationFinding.HerdrPluginCheck(HerdrPluginStatus(HerdrPluginState.MISSING))),
             ),
         )
-        val redactor = Redactor("/Users/jane", "jane", { emptyList() }, { emptyList() })
+        val redactor = Redactor("/Users/jane", "jane", { emptyList() }, { emptyList() }, { emptyList() })
 
         val report = DiagnosticReport("1.2.3", FakeLog(), properties::get, installation = { installation }, redact = redactor::redact).build()
 
         assertTrue(report.contains("Taxilane's Herdr plugin in <path> is broken: manifest unavailable"), report)
+    }
+
+    @Test
+    fun `every path of the installation check is hidden whole and the rest of its line stays`() = runBlocking {
+        val folder = "/Volumes/This is Acme"
+        fun tool(problem: ProviderToolProblem?, location: String? = null) =
+            InstallationFinding.ProviderTool("api", ProviderToolId.GRADLE_JAVA, location, problem)
+        fun file(reason: UnavailableReason) = UnavailableLocalFile("a.env", "$folder/a.env", LocalFileOrigin.PROJECT, reason)
+        val findings = listOf(
+            InstallationFinding.Git("$folder/git", "2.45.1", "2.29"),
+            InstallationFinding.PathSource(HostPathSource.LOGIN_SHELL, "$folder/zsh"),
+            InstallationFinding.TaxilaneCommand(CommandLineToolState.INSTALLED_NOT_ON_PATH, "$folder/bin/taxilane", "$folder/bin", false),
+            InstallationFinding.Hooks("$folder/.claude/settings.json", HooksInstallState.OUTDATED, listOf("SessionStart", "Stop")),
+            InstallationFinding.AgentTool(AgentToolId.HERDR, "$folder/herdr"),
+            InstallationFinding.ProjectFiles("api", folder, false, 2, listOf(file(UnavailableReason.Missing), file(UnavailableReason.BrokenLink("/Volumes/Acme Old")))),
+            tool(null, "$folder/java"),
+            tool(ProviderToolProblem.NotFound(listOf("$folder/jdk", "ANDROID_HOME (/Volumes/Work is Acme)"))),
+            tool(ProviderToolProblem.JavaHomeInvalid("$folder/jdk")),
+            tool(ProviderToolProblem.JavaNotInstalled(listOf(17), listOf("$folder/jdk"))),
+            tool(ProviderToolProblem.GradleJavaHomeInvalid("$folder/jdk", "$folder/gradle.properties")),
+            tool(ProviderToolProblem.DaemonCriteriaUnreadable("$folder/daemon.properties")),
+            tool(ProviderToolProblem.NoIosRuntime),
+            InstallationFinding.NotificationHelper("$folder/helper", runnable = false),
+            InstallationFinding.AndroidSkill(listOf("$folder/skills", "/Volumes/Acme Old")),
+            InstallationFinding.MultirepoCheck(
+                folder, "shop", listOf("api"), 1,
+                listOf(
+                    MultirepoProblem.InvalidDeclaration("$folder/multirepo.json", null),
+                    MultirepoProblem.RepositoryMissing("web", "$folder/web"),
+                    MultirepoProblem.GroupWorktreeMissing("feature/x", "api", "$folder/wt"),
+                    MultirepoProblem.NotTrusted,
+                ),
+            ),
+        )
+        val redactor = Redactor("/Users/jane", "jane", { emptyList() }, { emptyList() }, { emptyList() })
+        val installation = InstallationReport(findings.map { InstallationCheck(CheckState.WARNING, it) })
+
+        val report = DiagnosticReport("1.2.3", FakeLog(), properties::get, installation = { installation }, redact = redactor::redact).build()
+
+        assertFalse("Acme" in report || "Volumes" in report, report)
+        listOf(
+            "Claude Code hooks are out of date in <path> (SessionStart, Stop)",
+            "taxilane is at <path>, but <path> isn't on the PATH",
+            "fix: Add <path> to your PATH",
+            "(looked in <path>, ANDROID_HOME (<path>))",
+            "Point org.gradle.java.home in <path> at a JDK's folder (the one with bin/java), or remove it",
+            "org.gradle.java.home is <path> in <path>, which has no bin/java",
+        ).forEach { assertTrue(it in report, "$it\n$report") }
+    }
+
+    @Test
+    fun `the reason a check couldn't run is redacted`() = runBlocking {
+        val redactor = Redactor("/Users/jane", "jane", { emptyList() }, { emptyList() }, { emptyList() })
+
+        val report = DiagnosticReport("1.2.3", FakeLog(), properties::get, { throw IllegalStateException("/Volumes/Acme Work/a is unreadable") }, redactor::redact).build()
+
+        assertTrue("couldn't run: <path> is unreadable" in report, report)
     }
 
     @Test

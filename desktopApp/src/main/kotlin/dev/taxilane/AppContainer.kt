@@ -6,6 +6,7 @@ import dev.taxilane.infrastructure.NioUserFolderStore
 import dev.taxilane.infrastructure.NotificationHelperLocator
 import dev.taxilane.ui.shell.LegacyLeftoversActions
 import dev.taxilane.ui.shell.LegacyLeftoversState
+import dev.taxilane.diagnostics.diagnosticsRedactor
 import dev.taxilane.domain.io.AgentRunner
 import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.usecase.HerdrAppFolder
@@ -136,7 +137,6 @@ import dev.taxilane.domain.usecase.CheckMultireposUseCase
 import dev.taxilane.domain.usecase.CheckProviderToolsUseCase
 import dev.taxilane.ui.shell.InstallationCheckState
 import dev.taxilane.domain.usecase.DiagnosticReport
-import dev.taxilane.domain.model.Redactor
 import dev.taxilane.domain.usecase.ListGradleDaemonsUseCase
 import dev.taxilane.domain.usecase.FetchRemoteUseCase
 import dev.taxilane.domain.usecase.ListBranchesUseCase
@@ -195,11 +195,10 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
 
     fun projectCatalogModifiedAt(): Long? = fileManager.lastModifiedMillis(files.projects.toString())
     var loadedBranches: () -> Collection<String> = { emptyList() }
-    private val redactor = Redactor(
+    private val redactor = diagnosticsRedactor(
         home = hostEnvironment.home,
-        userName = System.getProperty("user.name").orEmpty(),
-        projectNames = { runCatching { projectRepository.list().map { it.name } }.getOrDefault(emptyList()) },
-        branchNames = { runCatching { loadedBranches() }.getOrDefault(emptyList()) },
+        projects = projectRepository::list,
+        branches = { loadedBranches() },
     )
     val diagnosticsLog: DiagnosticsLog = RotatingFileDiagnosticsLog(files.logs, redact = redactor::redact)
     val diagnosticReport = DiagnosticReport(BuildInfo.VERSION, diagnosticsLog, installation = { checkInstallation() }, redact = redactor::redact)

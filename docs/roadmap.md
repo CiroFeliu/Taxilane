@@ -115,7 +115,6 @@ A demo on another Mac showed why: the app, opened from the Dock, gets macOS's mi
 Neither showed up on the developer's machine, whose own setup hides them.
 In order:
 
-- Starting Taxilane's background commands in the packaged app, whose runtime has no `bin/java`, and never failing a Claude Code hook because one of them can't start ([#443](https://github.com/CiroFeliu/Taxilane/issues/443)).
 - Tests that hold the product to it:
   - Raising the coverage floors that CI enforces up to 100%: the lines (97% today) and branches (97%) of the desktop app outside its composables, which the end-to-end tests cover.
     Lines of `core` and `cli`, branches of `cli`, every branch of `core` that some input can reach, and the desktop app's texts and project settings are already covered.
@@ -141,7 +140,6 @@ Taxilane 1.0.0 keeps the ShogunAi names working until January 10, 2027, and the 
 - Finding the root cause of the errors that closed the Preferences window, from the entries the isolation now leaves in the diagnostics log, and of the native crash seen on another machine that left an empty diagnostic report.
 - Checking on a real Windows machine that removing and cleaning up worktrees with build outputs deeper than 260 characters now succeeds (Git's long path support and the leftover fallback are covered by tests with fakes only).
 - Moving the per-project ports of `ProjectWorktrees` that still run on the caller's dispatcher (emulator and simulator states, ports, releasing resources) off the interface thread, as the machine views now do.
-- Hiding whole, in the diagnostics log and report, the paths with spaces other than the Herdr plugin's folder: today only the part before the first space is replaced.
 - Checking the state of Maven daemons on a real mvnd 2.x daemon: it was checked on mvnd 1.0.6, and 2.x is covered by its sources and by tests with its log argument.
 - Support for bare repositories with worktrees (the "bare clone" layout), which changes what the base repository and copying from it mean.
   Today Taxilane rejects them with a specific error.
