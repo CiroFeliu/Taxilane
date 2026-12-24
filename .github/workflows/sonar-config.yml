@@ -13,6 +13,7 @@ on:
       - "gradle/wrapper/**"
       - "buildSrc/**"
       - "gradle/libs.versions.toml"
+      - "integrations/herdr/herdr-plugin.toml"
       - ".github/workflows/quality.yml"
       - ".github/workflows/sonar-config.yml"
 
