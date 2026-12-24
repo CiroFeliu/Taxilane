@@ -140,7 +140,7 @@ Los agentes que comprueban algo con computer use se turnan para manejar el escri
 
 ## Huecos de build
 
-Los builds pesados lanzados con [`taxilane build run`](cli.md#build) ocupan uno de los huecos de build de la máquina, y los demás esperan en la cola. El resumen de Máquina muestra siempre **Builds** con los builds en marcha frente a los huecos, y mientras algún build está en marcha o espera también lo muestra la barra de estado, aunque ningún proyecto declare un provider. Su vista dice cuántos huecos da el perfil de capacidad, lista cada build en marcha con su worktree, su comando y desde cuándo, y después los builds que esperan, por orden; activa un worktree para ir a él. El número de huecos sale del perfil de Preferencias › Recursos, y el perfil Personalizado lo fija con **Builds a la vez**.
+Los builds pesados lanzados con [`taxilane build run`](cli.md#build) ocupan uno de los huecos de build de la máquina, o medio cuando son [pequeños](cli.md#build), y los demás esperan en la cola. El resumen de Máquina muestra siempre **Builds** con los huecos en uso frente a su número (`1,5 de 2`), y mientras algún build está en marcha o espera también lo muestra la barra de estado, aunque ningún proyecto declare un provider. Su vista dice cuántos huecos da el perfil de capacidad, lista cada build en marcha con su worktree, su comando y desde cuándo, y después los builds que esperan, por orden, y marca los pequeños; activa un worktree para ir a él. El número de huecos sale del perfil de Preferencias › Recursos, y el perfil Personalizado lo fija con **Builds a la vez**.
 
 ## Dispositivos físicos
 

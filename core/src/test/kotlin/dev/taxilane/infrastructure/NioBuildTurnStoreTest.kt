@@ -1,5 +1,6 @@
 package dev.taxilane.infrastructure
 
+import dev.taxilane.domain.model.BuildSize
 import dev.taxilane.domain.model.BuildSlot
 import dev.taxilane.domain.model.ProcessIdentity
 import java.nio.file.Files
@@ -28,7 +29,7 @@ class NioBuildTurnStoreTest {
 
     @Test
     fun `slots are written and read back`() {
-        val slots = listOf(slot("a", 7L), slot("b", null))
+        val slots = listOf(slot("a", 7L), slot("b", null).copy(size = BuildSize.SMALL))
 
         store.write(slots)
 
@@ -66,6 +67,18 @@ class NioBuildTurnStoreTest {
         )
 
         assertEquals(listOf(BuildSlot("a", "/a", "/w", "mvn", 1, ProcessIdentity(2, null))), store.read())
+    }
+
+    @Test
+    fun `builds without a size or with an unknown one read as full`() {
+        Files.createDirectories(folder)
+        val fields = """"adminDirectory":"/a","worktreePath":"/w","command":"mvn","since":1,"pid":2,"processStartedAt":null"""
+        file.writeText("""{"slots":[{"id":"a",$fields},{"id":"b",$fields,"size":"huge"},{"id":"c",$fields,"size":"small"}]}""")
+
+        assertEquals(
+            listOf("a" to BuildSize.FULL, "b" to BuildSize.FULL, "c" to BuildSize.SMALL),
+            store.read().map { it.id to it.size },
+        )
     }
 
     @Test

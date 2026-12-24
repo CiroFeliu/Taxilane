@@ -162,7 +162,6 @@ Left out:
 
 - Moving the build turn's errors under the ones the app describes.
 - Showing a worktree's running build or its place in the build queue in its row and its detail.
-- Weighing builds by size, so a single-module compile doesn't take the same slot as a full test run, and learning more light invocations than `--version`, `--stop`, `help` and `tasks`.
 - Builds started by scripts or by agents without Claude Code's hooks, which only the guide reaches today.
 
 ### Provisioning and resources of mobile stacks

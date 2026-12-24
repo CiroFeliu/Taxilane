@@ -5,6 +5,7 @@ import dev.taxilane.domain.model.InstallationCheck
 import dev.taxilane.domain.model.InstallationReport
 import dev.taxilane.domain.model.AgentStateSource
 import dev.taxilane.domain.model.RunnerId
+import dev.taxilane.domain.model.SlotAmount
 import dev.taxilane.ui.components.AgentPhase
 import dev.taxilane.domain.model.ComposeResourceKind
 import dev.taxilane.domain.model.ResourceLimits
@@ -596,11 +597,13 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
     override val buildSlotsLabel = "Builds a la vez"
     override val buildSlotsTitle = "Builds"
     override val machineStatusBuilds = "Builds"
-    override fun buildSlotsSummary(running: Int, limit: Int?, waiting: Int) = listOfNotNull(
-        "${poolSummary(running, limit)} en marcha",
+    override fun slotsSummary(inUse: SlotAmount, limit: Int) = "${inUse.text(',')} de $limit"
+    override fun buildSlotsSummary(inUse: String, waiting: Int) = listOfNotNull(
+        "$inUse en marcha",
         "$waiting esperando".takeIf { waiting > 0 },
     ).joinToString(" · ")
-    override val buildSlotsExplanation = "Los builds pesados lanzados con taxilane build run ocupan uno de los huecos de build de la máquina, compartidos por todos los repositorios; los demás esperan en la cola hasta que se libera uno."
+    override val smallBuild = "build pequeño"
+    override val buildSlotsExplanation = "Los builds pesados lanzados con taxilane build run ocupan uno de los huecos de build de la máquina, compartidos por todos los repositorios; los demás esperan en la cola hasta que se libera uno. Un build pequeño, como compilar un solo módulo, ocupa medio hueco."
     override fun buildSlotsLimit(limit: Int?) = when (limit) {
         null -> "El perfil de capacidad de Preferencias no limita los builds."
         1 -> "El perfil de capacidad de Preferencias da 1 hueco de build."
