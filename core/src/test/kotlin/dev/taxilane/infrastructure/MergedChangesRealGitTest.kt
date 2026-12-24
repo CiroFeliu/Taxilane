@@ -271,7 +271,7 @@ class MergedChangesRealGitTest {
         removeLineThatDevelopEdits("feature")
 
         assertFalse(runBlocking { holdsChangesOf(recorder, repository.toString(), "feature", "develop") })
-        assertEquals(listOf<String?>(repository.resolve(".git").toString()), directories)
+        assertEquals(listOf(repository.resolve(".git")), directories.map { Path.of(it.orEmpty()) })
     }
 
     @Test
