@@ -36,7 +36,15 @@ Git looks a driver's name up in the configuration before its built-in ones, so `
 
 A driver name with `=` can't be passed through `-c`, which splits at the first one, so such a configuration reads as not merged.
 
-The replacement is `git merge-file -q --marker-size=%L %A %O %B || exit 1`: Git's text merge, run by the shell Git uses for drivers. It leaves the conflict markers a merge with several fork points needs, and `|| exit 1` turns its other exit codes (the number of conflicts, 255 for a binary file) into a plain conflict.
+The replacement is `git merge-file -q --marker-size=%L %A %O %B || { test $? -lt 128 || cat %O > %A; exit 1; }`: Git's text merge, run by the shell Git uses for drivers. It leaves the conflict markers a merge with several fork points needs, and every exit code other than 0 becomes a plain conflict. When `merge-file` can't merge (255, a binary file), the result is the original content, as in Git's built-in binary merge. Leaving one side's version there made a branch that kept that version read as merged when there are several fork points, which code review found and a test covers.
+
+### Run the merge in the Git directory
+
+Git runs a driver on temporary files it creates in the current folder. In the worktree they would show up as untracked files, and stay there if the merge is killed. The merge runs in the worktree's own Git directory instead (`--git-dir=.`), where `HEAD` is still the worktree's. The directory comes from the `rev-parse` the check already runs.
+
+### A merge that times out reads as not merged
+
+Each file with a driver that both sides changed starts a shell and a `git merge-file`: 300 of them take about 5 s, against 0.06 s for the built-in merge. With a pattern as wide as `* merge=union` and a very large divergence the merge can reach its 30 s limit. That reads as not merged instead of failing the status or the cleanup.
 
 Alternatives considered:
 
@@ -53,7 +61,7 @@ Alternatives considered:
 
 - [`-merge` in `.git/info/attributes` names no driver, so nothing replaces it] → With one fork point it always conflicts, which is safe. With several fork points, Git takes the original content as the common one, and a branch that resolved the file back to that content can read as merged. Git does the same with any binary file and no attributes. Refusing every history with several fork points would stop recognizing merged branches for everyone, so it is accepted.
 - [`git merge-file` and `merge-tree` use different diff algorithms] → Only for files with a driver; both are sound three-way merges, and a difference is a conflict in one of them for close edits.
-- [One more process per check] → Only for branches both ahead of and behind a target.
+- [One more process per check, and one per file with a driver that both sides changed] → Only for branches both ahead of and behind a target, and the timeout above bounds it.
 
 ## Migration Plan
 

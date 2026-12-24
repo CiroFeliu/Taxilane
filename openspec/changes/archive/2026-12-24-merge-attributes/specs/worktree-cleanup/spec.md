@@ -14,3 +14,15 @@ Whether a branch reads as merged SHALL NOT depend on the merge drivers that Git'
 #### Scenario: Merge drivers that can't be read
 - **WHEN** Git fails to list the configured merge drivers
 - **THEN** the branch doesn't read as merged
+
+#### Scenario: Binary file with several fork points
+- **WHEN** `.git/info/attributes` sets a merge driver on a binary file, a branch and `develop` merged each other, and each kept a different version of the file
+- **THEN** the branch doesn't read as merged into `develop`
+
+#### Scenario: Merge that takes too long
+- **WHEN** the merge of the check exceeds its timeout
+- **THEN** the branch doesn't read as merged, and the rest of the worktree's status is still shown
+
+#### Scenario: Temporary files
+- **WHEN** the check merges a file with a merge driver
+- **THEN** its temporary files are never created in the working tree

@@ -1,5 +1,7 @@
 package dev.taxilane.infrastructure
 
+import dev.taxilane.domain.executor.CommandResult
+import dev.taxilane.domain.executor.ShellCommandExecutor
 import dev.taxilane.domain.usecase.holdsChangesOf
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
@@ -8,8 +10,10 @@ import kotlin.io.path.createTempDirectory
 import kotlin.io.path.writeText
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 class MergedChangesRealGitTest {
@@ -85,6 +89,28 @@ class MergedChangesRealGitTest {
     private fun squashInto(branch: String) {
         git("merge", "--squash", "--quiet", branch)
         commit("squash $branch")
+    }
+
+    private fun localAttributes(content: String) {
+        val attributes = repository.resolve(".git/info/attributes")
+        Files.createDirectories(attributes.parent)
+        attributes.writeText("$content\n")
+    }
+
+    private fun alwaysSucceedingDriver(name: String) {
+        git("config", "merge.$name.driver", "true")
+    }
+
+    private fun mergeEachOtherResolving(branch: String, branchLine: String, developLine: String) {
+        val developTip = git("rev-parse", "develop").trim()
+        git("merge", "--quiet", "--no-commit", "--strategy=ours", branch)
+        editLine(2, developLine)
+        commit("merge $branch")
+        git("switch", "--quiet", branch)
+        git("merge", "--quiet", "--no-commit", "--strategy=ours", developTip)
+        editLine(2, branchLine)
+        commit("merge develop")
+        git("switch", "--quiet", "develop")
     }
 
     private fun holds(branch: String) = runBlocking { holdsChangesOf(executor, repository.toString(), branch, "develop") }
@@ -170,6 +196,96 @@ class MergedChangesRealGitTest {
         removeLineThatDevelopEdits("feature")
 
         assertFalse(holds("feature"))
+    }
+
+    @Test
+    fun `a union merge in the local attributes file doesn't make a branch held`() {
+        localAttributes("app.txt merge=union")
+        removeLineThatDevelopEdits("feature")
+
+        assertFalse(holds("feature"))
+    }
+
+    @Test
+    fun `a configured driver in the local attributes file doesn't make a branch held, from any worktree`() {
+        alwaysSucceedingDriver("Keep.Ours")
+        localAttributes("app.txt merge=Keep.Ours")
+        removeLineThatDevelopEdits("feature")
+        val worktree = folder.resolve("worktree").toString()
+        git("worktree", "add", "--quiet", worktree, "feature")
+
+        assertFalse(holds("feature"))
+        assertFalse(runBlocking { holdsChangesOf(executor, worktree, "HEAD", "develop") })
+    }
+
+    @Test
+    fun `a binary merge in the local attributes file doesn't make a branch with several fork points held`() {
+        branchWithLineEdit("feature", 2, "feature")
+        editLine(2, "develop")
+        commit("edit line 2")
+        mergeEachOtherResolving("feature", branchLine = "line 2", developLine = "resolved in develop")
+        localAttributes("app.txt merge=binary")
+
+        assertFalse(holds("feature"))
+    }
+
+    @Test
+    fun `a binary file with a driver in the local attributes file doesn't make a branch with several fork points held`() {
+        write("image.bin", "original\u0000")
+        commit("add image")
+        git("switch", "--quiet", "-c", "feature")
+        write("image.bin", "feature\u0000")
+        commit("feature image")
+        git("switch", "--quiet", "develop")
+        write("image.bin", "develop\u0000")
+        commit("develop image")
+        val developTip = git("rev-parse", "develop").trim()
+        git("merge", "--quiet", "--no-commit", "--strategy=ours", "feature")
+        write("image.bin", "resolved\u0000")
+        commit("merge feature")
+        git("switch", "--quiet", "feature")
+        git("merge", "--quiet", "--strategy=ours", "--no-edit", developTip)
+        git("switch", "--quiet", "develop")
+
+        listOf("union", "binary").forEach { driver ->
+            localAttributes("image.bin merge=$driver")
+            assertFalse(holds("feature"), driver)
+        }
+    }
+
+    @Test
+    fun `the merge leaves its temporary files out of the working tree`() {
+        val directories = mutableListOf<String?>()
+        val recorder = object : ShellCommandExecutor by executor {
+            override suspend fun executeWithin(
+                command: List<String>,
+                timeout: Duration,
+                workingDirectory: String?,
+                environment: Map<String, String>,
+            ): CommandResult {
+                if ("merge-tree" in command) directories += workingDirectory
+                return executor.executeWithin(command, timeout, workingDirectory, environment)
+            }
+        }
+        localAttributes("app.txt merge=union")
+        removeLineThatDevelopEdits("feature")
+
+        assertFalse(runBlocking { holdsChangesOf(recorder, repository.toString(), "feature", "develop") })
+        assertEquals(listOf<String?>(repository.resolve(".git").toString()), directories)
+    }
+
+    @Test
+    fun `a squash merge of a file with a driver in the local attributes file holds the branch's changes`() {
+        alwaysSucceedingDriver("keep")
+        branchWithLineEdit("feature", 2, "feature")
+        squashInto("feature")
+        editLine(8, "later")
+        commit("edit line 8")
+
+        listOf("union", "keep", "undefined").forEach { driver ->
+            localAttributes("app.txt merge=$driver")
+            assertTrue(holds("feature"), driver)
+        }
     }
 
     @Test

@@ -7,7 +7,7 @@ A branch with unmerged work can read as merged, and be deleted by the cleanup, w
 ## What Changes
 
 - The merged check merges as plain text whatever merge driver an attribute names: the built-in `union` and `binary` drivers and every driver in the user's Git configuration are replaced, for that command only, by Git's own text merge.
-- A branch reads as not merged when the configured drivers can't be read or can't be replaced.
+- A branch reads as not merged when the configured drivers can't be read or replaced, or the merge takes too long.
 - The user's `.git/info/attributes` and Git configuration are never modified.
 
 ## Capabilities
@@ -25,4 +25,4 @@ None.
 - Code: `MergedChanges.kt` in `core`, used by `ReadWorktreeStatusUseCase` and `DeleteMergedBranchUseCase`.
 - Tests: `MergedChangesRealGitTest`, `MergedChangesTest` and the use case tests that name the merge command.
 - Docs: `docs/architecture/domain.md` and its Spanish translation.
-- One more short Git command (`git config`) per check.
+- One more short Git command (`git config`) per check, and one short process per file with a merge driver that both sides changed.
