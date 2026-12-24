@@ -26,6 +26,12 @@ Discarded: writing `taxilane.cmd` in the hooks' commands, because the settings f
 
 Scoop writes a shell script for each `.cmd` itself. Its job now runs `taxilane --version` in Git Bash to keep it so.
 
+### The release build keeps the entry point of background commands
+
+With the hooks running, the next run failed because the state never reached Herdr. `SelfCommandLauncher` starts background commands with the app's launcher on macOS and Linux, and on Windows, where `taxilane` runs `java.exe`, with the class `dev.taxilane.cli.MainKt`. Nothing in the desktop app calls that class's `main`, so ProGuard removed it from the release jars: `java -cp "app/*" dev.taxilane.cli.MainKt --version` answers that the class has no main method. The process starts, so no error reaches the diagnostics log. Tests and development builds don't go through ProGuard and never saw it.
+
+A rule in `proguard-rules.pro` keeps it. The barrier is the hooks' check on Windows, the only one that runs the release jars this way. Discarded: starting `dev.taxilane.MainKt`, which the standalone `taxilane-<version>.zip` doesn't have.
+
 ### The installation check fails only on failed checks
 
 Tools missing from the runner, such as Claude Code and Herdr, read as `not_found` and are accepted. Any check in state `failed` fails the job and is named.

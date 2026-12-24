@@ -12,7 +12,8 @@
 - [x] 2.2 Run the hooks from `settings.json` on macOS and Linux, and check "needs you" and "done" reach the stand-in `herdr`
 - [x] 2.3 Do the same on Windows with a compiled stand-in `herdr.exe`
 - [x] 2.4 Write a `taxilane` shell script next to `taxilane.cmd`, tests first, remove both together and read an install without it as broken
-- [x] 2.5 Run `taxilane --version` in Git Bash in the Scoop job
+- [x] 2.5 Keep the entry point of background commands in the release build
+- [x] 2.6 Run `taxilane --version` in Git Bash in the Scoop job
 
 ## 3. Uninstall
 
