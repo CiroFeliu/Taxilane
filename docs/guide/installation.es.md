@@ -82,7 +82,11 @@ ShogunAi ahora se llama Taxilane. La primera vez que se ejecuta, Taxilane mueve 
 
 - Homebrew pasa del cask `shogunai` a `taxilane` cuando confías en el cask nuevo: `brew update && brew trust --cask cirofeliu/taxilane/taxilane && brew upgrade --cask shogunai`. Sin ese paso, `brew upgrade` deja ShogunAi como está.
   Si tu Homebrew sigue mostrando el tap como `cirofeliu/shogunai` y la actualización lo sigue ignorando, instala Taxilane con su nombre completo: `brew uninstall --cask shogunai && brew install --cask CiroFeliu/taxilane/taxilane`.
-- Scoop necesita el manifiesto nuevo: `scoop uninstall shogunai; scoop install taxilane`.
+- Scoop necesita el manifiesto nuevo. Sigue estos pasos uno a uno, porque desinstalar `shogunai` en las versiones 1.2.0 a 1.4.1 borra también `~/.taxilane`, con tus proyectos y ajustes:
+    1. `scoop update` y después `scoop update shogunai`.
+    2. `scoop list shogunai`. Si la versión sigue entre la 1.2.0 y la 1.4.1, copia antes `~/.taxilane` a otro sitio y recupérala al final.
+    3. `scoop uninstall shogunai` y después `scoop install taxilane`.
+    4. Si habías instalado el comando `taxilane` desde la app, abre Preferencias y pulsa **Reparar herramienta de línea de comandos** cuando diga que el comando apunta a una app que ya no está.
 - winget: `winget install CiroFeliu.Taxilane`, cuando el paquete esté disponible. El `.msi` sustituye a ShogunAi se instalara como se instalara.
 - Durante la transición sigue funcionando un comando `shogun`: imprime un aviso en la salida de error y ejecuta `taxilane`.
 
