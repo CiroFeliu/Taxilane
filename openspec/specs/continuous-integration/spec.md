@@ -6,7 +6,7 @@ Runs the automated test suite in CI on every branch and pull request that feeds 
 ## Requirements
 
 ### Requirement: Tests run on every pull request to develop
-The system SHALL run the full test suite in CI for every pull request targeting `develop` that changes at least one file other than documentation, and report the result on the pull request. Documentation is the files under `docs/`, `openspec/`, `scripts/mkdocs/` and `.github/release-notes/`, `mkdocs.yml`, `requirements-docs.txt` and Markdown files anywhere; no test reads them. Pull requests to `epic/**` and `release/**` branches follow the same rule.
+The system SHALL run the full test suite in CI for every pull request targeting `develop` that changes at least one file other than documentation, and report the result on the pull request. Documentation is the files under `docs/`, `openspec/`, `scripts/mkdocs/` and `.github/release-notes/`, `mkdocs.yml`, `requirements-docs.in`, `requirements-docs.txt` and Markdown files anywhere; no test reads them. Pull requests to `epic/**` and `release/**` branches follow the same rule.
 
 #### Scenario: Pull request with passing tests
 - **WHEN** a pull request targeting `develop` is opened or updated and every test passes
@@ -99,7 +99,7 @@ The test workflow SHALL verify every module's coverage threshold together with t
 - **THEN** the macOS job fails naming the test, and the run keeps no coverage reports
 
 ### Requirement: Documentation checked on pull requests that touch it
-The system SHALL build the documentation site in strict mode and run the changelog hook's tests in CI for every pull request that changes `docs/`, `mkdocs.yml`, `requirements-docs.txt`, `scripts/mkdocs/` or `.github/release-notes/`, whatever its base branch, and report the result on the pull request. A warning from the build, including a link to a page or an anchor that does not exist, SHALL fail the check.
+The system SHALL build the documentation site in strict mode and run the changelog hook's tests in CI for every pull request that changes `docs/`, `mkdocs.yml`, `requirements-docs.in`, `requirements-docs.txt`, `scripts/mkdocs/` or `.github/release-notes/`, whatever its base branch, and report the result on the pull request. A warning from the build, including a link to a page or an anchor that does not exist, SHALL fail the check.
 
 #### Scenario: Pull request with a broken anchor
 - **WHEN** a pull request edits a page under `docs/` so that it links to a heading that does not exist on the target page

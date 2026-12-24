@@ -5,6 +5,7 @@ on:
     paths:
       - "docs/**"
       - "mkdocs.yml"
+      - "requirements-docs.in"
       - "requirements-docs.txt"
       - "scripts/mkdocs/**"
       - ".github/release-notes/**"
@@ -41,7 +42,8 @@ jobs:
           cache-dependency-path: requirements-docs.txt
 
       - name: Install documentation dependencies
-        run: python3 -m pip install -r requirements-docs.txt
+        run: |
+          python3 -m pip install --require-hashes --only-binary :all: -r requirements-docs.txt
 
       - name: Test the changelog hook
         run: python3 -m unittest discover -s scripts/mkdocs
@@ -54,7 +56,7 @@ jobs:
           node-version: "22"
 
       - name: Install the OpenSpec CLI
-        run: npm install --global @fission-ai/openspec@2.4.1
+        run: npm install --global --ignore-scripts @fission-ai/openspec@2.4.1
 
       - name: Validate the specs in strict mode
         run: openspec validate --specs --strict --no-interactive

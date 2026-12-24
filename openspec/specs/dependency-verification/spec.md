@@ -1,13 +1,13 @@
-# Spec Delta
+# dependency-verification Specification
 
 ## Purpose
 
 Defines which downloaded dependencies are checked against checksums committed to the repository, and how those checksums are updated without hiding a change nobody expected.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Builds only use jars with a recorded checksum
-The Gradle build SHALL check the SHA-256 checksum of every jar it downloads, the ones of its plugins included, against `gradle/verification-metadata.xml`, on macOS, Linux and Windows. A jar that is missing from the file or whose checksum differs SHALL fail the build. Sources and Javadoc jars, which no build uses, are exempt.
+The Gradle build SHALL check the SHA-256 checksum of every jar it downloads, the ones of its plugins included, against `gradle/verification-metadata.xml`, on macOS, Linux and Windows. A jar that is missing from the file or whose checksum differs SHALL fail the build. Sources and Javadoc, which only IDEs use, are exempt.
 
 #### Scenario: Altered jar
 - **WHEN** a repository serves a jar whose checksum differs from the recorded one
@@ -29,7 +29,7 @@ The Gradle wrapper SHALL check the SHA-256 checksum of the Gradle distribution i
 - **THEN** it fails before running Gradle
 
 ### Requirement: One command updates the recorded checksums
-The repository SHALL provide one command that, run on a single machine, records the checksums of every jar the build uses on any system, those only packaging a release needs included, and removes the entries no longer used. It SHALL fail and leave the file as it was when an artifact already recorded with the same version has a different checksum.
+The repository SHALL provide one command that, run on a single machine, records the checksums of every jar the build uses on any system, those only packaging a release needs included, and removes the entries no longer used. It SHALL fail and leave the file as it was when an artifact already recorded with the same version has a different checksum, or when a dependency can't be downloaded.
 
 #### Scenario: Dependency updated
 - **WHEN** a dependency's version changes and the command runs
@@ -38,6 +38,10 @@ The repository SHALL provide one command that, run on a single machine, records 
 #### Scenario: Same version, different contents
 - **WHEN** the command runs and a jar already recorded now has another checksum for the same version
 - **THEN** it fails, names the artifact, and the file doesn't change
+
+#### Scenario: Repository out of reach
+- **WHEN** the command runs and a repository doesn't answer for one dependency
+- **THEN** it fails and the file doesn't change
 
 ### Requirement: Docs tools are installed from recorded hashes
 CI SHALL install the documentation tools from `requirements-docs.txt`, which lists every package of the tree with its version and hashes, accepting only prebuilt packages, and SHALL fail when a package is missing from the file or doesn't match. It SHALL install the OpenSpec CLI without running install scripts.

@@ -10,7 +10,7 @@ Measured on 2026-12-24 in a throwaway copy of `develop` (577872d7), with Gradle 
 | Lines of `verification-metadata.xml` | 3,480 | 1,484 |
 
 - **Systems**: Compose 1.13 brings Skiko's native library as `skiko-awt-runtime-all`, one jar for every system. The `desktop-jvm-<system>` artifacts that differ are POMs without a jar. The only jar that depends on the system is `skiko-awt-runtime-<system>`, used by `composeHotReloadDevTools`, that is, by `hotRun` on a developer's machine.
-- **Discovery**: `--write-verification-metadata sha256 help` resolves every resolvable configuration, plugins included. It misses what a task resolves while it runs: ProGuard and its dependencies, which only release packaging uses.
+- **Discovery**: `--write-verification-metadata sha256 help` resolves every resolvable configuration, plugins included. It misses what a task resolves while it runs: ProGuard with its dependencies and `gradle-plugin-internal-jdk-version-probe`, which only packaging uses. A full build without the build cache asks for nothing else.
 - **Dependabot**: it doesn't update `verification-metadata.xml` (dependabot-core#1996, open since 2020). Its source does manage `distributionSha256Sum` in the wrapper, and regenerates a `.txt` compiled by `pip-compile` from its `.in`, hashes included.
 - **Frequency**: from 2026-10-31 to 2026-12-24 Dependabot opened 8 pull requests for Gradle dependencies, 5 for the wrapper and 4 for the docs.
 - **Docs tree**: 34 packages, all with a wheel for Linux and Python 3.13. The site builds in strict mode from the hashed file.
@@ -42,17 +42,17 @@ Discarded: PGP. Some plugins aren't signed and would need checksums anyway, and 
 
 ### Sources and Javadoc are trusted
 
-IDEs download them while importing the project, and they are never part of a build. Without this exception, opening the project in IntelliJ IDEA would fail.
+IDEs download them while importing the project, and they are never part of a build. Without this exception, opening the project in IntelliJ IDEA would fail. The same goes for `gradle-<version>-src.zip`, which Gradle downloads to show an IDE the sources of its Kotlin DSL.
 
 ### One command regenerates the file
 
-`scripts/update-dependency-checksums.py`, with Python's standard library, as `scripts/mkdocs/` already does. The maintainer confirms its name when approving this plan. It:
+`scripts/update-dependency-checksums.py`, with Python's standard library, as `scripts/mkdocs/` already does. It:
 
 1. Keeps the current file aside and leaves only its configuration, so entries nothing uses any more disappear. Gradle never removes them.
-2. Runs `./gradlew --write-verification-metadata sha256 help :desktopApp:proguardReleaseJars` plus a task in `desktopApp/build.gradle.kts` that resolves the hot reload jar of the other systems.
-3. Compares both files. If an artifact with the same group, name, version and file has another checksum, it restores the previous file, names the artifact and fails.
+2. Runs `./gradlew --write-verification-metadata sha256 help resolveEveryConfiguration :desktopApp:resolveUndiscoveredDependencies`. The first task comes from an init script and fails when a dependency can't be downloaded, which `help` alone ignores, leaving its jars out of the file. The second one, in `desktopApp/build.gradle.kts`, resolves what `help` misses without compiling anything: ProGuard, the jar Compose uses to check the JDK before packaging, and the hot reload jar of the other systems.
+3. Compares the result with the previous file and with the committed one. If an artifact with the same group, name, version and file accepts a checksum neither of them had, `also-trust` entries included, it restores the previous file, names the artifact and fails.
 
-Step 3 is needed because starting from an empty file would otherwise record an altered jar as good.
+Step 3 is needed because starting from an empty file would otherwise record an altered jar as good. The committed file counts because a run killed half way can leave the working one empty.
 
 Discarded: Gradle's own command alone. It accumulates old entries, and forgetting ProGuard would only show up when packaging a release.
 
@@ -78,6 +78,7 @@ Verification is its own barrier: a dependency added without its checksum fails `
 
 ## Risks / Trade-offs
 
+- [A new version of Compose resolves another jar only while packaging, which no pull request check does] → The release candidate workflow, which runs on every push to a release branch, fails and names the jar. It is then added to `resolveUndiscoveredDependencies`.
 - [A task or system not measured here resolves a jar that isn't listed] → The pull request's checks run tests, coverage and static analysis on the three systems. Before merging, the release candidate workflow is run by hand on this branch, which packages for all of them, Intel Macs included.
 - [The first file records whatever the repositories serve today] → Accepted, and inherent to checksums. The `kotlin-stdlib`, Compose and Skiko jars are compared with the checksums Maven Central publishes.
 - [Two open pull requests that update dependencies conflict in the file] → Update the second with `develop` and run the command again; never merge the file by hand.
