@@ -727,7 +727,7 @@ Runs `git fetch --prune origin` in the base repository with the network timeout,
 
 ### `ListWorktreesUseCase`
 
-Runs `git worktree list --porcelain` (a stable format meant to be parsed, unlike the default human-readable output) and parses the result with `parseWorktreeList`. Marks `isMain = true` on the worktree whose path is the same directory as `config.baseRepositoryPath` (`sameDirectory`: symlinks resolved, trailing slashes and separators ignored, case-insensitive on macOS and Windows). When it is given a `FileManager` (the desktop app does), a base repository that no longer exists fails with `BaseRepositoryNotFound` without running Git.
+Runs `git worktree list --porcelain` (a stable format meant to be parsed, unlike the default human-readable output) and parses the result with `parseWorktreeList`. Marks `isMain = true` on the worktree whose path is the same directory as `config.baseRepositoryPath` (`sameDirectory`: symlinks resolved, trailing slashes and separators ignored, case-insensitive on macOS and Windows). When it is given a `FileManager` (the desktop app does), a base repository that no longer exists fails with `BaseRepositoryNotFound` without running Git. When no listed worktree is that directory, it asks `git rev-parse --show-prefix`, and fails with `RepositoryNotFound` if the folder is below the top of another checkout: Git goes up to the enclosing repository and would list that one's worktrees.
 
 ### `ResolveMainBranchUseCase`
 

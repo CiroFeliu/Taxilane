@@ -24,6 +24,13 @@ In a multirepo folder, also when it is given as the path, `taxilane status --wat
 - **WHEN** the watch runs in a multirepo folder and a commit is made in a worktree of one of its repositories
 - **THEN** by the next check it prints one new line with every group
 
+### Requirement: A multirepo's other repositories don't stop the status of one
+Inside a repository of an approved multirepo, `taxilane status`, with or without `--watch`, SHALL print that repository's status even if another repository of the multirepo is missing or the declaration has an error. In the multirepo folder it SHALL still fail naming the problem.
+
+#### Scenario: Another repository is missing
+- **WHEN** the folder of `api` doesn't exist and the user runs `taxilane status --json`, or `taxilane status --watch --json`, inside `app`, another repository of the same multirepo
+- **THEN** it prints the status of `app`
+
 ### Requirement: The watch doesn't reuse a failed Git read
 When Git fails while the watch reads a repository or a multirepo, in whole or only for one worktree, the main branch or the recorded bases, the next check SHALL read it again even if its Git metadata didn't change.
 

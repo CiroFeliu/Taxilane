@@ -2,12 +2,16 @@ package dev.taxilane.contract
 
 import dev.taxilane.domain.executor.CommandResult
 import dev.taxilane.domain.executor.ShellCommandExecutor
+import dev.taxilane.domain.model.ProjectConfig
+import dev.taxilane.domain.model.WorktreeError
+import dev.taxilane.domain.usecase.ListWorktreesUseCase
 import dev.taxilane.domain.usecase.branchAlreadyCheckedOutPath
 import dev.taxilane.domain.usecase.parseWorktreeList
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
@@ -21,14 +25,18 @@ abstract class GitContract {
 
     abstract fun branch(repository: String, name: String)
 
+    abstract fun folder(path: String)
+
     data class Listed(val path: String, val branch: String?, val locked: Boolean)
 
     protected val base: String get() = "$root/repo"
 
     private fun at(name: String): String = "$root/$name"
 
-    protected fun git(vararg args: String): CommandResult =
-        runBlocking { executor.executeWithin(listOf("git", *args), 30.seconds, base, environment) }
+    protected fun git(vararg args: String): CommandResult = gitIn(base, *args)
+
+    private fun gitIn(directory: String, vararg args: String): CommandResult =
+        runBlocking { executor.executeWithin(listOf("git", *args), 30.seconds, directory, environment) }
 
     private fun listed(): List<Listed> = parseWorktreeList(git("worktree", "list", "--porcelain").also { assertTrue(it.isSuccess, it.stderr) }.stdout)
         .map { Listed(it.path.replace('\\', '/').removePrefix(root.replace('\\', '/')), it.branch, it.isLocked) }
@@ -57,6 +65,26 @@ abstract class GitContract {
             listOf(Listed("/repo", "develop", false), Listed("/wt-detached", null, false), Listed("/wt-existing", "existing", false)),
             listed(),
         )
+    }
+
+    @Test
+    fun `only a folder below the root of a checkout has a prefix`() {
+        repository(base, "develop")
+        assertTrue(git("worktree", "add", "-b", "feature/a", at("wt-a"), "develop").isSuccess)
+        folder("$base/nested/app")
+        assertEquals("", gitIn(base, "rev-parse", "--show-prefix").stdout.trim())
+        assertEquals("", gitIn(at("wt-a"), "rev-parse", "--show-prefix").stdout.trim())
+        assertEquals("nested/app/", gitIn("$base/nested/app", "rev-parse", "--show-prefix").stdout.trim())
+    }
+
+    @Test
+    fun `listing the worktrees of a folder inside another repository fails naming the folder`() {
+        repository(base, "develop")
+        folder("$base/nested")
+        val nested = ProjectConfig("$base/nested", "$root/worktrees", emptyList())
+        val error = runBlocking { ListWorktreesUseCase(nested, executor)() }.exceptionOrNull()
+        assertEquals("$base/nested", assertIs<WorktreeError.RepositoryNotFound>(error).path)
+        assertEquals(1, runBlocking { ListWorktreesUseCase(nested.copy(baseRepositoryPath = base), executor)() }.getOrThrow().size)
     }
 
     @Test

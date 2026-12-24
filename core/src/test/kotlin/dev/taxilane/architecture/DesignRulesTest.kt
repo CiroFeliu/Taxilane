@@ -222,4 +222,16 @@ class DesignRulesTest {
             AtomicMoves.violations(tree(store, helper, literal, test)),
         )
     }
+
+    @Test
+    fun `reading the system clock fails in the command line only`() {
+        val lines = arrayOf("package dev.taxilane.cli", "val a = System.currentTimeMillis()", "val b: () -> Long = System::currentTimeMillis", "val c = Instant.now()", "val d = TimeSource.Monotonic")
+        val cli = source("cli/src/main/kotlin/dev/taxilane/cli/Feed.kt", "main", *lines)
+        val test = source("cli/src/test/kotlin/dev/taxilane/cli/FeedTest.kt", "test", *lines)
+        val core = core("infrastructure/Records.kt", "dev.taxilane.infrastructure", *lines)
+        assertEquals(
+            listOf(2, 3).map { "${cli.path}:$it: reads the system clock in milliseconds, which can be set back; measure elapsed time with a TimeSource" },
+            CliClock.violations(tree(cli, test, core)),
+        )
+    }
 }

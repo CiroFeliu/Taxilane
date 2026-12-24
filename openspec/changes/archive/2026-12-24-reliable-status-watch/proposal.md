@@ -15,6 +15,7 @@ The four are in `develop` and not in 1.4.0.
 - The watch measures the age of a read with a monotonic clock.
 - In a multirepo folder the watch prints the groups document of `status --json`, under the same rules for reading again.
 - Listing the worktrees of a folder that isn't a repository but is inside one fails instead of returning the outer repository's.
+- Inside a repository of a multirepo, `status` no longer fails because another repository of it is missing.
 - The help and the guide say what the watch does in a multirepo folder and after a failed read.
 
 ## Capabilities
@@ -28,7 +29,7 @@ The four are in `develop` and not in 1.4.0.
 
 ## Impact
 
-- `core`: `ListWorktreesUseCase`, `ReadGroupsUseCase` and `ResolveRecordedBasesUseCase`.
+- `core`: `ListWorktreesUseCase`, `ResolveMainBranchUseCase`, `ResolveMultirepoUseCase`, `ReadGroupsUseCase` and `ResolveRecordedBasesUseCase`.
 - `cli`: `StatusCommand.kt`, `StatusFeed.kt`, `StatusWatchCommand.kt`, and the group status moved from `TaxilaneCli.kt` to files of its own.
 - The desktop app shows an error for such a folder instead of the outer repository's worktrees.
 - `docs/guide` (`cli`, `multirepo`) and `docs/architecture` (`domain`, `overview`), in both languages.

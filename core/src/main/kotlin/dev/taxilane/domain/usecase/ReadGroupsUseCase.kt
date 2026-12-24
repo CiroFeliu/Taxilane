@@ -17,7 +17,7 @@ data class GroupWorktreeState(
         get() = member.worktree.isPrunable || status?.getOrNull()?.let { it.isMerged && it.uncommittedChanges == 0 } == true
 }
 
-data class RepositoryBases(val main: MainBranch?, val recorded: Map<String, MainBranch> = emptyMap()) {
+data class RepositoryBases(val main: MainBranch?, val recorded: Map<String, MainBranch> = emptyMap(), val isComplete: Boolean = true) {
     fun of(branch: String?): MainBranch? = branch?.let(recorded::get) ?: main
 }
 
@@ -30,30 +30,43 @@ data class MultirepoState(
     val detection: AgentDetection,
 )
 
+data class GroupWorktreeGit(val member: GroupWorktree, val base: MainBranch?, val status: Result<WorktreeStatus>?)
+
+data class GroupsGit(val worktrees: MultirepoWorktrees, val states: List<GroupWorktreeGit>, val isComplete: Boolean)
+
 class ReadGroupsUseCase(
     private val detectGroups: DetectGroupsUseCase,
     private val resolveBases: suspend (MultirepoMember) -> RepositoryBases,
     private val readStatus: suspend (GroupWorktree, MainBranch?, MainBranch?) -> Result<WorktreeStatus>,
-    private val detectAgents: suspend (List<AgentSearch>) -> Result<AgentDetection>,
+    private val detectAgents: suspend (List<AgentSearch>, AgentDetection) -> Result<AgentDetection>,
 ) {
-    suspend operator fun invoke(members: List<MultirepoMember>, withUngrouped: Boolean = true): MultirepoState {
+    suspend operator fun invoke(members: List<MultirepoMember>): MultirepoState = withAgents(readGit(members), AgentDetection.NONE)
+
+    suspend fun readGit(members: List<MultirepoMember>): GroupsGit {
         val worktrees = detectGroups(members)
-        val bases = members.associate { it.alias to (runSuspendCatching { resolveBases(it) }.getOrNull() ?: RepositoryBases(null)) }
-        val relevant = worktrees.groups.flatMap { it.worktrees } + if (withUngrouped) worktrees.ungrouped else emptyList()
-        val searches = members.map { member ->
-            AgentSearch(member.config.agents.map { it.agentCommand }, relevant.filter { it.alias == member.alias && !it.worktree.isPrunable }.map { it.worktree })
-        }
-        val detection = detectAgents(searches).orLast(AgentDetection.NONE)
-        val states = relevant.associate { member ->
+        val bases = members.associate { it.alias to (runSuspendCatching { resolveBases(it) }.getOrNull() ?: RepositoryBases(null, isComplete = false)) }
+        val states = (worktrees.groups.flatMap { it.worktrees } + worktrees.ungrouped).map { member ->
             val repositoryBases = bases.getValue(member.alias)
             val base = repositoryBases.of(member.worktree.branch)
-            val status = if (member.worktree.isPrunable) null else readStatus(member, repositoryBases.main, base)
-            member.worktree.path to GroupWorktreeState(member, base, status, detection.agents[member.worktree.path].orEmpty())
+            GroupWorktreeGit(member, base, if (member.worktree.isPrunable) null else readStatus(member, repositoryBases.main, base))
+        }
+        val isComplete = worktrees.failures.isEmpty() && bases.values.all { it.isComplete } && states.none { it.status?.isFailure == true }
+        return GroupsGit(worktrees, states, isComplete)
+    }
+
+    suspend fun withAgents(git: GroupsGit, last: AgentDetection): MultirepoState {
+        val searches = git.worktrees.members.map { member ->
+            AgentSearch(member.config.agents.map { it.agentCommand }, git.states.map { it.member }.filter { it.alias == member.alias && !it.worktree.isPrunable }.map { it.worktree })
+        }
+        val detection = detectAgents(searches, last).orLast(last)
+        val states = git.states.associate { state ->
+            val path = state.member.worktree.path
+            path to GroupWorktreeState(state.member, state.base, state.status, detection.agents[path].orEmpty())
         }
         return MultirepoState(
-            worktrees = worktrees,
-            groups = worktrees.groups.map { group -> GroupState(group, group.worktrees.map { states.getValue(it.worktree.path) }) },
-            ungrouped = if (withUngrouped) worktrees.ungrouped.map { states.getValue(it.worktree.path) } else emptyList(),
+            worktrees = git.worktrees,
+            groups = git.worktrees.groups.map { group -> GroupState(group, group.worktrees.map { states.getValue(it.worktree.path) }) },
+            ungrouped = git.worktrees.ungrouped.map { states.getValue(it.worktree.path) },
             detection = detection,
         )
     }

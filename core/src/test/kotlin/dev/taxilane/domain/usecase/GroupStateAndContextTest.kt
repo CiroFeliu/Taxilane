@@ -51,7 +51,7 @@ class GroupStateAndContextTest {
         DetectGroupsUseCase(world.git),
         resolveBases = { RepositoryBases(ResolveMainBranchUseCase(it.config, world.git)().getOrNull(), ResolveRecordedBasesUseCase(it.config, world.git)()) },
         readStatus = { member, mainBranch, base -> ReadWorktreeStatusUseCase(world.git, FakeFileManager())(member.worktree, mainBranch, base) },
-        detectAgents = { Result.success(AgentDetection(agents, AgentProcesses(), null)) },
+        detectAgents = { _, _ -> Result.success(AgentDetection(agents, AgentProcesses(), null)) },
     )
 
     @Test
@@ -493,6 +493,21 @@ class GroupStateAndContextTest {
     }
 
     @Test
+    fun `the groups' Git read is complete only when every part of it worked`() = runTest {
+        assertTrue(readGroups().readGit(world.members()).isComplete)
+
+        world.api.prunable += apiTask
+        assertTrue(readGroups().readGit(world.members()).isComplete)
+
+        world.app.unreadableStatus += appTask
+        assertFalse(readGroups().readGit(world.members()).isComplete)
+
+        world.app.unreadableStatus.clear()
+        world.app.failList = true
+        assertFalse(readGroups().readGit(world.members()).isComplete)
+    }
+
+    @Test
     fun `bases fall back to the main branch and unreadable bases or agents count as none`() = runTest {
         val main = MainBranch("develop", "origin/develop")
         val bases = RepositoryBases(main, mapOf("feature/TASK-1" to MainBranch("epic/x", "origin/epic/x")))
@@ -501,16 +516,16 @@ class GroupStateAndContextTest {
             DetectGroupsUseCase(world.git),
             resolveBases = { error("unreadable") },
             readStatus = { _, _, _ -> Result.failure(IllegalStateException()) },
-            detectAgents = { Result.failure(IllegalStateException()) },
+            detectAgents = { _, _ -> Result.failure(IllegalStateException()) },
         )
 
         assertEquals("epic/x", bases.of("feature/TASK-1")?.name)
         assertEquals(main, bases.of("feature/OTHER"))
         assertEquals(main, bases.of(null))
-        val state = failing(world.members(), withUngrouped = false)
+        val state = failing(world.members())
         assertIs<IllegalStateException>(state.detection.scanFailure)
-        assertTrue(state.ungrouped.isEmpty())
-        assertTrue(state.groups.single().worktrees.all { it.base == null && it.agents.isEmpty() })
+        assertFalse(failing.readGit(world.members()).isComplete)
+        assertTrue((state.groups.single().worktrees + state.ungrouped).all { it.base == null && it.agents.isEmpty() })
         assertEquals(null, state.groups.single().worktrees.single { it.member.alias == "api" }.status)
     }
 }

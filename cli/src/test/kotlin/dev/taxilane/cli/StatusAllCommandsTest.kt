@@ -17,6 +17,7 @@ import dev.taxilane.domain.FakeRepositoryProvisioningSource
 import dev.taxilane.domain.FakeResourceLimitsRepository
 import dev.taxilane.domain.InMemoryFileManager
 import dev.taxilane.domain.ScriptedShellCommandExecutor
+import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.executor.CommandResult
 import dev.taxilane.domain.io.AgentSessionStore
 import dev.taxilane.domain.io.FileManager
@@ -46,6 +47,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 class StatusAllCommandsTest {
 
@@ -72,24 +76,43 @@ class StatusAllCommandsTest {
         val brokenRepositories = mutableSetOf<String>()
         val failingPrograms = mutableSetOf<String>()
         var onGit: suspend () -> Unit = {}
+        var timesOut: (List<String>) -> Boolean = { false }
+        var killed: (List<String>) -> Boolean = { false }
+        var recordsBases = false
+        val enclosing = mutableMapOf<String, String>()
 
         fun count(vararg prefix: String) = calls.count { it.first.take(prefix.size) == prefix.toList() }
 
         override suspend fun respond(command: List<String>, workingDirectory: String?): CommandResult {
             synchronized(calls) { calls += command to workingDirectory }
             if (command.first() == "git") onGit()
-            val ok = { stdout: String -> CommandResult(command, 0, stdout, "") }
-            val fail = { stderr: String -> CommandResult(command, 128, "", stderr) }
-            return when {
-                command.first() in failingPrograms -> fail("")
-                workingDirectory in brokenRepositories -> fail("fatal: not a git repository (or any of the parent directories): .git")
-                command.take(3) == listOf("git", "worktree", "list") -> ok(porcelain(workingDirectory))
-                "--show-toplevel" in command -> ok("$workingDirectory\n")
-                "--git-common-dir" in command -> ok("$workingDirectory/.git\n")
-                "status" in command -> ok(" M a.kt\n".repeat(changes[workingDirectory] ?: 0))
-                command.take(2) == listOf("git", "symbolic-ref") || command.take(2) == listOf("git", "rev-parse") -> fail("")
-                else -> ok(agentProcesses(command))
-            }
+            if (timesOut(command)) throw CommandExecutionException.TimedOut(command, 10.seconds)
+            return failure(command, workingDirectory) ?: repository(command, workingDirectory) ?: refs(command) ?: ok(command, agentProcesses(command))
+        }
+
+        private fun ok(command: List<String>, stdout: String) = CommandResult(command, 0, stdout, "")
+
+        private fun failure(command: List<String>, workingDirectory: String?): CommandResult? = when {
+            killed(command) -> CommandResult(command, 137, "", "")
+            command.first() in failingPrograms -> CommandResult(command, 128, "", "")
+            workingDirectory in brokenRepositories -> CommandResult(command, 128, "", "fatal: not a git repository (or any of the parent directories): .git")
+            else -> null
+        }
+
+        private fun repository(command: List<String>, workingDirectory: String?): CommandResult? = when {
+            command.take(3) == listOf("git", "worktree", "list") -> ok(command, porcelain(enclosing[workingDirectory] ?: workingDirectory))
+            "--show-prefix" in command -> ok(command, enclosing[workingDirectory]?.let { "${workingDirectory?.removePrefix("$it/")}/\n" } ?: "\n")
+            "--show-toplevel" in command -> ok(command, "$workingDirectory\n")
+            "--git-common-dir" in command -> ok(command, "$workingDirectory/.git\n")
+            "status" in command -> ok(command, " M a.kt\n".repeat(changes[workingDirectory] ?: 0))
+            else -> null
+        }
+
+        private fun refs(command: List<String>): CommandResult? = when {
+            command.take(3) == listOf("git", "config", "--get-regexp") -> ok(command, "branch.feature/TASK-1.gh-merge-base epic/x\n".takeIf { recordsBases }.orEmpty())
+            recordsBases && command.last() in listOf("refs/heads/main", "refs/heads/epic/x") -> ok(command, "abc123\n")
+            command.take(2) in listOf(listOf("git", "symbolic-ref"), listOf("git", "rev-parse")) -> CommandResult(command, 1, "", "")
+            else -> null
         }
 
         private fun agentProcesses(command: List<String>, program: String = command.first()): String = when {
@@ -232,6 +255,22 @@ class StatusAllCommandsTest {
     }
 
     @Test
+    fun `a folder inside another repository that is no longer one shows an error instead of that repository's worktrees`() {
+        val nested = "$main/app"
+        files.createDirectory(nested)
+        git.enclosing[nested] = main
+        val projects = FakeProjectRepository(listOf(mainProject, Project("p3", "app", ProjectConfig(nested, "$home/projects/app-worktrees", emptyList()))))
+
+        assertEquals(0, run("status", "--all", "--json", projects = projects), err.toString())
+
+        val (enclosing, inside) = elements()
+        assertEquals(2, enclosing.getValue("worktrees").jsonArray.size)
+        assertEquals(JsonPrimitive("No Git repository found at $nested"), inside.getValue("error"))
+        assertEquals(JsonPrimitive(nested), inside.getValue("repository"))
+        assertEquals(JsonArray(emptyList()), inside.getValue("worktrees"))
+    }
+
+    @Test
     fun `agents are detected once for every project`() {
         assertEquals(0, run("status", "--all", "--json"), err.toString())
 
@@ -269,10 +308,10 @@ class StatusAllCommandsTest {
 
     private class Checks(private val limit: Int, private val onPause: (Int) -> Unit = {}) {
         var done = 0
-        var clock = 0L
+        val clock = TestTimeSource()
 
         fun pause(millis: Long) {
-            clock += millis
+            clock += millis.milliseconds
             done++
             if (done >= limit) throw CancellationException("enough checks")
             onPause(done)
@@ -288,7 +327,7 @@ class StatusAllCommandsTest {
     ): Int? = runBlocking {
         val reader = RepositoryStatusReader(engine(FakeProjectRepository(listOf(mainProject, otherProject))), { error("not used") }, { RunnerId.HERDR })
         try {
-            StatusWatchCommand(reader, fileManager, output, { checks.clock }, checks::pause).run(repositories, interval)
+            StatusWatchCommand(reader, fileManager, WatchOutput(output, checks::pause), checks.clock).run(repositories, interval)
         } catch (_: CancellationException) {
             null
         }
@@ -332,6 +371,55 @@ class StatusAllCommandsTest {
         assertEquals(listOf("main-repo", "other-repo", "main-repo"), lines().map { (it.getValue("name") as JsonPrimitive).content })
         assertEquals(2 * 2, git.count("git", "worktree", "list"))
     }
+
+    private fun assertRecoversOnTheNextCheck(command: String, killed: Boolean = false, isAffected: (JsonObject) -> Boolean) {
+        git.changes[main] = 1
+        git.recordsBases = true
+        val checks = Checks(limit = 3) { done ->
+            if (done == 1) files.writeText("$main/.git/HEAD", "ref: refs/heads/main")
+            val fails: (List<String>) -> Boolean = { done == 1 && command in it.joinToString(" ") }
+            if (killed) git.killed = fails else git.timesOut = fails
+        }
+
+        watch(listOf(WatchedRepository(mainProject, mainProject.config)), checks)
+
+        val (good, failed, recovered) = lines()
+        assertTrue(isAffected(failed), failed.toString())
+        assertEquals(good, recovered)
+    }
+
+    private fun firstWorktree(line: JsonObject): JsonObject = line.getValue("worktrees").jsonArray.first().jsonObject
+
+    @Test
+    fun `a worktree listing that failed is read again on the next check`() =
+        assertRecoversOnTheNextCheck("worktree list") { it.getValue("error") != JsonNull }
+
+    @Test
+    fun `a worktree status that failed is read again on the next check`() =
+        assertRecoversOnTheNextCheck("status --porcelain") { "statusProblem" in firstWorktree(it) }
+
+    @Test
+    fun `a main branch that failed to be read is read again on the next check`() =
+        assertRecoversOnTheNextCheck("symbolic-ref") { it.getValue("mainBranch") == JsonNull }
+
+    @Test
+    fun `a main branch whose Git was killed is read again on the next check`() =
+        assertRecoversOnTheNextCheck("refs/heads/main", killed = true) { it.getValue("mainBranch") == JsonNull }
+
+    @Test
+    fun `a recorded base that can't be resolved keeps the watch going and is read again on the next check`() {
+        git.recordsBases = true
+        git.timesOut = { it.last() == "refs/heads/epic/x" }
+
+        watch(listOf(WatchedRepository(null, mainProject.config)), Checks(limit = 3))
+
+        assertEquals(1, lines().size)
+        assertEquals(3, git.count("git", "worktree", "list"))
+    }
+
+    @Test
+    fun `recorded bases that failed to be read are read again on the next check`() =
+        assertRecoversOnTheNextCheck("config --get-regexp") { line -> line.getValue("worktrees").jsonArray.all { it.jsonObject.getValue("base") == JsonNull } }
 
     @Test
     fun `agents are re-read on every check without a Git change`() {
@@ -482,10 +570,11 @@ class StatusAllCommandsTest {
     @Test
     fun `the watch pauses the interval between checks`() {
         val checks = Checks(limit = 2)
+        val start = checks.clock.markNow()
 
         watch(watchingAll(), checks, interval = 7)
 
-        assertEquals(14_000L, checks.clock)
+        assertEquals(14.seconds, start.elapsedNow())
     }
 
     private fun closedOutput() = PrintStream(object : OutputStream() {
