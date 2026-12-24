@@ -33,7 +33,7 @@ Antes de crear la rama, se revisa el diseño de todo lo que entra en la release 
       7. con todas las atestaciones creadas, el único job con permiso de escritura en el repositorio genera `SHA256SUMS` con el checksum de cada asset, lo sube todo al draft y publica la release (saca el draft),
       8. regenera el Cask de Homebrew a partir de `.github/homebrew/taxilane.rb` con `.github/homebrew/render-cask.sh`, el mismo renderizado que instaló el smoke test, con la nueva versión y los checksums de los `.dmg` leídos de `SHA256SUMS`, y lo pushea al tap `CiroFeliu/homebrew-taxilane`. El Cask instala la app y enlaza su lanzador como el comando `taxilane`,
       9. regenera `bucket/taxilane.json` en el bucket `CiroFeliu/scoop-taxilane` a partir de `.github/scoop/taxilane.json` con `.github/scoop/render-manifest.sh`, el mismo renderizado que instaló el smoke test, con la nueva versión y el checksum del `.msi` leído de `SHA256SUMS`, y lo pushea,
-      10. abre un pull request a `microsoft/winget-pkgs` que actualiza `CiroFeliu.Taxilane` al nuevo `.msi` (acción `winget-releaser`). Mientras el paquete aún no está en `winget-pkgs`, el job deja un aviso y se lo salta en vez de fallar.
+      10. abre un pull request a `microsoft/winget-pkgs` que actualiza `CiroFeliu.Taxilane` al nuevo `.msi` con [`komac`](https://github.com/russellbanks/Komac), en una versión fija cuyo checksum verifica antes de ejecutarlo (ver [Actualizar komac](#actualizar-komac)). Mientras el paquete aún no está en `winget-pkgs`, el job deja un aviso y se lo salta en vez de fallar.
 
 Los pasos 8, 9 y 10 se ejecutan en paralelo y son independientes: si uno falla, la release sigue publicada y los demás se ejecutan igualmente.
 
@@ -164,12 +164,18 @@ Preparación única por parte del mantenedor, antes de la primera release que ej
 
 1. Crear el repositorio público `CiroFeliu/scoop-taxilane` con una carpeta `bucket/` y un README con los comandos de instalación.
 2. Crear un token fine-grained con `Contents: read and write` solo sobre ese repositorio y guardarlo como secreto `SCOOP_BUCKET_TOKEN`.
-3. Enviar a mano la primera versión a winget con `wingetcreate new https://github.com/CiroFeliu/Taxilane/releases/download/v<versión>/Taxilane-<versión>.msi`, con el identificador `CiroFeliu.Taxilane` y `https://taxilane.dev/` como URL del paquete, y esperar a que se fusione (la acción solo puede actualizar un paquete existente; hasta entonces el job de la release se salta winget con un aviso).
-4. Crear un token clásico con `public_repo` en la cuenta `CiroFeliu`, dueña del fork de `winget-pkgs` al que sube la acción, y guardarlo como secreto `WINGET_TOKEN`.
+3. Enviar a mano la primera versión a winget con `wingetcreate new https://github.com/CiroFeliu/Taxilane/releases/download/v<versión>/Taxilane-<versión>.msi`, con el identificador `CiroFeliu.Taxilane` y `https://taxilane.dev/` como URL del paquete, y esperar a que se fusione (`komac update` solo puede actualizar un paquete existente; hasta entonces el job de la release se salta winget con un aviso).
+4. Crear un token clásico con `public_repo` en la cuenta `CiroFeliu`, dueña del fork de `winget-pkgs` al que sube `komac`, y guardarlo como secreto `WINGET_TOKEN`.
 
 El `.msi` declara un código de actualización fijo (`upgradeUuid` en `desktopApp/build.gradle.kts`), así que un `.msi` más nuevo reemplaza la versión instalada; no lo cambies. jpackage elimina `java.exe` del runtime incluido, así que `desktopApp/build.gradle.kts` lo copia de vuelta desde el JDK de la compilación tras `createRuntimeImage`: el comando `taxilane` de Scoop lo ejecuta.
 
 El job de Scoop del [smoke test de la app empaquetada](#smoke-test-de-la-app-empaquetada) comprueba en cada release candidate que la estructura del `.msi` sigue coincidiendo con el manifiesto, así que una actualización de Compose Desktop o jpackage que la cambie falla ahí.
+
+### Actualizar komac
+
+`.github/winget/komac.sha256` guarda la versión de `komac` que usa la release, en el nombre de su archivo, y el checksum de ese archivo. `.github/winget/install-komac.sh` rechaza cualquier otro, y solo el paso que abre el pull request recibe `WINGET_TOKEN`, cuando el archivo ya está verificado.
+
+Dependabot no lo actualiza. Para pasar a otra versión, lee sus [notas de versión e issues abiertas](https://github.com/russellbanks/Komac/releases), sustituye la línea por la que da su `SHA256SUMS` para `komac-X.Y.Z-x86_64-unknown-linux-gnu.tar.gz` (sin el `*` de delante del nombre) y abre un pull request. El job `winget tool` de `Release candidate` lo descarga y lo arranca antes de la siguiente release.
 
 ## Paquete de Linux
 
@@ -187,9 +193,11 @@ Cada instalador y el zip del CLI tienen una atestación de procedencia de build 
 
 Todas las acciones de los workflows, incluidas las de GitHub, se referencian por el SHA completo de su commit, con su versión en un comentario en la misma línea (`uses: actions/checkout@<sha> # v7.0.1`), porque una etiqueta se puede mover a otro código. Todos los `curl` aceptan solo HTTPS, también en las redirecciones (`--proto '=https'`).
 
-- `.github/tests/workflow-supply-chain.sh` comprueba ambas cosas en cada pull request, en el job `Scope` del workflow `Tests`, y nombra el archivo y la línea que fallan. También se puede ejecutar en local, desde la raíz del repositorio.
+Los workflows solo usan acciones de `actions/*` y `gradle/*`. Fijar una acción a un commit no fija lo que descarga ni las otras acciones que ejecuta, así que una herramienta de cualquier otro se descarga en una versión fija y se verifica con un checksum guardado en el repositorio, como hace el job de winget con `komac`.
+
+- `.github/tests/workflow-supply-chain.sh` comprueba los commits y las descargas por HTTPS en cada pull request, en el job `Scope` del workflow `Tests`, y nombra el archivo y la línea que fallan. También se puede ejecutar en local, desde la raíz del repositorio.
+- `.github/tests/action-publishers.sh` comprueba quién publica las acciones, en el mismo job. Aceptar a otro autor supone añadirlo ahí, con el motivo en el diseño del cambio.
 - Una acción local debe estar en `.github/`, donde también se comprueban las acciones que usa.
-- `vedantmgoyal9/winget-releaser` está fijada, pero las acciones y herramientas que usa por dentro no, y la comprobación no puede verlas ([#481](https://github.com/CiroFeliu/Taxilane/issues/481)).
 - Para añadir una acción, lee el commit de su versión en su repositorio oficial con `git ls-remote --tags https://github.com/<owner>/<repo>`. Si la versión tiene una segunda línea terminada en `^{}`, el commit es ese.
 - Dependabot (`.github/dependabot.yml`) propone las actualizaciones de todas las acciones en una pull request semanal, y cambia a la vez el commit y el comentario.
 - Dependabot no da alertas de vulnerabilidad para las acciones fijadas por commit, así que no dejes esa pull request esperando.
