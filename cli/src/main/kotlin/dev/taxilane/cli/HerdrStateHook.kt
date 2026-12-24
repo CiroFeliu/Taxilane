@@ -1,9 +1,7 @@
 package dev.taxilane.cli
 
-import dev.taxilane.domain.executor.ShellCommandExecutor
 import dev.taxilane.domain.io.BackgroundCommandLauncher
-import dev.taxilane.domain.io.FileManager
-import dev.taxilane.domain.io.HerdrClient
+import dev.taxilane.domain.io.EnginePorts
 import dev.taxilane.domain.io.HostEnvironment
 import dev.taxilane.domain.io.NotificationSetup
 import dev.taxilane.domain.model.AgentState
@@ -53,10 +51,10 @@ private fun stateNamed(name: String): AgentState =
     AgentState.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
         ?: throw UsageException("unknown state '$name' for 'hook herdr-state', expected ${AgentState.entries.joinToString(", ") { it.name.lowercase() }}")
 
-internal fun herdrStateHook(herdr: HerdrClient, executor: ShellCommandExecutor, files: FileManager, environment: HostEnvironment, setup: NotificationSetup?) =
+internal fun herdrStateHook(ports: EnginePorts, environment: HostEnvironment, setup: NotificationSetup?) =
     HerdrStateHook(
-        HerdrAgentStateReporter(herdr, { if (setup == null) AppLanguage.ENGLISH else setup.language.load() }, ClaudeBackgroundShells(executor)::runningFor),
-        HerdrSidebarColors(herdr, files, environment.home, environment::variable),
+        HerdrAgentStateReporter(ports.herdr, { if (setup == null) AppLanguage.ENGLISH else setup.language.load() }, ClaudeBackgroundShells(ports.executor)::runningFor),
+        HerdrSidebarColors(ports.herdr, ports.herdrConfig, ports.fileManager, environment.home),
         environment::variable,
         setup,
     )

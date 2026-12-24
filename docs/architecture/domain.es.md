@@ -343,6 +343,7 @@ interface FileManager {
     fun modificationStamps(path: String): List<Pair<String, Long>>
     fun readProperties(path: String): Map<String, String>
     fun writeText(path: String, text: String)
+    fun writeTextThroughLink(path: String, text: String)
     fun readText(path: String): String?
     fun lastModifiedMillis(path: String): Long?
 }

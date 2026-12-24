@@ -207,6 +207,8 @@ class InMemoryFileManager(
         place(path, File(text, tick()))
     }
 
+    override fun writeTextThroughLink(path: String, text: String) = writeText(real(path) ?: path, text)
+
     override fun readText(path: String): String? =
         if (normalize(path) in unreadable) null else (resolved(path) as? File)?.content
 

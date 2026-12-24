@@ -11,13 +11,25 @@ When adding the sidebar layout, Taxilane SHALL keep a linked config a link, SHAL
 - **WHEN** the reload command fails or times out
 - **THEN** the config ends as it was, and Taxilane tries again at the next report
 
+#### Scenario: Config edited meanwhile
+- **WHEN** the user saves a change to the config while the layout waits for a reload that ends up failing
+- **THEN** Taxilane removes only its layout and the user's change stays
+
+#### Scenario: Interrupted report
+- **WHEN** the config holds Taxilane's layout because an earlier report was interrupted before it finished
+- **THEN** the next report keeps the layout if Herdr applies it and removes it if Herdr rejects it
+
+#### Scenario: Another session reports meanwhile
+- **WHEN** a second session reports while the layout is waiting for a reload that ends up failing
+- **THEN** Taxilane still tries again at the next report
+
 #### Scenario: Config that can't be read
 - **WHEN** Herdr's `config.toml` exists but can't be read, or is a link whose target is gone
 - **THEN** Taxilane leaves it as it is
 
 #### Scenario: Config that can't be written
 - **WHEN** Herdr's `config.toml` can be read but not written
-- **THEN** Taxilane leaves it as it is and doesn't try again
+- **THEN** Taxilane leaves it as it is and tries again at the next report
 
 ## MODIFIED Requirements
 

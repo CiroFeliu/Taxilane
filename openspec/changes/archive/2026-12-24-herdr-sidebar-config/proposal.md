@@ -9,10 +9,10 @@ Taxilane adds its sidebar colours to Herdr's `config.toml` from the first state 
 ## What Changes
 
 - The colours go to the config file Herdr reads, resolved only by `HerdrConfigFile`.
-- Writing a text file over a symbolic link updates the link's target and keeps the link.
+- The file manager gains a write that goes through a symbolic link, updating its target and keeping the link and the target's permissions; the colours use it.
 - A reload that fails (Herdr doesn't answer) is tried again at the next report, without leaving the layout in the config. Only a layout Herdr answers it can't apply is final.
 - A config that exists but can't be read, or is a broken link, is left alone instead of being overwritten.
-- Barriers: an architecture test that keeps Herdr's config path in `HerdrConfigFile`, and a file manager contract scenario for writing over a link.
+- Barriers: an architecture test that keeps Herdr's config path in `HerdrConfigFile`, and a file manager contract scenario for writing through a link.
 
 ## Capabilities
 
@@ -24,10 +24,10 @@ None.
 
 - `herdr-integration`: which config the sidebar colours go to, what happens to a linked or unreadable one, and when a failure is final.
 - `architecture-rules`: Herdr's config path is resolved in one place.
-- `test-double-contracts`: the file manager battery covers writing over a link.
+- `test-double-contracts`: the file manager battery covers writing through a link and over it.
 
 ## Impact
 
 - `core`: `HerdrSidebarColors`, `HerdrConfigSource`, `HerdrConfigFile`, `NioFileManager` and the in-memory fake. `cli`: the wiring of the state hook.
-- Every other user of `FileManager.writeText` keeps a linked file linked too: Claude Code's `settings.json` and the agents' instructions file.
+- `FileManager.writeText` doesn't change, so no other file Taxilane writes is affected.
 - Docs: `agents`, `guide/configuration`, `architecture/infrastructure` and `architecture/overview`, in both languages.
