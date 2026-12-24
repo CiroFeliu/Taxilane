@@ -1,5 +1,6 @@
 package dev.taxilane.infrastructure
 
+import dev.taxilane.BuildInfo
 import dev.taxilane.domain.executor.CommandTimeouts
 import dev.taxilane.domain.executor.ShellCommandExecutor
 import dev.taxilane.domain.io.HotMcpLaunchReader
@@ -10,12 +11,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.nio.file.Files
 import java.nio.file.Path
+import java.security.MessageDigest
 
 class GradleHotMcpLaunchReader(
     private val executor: ShellCommandExecutor,
     private val scriptDirectory: String,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : HotMcpLaunchReader {
+
+    override val fingerprint: String = fingerprintOf(BuildInfo.VERSION, INIT_SCRIPT)
 
     override suspend fun read(worktreePath: String, module: String, outputFile: String) {
         val script = writeInitScript()
@@ -35,9 +39,13 @@ class GradleHotMcpLaunchReader(
     }
 
     companion object {
+        fun fingerprintOf(version: String, script: String): String =
+            MessageDigest.getInstance("SHA-256").digest("$version\n$script".toByteArray()).joinToString("") { "%02x".format(it) }
+
         const val INIT_SCRIPT_NAME = "taxilane-hot-mcp.init.gradle.kts"
         private const val MODULE_PROPERTY = "taxilane.hotmcp.module"
         private const val OUTPUT_PROPERTY = "taxilane.hotmcp.output"
+        private const val FOLDERS_PROPERTY = "taxilane.hotmcp.buildFolders"
         private const val LAUNCH_TASK = "taxilaneHotMcpLaunch"
 
         fun command(worktreePath: String, module: String, outputFile: String, initScript: Path): List<String> = listOf(
@@ -59,6 +67,13 @@ class GradleHotMcpLaunchReader(
         }
 
         val INIT_SCRIPT = """
+            val hotMcpRootBuild = generateSequence(gradle) { it.parent }.last()
+            val hotMcpBuildFolders = (hotMcpRootBuild as ExtensionAware).extensions.extraProperties.let { shared ->
+                if (!shared.has("$FOLDERS_PROPERTY")) shared.set("$FOLDERS_PROPERTY", java.util.concurrent.ConcurrentSkipListSet<String>())
+                @Suppress("UNCHECKED_CAST")
+                shared.get("$FOLDERS_PROPERTY") as MutableSet<String>
+            }
+            gradle.settingsEvaluated { hotMcpBuildFolders.add(rootDir.absolutePath) }
             val hotMcpModule: String? = gradle.startParameter.projectProperties["$MODULE_PROPERTY"]
             val hotMcpOutput: String? = gradle.startParameter.projectProperties["$OUTPUT_PROPERTY"]
             if (hotMcpModule != null && hotMcpOutput != null) {
@@ -100,17 +115,21 @@ class GradleHotMcpLaunchReader(
                                 val root = rootProject.projectDir
                                 val rootFiles = listOf("settings.gradle.kts", "settings.gradle", "gradle.properties", "gradle/wrapper/gradle-wrapper.properties")
                                     .map { root.resolve(it) }
-                                val catalogs = root.resolve("gradle").listFiles { file -> file.name.endsWith(".versions.toml") }.orEmpty().toList()
-                                val logicBuilds = (listOf(root.resolve("buildSrc")) + gradle.includedBuilds.map { it.projectDir })
-                                    .flatMap { dir -> listOf("build.gradle.kts", "build.gradle", "settings.gradle.kts", "settings.gradle").map { dir.resolve(it) } }
-                                val buildFiles = (rootFiles + catalogs + logicBuilds + rootProject.allprojects.map { it.buildFile })
-                                    .filter { it.isFile }.map { it.absolutePath }.distinct()
+                                val catalogs = root.resolve("gradle").listFiles { file -> file.name.endsWith(".versions.toml") }.orEmpty().toList() +
+                                    root.resolve("gradle/libs.versions.toml")
+                                val buildLogicFolders = (listOf(root.resolve("buildSrc")) + gradle.includedBuilds.map { it.projectDir })
+                                    .map { it.absolutePath }.plus(hotMcpBuildFolders).distinct().minus(root.absolutePath)
+                                val moduleFiles = rootProject.allprojects.flatMap { module ->
+                                    listOf(module.buildFile, module.projectDir.resolve("build.gradle.kts"), module.projectDir.resolve("build.gradle"))
+                                }
+                                val buildFiles = (rootFiles + catalogs + moduleFiles).map { it.absolutePath }.distinct()
                                 val launch = mapOf(
                                     "javaExecutable" to server.javaLauncher.get().executablePath.asFile.absolutePath,
                                     "classpath" to server.classpath.files.map { it.absolutePath },
                                     "mainClass" to server.mainClass.get(),
                                     "jvmArguments" to jvmArguments,
                                     "buildFiles" to buildFiles,
+                                    "buildLogicFolders" to buildLogicFolders,
                                 )
                                 file(hotMcpOutput).writeText(groovy.json.JsonOutput.toJson(launch))
                             }
