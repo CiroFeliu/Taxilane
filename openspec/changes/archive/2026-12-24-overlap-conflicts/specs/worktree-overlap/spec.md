@@ -29,7 +29,7 @@ With a target, `taxilane overlap` SHALL tell only the pairs that include it. The
 - **THEN** `core/Engine.kt` is listed as merging cleanly
 
 ### Requirement: When it can't be told
-`taxilane overlap` SHALL say it can't tell, with the reason, and still list the file, when Git is older than 2.38, when one side moved or deleted the file and the merge conflicts in a file the pair doesn't share, and when reading a worktree or merging the pair fails.
+`taxilane overlap` SHALL say it can't tell, with the reason, and still list the file, when Git is older than 2.38, when either side moved or deleted the file and the merge conflicts in a file the pair doesn't share, and when reading a worktree or merging the pair fails.
 
 #### Scenario: Older Git
 - **WHEN** the installed Git is 2.34.1 and two worktrees share `core/Engine.kt`
@@ -39,12 +39,16 @@ With a target, `taxilane overlap` SHALL tell only the pairs that include it. The
 - **WHEN** `feature/TASK-1` renames `a.kt` to `b.kt` and changes a line that `feature/TASK-2` changes differently in `a.kt`
 - **THEN** the output says it can't tell for `a.kt` because one of the worktrees moved or deleted it
 
+#### Scenario: Renamed and deleted
+- **WHEN** `feature/TASK-1` renames `a.kt` to `b.kt` and `feature/TASK-2` deletes `a.kt`
+- **THEN** the output says it can't tell for `a.kt` because one of the worktrees moved or deleted it
+
 #### Scenario: Unrelated histories
 - **WHEN** two worktrees that share a file have no commit in common
 - **THEN** the output says it can't tell, with Git's message
 
 ### Requirement: Files with a merge attribute
-`taxilane overlap` SHALL NOT run any merge driver. When a file's content differs between the two worktrees, it SHALL say it can't tell if the file's `merge` attribute, or `merge.default` for a file without one, names a driver other than Git's own text or binary ones, and that it conflicts if the attribute is unset or `binary`. A file with the same content in both worktrees SHALL be told as merging cleanly whatever its attribute.
+`taxilane overlap` SHALL NOT run any merge driver. When both worktrees hold a file and changed it differently since their common commit, it SHALL say it can't tell if a driver other than Git's own text or binary ones applies to it, by its `merge` attribute or by `merge.default`, and that it conflicts if the attribute is unset or `binary`.
 
 #### Scenario: Merge driver
 - **WHEN** `.gitattributes` or `.git/info/attributes` sets `merge=union` for `CHANGELOG.md` and two worktrees add different lines to it
@@ -53,6 +57,13 @@ With a target, `taxilane overlap` SHALL tell only the pairs that include it. The
 #### Scenario: Files Git doesn't merge
 - **WHEN** `.gitattributes` sets `-merge` for `package-lock.json` and two worktrees change distant lines of it
 - **THEN** it is listed as conflicting
+
+### Requirement: When a merge attribute doesn't matter
+The `merge` attribute SHALL NOT change the answer when only one worktree changed the file since their common commit, when both hold the same content or when one deleted it and the merge conflicts in it. When one of them moved or deleted a file with such an attribute and the merge doesn't conflict in it, `taxilane overlap` SHALL say it can't tell.
+
+#### Scenario: Stacked worktrees
+- **WHEN** `feature/TASK-2` was created from `feature/TASK-1`, and changes again a file with `-merge` that `feature/TASK-1` had changed
+- **THEN** the file is listed as merging cleanly
 
 #### Scenario: Same content
 - **WHEN** both worktrees leave `CHANGELOG.md`, which has `merge=union`, with the same content

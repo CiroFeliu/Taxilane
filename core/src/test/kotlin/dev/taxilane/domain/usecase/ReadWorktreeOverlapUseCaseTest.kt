@@ -1,11 +1,11 @@
 package dev.taxilane.domain.usecase
 
 import dev.taxilane.domain.FakeRepositoryProvisioningSource
+import dev.taxilane.domain.InMemoryFileManager
 import dev.taxilane.domain.ScriptedShellCommandExecutor
 import dev.taxilane.domain.executor.CommandResult
 import dev.taxilane.domain.model.OverlapSkipReason
 import dev.taxilane.domain.model.OverlapWorktree
-import dev.taxilane.domain.model.OverlappingFile
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.RepositoryProvisioning
 import dev.taxilane.domain.model.SkippedWorktree
@@ -26,6 +26,8 @@ class ReadWorktreeOverlapUseCaseTest {
     private val task1 = Worktree("/home/dev/projects/TASK-1", "feature/TASK-1")
     private val task2 = Worktree("/home/dev/projects/TASK-2", "feature/TASK-2")
     private val task3 = Worktree("/home/dev/projects/TASK-3", "feature/TASK-3")
+
+    private val files = InMemoryFileManager()
 
     private class RepositoryGit(
         private val remoteBranches: Set<String> = setOf("develop"),
@@ -60,6 +62,7 @@ class ReadWorktreeOverlapUseCaseTest {
             config,
             git,
             FakeRepositoryProvisioningSource(mapOf(repository to provisioning), unreadable = if (unreadable) setOf(repository) else emptySet()),
+            files,
         )
 
     @Test
@@ -72,12 +75,10 @@ class ReadWorktreeOverlapUseCaseTest {
 
         assertEquals(
             listOf(
-                OverlappingFile(
-                    "core/Engine.kt",
+                "core/Engine.kt" to
                     listOf(OverlapWorktree(task1.path, task1.branch, "develop"), OverlapWorktree(task2.path, task2.branch, "develop")),
-                ),
             ),
-            overlap.files,
+            overlap.files.map { it.path to it.worktrees },
         )
         assertEquals(emptyList(), overlap.skipped)
         assertEquals(
@@ -86,7 +87,7 @@ class ReadWorktreeOverlapUseCaseTest {
                 listOf("git", "diff", "--name-only", "--no-renames", "-z", "base-of-origin/develop", "--", "."),
                 listOf("git", "ls-files", "--others", "--exclude-standard", "-z", "--", "."),
             ),
-            git.commandsIn(task1.path),
+            git.commandsIn(task1.path).take(3),
         )
     }
 

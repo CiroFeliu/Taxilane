@@ -292,10 +292,10 @@ Quedaron fuera:
 ### Cambios en paralelo que no chocan
 
 `taxilane overlap` lista los archivos que varios worktrees de un repositorio cambian a la vez, y la guía pide a los agentes consultarlo antes de su pull request.
+También dice cuáles de esos archivos darían conflicto al fusionar.
 Lo que queda:
 
 - Una marca en la torre de control en cada worktree cuyos archivos cambia otro worktree, con los archivos y worktrees compartidos en su inspector.
-- Saber si los archivos compartidos llegarían a dar conflicto al fusionar, en vez de solo que se comparten.
 
 ### Pools propios
 

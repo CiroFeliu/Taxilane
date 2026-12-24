@@ -42,7 +42,7 @@ For each worktree of a pair:
 3. `git commit-tree` makes a commit of that tree on top of `HEAD`, also in the temporary directory.
 
 The copied index keeps what Git knows of each file, so `add` costs what `git status` does. The modification time matters: Git uses it to spot files edited in the same second as the index.
-The commands carry `core.hooksPath` on an empty folder, so no hook of the user runs, `core.splitIndex=false`, so no shared index is written next to the real one, and `core.safecrlf=false`, so a line ending warning doesn't stop them.
+The commands carry `core.hooksPath` on an empty folder, so no hook of the user runs, `core.splitIndex=false`, so no shared index is written next to the real one, `core.safecrlf=false`, so a line ending warning doesn't stop them, and `lfs.storage` in the temporary directory, so Git LFS doesn't store new files in the repository. `add` takes `--sparse`, or one new file outside a sparse checkout would fail the whole worktree.
 The temporary directory is private to the user and is deleted when the command ends, also when it fails.
 
 Alternatives:
@@ -59,7 +59,7 @@ A shallow clone's `shallow` file is copied, so its history ends where the clone'
 
 ### A merge driver makes the answer "can't tell"
 
-Ignoring drivers isn't enough: `merge=union` never conflicts, `-merge` always does, and a hosting service may apply neither. `git check-attr merge`, run in each worktree, reads every attributes file, and `merge.default` covers the files without the attribute. For a file both sides hold with different content:
+Ignoring drivers isn't enough: `merge=union` never conflicts, `-merge` always does, and a hosting service may apply neither. `git check-attr merge`, run in each worktree, reads every attributes file, and `merge.default` covers the files without the attribute. For a file both sides hold and changed differently since their common commit:
 
 | `merge` attribute | Answer |
 |---|---|
@@ -67,11 +67,11 @@ Ignoring drivers isn't enough: `merge=union` never conflicts, `-merge` always do
 | unset (`-merge`, `binary`) or `binary` | conflict |
 | any other name | can't tell, naming the driver |
 
-A file with the same content on both sides is clean whatever its driver. `merge.text.driver`, which replaces the built-in merge under its own name, isn't looked at.
+Git calls no driver when only one side changed the file (a worktree stacked on another), when both hold the same content or when one deleted it, so those take the text merge's answer. `git diff-tree` from the common commit to each side tells them apart. `merge.text.driver`, which replaces the built-in merge under its own name, isn't looked at.
 
 ### A renamed file
 
-When one side renames a file the other edits, the conflict is listed under the new name, which isn't a shared file. If the merge has conflicts in files the pair doesn't share, a shared file that only one side still holds is reported as "can't tell", because it was moved or deleted on one side. Git doesn't say which file each one came from.
+When one side renames a file the other edits, the conflict is listed under the new name, which isn't a shared file. If the merge has conflicts in files the pair doesn't share, a shared file that either side no longer holds is reported as "can't tell", because it may have been moved. So is a file with a driver or `-merge` that one side no longer holds and the merge resolved: the new name's own attributes decide. Git doesn't say which file each one came from.
 
 ### The model and the outputs
 
@@ -98,11 +98,13 @@ A real-Git test covers each row of the tables above and compares every file unde
 ## Risks / Trade-offs
 
 - [Large new files that Git doesn't ignore are compressed into the temporary directory] → The time limit of a Git read bounds it, and the pair becomes "can't tell".
-- [A clean filter such as Git LFS runs, and may write in its own folder] → `git diff`, which the command already runs, does the same.
+- [The user's clean filters run on new files too, and one other than Git LFS may write where it wants] → Without them the content wouldn't be what a commit holds. `git add` runs the same filters.
+- [A new nested repository without commits makes `git add` fail] → That worktree's pairs are "can't tell", with Git's message.
 - [A worktree in the middle of a merge or rebase] → Its files are taken as they are, conflict markers included.
+- [The `git diff` that lists the files refreshes the real index when a file only changed its date] → It did so before this change, as `git status` does, and no content changes. Turning it off would list those files as changed.
 - [Submodules both sides move] → Git can't look inside them from the temporary repository and reports a conflict.
 - [Two worktrees that both conflict with their base, not with each other] → Out of scope; the pull request shows it.
-- [More Git processes] → Four for each worktree in a pair and two for each pair, at most 8 at once. Worktrees that share nothing cost nothing more.
+- [More Git processes] → Five for each worktree in a pair and four for each pair, at most 8 at once. Worktrees that share nothing cost nothing more.
 
 ## Migration Plan
 
