@@ -1868,6 +1868,7 @@ class TaxilaneCli(
             pythonProject = findPythonProject(fileManager, worktree.path, environment.os.isWindows),
             androidCliInstalled = providers.emulator != null && ports.androidCli.location() != null,
             androidCliMetrics = ports.androidCliPreferences.metricsAllowed(),
+            agentDeviceInstalled = (providers.emulator != null || providers.iosSimulator != null) && findExecutable("agent-device") != null,
         )
     }
 

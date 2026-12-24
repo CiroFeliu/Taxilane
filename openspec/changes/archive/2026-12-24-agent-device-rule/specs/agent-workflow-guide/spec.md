@@ -15,7 +15,7 @@ The workflow rules the session-start context carries SHALL fit at most twelve li
 
 #### Scenario: Devices line with agent-device
 - **WHEN** a Claude Code session starts in a worktree of a repository that declares the emulator and ios-simulator providers, and agent-device is installed
-- **THEN** the devices line says to pass `--serial "$ANDROID_SERIAL"` or `--udid "$IOS_SIMULATOR_UDID"` to `agent-device open`
+- **THEN** the devices line says to pass `--platform android --serial "$ANDROID_SERIAL"` or `--platform ios --udid "$IOS_SIMULATOR_UDID"` to `agent-device open`, never empty
 
 #### Scenario: Devices line with agent-device on one platform
 - **WHEN** a Claude Code session starts in a worktree of a repository that declares the ios-simulator provider and not the emulator provider, and agent-device is installed

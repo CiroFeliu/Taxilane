@@ -1,10 +1,10 @@
-# Spec Delta
+# agent-device-integration Specification
 
 ## Purpose
 
 Lets agents drive apps with agent-device in parallel worktrees, each on the device Taxilane gave its worktree, without starting or stopping devices outside Taxilane's pools.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Detect agent-device
 The system SHALL consider agent-device installed when an executable named `agent-device` is found in a folder of the `PATH` Taxilane uses to find tools. It SHALL NOT run `agent-device`.
@@ -22,7 +22,8 @@ In a repository that declares the emulator or the iOS simulator provider, when a
 
 #### Scenario: Both providers
 - **WHEN** the repository declares both providers, agent-device is installed and the user runs `taxilane guide resources`
-- **THEN** the rule names `taxilane emulator start` with `--serial "$ANDROID_SERIAL"`, and `taxilane simulator start` with `--udid "$IOS_SIMULATOR_UDID"`
+- **THEN** the rule names `taxilane emulator start` with `--platform android --serial "$ANDROID_SERIAL"`, and `taxilane simulator start` with `--platform ios --udid "$IOS_SIMULATOR_UDID"`
+- **THEN** it says to keep `--platform` in later commands and in `agent-device close`
 
 #### Scenario: Only the emulator provider
 - **WHEN** the repository declares the emulator provider and not the iOS simulator one, and agent-device is installed
@@ -34,11 +35,22 @@ In a repository that declares the emulator or the iOS simulator provider, when a
 
 #### Scenario: Not installed
 - **WHEN** the repository declares the emulator provider and agent-device isn't installed
-- **THEN** `taxilane guide resources` prints the rule after the applicable ones, marked with its condition, and the session context doesn't mention `agent-device`
+- **THEN** neither `taxilane guide resources` nor the session context mentions `agent-device`
 
 #### Scenario: No device provider
 - **WHEN** the repository declares neither provider and agent-device is installed
-- **THEN** the rule isn't among the applicable ones and the session context doesn't mention `agent-device`
+- **THEN** neither `taxilane guide resources` nor the session context mentions `agent-device`
+
+#### Scenario: Every rule
+- **WHEN** the user runs `taxilane guide resources --plain`
+- **THEN** the rule is printed with its condition
+
+### Requirement: The device's variable is never passed empty
+The agent-device rule SHALL say that the variable can be empty in the command that starts the device or in a shell opened before it, and that `taxilane env` prints its value. The devices line of the session context SHALL say never to pass it empty.
+
+#### Scenario: Shell opened before the device
+- **WHEN** an agent started the worktree's device and its shell doesn't have the variable
+- **THEN** the rule tells it to read the value from `taxilane env`
 
 ### Requirement: agent-device through its MCP tools
 The agent-device rule SHALL tell agents that use its MCP tools to pass the variable's value, not its name, in the `serial` or `udid` field.

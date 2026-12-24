@@ -22,6 +22,7 @@ class SessionStartDigestTest {
         pythonProvider = true,
         pythonProject = PythonProject(PythonTool.UV),
         androidCliInstalled = true,
+        agentDeviceInstalled = true,
     )
 
     private fun line(context: WorkflowContext, id: String): String? =
@@ -39,7 +40,7 @@ class SessionStartDigestTest {
         val ids = WorkflowRules.sessionStartRules(everyProvider).map { it.id }
         assertEquals(1, ids.count { it == "resources.devices" })
         assertEquals(1, ids.count { it == "resources.dependencies" })
-        listOf("resources.emulator", "resources.android-cli", "resources.simulator", "resources.flutter", "resources.node", "resources.python").forEach {
+        listOf("resources.emulator", "resources.android-cli", "resources.agent-device", "resources.simulator", "resources.flutter", "resources.node", "resources.python").forEach {
             assertFalse(it in ids, it)
         }
     }
@@ -104,6 +105,28 @@ class SessionStartDigestTest {
     fun `the android cli part needs the cli installed`() {
         assertFalse("android" in devices(worktree.copy(emulatorProvider = true)).replace("Android emulator", ""))
         assertNull(line(worktree.copy(androidCliInstalled = true), "resources.devices"))
+    }
+
+    @Test
+    fun `the agent-device part passes the declared devices and forbids starting and stopping them`() {
+        val both = devices(worktree.copy(emulatorProvider = true, simulatorProvider = true, agentDeviceInstalled = true))
+        val android = devices(worktree.copy(emulatorProvider = true, agentDeviceInstalled = true))
+        val ios = devices(worktree.copy(simulatorProvider = true, agentDeviceInstalled = true))
+
+        assertTrue("`--platform android --serial \"\$ANDROID_SERIAL\"` or `--platform ios --udid \"\$IOS_SIMULATOR_UDID\"` to `agent-device open`" in both, both)
+        assertTrue("`--serial \"\$ANDROID_SERIAL\"` to `agent-device open`" in android && "--udid" !in android, android)
+        assertTrue("`--udid \"\$IOS_SIMULATOR_UDID\"` to `agent-device open`" in ios && "--serial" !in ios, ios)
+        listOf(both, android, ios).forEach {
+            assertTrue("never run `agent-device boot`, `agent-device shutdown` or `agent-device close --shutdown`" in it, it)
+            assertTrue("never empty (`taxilane env` prints it)" in it, it)
+            assertFalse("taxilane device acquire" in it || "TAXILANE_" in it, it)
+        }
+    }
+
+    @Test
+    fun `the agent-device part needs it installed and a device provider`() {
+        assertFalse("agent-device" in devices(worktree.copy(emulatorProvider = true, simulatorProvider = true)))
+        assertNull(line(worktree.copy(agentDeviceInstalled = true), "resources.devices"))
     }
 
     @Test
@@ -190,6 +213,7 @@ class SessionStartDigestTest {
 
         assertTrue("'adb start-server'" in guide.getValue("resources.emulator"))
         assertTrue("`android layout`" in guide.getValue("resources.android-cli"))
+        assertTrue("TAXILANE_ANDROID_DEVICE_SERIAL" in guide.getValue("resources.agent-device"))
         assertTrue("xcodebuild -destination" in guide.getValue("resources.simulator"))
         assertTrue("`flutter drive`" in guide.getValue("resources.flutter"))
         assertTrue("`pnpm install`" in guide.getValue("resources.node"))

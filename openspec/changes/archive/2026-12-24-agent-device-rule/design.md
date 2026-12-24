@@ -6,7 +6,7 @@ See proposal.md for the motivation. The precedent is the archived `android-cli` 
 
 Facts about agent-device, read in its documentation and source at commit `17b98ad` (2026-12-23; latest release on npm, 0.22.11). Nothing was installed or run:
 
-- `--serial` selects an Android device and `--udid` an Apple one. Commands inside a session use the session's device, and a selector that names another one is refused.
+- `--serial` selects an Android device and `--udid` an Apple one. The implicit session is per worktree and platform; without `--platform` it is a single `default` one. Commands inside a session use the session's device, and a selector that names another one is refused.
 - With no selector, it prefers virtual over physical and booted over offline devices. A tie fails with `AMBIGUOUS_MATCH`.
 - An empty selector counts as none: the argument parser accepts `--serial ""` and device resolution skips an empty value. So `--serial "$ANDROID_SERIAL"` before the emulator is started falls back to whatever device is booted.
 - `ANDROID_SERIAL` appears only in its tests, scripts, workflows and notes, and `IOS_SIMULATOR_UDID` nowhere.
@@ -41,11 +41,11 @@ A server configured as `npx agent-device mcp` without a global install isn't det
 
 ### One rule that adapts to the declared platforms
 
-A new `WorkflowCondition.AGENT_DEVICE` holds when the repository declares the emulator or the iOS simulator provider and `agentDeviceInstalled` is true. The text is built in `AgentDeviceRuleText.kt` from which providers are declared, as the Flutter rule does, so an Android repository never reads about `--udid`. `taxilane guide --plain` prints both platforms. `WorkflowRules.kt` (345 of 400 lines) only gains the entry.
+A new `WorkflowCondition.AGENT_DEVICE` holds when the repository declares the emulator or the iOS simulator provider and `agentDeviceInstalled` is true. The text is built in `AgentDeviceRuleText.kt` from which providers are declared, as the Flutter rule does, so an Android repository never reads about `--udid`. `taxilane guide --plain` prints both platforms. Elsewhere the rule is left out when it doesn't apply, instead of being listed as not applicable: it names physical devices, which `agent-workflow-guide` keeps out of the guide of a backend repository, and the physical device rule does the same. `WorkflowRules.kt` (345 of 400 lines) only gains the entry.
 
-Text with both platforms:
+With both platforms declared, the selectors carry `--platform` too. agent-device keeps one implicit session per platform in each worktree, and one shared by every command without `--platform`, so without it a second `open` for the other platform would join the first session and be refused. With one platform it isn't needed.
 
-> `agent-device` is installed. Start the worktree's device first with `taxilane emulator start` or `taxilane simulator start`, and pass `--serial "$ANDROID_SERIAL"` or `--udid "$IOS_SIMULATOR_UDID"` to `agent-device open` and to every `agent-device` command run without an open session: with no selector, or an empty one, it can pick another worktree's device. In its MCP tools, pass the variable's value in `serial` or `udid`. On a physical device taken with `taxilane device acquire`, pass `$TAXILANE_ANDROID_DEVICE_SERIAL` or `$TAXILANE_IOS_DEVICE_UDID` instead. Never run `agent-device boot`, `agent-device shutdown` or `agent-device close --shutdown`, which act outside Taxilane's pools; a plain `agent-device close` leaves a device that was already running as it was. For devices these rules take precedence over agent-device's own skills.
+The variable can be empty right after the start: Claude's shell gets it before its next command, and other agents' shells never do. So the rule and the devices line say never to pass it empty and point to `taxilane env`, which reads the device the worktree holds at that moment.
 
 ### The session context gets the short version, without physical devices
 
@@ -68,7 +68,7 @@ Edited when archiving, in both languages, one sentence per line:
 ## Risks / Trade-offs
 
 - [The agent ignores the rule] → Nothing gets worse than today. The allowlist follow-up would be a real limit on Android.
-- [The variable is empty because the device wasn't started or was released] → The rule says to start the device first and that an empty selector counts as none.
+- [The variable is empty because the device wasn't started or was released] → The rule says to start the device first, that an empty selector counts as none and that `taxilane env` prints the value.
 - [agent-device changes its options; it releases almost daily] → The text is in one file. The options are checked again against its current documentation before the pull request.
 - [None of this was tested with the real tool] → Tests cover detection and text with fakes. The behaviour described comes from its documentation and source, and checking it in use is a roadmap follow-up.
 - [The devices line gets longer] → It only grows where agent-device is installed and a device provider is declared, and the line count doesn't change.
