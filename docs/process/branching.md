@@ -30,6 +30,23 @@ Two pull requests can pass their checks separately and break `develop` together,
 - The rule is a repository ruleset on `develop` only. Pull requests to `epic/**`, `release/**` and `main` run the same `Tests` workflow but aren't held by it; an epic is held when it goes back to `develop`.
 - An administrator can bypass the rule from a pull request, never with a direct push. It is meant for when GitHub gives no runner to a job, not to skip a failing test.
 
+## Updating a dependency
+
+A build only uses the jars, the Gradle distribution and the docs packages whose checksum is in the repository. An update that doesn't record its checksums fails its checks.
+
+- **Gradle dependencies and plugins**: change the version, run `scripts/update-dependency-checksums.py` and commit `gradle/verification-metadata.xml` with it. One run on any system records the jars of all of them. Only the versions you meant to change, and the libraries they bring, should appear in the diff.
+- **Dependabot's Gradle pull requests**: Dependabot doesn't update that file. Comment `@dependabot rebase`, run the command on its branch and push. If `develop` moves on afterwards, use **Update branch**; if the file conflicts, comment `@dependabot recreate` and run the command again.
+- **The Gradle wrapper**: `distributionSha256Sum` in `gradle/wrapper/gradle-wrapper.properties` changes with the version. Dependabot updates both.
+- **Docs tools**: change `requirements-docs.in` and generate `requirements-docs.txt` again with the command below. Dependabot updates both.
+
+```bash
+uvx --python 3.13 --from pip-tools pip-compile --generate-hashes --strip-extras --output-file=requirements-docs.txt requirements-docs.in
+```
+
+When two pull requests change `gradle/verification-metadata.xml`, take `develop`'s version of the file in the second one and run the command again. Never merge it by hand.
+
+If a build says a checksum doesn't match, or the command says a version already recorded has another checksum, don't record the new one: the file being served isn't the one used until now. Delete it from Gradle's cache and try again; if it still differs, find out why with the library's authors before going on.
+
 ## Release branches
 
 A release branch is cut from `develop` and goes to `main` when the version is published (see [Release](release.md)).
