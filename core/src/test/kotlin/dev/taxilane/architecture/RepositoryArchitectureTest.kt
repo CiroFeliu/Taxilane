@@ -88,6 +88,11 @@ class RepositoryArchitectureTest {
     }
 
     @Test
+    fun `Herdr's config path is resolved only in its shared source`() {
+        assertEquals(emptyList(), HerdrConfigPath.violations(tree))
+    }
+
+    @Test
     fun `the desktop app takes the system as a parameter instead of branching on it`() {
         assertEquals(emptyList(), SystemBranches.violations(tree, SYSTEM_BRANCH_EXCEPTIONS))
     }

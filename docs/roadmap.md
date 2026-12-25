@@ -150,6 +150,7 @@ Taxilane 1.0.0 keeps the ShogunAi names working until January 10, 2027, and the 
 - Checking on a real Herdr that `herdr agent focus` brings forward the tab of a pane in another tab, as sessions opened with `taxilane open --new` live in tabs of their own; focusing the tab first if it doesn't.
 - Checking on a real Herdr, with several sessions opened with `taxilane open --new` in one checkout, that the desktop app shows each one as its own agent (covered by tests with Herdr's output only).
 - Showing each session's name in the desktop app's agent indicator and inspector, so several sessions of one agent in a worktree can be told apart.
+- Keeping Claude Code's `settings.json` and the agents' instructions file linked when they are symbolic links, as Herdr's `config.toml` now is, once each write checks that a link in a repository can't lead it outside.
 - Matching the sessions Orca and the Herdr app report to their Claude processes by session id, once they report it, instead of in order of urgency.
 - Showing in the desktop app's Clean up the emulators it couldn't stop, as removing one worktree now does, and keeping a removal's resource release alive when its project's holder is replaced mid-release.
 

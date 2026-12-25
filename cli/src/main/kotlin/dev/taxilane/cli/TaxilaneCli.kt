@@ -284,7 +284,7 @@ class TaxilaneCli(
     private val releaseDesktopTurn = engine.releaseDesktopTurn
     private val readDesktopTurn = engine.readDesktopTurn
     private val orcaBoard = OrcaBoardCommands(engine, workingDirectory, { out.line(it) }, { err.line(it) }, ::configFor, ::canonical, now, notificationSetup)
-    private val herdrState = herdrStateHook(herdr, executor, fileManager, environment, notificationSetup)
+    private val herdrState = herdrStateHook(ports, environment, notificationSetup)
     private val buildTurn = BuildTurnCommands(engine, workingDirectory, { out.line(it) }, { err.line(it) }, readInput, ::worktreeTopLevel)
     private val sessionEnvironment = SessionEnvironmentHook(engine, { environmentVariable(CLAUDE_ENV_FILE) }, ::worktreeContaining, now) { admin ->
         listOf(File(admin, NioEnvironmentStateStore.STATE_FILE_NAME).path) +
