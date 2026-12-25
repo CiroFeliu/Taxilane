@@ -31,4 +31,4 @@
 
 - [x] 5.1 Update the packaged smoke test section of `docs/process/release.md` and `docs/process/release.es.md`
 - [x] 5.2 Run `./gradlew test koverVerify detekt detektBaselineCheck` and the ratchet against `origin/develop`
-- [ ] 5.3 Run `Release candidate` by hand on the branch and verify every smoke job passes
+- [x] 5.3 Run `Release candidate` by hand on the branch and verify every smoke job passes
