@@ -194,7 +194,7 @@ class CommandLineToolTest {
 
         val body = files.texts["C:\\Users\\dev\\.taxilane\\bin\\taxilane.cmd"]
         assertEquals(
-            "@\"C:\\Users\\dev\\AppData\\Local\\Taxilane\\runtime\\bin\\java.exe\" -cp \"C:\\Users\\dev\\AppData\\Local\\Taxilane\\app\\*\" dev.taxilane.MainKt %*\r\n",
+            "@\"C:\\Users\\dev\\AppData\\Local\\Taxilane\\runtime\\bin\\java.exe\" -cp \"C:\\Users\\dev\\AppData\\Local\\Taxilane\\app\\*\" dev.taxilane.MainKt %* & exit /b\r\n",
             body,
         )
         assertEquals(listOf("C:\\Users\\dev\\.taxilane\\bin"), userPath.entries)
@@ -250,6 +250,31 @@ class CommandLineToolTest {
 
         assertTrue(files.texts.isEmpty())
         assertTrue(userPath.entries.isEmpty())
+    }
+
+    @Test
+    fun `is missing on Windows when nothing provides taxilane`() = runTest {
+        val status = windows().status()
+
+        assertEquals(CommandLineToolState.MISSING, status.state)
+        assertFalse(status.installedByApp)
+    }
+
+    @Test
+    fun `a Windows script the user wrote over the app's one is theirs, and removing keeps it on the PATH`() = runTest {
+        val script = "C:\\Users\\dev\\.taxilane\\bin\\taxilane"
+        windows().install().getOrThrow()
+        files.texts["$script.cmd"] = "@echo mine"
+
+        val status = windows(found = "$script.cmd").status()
+
+        assertTrue(status.usableByHooks)
+        assertFalse(status.installedByApp)
+
+        windows().remove().getOrThrow()
+
+        assertEquals("@echo mine", files.texts["$script.cmd"])
+        assertEquals(listOf("C:\\Users\\dev\\.taxilane\\bin"), userPath.entries)
     }
 
     @Test

@@ -137,7 +137,7 @@ class CommandLineTool(
         val shim = "$windowsFolder\\taxilane.cmd"
         val installFolder = launcher.substringBeforeLast('\\')
         if (isForeignScript(shim)) throw CommandLineToolError.ForeignFile(shim)
-        val body = "@\"$installFolder\\runtime\\bin\\java.exe\" -cp \"$installFolder\\app\\*\" $ShimMarker %*\r\n"
+        val body = "@\"$installFolder\\runtime\\bin\\java.exe\" -cp \"$installFolder\\app\\*\" $ShimMarker %* & exit /b\r\n"
         write(shim, body)
         if (!isForeignScript(windowsShellScript)) write(windowsShellScript, shellScript(installFolder))
         if (!userPath.contains(windowsFolder)) userPath.add(windowsFolder)
@@ -177,9 +177,13 @@ class CommandLineTool(
 
     private fun ownedShim(): OwnedLauncher? {
         val shim = "$windowsFolder\\taxilane.cmd"
-        val body = files.readText(shim)?.takeIf { it.contains(ShimMarker) }
-        if (body != null) return OwnedLauncher(shim, windowsJava(body))
-        return windowsShellScript.takeIf(::isOwnScript)?.let { OwnedLauncher(it, target = null) }
+        val body = files.readText(shim)
+        return when {
+            isForeignScript(shim) -> null
+            body != null -> OwnedLauncher(shim, windowsJava(body))
+            isOwnScript(windowsShellScript) -> OwnedLauncher(windowsShellScript, target = null)
+            else -> null
+        }
     }
 
     private fun ownedLink(link: String): OwnedLauncher? {

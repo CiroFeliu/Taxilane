@@ -14,10 +14,13 @@
 - [x] 2.4 Write a `taxilane` shell script next to `taxilane.cmd`, tests first, remove both together and read an install without it as broken
 - [x] 2.5 Keep the entry point of background commands in the release build
 - [x] 2.6 Run `taxilane --version` in Git Bash in the Scoop job
+- [x] 2.7 Suggest repairing the command when the hooks are installed and it is broken, tests first
+- [x] 2.8 Leave a `taxilane.cmd` the user wrote over the app's one as theirs, tests first
 
 ## 3. Uninstall
 
 - [x] 3.1 Uninstall at the end of the macOS, Linux and Windows scripts and check nothing is left
+- [x] 3.2 End the Windows script without reading it again, so uninstalling exits with code 0
 
 ## 4. Scripts
 

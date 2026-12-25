@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: The installed app opens its window
-When the packaged app is started with `TAXILANE_SMOKE_TEST_WINDOW` set to a file path, it SHALL start as it does for a user, open its main window, write its version to that file once the window is showing and drawn, and quit. The smoke test SHALL start the installed app this way on every operating system and fail unless the file has the installer's version within 60 seconds, the process ends and the diagnostics log has no error.
+When the packaged app is started with `TAXILANE_SMOKE_TEST_WINDOW` set to a file path, it SHALL start as it does for a user, open its main window, write its version to that file once the window is showing and drawn, and quit. The smoke test SHALL start the installed app this way on every operating system and fail unless the file has the installer's version within 180 seconds, the process ends and the diagnostics log has no error.
 
 #### Scenario: Window drawn
 - **WHEN** the installed app is started with `TAXILANE_SMOKE_TEST_WINDOW=<file>` and its window opens

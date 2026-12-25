@@ -7,6 +7,7 @@ import dev.taxilane.domain.usecase.ClaudeCodeHooks
 import dev.taxilane.domain.usecase.CommandLineTool
 import dev.taxilane.domain.usecase.CommandLineToolInstallation
 import dev.taxilane.domain.usecase.CommandLineToolStatus
+import dev.taxilane.domain.model.CommandLineToolState
 import dev.taxilane.domain.model.HooksInstallState
 import dev.taxilane.domain.model.runSuspendCatching
 import dev.taxilane.domain.usecase.HooksPreview
@@ -59,7 +60,10 @@ class ClaudeHooksState(
     val canRemove: Boolean get() = status?.state.let { it == HooksInstallState.INSTALLED || it == HooksInstallState.OUTDATED }
 
     val suggestsInstalling: Boolean
-        get() = !noticeDismissed && toolStatus != null && status?.state.let { it != null && it != HooksInstallState.INSTALLED }
+        get() = !noticeDismissed && toolStatus != null && (installAction != null || installedHooksCannotRun)
+
+    private val installedHooksCannotRun: Boolean
+        get() = status?.state == HooksInstallState.INSTALLED && toolStatus?.state == CommandLineToolState.BROKEN
 
     suspend fun refresh() = coroutineScope {
         launch { refreshHooks() }

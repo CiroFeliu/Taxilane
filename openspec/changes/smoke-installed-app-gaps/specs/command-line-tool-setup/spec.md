@@ -25,6 +25,10 @@ The app SHALL offer an "Install command-line tool" action whenever the tool is m
 - **WHEN** a `taxilane.cmd` that the app didn't write is in the folder
 - **THEN** nothing is written and the app names that file
 
+#### Scenario: The user replaces the app's taxilane.cmd
+- **WHEN** the user writes their own `taxilane.cmd` over the one the app installed
+- **THEN** the command reads as theirs, not as broken, and its folder stays on the `PATH`
+
 #### Scenario: The user's own shell script on Windows
 - **WHEN** a `taxilane` shell script that the app didn't write is in the folder
 - **THEN** the app writes `taxilane.cmd`, keeps that script, and never removes it

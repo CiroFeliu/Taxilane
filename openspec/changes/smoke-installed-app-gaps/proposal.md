@@ -25,6 +25,7 @@ None.
 - `packaged-smoke-test`: new requirements for the window, the installation check, the installed hooks, the uninstall and the scripts' static analysis.
 - `command-line-tool-setup`: the Windows launcher also works in Git Bash, and an incomplete one is broken.
 - `installation-check`: an incomplete launcher fails the check.
+- `claude-code-hooks`: the notice also suggests repairing a broken command when the hooks are installed.
 
 ## Impact
 

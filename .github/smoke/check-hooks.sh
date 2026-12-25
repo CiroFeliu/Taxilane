@@ -66,6 +66,6 @@ run_hook SessionStart ""
 grep -q "taxilane guide" "$OUTPUT" || fail "The SessionStart hook didn't print the workflow rules."
 expect_herdr_call "--clear-display-agent" "the start of the session"
 run_hook Notification permission_prompt
-expect_herdr_call "--display-agent claude.*needs you" "'needs you'"
+expect_herdr_call "--display-agent claude [^ ]+ needs you( |$)" "'needs you'"
 run_hook Stop ""
-expect_herdr_call "--display-agent claude.*done" "'done'"
+expect_herdr_call "--display-agent claude [^ ]+ done( |$)" "'done'"

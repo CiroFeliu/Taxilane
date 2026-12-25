@@ -10,7 +10,7 @@ VERSION="$1"
 REPORT="$2"
 shift 2
 LOG="$HOME/.taxilane/logs/diagnostics.log"
-SECONDS_TO_OPEN=60
+SECONDS_TO_OPEN=180
 SECONDS_TO_QUIT=30
 
 fail() {

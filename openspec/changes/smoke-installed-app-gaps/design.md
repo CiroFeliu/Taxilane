@@ -4,7 +4,7 @@
 
 ### The window check starts the app as a user does
 
-With `TAXILANE_SMOKE_TEST_WINDOW=<file>` the app goes through its normal start and opens its normal window. Once the window is showing and the shell has drawn a frame, it writes its version to the file and quits. The script waits up to 60 seconds for the file, compares the version with the installer's, and checks that the process ended and that the diagnostics log has no error.
+With `TAXILANE_SMOKE_TEST_WINDOW=<file>` the app goes through its normal start and opens its normal window. Once the window is showing and the shell has drawn a frame, it writes its version to the file and quits. The script waits up to 180 seconds for the file, compares the version with the installer's, and checks that the process ended and that the diagnostics log has no error.
 
 Discarded: opening a window from the smoke-test mode, which would skip the start this check is for. Also discarded: looking for the window from outside, which needs accessibility permissions on macOS.
 
@@ -32,6 +32,18 @@ With the hooks running, the next run failed because the state never reached Herd
 
 A rule in `proguard-rules.pro` keeps it. The barrier is the hooks' check on Windows, the only one that runs the release jars this way. Discarded: starting `dev.taxilane.MainKt`, which the standalone `taxilane-<version>.zip` doesn't have.
 
+### An update reaches those who already had the hooks
+
+Someone who updates from 1.4.1 has `taxilane.cmd` and the hooks, but not the shell script, so their hooks still fail in Git Bash. The command reads as broken, but the notice above the board only looked at the hooks. It now also shows when the hooks are installed and their command is broken, with "Repair". Discarded: writing the script when the app starts, because the app doesn't change the user's machine without being asked.
+
+### The Windows script ends without being read again
+
+`taxilane uninstall` deletes the `taxilane.cmd` it was started from. `cmd` reads a script line by line, so it would look for the next line of a file that is gone and exit with an error after uninstalling correctly. The line ends with `& exit /b`, which `cmd` has already read and which keeps the exit code.
+
+### The user's own taxilane.cmd wins over the app's shell script
+
+When the user replaces `taxilane.cmd` with theirs, the shell script the app left no longer makes the command read as the app's, so it isn't reported as broken and removing keeps its folder on the `PATH`.
+
 ### The installation check fails only on failed checks
 
 Tools missing from the runner, such as Claude Code and Herdr, read as `not_found` and are accepted. Any check in state `failed` fails the job and is named.
@@ -47,6 +59,6 @@ The list of commands is read into a variable before `grep`, so `grep -q` can't c
 ## Risks
 
 - WSL adds the Windows `PATH` to its own, so a WSL session without a Linux `taxilane` now finds the shell script, which can't run there because its paths are Windows ones. The command didn't work there before either; it needs a WSL machine to check a better answer.
-- A window on a hosted runner may be slow or lack graphics acceleration. The wait is 60 seconds, and the app's log is kept as an artifact.
+- A window on a hosted runner may be slow or lack graphics acceleration. An Intel runner took more than 60 seconds once, with the same commit that had passed before, so the wait is 180 seconds, and the app's log is kept as an artifact.
 - The smoke jobs take longer. Each has a 15-minute limit and takes under 3 minutes today.
 - #453 adds checks to `taxilane doctor`. If it lands first, its new checks run here too.

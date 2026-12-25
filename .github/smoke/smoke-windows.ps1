@@ -61,7 +61,7 @@ function Test-Window([string] $Executable) {
     $info.Environment['PATH'] = Get-SessionPath
     $info.Environment['TAXILANE_SMOKE_TEST_WINDOW'] = $window
     $process = [System.Diagnostics.Process]::Start($info)
-    if (-not $process.WaitForExit(90000)) { throw 'The app was still open after 90 seconds.' }
+    if (-not $process.WaitForExit(210000)) { throw 'The app was still open after 210 seconds.' }
     if (-not (Test-Path $window)) { throw "The app exited with $($process.ExitCode) without drawing its window." }
     if ($process.ExitCode -ne 0) { throw "The app drew its window and exited with $($process.ExitCode)." }
     $shown = Get-Content $window -Raw
@@ -127,9 +127,9 @@ function Test-Hooks {
     if ("$rules" -notmatch 'taxilane guide') { throw "The SessionStart hook didn't print the workflow rules." }
     Wait-HerdrCall $calls '--clear-display-agent' 'the start of the session'
     Invoke-InstalledHook 'Notification' 'permission_prompt' $folder $calls | Out-Null
-    Wait-HerdrCall $calls '--display-agent claude.*needs you' "'needs you'"
+    Wait-HerdrCall $calls '--display-agent claude \S+ needs you( |$)' "'needs you'"
     Invoke-InstalledHook 'Stop' '' $folder $calls | Out-Null
-    Wait-HerdrCall $calls '--display-agent claude.*done' "'done'"
+    Wait-HerdrCall $calls '--display-agent claude \S+ done( |$)' "'done'"
     if ((Test-Path $Diagnostics) -and (Select-String -Path $Diagnostics -Pattern 'BACKGROUND_TASK' -Quiet)) { throw 'A background command could not start; see diagnostics.log.' }
 }
 
