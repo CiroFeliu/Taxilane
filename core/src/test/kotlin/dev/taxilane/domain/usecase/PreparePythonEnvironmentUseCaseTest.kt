@@ -1,5 +1,8 @@
 package dev.taxilane.domain.usecase
 
+import dev.taxilane.domain.model.ProcessIdentity
+import dev.taxilane.domain.FakeProvisioningRecordStore
+import dev.taxilane.domain.FakeProcessLiveness
 import dev.taxilane.domain.FakeFileManager
 import dev.taxilane.domain.FakeRepositoryProvisioningSource
 import dev.taxilane.domain.FakeShellCommandExecutor
@@ -31,6 +34,8 @@ import kotlin.test.assertTrue
 
 class PreparePythonEnvironmentUseCaseTest {
 
+    private val liveness = FakeProcessLiveness()
+    private val records = FakeProvisioningRecordStore(liveness = liveness)
     private val repository = "/home/dev/projects/main-repo"
     private val worktree = "/home/dev/projects/TASK-123"
     private val venv = "$worktree/.venv"
@@ -54,7 +59,7 @@ class PreparePythonEnvironmentUseCaseTest {
         approved: Boolean = true,
         windows: Boolean = false,
         source: RepositoryProvisioningSource = pythonRepository,
-    ): PythonEnvironment? = PreparePythonEnvironmentUseCase(executor, fileManager, source, windows).prepare(repository, worktree, approved)
+    ): PythonEnvironment? = PreparePythonEnvironmentUseCase(executor, fileManager, source, windows, DependencyFolders(fileManager, records)).prepare(repository, worktree, approved)
 
     @Test
     fun `does nothing when the repository doesn't declare the provider`() = runTest {
@@ -255,5 +260,30 @@ class PreparePythonEnvironmentUseCaseTest {
         assertEquals("python3", pythonToolCommand(ProviderToolId.PYTHON, HostOs.MACOS))
         assertEquals("python", pythonToolCommand(ProviderToolId.PYTHON, HostOs.WINDOWS))
         assertEquals("uv", pythonToolCommand(ProviderToolId.UV, HostOs.WINDOWS))
+    }
+
+    @Test
+    fun `an environment whose creation was killed midway is created again`() = runTest {
+        val fileManager = worktreeWith("uv.lock", ".venv")
+        records.startFolder(worktree, ".venv")
+        liveness.dead += liveness.currentProcess
+        liveness.currentProcess = ProcessIdentity(2000, 2)
+
+        val result = prepare(FakeShellCommandExecutor(creatingEnvironment(fileManager)), fileManager)
+
+        assertIs<PythonEnvironment.Created>(result)
+        assertTrue(fileManager.deletedRecursively.isEmpty())
+        assertEquals(PythonEnvironment.Present, prepare(FakeShellCommandExecutor(), fileManager))
+    }
+
+    @Test
+    fun `an interrupted environment that can't be created again is kept and not taken as present`() = runTest {
+        val fileManager = worktreeWith("uv.lock", ".venv")
+        records.startFolder(worktree, ".venv")
+        records.endFolder(worktree, ".venv", complete = false)
+        val failing = FakeShellCommandExecutor { FakeShellCommandExecutor.failure(it, 1, "offline") }
+
+        repeat(2) { assertIs<PythonEnvironment.Needed>(prepare(failing, fileManager)) }
+        assertTrue(fileManager.deletedRecursively.isEmpty())
     }
 }

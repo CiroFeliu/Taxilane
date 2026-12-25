@@ -22,7 +22,7 @@ Don't load all of `docs/` into context by default: search for the specific page 
 
 ## Architecture rules
 
-- The tests in `core/src/test/kotlin/dev/taxilane/architecture/` enforce the layering, composition roots, no comments, no invisible characters, argv commands, the file length cap and the design rules (worktree models, runner wiring, use case defaults, typed throws, English text) described in `docs/architecture/overview.md`.
+- The tests in `core/src/test/kotlin/dev/taxilane/architecture/` enforce the layering, composition roots, no comments, no invisible characters, argv commands, the file length cap and the design rules (worktree models, runner wiring, use case defaults, typed throws, discarded failures, English text) described in `docs/architecture/overview.md`.
 - When one fails, fix the code: move the declaration to the right package, take the system behind a port, or split the file.
 - Never add an entry to an exception list in `ArchitectureExceptions.kt` without its reason in your change's `design.md`. When your change fixes a listed case, remove its entry.
 - A code file's length cap is never raised, and no file is added to the caps. A capped file that ends up more than 10 lines under its cap fails until you lower the cap to its length. When your change doesn't fit, move code out of the file in the same change: new commands, parsers, readers and texts go in files of their own, with only a dispatch line in the shared file. "Splitting is out of scope" is not a reason.
@@ -34,7 +34,7 @@ Don't load all of `docs/` into context by default: search for the specific page 
 - detekt runs with type resolution on every module (`./gradlew detekt`), with the configuration in `config/detekt/detekt.yml` and one baseline per module and source set (`<module>/detekt-baseline-<sourceSet>.xml`).
 - A baseline is never regenerated over the committed one: a new finding is fixed, not added. When you fix a finding, remove its entry by hand; `./gradlew detektBaselineCheck` names the entries no finding matches any more.
 - Don't change `detekt.yml` to silence a finding without its reason in your change's `design.md`.
-- Before opening a pull request, run the ratchet against its base: `RATCHET_BASE_REF=origin/develop ./gradlew :core:test --tests 'dev.taxilane.architecture.RatchetTest'`. It compares with the merge-base of your branch and that base, so what the base tightened since is not reported until you merge it, and it needs the full history. It fails when a length cap was raised or added, a use case's default count or the legacy fake's cap grew, or a baseline gained an entry.
+- Before opening a pull request, run the ratchet against its base: `RATCHET_BASE_REF=origin/develop ./gradlew :core:test --tests 'dev.taxilane.architecture.RatchetTest'`. It compares with the merge-base of your branch and that base, so what the base tightened since is not reported until you merge it, and it needs the full history. It fails when a length cap was raised or added, a use case's default count, a file's count of discarded failures or the legacy fake's cap grew, or a baseline gained an entry.
 
 ## Dependencies
 

@@ -189,8 +189,6 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
     private val environmentCache = WorktreeEnvironmentCache()
     private val hostPorts = hostEnginePorts(hostEnvironment, files, settingsFile, sdkRepository = { hostEnvironment.home }, shareDeviceStates = true)
     val projectRepository = ReportingProjectRepository(hostPorts.projectRepository)
-    private val engine = TaxilaneEngine(hostPorts.copy(projectRepository = projectRepository), EngineOptions(environmentCache = environmentCache))
-    private val ports = engine.ports
 
     fun projectCatalogModifiedAt(): Long? = fileManager.lastModifiedMillis(files.projects.toString())
     var loadedBranches: () -> Collection<String> = { emptyList() }
@@ -200,6 +198,8 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         branches = { loadedBranches() },
     )
     val diagnosticsLog: DiagnosticsLog = RotatingFileDiagnosticsLog(files.logs, redact = redactor::redact)
+    private val engine = TaxilaneEngine(hostPorts.copy(projectRepository = projectRepository), EngineOptions(environmentCache = environmentCache, reportDiagnostic = diagnosticsLog::record))
+    private val ports = engine.ports
     val diagnosticReport = DiagnosticReport(BuildInfo.VERSION, diagnosticsLog, installation = { checkInstallation() }, redact = redactor::redact)
     val shownErrorLog = ShownErrorLog(diagnosticsLog)
     fun settingsProblem() = settingsFile.lastReadProblem

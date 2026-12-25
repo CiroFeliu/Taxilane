@@ -51,7 +51,7 @@ cli/src/main/kotlin/dev/taxilane/cli/
 
 ### One composition graph
 
-`TaxilaneEngine` (`core`, package `engine`) is the only place where use cases are wired to each other. It receives `EnginePorts`, a data class with every port the shared use cases need and no defaults, so a forgotten port is a compile error rather than a silently disabled feature, and `EngineOptions` (clock, pauses, the optional `WorktreeEnvironmentCache`). It exposes the machine-wide use cases already wired (environment resolution, resource pools, devices, simulators, emulators, the headless app, the desktop turn, physical devices, Gradle, Maven, Compose, DerivedData, multirepos, agent detection) and, through `project(config)`, a `ProjectEngine` with the use cases that take a `ProjectConfig` (list, create, provision, remove, clean up, branches); the ones that ask for a repository approval take it per call.
+`TaxilaneEngine` (`core`, package `engine`) is the only place where use cases are wired to each other. It receives `EnginePorts`, a data class with every port the shared use cases need and no defaults, so a forgotten port is a compile error rather than a silently disabled feature, and `EngineOptions` (clock, pauses, the optional `WorktreeEnvironmentCache`, and where to report a diagnostic: the desktop app's log or the command line's standard error). It exposes the machine-wide use cases already wired (environment resolution, resource pools, devices, simulators, emulators, the headless app, the desktop turn, physical devices, Gradle, Maven, Compose, DerivedData, multirepos, agent detection) and, through `project(config)`, a `ProjectEngine` with the use cases that take a `ProjectConfig` (list, create, provision, remove, clean up, branches); the ones that ask for a repository approval take it per call.
 
 `hostEnginePorts` (`infrastructure`) chooses the real implementation of every port for a host environment, once for both surfaces. The two choices that differ between them are its parameters: the desktop app shares emulator-state reads between its panels (`SharedDeviceStatesAndroidSdk`) and the command line doesn't, and each tells physical devices which folder to locate the Android SDK from (the CLI's working directory, the app's home). The app also passes a `WorktreeEnvironmentCache`, which the CLI, one command per process, doesn't need. Tests build the engine from `fakeEnginePorts(...)` in `core`'s test fixtures.
 
@@ -81,18 +81,19 @@ The tests in `core/src/test/kotlin/dev/taxilane/architecture/` read the sources 
 - **The agent detector is built in the engine**: `DetectRunningAgentsUseCase` is constructed only in `core`'s `engine` package, so every command and the app know the same runners. The rule has no exception list.
 - **Use case constructors have no defaults**: a forgotten dependency is a compile error, not a feature that is silently off.
 - **Use cases throw only typed errors**: a `throw` that constructs an exception constructs a member of a sealed error hierarchy of `core`, and no use case calls `error`, `check` or `require`.
+- **Use cases don't discard failures**: no use case calls `runSuspendCatching` as a statement whose result nobody reads. The best-effort steps that already did are listed with their count in `DISCARDED_FAILURE_EXCEPTIONS`.
 - **Code text is in English**: no Spanish text in the string literals of production code and test fixtures, outside the translation tables.
 - **The old file manager fake only loses users**: the number of tests that use `FakeFileManager` has a cap that only goes down; new tests use `InMemoryFileManager`.
 - **Atomic moves only in the shared helper**: no production code uses `ATOMIC_MOVE` outside `AtomicWrite.kt`, so every atomic write cleans up its temporary file after a failure in the same way. The rule has no exception list.
 - **No system clock in the command line**: no production code of `cli` uses `currentTimeMillis`, so elapsed time is measured with a `TimeSource`, which doesn't change when the system clock is set back. The rule has no exception list.
 - **The system as a parameter**: the desktop app's production code reads `isMacOs` only as a parameter default or an argument; a function that depends on the system takes it as a parameter defaulting to `isMacOs`, so the tests cover every system's path and the coverage report is the same on macOS and on Linux. The exceptions are composables, which coverage doesn't count, listed with their count of lines in `SYSTEM_BRANCH_EXCEPTIONS`.
 
-Some existing code doesn't follow the rules about the system, shells, length, worktree models, runners, use case defaults and typed throws yet. Each case is on an exception list in `ArchitectureExceptions.kt`, which must match the code exactly: a new case fails, and so does an entry that no longer matches anything, so the lists can only shrink.
+Some existing code doesn't follow the rules about the system, shells, length, worktree models, runners, use case defaults, typed throws and discarded failures yet. Each case is on an exception list in `ArchitectureExceptions.kt`, which must match the code exactly: a new case fails, and so does an entry that no longer matches anything, so the lists can only shrink.
 A file over the length limit is capped at its length, and its cap is never raised: a change that needs room in it moves code to new files first.
 A capped file that ends up more than 10 lines under its cap fails until the cap is lowered to its length, so the caps follow the files down.
 On a pull request, a check compares the caps with those in the merge-base of the change and its base branch, and fails when one was raised or added.
 What the base branch tightens afterwards doesn't count until the change merges it; from then on, keeping the old value fails.
-The same check fails when a use case's count of defaulted parameters or the old fake's cap of users grows.
+The same check fails when a use case's count of defaulted parameters, a file's count of discarded failures or the old fake's cap of users grows.
 An exempt folder fails once none of its files is over the limit.
 
 ## Static analysis

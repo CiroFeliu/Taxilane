@@ -411,7 +411,7 @@ class WorktreeListPaneUiTest {
             spaces = listOf(HerdrAppSpace("sp1", "TASK", loosePath, listOf("t1"))),
             closeFailures = mapOf("sp1" to HerdrAppError.CommandFailed(listOf("herdr-app"), "no space")),
         )
-        val close = CloseHerdrAppSpacesUseCase(client, {}) { path, root -> path == root }
+        val close = CloseHerdrAppSpacesUseCase(client, {}, { _, _ -> }) { path, root -> path == root }
         assertNotice(raise = { it.removeLoose() }, dismiss = { it.herdrApp.dismissCloseFailures() }) { repository, useCases ->
             useCases.copy(remove = RemoveWorktreeUseCase(repository.config, repository.executor, closeHerdrAppSpaces = close))
         }

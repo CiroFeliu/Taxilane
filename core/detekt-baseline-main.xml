@@ -217,7 +217,6 @@
     <ID>ReturnCount:NioDeviceWaitQueue.kt:ProcessHandleLiveness$internal fun isAlive: Boolean</ID>
     <ID>ReturnCount:NioFileManager.kt:NioFileManager$override fun readProperties: Map&lt;String, String&gt;</ID>
     <ID>ReturnCount:NioPhysicalDeviceStores.kt:NioPhysicalDeviceLeaseStore.LossEntry$fun toLoss: DeviceLoss?</ID>
-    <ID>ReturnCount:NioProvisioningRecordStore.kt:NioProvisioningRecordStore$private fun adminDirectory: Path?</ID>
     <ID>ReturnCount:OrcaAgentLauncher.kt:OrcaAgentLauncher$private suspend fun focusUnreportedClaude: OrcaOpening?</ID>
     <ID>ReturnCount:OrcaAgentLauncher.kt:OrcaAgentLauncher$private suspend fun started: Boolean</ID>
     <ID>ReturnCount:OrcaComputerUse.kt:OrcaComputerUse$private fun segmentDrivesDesktop: Boolean</ID>
@@ -270,7 +269,6 @@
     <ID>ReturnCount:VersionedJsonFile.kt:VersionedJsonFile$private fun updateLocked: WorktreeError.LocalFileUnreadable?</ID>
     <ID>ReturnCount:WorktreeAvdRemoval.kt:WorktreeAvdRemoval$suspend fun delete: AvdDeletion</ID>
     <ID>ReturnCount:WorktreeComposeTeardown.kt:WorktreeComposeTeardown$suspend operator fun invoke: ComposeTeardown?</ID>
-    <ID>ReturnCount:WorktreeCreation.kt:internal suspend fun settleApproval: Boolean</ID>
     <ID>ReturnCount:WorktreeFolderRemoval.kt:WorktreeFolderRemoval$private suspend fun removeFolder: HolderClosing</ID>
     <ID>ReturnCount:WorktreeOverview.kt:fun activityDate: ActivityDate?</ID>
     <ID>ReturnCount:WorktreeOverview.kt:fun isInactive: Boolean</ID>
@@ -338,7 +336,6 @@
     <ID>SwallowedException:TourUseCases.kt:CreateTourUseCase.SampleBuilder$error: CommandExecutionException</ID>
     <ID>SwallowedException:VersionedJsonFile.kt:VersionedJsonFile$error: IOException</ID>
     <ID>SwallowedException:WindowsTerminalLauncher.kt:WindowsTerminalLauncher$failure: ToolCommandFailed</ID>
-    <ID>SwallowedException:WorktreeCreation.kt:error: CommandExecutionException</ID>
     <ID>SwallowedException:WorktreeCreation.kt:unsupported: SymbolicLinksNotSupported</ID>
     <ID>SwallowedException:WorktreeFolderRemoval.kt:WorktreeFolderRemoval$error: IOException</ID>
     <ID>ThrowsCount:AvdFolders.kt:AvdFolders$suspend fun clone: String</ID>

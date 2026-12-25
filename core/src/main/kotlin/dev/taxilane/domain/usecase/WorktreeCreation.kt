@@ -2,10 +2,8 @@ package dev.taxilane.domain.usecase
 
 import dev.taxilane.domain.executor.CommandTimeouts
 import dev.taxilane.domain.executor.ShellCommandExecutor
-import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.io.FileManager
 import dev.taxilane.domain.io.RepositoryApproval
-import dev.taxilane.domain.io.ApprovalDecision
 import dev.taxilane.domain.io.ProvisioningRecordStore
 import dev.taxilane.domain.io.RepositoryTrust
 import dev.taxilane.domain.io.SymbolicLinksNotSupported
@@ -145,22 +143,24 @@ internal suspend fun addWorktreeAndCopySecrets(
     }
 
     baseBranch?.let { recordBaseBranchOrRollback(config, executor, worktreePath, branch, it, createdBranch) }
-    copySecretsOrRollback(config, executor, fileManager, records, worktreePath, provisioned, createdBranch)
-    val approved = settleApproval(config, trust, approval, provisioned.approvalSubject)
-    val prepared = prepareEnvironmentOrRollback(config, executor, environment, worktreePath, createdBranch)
-    val skipped = runPostCreateCommandsIfApproved(executor, approved, worktreePath, provisioned.approvalSubject)
+    return settlingProvisioningMark(records, worktreePath) {
+        copySecretsOrRollback(config, executor, fileManager, records, worktreePath, provisioned, createdBranch)
+        val approved = settleApproval(config, trust, approval, provisioned.approvalSubject)
+        val prepared = prepareEnvironmentOrRollback(config, executor, environment, worktreePath, createdBranch)
+        val skipped = runPostCreateCommandsIfApproved(executor, approved, worktreePath, provisioned.approvalSubject)
 
-    return Worktree(
-        path = worktreePath,
-        branch = branch,
-        skippedPostCreateCommands = skipped.commands,
-        skippedVariables = skipped.variables,
-        skippedLinks = provisioned.skippedLinks,
-        pods = prepared.pods,
-        flutter = prepared.flutter,
-        node = prepared.node,
-        python = prepared.python,
-    )
+        Worktree(
+            path = worktreePath,
+            branch = branch,
+            skippedPostCreateCommands = skipped.commands,
+            skippedVariables = skipped.variables,
+            skippedLinks = provisioned.skippedLinks,
+            pods = prepared.pods,
+            flutter = prepared.flutter,
+            node = prepared.node,
+            python = prepared.python,
+        )
+    }
 }
 
 private suspend fun recordBaseBranchOrRollback(
@@ -218,7 +218,7 @@ internal fun applyProvisionedFiles(
     provisioned: ProvisionedFiles,
 ): AppliedProvisioning =
     runSuspendCatching {
-        records.markProvisioned(worktreePath)
+        records.startProvisioning(worktreePath)
         val previous = records.read(worktreePath)
         unlinkCopiedFolders(config, fileManager, worktreePath, provisioned)
         val removed = removeDeletedFolderFiles(fileManager, worktreePath, provisioned, previous)
@@ -320,52 +320,6 @@ private fun requireInsideWorktree(fileManager: FileManager, worktreePath: String
 private fun copyFromBase(config: ProjectConfig, fileManager: FileManager, worktreePath: String, fileName: String) {
     requireInsideWorktree(fileManager, worktreePath, fileName)
     fileManager.copy(source = config.baseSecretPath(fileName), destination = joinPath(worktreePath, fileName))
-}
-
-internal data class SkippedConfiguration(
-    val commands: List<List<String>> = emptyList(),
-    val variables: List<String> = emptyList(),
-)
-
-internal suspend fun settleApproval(
-    config: ProjectConfig,
-    trust: RepositoryTrust,
-    approval: RepositoryApproval,
-    subject: RepositoryApprovalSubject,
-): Boolean {
-    val repository = config.baseRepositoryPath
-    if (trust.isApproved(repository, subject)) return true
-    if (approval.decide(repository, subject) != ApprovalDecision.APPROVE) return false
-    trust.approve(repository, subject)
-    return true
-}
-
-internal suspend fun runPostCreateCommandsIfApproved(
-    executor: ShellCommandExecutor,
-    approved: Boolean,
-    worktreePath: String,
-    subject: RepositoryApprovalSubject,
-): SkippedConfiguration {
-    if (!approved) return SkippedConfiguration(subject.commands, subject.variableNames)
-    runPostCreateCommands(executor, worktreePath, subject.commands)
-    return SkippedConfiguration()
-}
-
-private suspend fun runPostCreateCommands(
-    executor: ShellCommandExecutor,
-    worktreePath: String,
-    commands: List<List<String>>,
-) {
-    commands.forEach { command ->
-        val result = try {
-            executor.executeWithin(command = command, timeout = CommandTimeouts.INSTALL, workingDirectory = worktreePath)
-        } catch (error: CommandExecutionException) {
-            throw WorktreeError.PostCreateCommandFailed(worktreePath, command, null, error.cause.message ?: error.message)
-        }
-        if (!result.isSuccess) {
-            throw WorktreeError.PostCreateCommandFailed(worktreePath, command, result.exitCode, result.stderr)
-        }
-    }
 }
 
 private suspend fun rollBack(

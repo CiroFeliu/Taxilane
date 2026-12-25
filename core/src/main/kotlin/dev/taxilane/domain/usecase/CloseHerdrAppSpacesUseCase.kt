@@ -12,10 +12,11 @@ data class HerdrAppHolders(val spaces: List<String>, val terminals: List<String>
 class CloseHerdrAppSpacesUseCase(
     private val app: HerdrAppClient,
     private val recordRemoval: (String) -> Unit,
+    private val onUnrecorded: (String, Throwable) -> Unit,
     private val inside: (String, String) -> Boolean = ::insideFolder,
 ) {
     fun beforeRemoving(path: String) {
-        runSuspendCatching { recordRemoval(path) }
+        runSuspendCatching { recordRemoval(path) }.onFailure { onUnrecorded(path, it) }
     }
 
     suspend fun holders(paths: Collection<String>): Map<String, HerdrAppHolders> {
