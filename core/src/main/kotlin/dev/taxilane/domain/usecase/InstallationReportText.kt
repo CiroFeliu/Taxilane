@@ -44,7 +44,7 @@ object InstallationReportText {
         is InstallationFinding.TaxilaneCommand -> when (finding.state) {
             CommandLineToolState.AVAILABLE -> "taxilane command at ${finding.launcher}"
             CommandLineToolState.INSTALLED_NOT_ON_PATH -> "taxilane is at ${finding.launcher}, but ${finding.folder} isn't on the PATH"
-            CommandLineToolState.BROKEN -> "The taxilane command at ${finding.launcher} points to a Taxilane app that no longer exists"
+            CommandLineToolState.BROKEN -> "The taxilane command at ${finding.launcher} is incomplete or points to a Taxilane app that no longer exists"
             CommandLineToolState.MISSING -> "taxilane command not found"
         }
         is InstallationFinding.Hooks -> hooksSummary(check.state, finding)

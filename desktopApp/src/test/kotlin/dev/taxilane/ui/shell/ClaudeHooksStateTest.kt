@@ -158,6 +158,24 @@ class ClaudeHooksStateTest {
         assertNull(state.pending)
     }
 
+    @Test
+    fun `installed hooks whose command is broken suggest repairing it until it works`() = runBlocking<Unit> {
+        ClaudeCodeHooks(files).install(path)
+        launcherFiles.links["/usr/local/bin/taxilane"] = appLauncher
+        val state = state()
+
+        state.refresh()
+
+        assertEquals(CommandLineToolState.BROKEN, state.toolStatus?.state)
+        assertTrue(state.suggestsInstalling)
+        assertNull(state.installAction)
+
+        launcherFiles.others += appLauncher
+        state.installTool()
+
+        assertFalse(state.suggestsInstalling)
+    }
+
     private suspend fun ClaudeHooksState.awaitHooksStatus(expected: HooksInstallState) = withTimeout(5_000) {
         while (status?.state != expected) yield()
     }

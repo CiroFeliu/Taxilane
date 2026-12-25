@@ -80,7 +80,7 @@ class InstallationReportTextTest {
         )
 
         val broken = InstallationFinding.TaxilaneCommand(CommandLineToolState.BROKEN, launcher, folder, false)
-        assertEquals("The taxilane command at $launcher points to a Taxilane app that no longer exists", summary(CheckState.FAILED, broken))
+        assertEquals("The taxilane command at $launcher is incomplete or points to a Taxilane app that no longer exists", summary(CheckState.FAILED, broken))
         assertEquals("Install the command again from the desktop app's Preferences › Claude Code", fix(CheckState.FAILED, broken))
 
         val missing = InstallationFinding.TaxilaneCommand(CommandLineToolState.MISSING, null, null, false)

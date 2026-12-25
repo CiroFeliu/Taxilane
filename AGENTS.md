@@ -16,6 +16,7 @@ Don't load all of `docs/` into context by default: search for the specific page 
 ## Tests
 
 - Every bug fix comes with a regression test, written first and seen failing so it reproduces the bug before the fix makes it pass.
+- A bug that shows only in the installed app also leaves a check in the packaged smoke test (`.github/smoke/`), see `docs/process/release.md`.
 - Every fix of a design problem leaves a barrier that stops it coming back: an architecture test, a detekt rule, a contract test, or a cap that only goes down. When it can't be automated, your change's `design.md` says why.
 - New tests use `InMemoryFileManager`, never `FakeFileManager`: its cap of users in `ArchitectureExceptions.kt` only goes down. When you touch a test that uses the old fake, consider moving it and lowering the cap.
 - A fake that stands for a real adapter runs the same contract battery as the adapter (`core/src/test/kotlin/dev/taxilane/contract/`). When you teach a fake something new, add the scenario to the battery so the real adapter checks it too.

@@ -1,28 +1,16 @@
 # Clean account rehearsal
 
-A script for going through Taxilane the way a new user does, in a macOS user account that has none of the developer's instructions or settings, before each release or demo. It catches what the developer's own setup hides: a demo on another Mac once found that the app opened from the Dock reported `taxilane` as missing, refused to start the guided tour, read Claude Code's hooks as unusable and failed to copy a worktree's local files, none of which happened on the developer's machine.
+A script for going through Taxilane the way a new user does, in a macOS user account that has none of the developer's instructions or settings, before a demo. It catches what the developer's own setup hides: a demo on another Mac once found that the app opened from the Dock reported `taxilane` as missing, refused to start the guided tour, read Claude Code's hooks as unusable and failed to copy a worktree's local files, none of which happened on the developer's machine.
 
-The CI smoke test of the packaged app checks the same path automatically on a clean runner; the rehearsal adds what only a person can judge: what the app shows, whether its messages make sense and whether the tour's agent starts. It takes about half an hour.
+The CI smoke test of the packaged app checks the same path automatically on a clean runner, and it alone decides whether a release can be published (see [Release](release.md#packaged-smoke-test)); the rehearsal adds what only a person can judge: what the app shows, whether its messages make sense and whether the tour's agent starts. It takes about half an hour.
 
 ## When
 
-- **Before a release**: while the release pull request (`release/X.X.X` → `main`) is open, with the `.dmg` built from that branch. A failure blocks merging it until it's fixed or the maintainer decides, in its issue, that it doesn't block.
-- **Before a demo**: with the latest published release, on the Mac the demo will run on when possible.
+Before a demo, with the latest published release and on the Mac the demo will run on when possible. It isn't a step of the release process.
 
 ## 1. Get the `.dmg`
 
-- Before a release, take it from the release branch's latest `Release candidate` run, which every push to the branch starts: it signs and notarizes it like the published one, and has already passed the [packaged smoke test](release.md#packaged-smoke-test) when the run is green. It touches no release, tag or package manager:
-
-    ```bash
-    gh run list -R CiroFeliu/Taxilane --workflow release-candidate.yml --branch release/X.X.X --limit 1
-    gh run download <run-id> -R CiroFeliu/Taxilane -n installer-macos-latest
-    ```
-
-    To build only the `.dmg` from another branch, run the manual `macOS installer` workflow instead (`gh workflow run macos-installer.yml -R CiroFeliu/Taxilane --ref <branch> -f version=X.X.X`, see [macOS signing and notarization](release.md#macos-signing-and-notarization)).
-
-    `installer-macos-latest` is the Apple Silicon `.dmg` (`-arm64`) and `installer-macos-26-intel` the Intel one (`-x64`); take the one for the Mac you rehearse on.
-
-- Before a demo, download the `.dmg` for the Mac's architecture from the [latest release](https://github.com/CiroFeliu/Taxilane/releases/latest).
+Download the `.dmg` for the Mac's architecture from the [latest release](https://github.com/CiroFeliu/Taxilane/releases/latest).
 
 Copy it to `/Users/Shared` so the new account can reach it.
 
@@ -94,7 +82,7 @@ Stop at the first failure: later steps often fail because of it.
 5. Add the output of `taxilane doctor` run in a new Terminal window: it says what's wrong and how to fix it. If the command isn't installed yet, the diagnostic report of the previous item already has the app's own check.
 6. Open a GitHub issue with all of it, titled with the step, for example "Rehearsal 0.11.0, step 4.2: the tour says taxilane isn't on the PATH". Before posting, check that the screenshots and outputs show nothing private; the account's user name is in paths outside the diagnostic report.
 
-Before a release, link the issue from the release pull request. When the failure is fixed, rehearse again from the start in a new account.
+When the failure is fixed, rehearse again from the start in a new account.
 
 ## 7. Clean up
 

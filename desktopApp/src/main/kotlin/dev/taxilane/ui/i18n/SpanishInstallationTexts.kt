@@ -55,7 +55,7 @@ internal fun spanishInstallationSummary(check: InstallationCheck): String = when
     is InstallationFinding.TaxilaneCommand -> when (finding.state) {
         CommandLineToolState.AVAILABLE -> "El comando taxilane está en ${finding.launcher}"
         CommandLineToolState.INSTALLED_NOT_ON_PATH -> "El comando taxilane está en ${finding.launcher}, pero ${finding.folder} no está en el PATH"
-        CommandLineToolState.BROKEN -> "El comando taxilane de ${finding.launcher} apunta a una app que ya no está"
+        CommandLineToolState.BROKEN -> "El comando taxilane de ${finding.launcher} está incompleto o apunta a una app que ya no está"
         CommandLineToolState.MISSING -> "El comando taxilane no está instalado"
     }
     is InstallationFinding.Hooks -> when {

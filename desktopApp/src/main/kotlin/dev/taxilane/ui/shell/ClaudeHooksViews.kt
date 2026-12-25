@@ -141,7 +141,6 @@ fun ClaudeHooksNotice(
 ) {
     if (!claudeWithoutState || !state.suggestsInstalling) return
     val strings = LocalStrings.current
-    val action = state.installAction ?: HooksAction.INSTALL
     Notice(
         kind = NoticeKind.INFO,
         message = if (state.canChangeHooks) strings.claudeHooksNoticeMessage else strings.claudeHooksNoticeToolMessage,
@@ -151,7 +150,7 @@ fun ClaudeHooksNotice(
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 CommandLineToolPrerequisite(state, os, showWhenReady = false)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    HooksActionButton(state, action, strings, prominent = true)
+                    state.installAction?.let { HooksActionButton(state, it, strings, prominent = true) }
                     NeutralTextButton(onClick = state::dismissNotice) { Text(strings.claudeHooksNoticeDismiss) }
                 }
             }

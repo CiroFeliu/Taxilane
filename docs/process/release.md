@@ -9,7 +9,7 @@ graph LR
     R["Design review"] --> A
     A["Create branch release/X.X.X"] --> B["Push to release/X.X.X"]
     B --> C["Tests + Release candidate"]
-    C --> D["PR release/X.X.X → main + rehearsal"]
+    C --> D["PR release/X.X.X → main"]
     D --> E["Merge"]
     E --> F["Release: test + build + smoke test + tag + publish"]
 ```
@@ -22,7 +22,7 @@ Before creating the branch, review the design of everything that goes into the r
       - `Release candidate` (`.github/workflows/release-candidate.yml`), which builds the installers for the version in the branch name and runs the [packaged smoke test](#packaged-smoke-test) on them. It never creates a tag, a release or a package manifest. On a `release/X.X.X` branch it also fails when the Herdr plugin manifest's `version` isn't `X.X.X`, naming both values. It can also be started by hand from the Actions tab on any branch, giving the version to package; the plugin version check only runs on `release/` branches.
 
       A fix the release needs is made on a branch from `release/X.X.X` and goes back to it through a pull request; once the fixes are in, the release branch goes back to `develop` with a merge (see [Release branches](branching.md#release-branches)).
-3. **Open the PR** from `release/X.X.X` to `main` and review it like any other. While it is open, go through the [clean account rehearsal](clean-account-rehearsal.md) with the `.dmg` built from the branch: the `installer-macos-latest` (Apple Silicon) or `installer-macos-26-intel` artifact of its latest `Release candidate` run, signed and notarized like the published one.
+3. **Open the PR** from `release/X.X.X` to `main` and review it like any other. Merge it once `Tests` and `Release candidate` are green on the branch's last commit: the [packaged smoke test](#packaged-smoke-test) is what decides whether the installed app works, with no manual rehearsal.
 4. **Merge** — when a PR whose source branch matches `release/*` is merged, the `Release` workflow (`.github/workflows/release.yml`):
       1. validates the version taken from the branch name (or the tag): it must be `X.Y.Z` with digits only, otherwise the run fails before building anything,
       2. runs the full test suite on the release commit on Linux, macOS and Windows (`.github/workflows/test-suite.yml`, the same one `Tests` uses). Nothing else runs until it passes,
@@ -51,18 +51,32 @@ The test suite runs the code from Gradle on a machine set up like the developer'
 
 The app does the work in its smoke-test mode: started with `TAXILANE_SMOKE_TEST_REPORT=<file>`, it opens no window and, with the same objects its buttons use, installs the command and Claude Code's hooks, goes through the start of the guided tour and ends it, adds the sample repository (`TAXILANE_SMOKE_TEST_REPOSITORY`) as a project with its local files (`TAXILANE_SMOKE_TEST_LOCAL_FILES`), creates a worktree and checks the copied files. It writes a JSON report of every step and exits with a non-zero status when a step failed. Each script then compares the report with what its machine should show, and checks the files `taxilane new` copied (a `.env.local` listed in the project and a `config/local.json` declared in the repository's `.taxilane.json`).
 
-Last, each script runs `taxilane hook session-start` as inside a Herdr pane, to check that the installed app can start its [background commands](../architecture/notifications.md#background-commands), which the test suite can't see because it runs on a JDK. On macOS and Linux a stand-in `herdr` on the `PATH` records what the background command reports; on Windows, where Taxilane looks for `herdr.exe`, the script checks that the diagnostics log has no background failure.
+Each script then checks what the test suite can't see because it runs on a JDK:
+
+- **The window** (`check-window.sh`). The app is started as a user does, with `TAXILANE_SMOKE_TEST_WINDOW=<file>` added. Once its window is showing and drawn, it writes its version to the file and quits. The job fails when that takes more than three minutes, the version isn't the installer's or the diagnostics log has an unhandled error. On Linux the app runs under `xvfb-run`.
+- **The installation** (`check-doctor.sh`). `taxilane doctor` must have no failed check. Tools the runner doesn't have, such as Claude Code, don't count.
+- **The hooks** (`check-hooks.sh`). The commands of `SessionStart`, `Notification` and `Stop` are read from Claude Code's settings and run with the shell Claude Code uses (`sh`, or Git Bash on Windows) as inside a Herdr pane. A stand-in `herdr` records that the session's start, "needs you" and "done" arrive, which also checks that the installed app can start its [background commands](../architecture/notifications.md#background-commands). On Windows the stand-in is a small `herdr.exe` the script compiles.
+- **Uninstalling** (`check-uninstall.sh`), last. `taxilane uninstall --yes` must leave no hooks, agents' guides, Gradle init script, `taxilane` command or `~/.taxilane`, nor its folder on Windows' `PATH`, and running it again must find nothing.
+
+`smoke-windows.ps1` has its own version of these checks.
 
 Two more jobs install the package manager manifests the release will push, rendered by the same scripts from the installers just built, before anything is published:
 
 | Runner | Installs | Then checks |
 |---|---|---|
 | macOS Apple Silicon and Intel | the Homebrew Cask, from a local tap, with `brew install --cask` | the Cask downloads the `.dmg` the release publishes for that architecture, with its checksum; the app in `/Applications`; `taxilane --version` from a login shell; `brew uninstall --cask` removes the app and the `taxilane` link and keeps the hooks, the Gradle init script and `~/.taxilane` that `taxilane` installed; after reinstalling, `brew uninstall --zap --cask` removes all of them too |
-| Windows | the Scoop manifest, with `scoop install` from the local file, after installing Scoop | the manifest downloads the `.msi` the release publishes, with its checksum; the Start menu shortcut; `taxilane --version` from a new session with no Java on the `PATH`; `scoop uninstall` removes the app, the command, the shortcut, and the hooks, the Gradle init script and `~/.taxilane` that `taxilane` installed (the manifest's `pre_uninstall` runs `taxilane uninstall --yes` only on `scoop uninstall`, never on `scoop update`) |
+| Windows | the Scoop manifest, with `scoop install` from the local file, after installing Scoop | the manifest downloads the `.msi` the release publishes, with its checksum; the Start menu shortcut; `taxilane --version` from a new session with no Java on the `PATH`, in `cmd` and in Git Bash; `scoop uninstall` removes the app, the command, the shortcut, and the hooks, the Gradle init script and `~/.taxilane` that `taxilane` installed (the manifest's `pre_uninstall` runs `taxilane uninstall --yes` only on `scoop uninstall`, never on `scoop update`) |
 
 The release's download URLs don't exist yet, so each script copies the built installer into the package manager's download cache, where it looks for that URL (`brew --cache --cask`, Scoop's `cache_path`), and the package manager checks its checksum as it would a download. winget isn't smoke tested: its manifest is generated from the published release, and it installs the same `.msi`.
 
 A failure fails its job with the step or file that went wrong. Every job uploads a `smoke-test-<runner>` artifact (`smoke-test-homebrew-<runner>` and `smoke-test-scoop` for the manifests) with the report, the app's log and the installer's or package manager's log, to diagnose it. In the `Release` workflow a failure means no tag, no release, no attestation and no updated manifest: fix it on a new `release/` branch (or the same one, before merging) and release again.
+
+### Failures that escape to the installed app
+
+The smoke test replaces a manual rehearsal, so it has to grow with every failure it missed.
+When a bug shows only in the installed app, its fix adds the check that would have caught it to `.github/smoke/`, on every operating system it affects, and the check is seen failing on an app packaged without the fix.
+A tool the runner doesn't have is replaced by a stand-in, as `check-hooks.sh` does with `herdr`.
+When the check can't be automated, the change's `design.md` says why.
 
 ### When GitHub has no runner
 

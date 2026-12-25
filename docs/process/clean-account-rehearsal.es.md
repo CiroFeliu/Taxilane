@@ -1,28 +1,16 @@
 # Ensayo en una cuenta limpia
 
-Un guion para recorrer Taxilane como lo hace alguien nuevo, en una cuenta de usuario de macOS sin ninguna de las instrucciones ni la configuración del desarrollador, antes de cada release o demo. Detecta lo que la configuración del propio desarrollador oculta: una demo en otro Mac descubrió que la app abierta desde el Dock daba `taxilane` por ausente, se negaba a empezar el recorrido guiado, veía los hooks de Claude Code como inservibles y no copiaba los archivos locales de un worktree, y nada de eso pasaba en la máquina del desarrollador.
+Un guion para recorrer Taxilane como lo hace alguien nuevo, en una cuenta de usuario de macOS sin ninguna de las instrucciones ni la configuración del desarrollador, antes de una demo. Detecta lo que la configuración del propio desarrollador oculta: una demo en otro Mac descubrió que la app abierta desde el Dock daba `taxilane` por ausente, se negaba a empezar el recorrido guiado, veía los hooks de Claude Code como inservibles y no copiaba los archivos locales de un worktree, y nada de eso pasaba en la máquina del desarrollador.
 
-El smoke test de la app empaquetada en CI comprueba el mismo camino de forma automática en un runner limpio; el ensayo añade lo que solo puede juzgar una persona: lo que muestra la app, si sus mensajes se entienden y si arranca el agente del recorrido. Lleva una media hora.
+El smoke test de la app empaquetada en CI comprueba el mismo camino de forma automática en un runner limpio, y es lo único que decide si una release se puede publicar (ver [Release](release.md#smoke-test-de-la-app-empaquetada)); el ensayo añade lo que solo puede juzgar una persona: lo que muestra la app, si sus mensajes se entienden y si arranca el agente del recorrido. Lleva una media hora.
 
 ## Cuándo
 
-- **Antes de una release**: con la pull request de la release (`release/X.X.X` → `main`) abierta, y con el `.dmg` compilado desde esa rama. Un fallo impide mergearla hasta que se arregla o el mantenedor decide, en su issue, que no la bloquea.
-- **Antes de una demo**: con la última release publicada, en el Mac donde se hará la demo siempre que se pueda.
+Antes de una demo, con la última release publicada y en el Mac donde se hará la demo siempre que se pueda. No es un paso del proceso de release.
 
 ## 1. Conseguir el `.dmg`
 
-- Antes de una release, cógelo del último run de `Release candidate` de la rama de la release, que lanza cada push a la rama: lo firma y lo notariza igual que el publicado, y si el run está en verde ya ha pasado el [smoke test de la app empaquetada](release.md#smoke-test-de-la-app-empaquetada). No toca ninguna release, tag ni gestor de paquetes:
-
-    ```bash
-    gh run list -R CiroFeliu/Taxilane --workflow release-candidate.yml --branch release/X.X.X --limit 1
-    gh run download <run-id> -R CiroFeliu/Taxilane -n installer-macos-latest
-    ```
-
-    Para compilar solo el `.dmg` desde otra rama, lanza en su lugar el workflow manual `macOS installer` (`gh workflow run macos-installer.yml -R CiroFeliu/Taxilane --ref <rama> -f version=X.X.X`, ver [Firma y notarización en macOS](release.md#firma-y-notarizacion-en-macos)).
-
-    `installer-macos-latest` es el `.dmg` para Apple Silicon (`-arm64`) e `installer-macos-26-intel` el de Intel (`-x64`); coge el del Mac en el que ensayas.
-
-- Antes de una demo, descarga el `.dmg` de la arquitectura del Mac desde la [última release](https://github.com/CiroFeliu/Taxilane/releases/latest).
+Descarga el `.dmg` de la arquitectura del Mac desde la [última release](https://github.com/CiroFeliu/Taxilane/releases/latest).
 
 Cópialo a `/Users/Shared` para que la cuenta nueva pueda llegar a él.
 
@@ -94,7 +82,7 @@ Para en el primer fallo: los pasos siguientes suelen fallar por su culpa.
 5. Añade la salida de `taxilane doctor` ejecutado en una ventana nueva de Terminal: dice qué está mal y cómo arreglarlo. Si el comando aún no está instalado, el informe de diagnóstico del punto anterior ya lleva la comprobación de la propia app.
 6. Abre una issue en GitHub con todo ello, titulada con el paso, por ejemplo "Rehearsal 0.11.0, step 4.2: the tour says taxilane isn't on the PATH". Antes de publicarla, comprueba que las capturas y las salidas no muestran nada privado; fuera del informe de diagnóstico, el nombre de usuario de la cuenta aparece en las rutas.
 
-Antes de una release, enlaza la issue desde la pull request de la release. Cuando el fallo esté arreglado, vuelve a ensayar desde el principio en una cuenta nueva.
+Cuando el fallo esté arreglado, vuelve a ensayar desde el principio en una cuenta nueva.
 
 ## 7. Limpiar
 

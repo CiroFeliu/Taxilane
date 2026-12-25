@@ -29,6 +29,7 @@ import dev.taxilane.diagnostics.UiFreezeWatchdog
 import dev.taxilane.diagnostics.asWindowExceptionHandlerFactory
 import dev.taxilane.diagnostics.copyDiagnosticReport
 import dev.taxilane.ui.shell.InstallationCheckWindow
+import dev.taxilane.ui.shell.MainWindowRefocusEffect
 import dev.taxilane.diagnostics.diagnosticsExceptionHandler
 import dev.taxilane.diagnostics.installUncaughtExceptionLogging
 import dev.taxilane.domain.io.DiagnosticsLog
@@ -45,8 +46,10 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.taxilane.cli.runTaxilane
+import dev.taxilane.smoke.SmokeTestWindowEffect
 import dev.taxilane.smoke.runSmokeTest
 import dev.taxilane.smoke.smokeTestReportPath
+import dev.taxilane.smoke.smokeTestWindowPath
 import dev.taxilane.ui.components.OpenMenus
 import dev.taxilane.ui.components.TextInputFocus
 import dev.taxilane.infrastructure.FileAppInstanceLock
@@ -86,15 +89,12 @@ import dev.taxilane.ui.tray.runsHeadless
 import dev.taxilane.ui.worktree.WorktreeBoard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.awt.AWTEvent
 import java.awt.Desktop
 import java.awt.Dimension
 import java.awt.SystemTray
 import java.awt.Taskbar
 import java.awt.Toolkit
 import java.awt.Window as AwtWindow
-import java.awt.event.AWTEventListener
-import java.awt.event.WindowEvent
 import javax.swing.JFrame
 import javax.swing.SwingUtilities
 import kotlin.system.exitProcess
@@ -219,16 +219,7 @@ private fun openWindow() = application {
             delay(AppRequestPollInterval)
         }
     }
-    DisposableEffect(Unit) {
-        val closedWindowListener = AWTEventListener { event ->
-            val closed = event as? WindowEvent ?: return@AWTEventListener
-            if (closed.id == WindowEvent.WINDOW_CLOSED && closed.window !== mainWindowHolder.value) {
-                SwingUtilities.invokeLater { focusMainWindow() }
-            }
-        }
-        Toolkit.getDefaultToolkit().addAWTEventListener(closedWindowListener, AWTEvent.WINDOW_EVENT_MASK)
-        onDispose { Toolkit.getDefaultToolkit().removeAWTEventListener(closedWindowListener) }
-    }
+    MainWindowRefocusEffect({ mainWindowHolder.value }, focusMainWindow)
     DisposableEffect(Unit) {
         setDockIcon()
         installMacAppMenuHandlers(
@@ -308,6 +299,7 @@ private fun openWindow() = application {
         SideEffect { mainWindowHolder.value = window }
         val shellViewModel = viewModel { shellViewModelOf(appContainer) }
         SideEffect { shellViewModelHolder.value = shellViewModel }
+        SmokeTestWindowEffect(remember { smokeTestWindowPath(SystemHostEnvironment.forCommandLine()::variable) }, BuildInfo.VERSION, window::isShowing, quit)
         val clipboard = LocalClipboard.current
         val reportScope = rememberCoroutineScope { diagnosticsHandler }
         val copiedLabel = appearance.strings.copied

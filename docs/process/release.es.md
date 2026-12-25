@@ -9,7 +9,7 @@ graph LR
     R["Revisión de diseño"] --> A
     A["Crear rama release/X.X.X"] --> B["Push a release/X.X.X"]
     B --> C["Tests + Release candidate"]
-    C --> D["PR release/X.X.X → main + ensayo"]
+    C --> D["PR release/X.X.X → main"]
     D --> E["Merge"]
     E --> F["Release: tests + build + smoke test + tag + publish"]
 ```
@@ -22,7 +22,7 @@ Antes de crear la rama, se revisa el diseño de todo lo que entra en la release 
       - `Release candidate` (`.github/workflows/release-candidate.yml`), que compila los instaladores de la versión del nombre de la rama y les pasa el [smoke test de la app empaquetada](#smoke-test-de-la-app-empaquetada). Nunca crea un tag, una release ni un manifiesto de paquete. En una rama `release/X.X.X` también falla cuando la `version` del manifiesto del plugin de Herdr no es `X.X.X`, indicando ambos valores. También se puede lanzar a mano desde la pestaña Actions en cualquier rama, indicando la versión a empaquetar; la comprobación de la versión del plugin solo corre en ramas `release/`.
 
       Un arreglo que necesita la release se hace en una rama desde `release/X.X.X` y vuelve a ella mediante una pull request; cuando están dentro los arreglos, la rama de release vuelve a `develop` con un merge (ver [Ramas de release](branching.md#ramas-de-release)).
-3. **Abrir la PR** de `release/X.X.X` a `main` y revisarla como cualquier otra. Mientras está abierta, hacer el [ensayo en una cuenta limpia](clean-account-rehearsal.md) con el `.dmg` compilado desde la rama: el artefacto `installer-macos-latest` (Apple Silicon) o `installer-macos-26-intel` de su último run de `Release candidate`, firmado y notarizado como el publicado.
+3. **Abrir la PR** de `release/X.X.X` a `main` y revisarla como cualquier otra. Se mergea cuando `Tests` y `Release candidate` están en verde en el último commit de la rama: el [smoke test de la app empaquetada](#smoke-test-de-la-app-empaquetada) es lo que decide si la app instalada funciona, sin ensayo manual.
 4. **Mergear** — al mergearse una PR cuya rama de origen matchea `release/*`, el workflow `Release` (`.github/workflows/release.yml`):
       1. valida la versión tomada del nombre de la rama (o del tag): debe ser `X.Y.Z` solo con dígitos; si no, el run falla antes de compilar nada,
       2. ejecuta la suite completa de tests sobre el commit de la release en Linux, macOS y Windows (`.github/workflows/test-suite.yml`, el mismo que usa `Tests`). Nada más corre hasta que pasa,
@@ -51,18 +51,32 @@ La suite de tests ejecuta el código desde Gradle en una máquina configurada co
 
 La app hace el trabajo en su modo smoke test: arrancada con `TAXILANE_SMOKE_TEST_REPORT=<fichero>`, no abre ninguna ventana y, con los mismos objetos que usan sus botones, instala el comando y los hooks de Claude Code, recorre el inicio del tour guiado y lo termina, añade el repositorio de ejemplo (`TAXILANE_SMOKE_TEST_REPOSITORY`) como proyecto con sus ficheros locales (`TAXILANE_SMOKE_TEST_LOCAL_FILES`), crea un worktree y comprueba los ficheros copiados. Escribe un informe JSON con cada paso y termina con un código distinto de cero si algún paso falló. Después, cada script compara el informe con lo que su máquina debería mostrar y comprueba los ficheros que copió `taxilane new` (un `.env.local` listado en el proyecto y un `config/local.json` declarado en el `.taxilane.json` del repositorio).
 
-Por último, cada script ejecuta `taxilane hook session-start` como dentro de un panel de Herdr, para comprobar que la app instalada puede arrancar sus [comandos en segundo plano](../architecture/notifications.md#comandos-en-segundo-plano), algo que la suite de tests no ve porque se ejecuta con un JDK. En macOS y Linux, un `herdr` de pega en el `PATH` apunta lo que informa el comando en segundo plano; en Windows, donde Taxilane busca `herdr.exe`, el script comprueba que el registro de diagnóstico no tiene ningún fallo en segundo plano.
+Después, cada script comprueba lo que la suite de tests no ve porque se ejecuta con un JDK:
+
+- **La ventana** (`check-window.sh`). La app se arranca como lo hace un usuario, añadiendo `TAXILANE_SMOKE_TEST_WINDOW=<fichero>`. Cuando su ventana está visible y dibujada, escribe su versión en el fichero y se cierra. El job falla si tarda más de tres minutos, si la versión no es la del instalador o si el registro de diagnóstico tiene un error no controlado. En Linux la app se ejecuta con `xvfb-run`.
+- **La instalación** (`check-doctor.sh`). `taxilane doctor` no puede tener ninguna comprobación fallida. Las herramientas que el runner no tiene, como Claude Code, no cuentan.
+- **Los hooks** (`check-hooks.sh`). Los comandos de `SessionStart`, `Notification` y `Stop` se leen de la configuración de Claude Code y se ejecutan con la shell que usa Claude Code (`sh`, o Git Bash en Windows) como dentro de un panel de Herdr. Un `herdr` de pega apunta que llegan el inicio de la sesión, "te necesita" y "terminado", y así se comprueba también que la app instalada puede arrancar sus [comandos en segundo plano](../architecture/notifications.md#comandos-en-segundo-plano). En Windows el de pega es un pequeño `herdr.exe` que compila el script.
+- **La desinstalación** (`check-uninstall.sh`), al final. `taxilane uninstall --yes` no puede dejar hooks, guías de los agentes, script de inicio de Gradle, comando `taxilane` ni `~/.taxilane`, ni su carpeta en el `PATH` de Windows, y al repetirlo no debe encontrar nada.
+
+`smoke-windows.ps1` tiene su propia versión de estas comprobaciones.
 
 Otros dos jobs instalan los manifiestos de los gestores de paquetes que la release va a publicar, renderizados por los mismos scripts a partir de los instaladores recién compilados, antes de publicar nada:
 
 | Runner | Instala | Y comprueba |
 |---|---|---|
 | macOS Apple Silicon e Intel | el Cask de Homebrew, desde un tap local, con `brew install --cask` | que el Cask descarga el `.dmg` que la release publica para esa arquitectura, con su checksum; la app en `/Applications`; `taxilane --version` desde una shell de login; que `brew uninstall --cask` quita la app y el enlace `taxilane` y conserva los hooks, el script de init de Gradle y `~/.taxilane` que instaló `taxilane`; que, tras reinstalar, `brew uninstall --zap --cask` también los quita |
-| Windows | el manifiesto de Scoop, con `scoop install` desde el fichero local, tras instalar Scoop | que el manifiesto descarga el `.msi` que la release publica, con su checksum; el acceso directo del menú Inicio; `taxilane --version` desde una sesión nueva sin Java en el `PATH`; que `scoop uninstall` quita la app, el comando, el acceso directo, y los hooks, el script de init de Gradle y `~/.taxilane` que instaló `taxilane` (el `pre_uninstall` del manifiesto ejecuta `taxilane uninstall --yes` solo en `scoop uninstall`, nunca en `scoop update`) |
+| Windows | el manifiesto de Scoop, con `scoop install` desde el fichero local, tras instalar Scoop | que el manifiesto descarga el `.msi` que la release publica, con su checksum; el acceso directo del menú Inicio; `taxilane --version` desde una sesión nueva sin Java en el `PATH`, en `cmd` y en Git Bash; que `scoop uninstall` quita la app, el comando, el acceso directo, y los hooks, el script de init de Gradle y `~/.taxilane` que instaló `taxilane` (el `pre_uninstall` del manifiesto ejecuta `taxilane uninstall --yes` solo en `scoop uninstall`, nunca en `scoop update`) |
 
 Las URLs de descarga de la release aún no existen, así que cada script copia el instalador compilado en la caché de descargas del gestor de paquetes, donde este busca esa URL (`brew --cache --cask`, el `cache_path` de Scoop), y el gestor comprueba su checksum como haría con una descarga. winget no tiene smoke test: su manifiesto se genera a partir de la release publicada, e instala el mismo `.msi`.
 
 Un fallo hace fallar su job con el paso o el fichero que falló. Cada job sube un artefacto `smoke-test-<runner>` (`smoke-test-homebrew-<runner>` y `smoke-test-scoop` para los manifiestos) con el informe, el log de la app y el del instalador o del gestor de paquetes, para diagnosticarlo. En el workflow `Release`, un fallo significa que no hay tag, ni release, ni atestación, ni manifiesto actualizado: se corrige en una nueva rama `release/` (o en la misma, antes de mergear) y se vuelve a lanzar la release.
+
+### Fallos que se escapan a la app instalada
+
+El smoke test sustituye a un ensayo manual, así que tiene que crecer con cada fallo que no detectó.
+Cuando un bug solo aparece en la app instalada, su arreglo añade a `.github/smoke/` la comprobación que lo habría detectado, en cada sistema operativo al que afecta, y esa comprobación se ve fallar con una app empaquetada sin el arreglo.
+Una herramienta que el runner no tiene se sustituye por una simulada, como hace `check-hooks.sh` con `herdr`.
+Cuando la comprobación no se puede automatizar, el `design.md` del cambio dice por qué.
 
 ### Cuando GitHub no tiene runner
 
