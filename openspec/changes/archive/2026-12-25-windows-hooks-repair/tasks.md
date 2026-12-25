@@ -19,4 +19,4 @@
 
 - [x] 4.1 Update the architecture, release process and guide pages in both languages
 - [x] 4.2 Run `./gradlew test koverVerify detekt detektBaselineCheck` and the ratchet against `origin/develop`
-- [ ] 4.3 Run `Release candidate` on the branch and verify every job passes
+- [x] 4.3 Run `Release candidate` on the branch and verify every job passes
