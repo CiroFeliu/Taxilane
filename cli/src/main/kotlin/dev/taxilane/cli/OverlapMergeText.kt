@@ -18,16 +18,30 @@ private fun pairLine(pair: OverlapPair): String? {
     return when (val merge = pair.merge) {
         MergeForecast.Clean -> null
         MergeForecast.Conflict -> "would conflict: $names"
-        is MergeForecast.Unknown -> "can't tell if it would conflict: $names: ${unknownReason(merge)}"
+        is MergeForecast.Unknown -> "can't tell if it would conflict: $names: ${unknownSentence(merge)}"
     }
 }
 
 private fun pairName(worktree: OverlapWorktree): String = worktree.branch ?: worktree.path
 
-private fun unknownReason(merge: MergeForecast.Unknown): String = when (merge) {
+private fun unknownSentence(merge: MergeForecast.Unknown): String = when (merge) {
     is MergeForecast.GitTooOld -> "it needs Git ${merge.minimum} or later"
     is MergeForecast.MergeDriver -> "the merge driver '${merge.name}' decides"
     MergeForecast.MovedOnOneSide -> "one of them moved or deleted it"
+    is MergeForecast.Failed -> merge.detail
+}
+
+private fun unknownLabel(merge: MergeForecast.Unknown): String = when (merge) {
+    is MergeForecast.GitTooOld -> "git-too-old"
+    is MergeForecast.MergeDriver -> "merge-driver"
+    MergeForecast.MovedOnOneSide -> "moved-or-deleted"
+    is MergeForecast.Failed -> "check-failed"
+}
+
+private fun unknownDetail(merge: MergeForecast.Unknown): String? = when (merge) {
+    is MergeForecast.GitTooOld -> merge.minimum
+    is MergeForecast.MergeDriver -> merge.name
+    MergeForecast.MovedOnOneSide -> null
     is MergeForecast.Failed -> merge.detail
 }
 
@@ -43,5 +57,7 @@ internal fun pairJson(pair: OverlapPair): JsonObject = buildJsonObject {
         add(pair.second.path)
     }
     put("merge", mergeName(pair.merge))
-    put("reason", (pair.merge as? MergeForecast.Unknown)?.let(::unknownReason))
+    val unknown = pair.merge as? MergeForecast.Unknown
+    put("reason", unknown?.let(::unknownLabel))
+    put("detail", unknown?.let(::unknownDetail))
 }

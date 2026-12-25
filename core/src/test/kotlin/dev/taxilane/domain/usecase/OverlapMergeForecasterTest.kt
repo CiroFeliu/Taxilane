@@ -63,13 +63,21 @@ class OverlapMergeForecasterTest {
     }
 
     @Test
-    fun `an older Git or one whose version can't be read copies nothing`() = runTest {
-        listOf("git version 2.37.9", "unexpected").forEach { version ->
-            val executor = git(version)
+    fun `an older Git copies nothing`() = runTest {
+        val executor = git("git version 2.37.9")
 
-            assertEquals(MergeForecast.GitTooOld("2.38"), forecast(executor).single().merge)
-            assertEquals(listOf(listOf("git", "--version")), executor.executedCommands)
-        }
+        assertEquals(MergeForecast.GitTooOld("2.38"), forecast(executor).single().merge)
+        assertEquals(listOf(listOf("git", "--version")), executor.executedCommands)
+    }
+
+    @Test
+    fun `a Git whose version can't be read isn't taken for an older one`() = runTest {
+        val unexpected = git("unexpected\n")
+        val failing = git(failure = { command, _ -> if ("--version" in command) CommandResult(command, 1, "", "git: broken wrapper") else null })
+
+        assertEquals(MergeForecast.Failed("can't read Git's version from 'unexpected'"), forecast(unexpected).single().merge)
+        assertEquals(MergeForecast.Failed("git: broken wrapper"), forecast(failing).single().merge)
+        listOf(unexpected, failing).forEach { assertEquals(listOf(listOf("git", "--version")), it.executedCommands) }
     }
 
     @Test
