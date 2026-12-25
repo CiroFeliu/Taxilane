@@ -1,5 +1,6 @@
 package dev.taxilane.infrastructure
 
+import dev.taxilane.BuildInfo
 import dev.taxilane.domain.FakeShellCommandExecutor
 import dev.taxilane.domain.model.HotMcpLaunchFailure
 import dev.taxilane.domain.model.HotMcpLaunchProblem
@@ -13,6 +14,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class GradleHotMcpLaunchReaderTest {
@@ -104,5 +106,29 @@ class GradleHotMcpLaunchReaderTest {
         val error = runCatching { dev.taxilane.domain.io.HotMcpLaunchReader.NONE.read("/w", ":desktopApp", output.toString()) }.exceptionOrNull()
 
         assertIs<HotMcpLaunchProblem.GradleFailed>(assertIs<HotMcpLaunchFailure>(error).problem)
+        assertEquals("", dev.taxilane.domain.io.HotMcpLaunchReader.NONE.fingerprint)
+    }
+
+    @Test
+    fun `the fingerprint changes with the version and with the init script`() {
+        val current = GradleHotMcpLaunchReader.fingerprintOf("1.4.1", "script")
+
+        assertEquals(current, GradleHotMcpLaunchReader.fingerprintOf("1.4.1", "script"))
+        assertNotEquals(current, GradleHotMcpLaunchReader.fingerprintOf("1.5.0", "script"))
+        assertNotEquals(current, GradleHotMcpLaunchReader.fingerprintOf("1.4.1", "another script"))
+        assertEquals(
+            GradleHotMcpLaunchReader.fingerprintOf(BuildInfo.VERSION, GradleHotMcpLaunchReader.INIT_SCRIPT),
+            GradleHotMcpLaunchReader(FakeShellCommandExecutor(), scripts.toString()).fingerprint,
+        )
+    }
+
+    @Test
+    fun `the init script lists the folders of buildSrc and every build of the composite`() {
+        val script = GradleHotMcpLaunchReader.INIT_SCRIPT
+
+        assertTrue(script.contains("root.resolve(\"buildSrc\")"))
+        assertTrue(script.contains("gradle.includedBuilds.map { it.projectDir }"))
+        assertTrue(script.contains("gradle.settingsEvaluated { hotMcpBuildFolders.add(rootDir.absolutePath) }"))
+        assertTrue(script.contains("\"buildLogicFolders\" to"))
     }
 }

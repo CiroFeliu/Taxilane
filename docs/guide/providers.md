@@ -245,6 +245,21 @@ Some bugs only show on real hardware: a manufacturer's skin, the camera, Bluetoo
 - **Orca.** Acquiring an Android device in a worktree open in Orca shows it in the worktree's emulator view, and opening a worktree that holds one shows it instead of its emulator, unless the worktree's simulator is booted. Orca can't show a physical iPhone yet.
 - **Cost.** `adb devices` runs only when something needs the devices, once every 2 seconds at most, shared with the emulator states, and `getprop` once per connection. The desktop app doesn't look for devices on machines with no recorded device and no project declaring the emulator or iOS simulator provider.
 
+## Driving devices with agent-device
+
+[agent-device](https://github.com/callstack/agent-device) lets agents drive an app on an emulator, a simulator or a phone. It doesn't read `ANDROID_SERIAL` or `IOS_SIMULATOR_UDID`: without a device to use, it prefers a virtual one that is already booted, which may belong to another worktree. When `agent-device` is on the `PATH` and the repository declares the `emulator` or `ios-simulator` provider, `taxilane guide resources` tells agents to:
+
+- Start the worktree's device first, with `taxilane emulator start` or `taxilane simulator start`.
+- Pass `--serial "$ANDROID_SERIAL"` or `--udid "$IOS_SIMULATOR_UDID"` to `agent-device open`, or the variable's value in the `serial` or `udid` field of its MCP tools. An empty value counts as no device at all: in a shell that was open before the device started, `taxilane env` prints it. With both providers, add `--platform android` or `--platform ios` to every command, since agent-device keeps a session per platform.
+- Pass `TAXILANE_ANDROID_DEVICE_SERIAL` or `TAXILANE_IOS_DEVICE_UDID` instead on a [physical device](#physical-devices).
+- Never run `agent-device boot`, `agent-device shutdown` or `agent-device close --shutdown`, which start and stop devices outside Taxilane's pools. A plain `agent-device close` leaves running a device that was already on.
+
+The `SessionStart` hook tells Claude which device to pass and which commands not to run. Taxilane never runs `agent-device`, and it can't tell that it's there when it only runs through `npx`.
+
+### Using Simlock for the devices
+
+[Simlock](https://github.com/callstackincubator/simlock) also lends simulators, emulators and phones to agents. If you prefer it, don't declare the `emulator` and `ios-simulator` providers: Taxilane then hands out no device and gives agents no rules about them, and keeps handling the rest, such as ports, services and the build turn. Use a single device allocator per machine: Taxilane's [limits](#capacity) don't count the devices another tool starts.
+
 ## Custom pools
 
 A repository whose worktrees share something Taxilane has no provider for, such as a database per worktree, a test device, a licence or a GPU, declares it under `pools` in its `.taxilane.json`, without waiting for a provider:

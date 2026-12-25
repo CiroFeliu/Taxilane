@@ -72,21 +72,39 @@ class OverlapCommandTest {
     private val out = StringBuilder()
     private val err = StringBuilder()
 
+    private class Merging(
+        val version: String = "git version 2.54.0",
+        val conflicts: List<String> = emptyList(),
+        val moved: List<String> = emptyList(),
+        val drivers: Map<String, String> = emptyMap(),
+        val failure: String? = null,
+    )
+
     private class RepositoryGit(
         private val base: String,
-        private val worktrees: List<String>,
         private val porcelain: String,
         private val changes: Map<String, List<String>>,
         private val failingDiff: Set<String> = emptySet(),
         private val withoutBranches: Boolean = false,
+        private val merging: Merging = Merging(),
     ) : ScriptedShellCommandExecutor() {
+        private val worktrees = porcelain.lines().filter { it.startsWith("worktree ") }.map { it.removePrefix("worktree ") } - base
         val calls = mutableListOf<Pair<List<String>, String?>>()
 
         override suspend fun respond(command: List<String>, workingDirectory: String?): CommandResult {
             calls += command to workingDirectory
             val worktree = worktrees.firstOrNull { workingDirectory?.startsWith(it) == true } ?: base
             if (withoutBranches && "--verify" in command) return CommandResult(command, 1, "", "")
+            if ("merge-tree" in command) return mergeTree(command)
             val stdout = when {
+                "--version" in command -> merging.version
+                "merge.default" in command -> return CommandResult(command, 1, "", "")
+                "--show-object-format" in command -> "sha1\n$base/.git/objects\n$base/.git/shallow"
+                "check-attr" in command -> command.drop(5).joinToString("") { "$it\u0000merge\u0000${merging.drivers[it] ?: "unspecified"}\u0000" }
+                "diff-tree" in command -> changes.values.flatten().distinct().joinToString("") { path ->
+                    ":100644 100644 1111 ${command.last().ifEmpty { "2222" }} ${if (path in merging.moved) "D" else "M"}\u0000$path\u0000"
+                }
+                "commit-tree" in command -> "commit-of-$worktree"
                 command.take(3) == listOf("git", "worktree", "list") -> porcelain
                 "--show-toplevel" in command -> "$worktree\n"
                 "--git-dir" in command -> "$base/.git\n$base/.git\n"
@@ -101,6 +119,12 @@ class OverlapCommandTest {
             }
             return CommandResult(command, 0, stdout, "")
         }
+
+        private fun mergeTree(command: List<String>): CommandResult = when {
+            merging.failure != null -> CommandResult(command, 128, "", merging.failure)
+            merging.conflicts.isEmpty() -> CommandResult(command, 0, "tree\u0000", "")
+            else -> CommandResult(command, 1, (listOf("tree") + merging.conflicts).joinToString("") { "$it\u0000" }, "")
+        }
     }
 
     private val sharedChanges = mapOf(
@@ -109,8 +133,8 @@ class OverlapCommandTest {
         task3 to listOf("docs/guide.md"),
     )
 
-    private fun git(changes: Map<String, List<String>> = sharedChanges, failingDiff: Set<String> = emptySet(), withoutBranches: Boolean = false) =
-        RepositoryGit(base, listOf(task1, task2, task3, review, gone), porcelain, changes, failingDiff, withoutBranches)
+    private fun git(changes: Map<String, List<String>> = sharedChanges, failingDiff: Set<String> = emptySet(), withoutBranches: Boolean = false, merging: Merging = Merging()) =
+        RepositoryGit(base, porcelain, changes, failingDiff, withoutBranches, merging)
 
     private fun cli(
         workingDirectory: String = base,
@@ -157,9 +181,11 @@ class OverlapCommandTest {
             core/Engine.kt
               feature/TASK-1 (base develop) $task1
               feature/TASK-2 (base develop) $task2
+              merges cleanly
             docs/guide.md
               feature/TASK-2 (base develop) $task2
               feature/TASK-3 (base epic/redesign) $task3
+              merges cleanly
 
             """.trimIndent(),
             out.toString(),
@@ -170,14 +196,14 @@ class OverlapCommandTest {
     fun `inside a worktree only the files it shares are listed`() {
         assertEquals(0, cli(workingDirectory = "$task1/core").run(listOf("overlap")), err.toString())
 
-        assertEquals("core/Engine.kt\n  feature/TASK-1 (base develop) $task1\n  feature/TASK-2 (base develop) $task2\n", out.toString())
+        assertEquals("core/Engine.kt\n  feature/TASK-1 (base develop) $task1\n  feature/TASK-2 (base develop) $task2\n  merges cleanly\n", out.toString())
     }
 
     @Test
     fun `a target selects the worktree whose files are listed`() {
         assertEquals(0, cli().run(listOf("overlap", "TASK-3")), err.toString())
 
-        assertEquals("docs/guide.md\n  feature/TASK-2 (base develop) $task2\n  feature/TASK-3 (base epic/redesign) $task3\n", out.toString())
+        assertEquals("docs/guide.md\n  feature/TASK-2 (base develop) $task2\n  feature/TASK-3 (base epic/redesign) $task3\n  merges cleanly\n", out.toString())
     }
 
     @Test
@@ -200,7 +226,59 @@ class OverlapCommandTest {
     fun `a detached worktree is shown compared with the main branch`() {
         assertEquals(0, cli(executor = git(mapOf(task1 to listOf("a.kt"), review to listOf("a.kt")))).run(listOf("overlap")))
 
-        assertEquals("a.kt\n  feature/TASK-1 (base develop) $task1\n  (detached) (base develop) $review\n", out.toString())
+        assertEquals("a.kt\n  feature/TASK-1 (base develop) $task1\n  (detached) (base develop) $review\n  merges cleanly\n", out.toString())
+    }
+
+    private fun answerLines(merging: Merging, changes: Map<String, List<String>> = sharedChanges): List<String> {
+        out.clear()
+        assertEquals(0, cli(workingDirectory = task1, executor = git(changes, merging = merging)).run(listOf("overlap")), err.toString())
+        return out.lines().filter { it.isNotEmpty() }.drop(3)
+    }
+
+    @Test
+    fun `says which worktrees would conflict and why it can't tell`() {
+        val unknown = "  can't tell if it would conflict: feature/TASK-1 and feature/TASK-2:"
+
+        assertEquals(listOf("  would conflict: feature/TASK-1 and feature/TASK-2"), answerLines(Merging(conflicts = listOf("core/Engine.kt"))))
+        assertEquals(listOf("$unknown it needs Git 2.38 or later"), answerLines(Merging(version = "git version 2.34.1")))
+        assertEquals(listOf("$unknown the merge driver 'union' decides"), answerLines(Merging(drivers = mapOf("core/Engine.kt" to "union"))))
+        assertEquals(
+            listOf("$unknown one of them moved or deleted it"),
+            answerLines(Merging(conflicts = listOf("core/Moved.kt"), moved = listOf("core/Engine.kt"))),
+        )
+        assertEquals(
+            listOf("$unknown fatal: refusing to merge unrelated histories"),
+            answerLines(Merging(failure = "fatal: refusing to merge unrelated histories")),
+        )
+    }
+
+    @Test
+    fun `a detached worktree is named by its path`() {
+        val changes = mapOf(task1 to listOf("a.kt"), review to listOf("a.kt"))
+
+        assertEquals(listOf("  would conflict: feature/TASK-1 and $review"), answerLines(Merging(conflicts = listOf("a.kt")), changes))
+    }
+
+    @Test
+    fun `json tells whether each file and pair would conflict`() {
+        fun file(merging: Merging): JsonObject {
+            out.clear()
+            assertEquals(0, cli(workingDirectory = task1, executor = git(merging = merging)).run(listOf("overlap", "--json")), err.toString())
+            return json().getValue("files").jsonArray.single().jsonObject
+        }
+
+        val conflict = file(Merging(conflicts = listOf("core/Engine.kt")))
+        assertEquals("conflict", conflict.getValue("merge").jsonPrimitive.content)
+        val pair = conflict.getValue("pairs").jsonArray.single().jsonObject
+        assertEquals(listOf(task1, task2), pair.getValue("worktrees").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals("conflict", pair.getValue("merge").jsonPrimitive.content)
+        assertEquals(JsonNull, pair["reason"])
+
+        assertEquals("clean", file(Merging()).getValue("merge").jsonPrimitive.content)
+
+        val unknown = file(Merging(version = "git version 2.34.1"))
+        assertEquals("unknown", unknown.getValue("merge").jsonPrimitive.content)
+        assertEquals("it needs Git 2.38 or later", unknown.getValue("pairs").jsonArray.single().jsonObject.getValue("reason").jsonPrimitive.content)
     }
 
     @Test
@@ -220,7 +298,7 @@ class OverlapCommandTest {
                 "taxilane: skipped $gone: its folder is missing (prunable)\n",
             err.toString(),
         )
-        assertEquals("core/Engine.kt\n  feature/TASK-1 (base develop) $task1\n  feature/TASK-2 (base develop) $task2\n", out.toString())
+        assertEquals("core/Engine.kt\n  feature/TASK-1 (base develop) $task1\n  feature/TASK-2 (base develop) $task2\n  merges cleanly\n", out.toString())
     }
 
     @Test

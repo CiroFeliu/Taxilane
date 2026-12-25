@@ -50,6 +50,10 @@ jobs:
         shell: bash
         run: .github/tests/workflow-supply-chain.sh
 
+      - name: Test the dependency checksums script
+        shell: bash
+        run: python3 -m unittest discover -s scripts -p 'test_update_dependency_checksums.py'
+
       - name: Tell whether only documentation changed
         id: scope
         shell: bash

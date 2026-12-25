@@ -26,7 +26,6 @@ import dev.taxilane.domain.model.DerivedDataQuota
 import dev.taxilane.domain.model.DerivedDataQuotaMode
 import dev.taxilane.domain.model.DerivedDataTrim
 import dev.taxilane.domain.model.ResourceSettings
-import dev.taxilane.domain.usecase.AgentDetection
 import dev.taxilane.domain.usecase.AgentSearch
 import dev.taxilane.domain.usecase.TrimDerivedDataUseCase
 import dev.taxilane.domain.model.BranchType
@@ -44,7 +43,6 @@ import dev.taxilane.domain.model.OrcaComputerUse
 import dev.taxilane.domain.model.OrcaEmulatorView
 import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.RunnerOpening
-import dev.taxilane.domain.model.RunnerOutcome
 import dev.taxilane.domain.model.runnerInUse
 import dev.taxilane.domain.model.FetchedStartPoint
 import dev.taxilane.domain.model.MainBranch
@@ -85,7 +83,6 @@ import dev.taxilane.domain.model.ComposeResourceKind
 import dev.taxilane.domain.usecase.totalMavenResidentMemory
 import dev.taxilane.domain.usecase.ComposeTeardown
 import dev.taxilane.domain.usecase.worktreeComposeProjectName
-import dev.taxilane.domain.usecase.RepositoryBases
 import dev.taxilane.domain.usecase.DeleteMergedBranchUseCase
 import dev.taxilane.domain.usecase.DetectRunningAgentsUseCase
 import dev.taxilane.domain.usecase.DerivedDataMeasure
@@ -155,7 +152,6 @@ import dev.taxilane.domain.io.AgentRunner
 import dev.taxilane.domain.io.ToolPreferenceRepository
 import dev.taxilane.infrastructure.JsonToolPreferenceRepository
 import dev.taxilane.infrastructure.JsonSettingsFile
-import dev.taxilane.domain.usecase.ReadGroupsUseCase
 import dev.taxilane.domain.usecase.UnknownMultirepoAlias
 import dev.taxilane.domain.usecase.WorktreesFolderDecision
 import dev.taxilane.domain.usecase.findGroup
@@ -472,8 +468,11 @@ class TaxilaneCli(
 
     private var ignoredDeclarationNoted = false
 
-    private suspend fun multirepoContext(directory: String = workingDirectory): MultirepoContext? {
-        val context = resolveMultirepo(directory).getOrThrow()
+    private suspend fun multirepoContext(directory: String = workingDirectory): MultirepoContext? =
+        locateMultirepo(directory)?.also { resolveMultirepo.validate(it.multirepo) }
+
+    private suspend fun locateMultirepo(directory: String): MultirepoContext? {
+        val context = resolveMultirepo.locate(directory).getOrThrow()
         if (context == null && !ignoredDeclarationNoted) {
             runCatching { resolveMultirepo.nearestDeclaration(directory) }.getOrNull()?.let { ignored ->
                 ignoredDeclarationNoted = true
@@ -486,15 +485,7 @@ class TaxilaneCli(
     private fun members(context: MultirepoContext): List<MultirepoMember> =
         multirepoMembers(context.multirepo, projectRepository.list())
 
-    private val readGroups = ReadGroupsUseCase(
-        engine.detectGroups,
-        resolveBases = { member ->
-            val project = engine.project(member.config)
-            RepositoryBases(project.resolveMainBranch().getOrNull(), project.resolveRecordedBases())
-        },
-        readStatus = { member, mainBranch, base -> engine.readWorktreeStatus(member.worktree, mainBranch, base) },
-        detectAgents = { searches -> engine.detectRunningAgents.detect(searches, AgentDetection.NONE) },
-    )
+    private val readGroups = groupsReader(engine)
 
     private suspend fun multirepo(command: CliCommand.Multirepo): Int {
         val configure = engine.configureMultirepo
@@ -785,25 +776,6 @@ class TaxilaneCli(
         return if (creation.failed) EXIT_FAILURE else EXIT_OK
     }
 
-    private suspend fun groupStatus(context: MultirepoContext, json: Boolean): Int {
-        val state = readGroups(members(context))
-        if (json) {
-            printJson(groupStatusJson(context.multirepo, state))
-            return EXIT_OK
-        }
-        state.worktrees.failures.forEach { (alias, error) -> err.line("taxilane: couldn't list the worktrees of $alias: ${failureReason(error)}") }
-        if (state.groups.isEmpty()) out.line("No groups.")
-        state.groups.forEach { group ->
-            out.line(group.group.branch)
-            group.worktrees.forEach { out.line("  ${groupWorktreeLine(it, showBranch = false)}") }
-        }
-        if (state.ungrouped.isNotEmpty()) {
-            out.line("ungrouped")
-            state.ungrouped.forEach { out.line("  ${groupWorktreeLine(it, showBranch = true)}") }
-        }
-        return EXIT_OK
-    }
-
     private suspend fun openInMultirepo(context: MultirepoContext, command: CliCommand.Open): Int {
         if (command.newSession) {
             err.line("taxilane: --new opens another session in a single repository's checkout, not in a multirepo folder")
@@ -1084,7 +1056,11 @@ class TaxilaneCli(
 
     private suspend fun status(command: CliCommand.Status): Int {
         val directory = if (command.path == null) workingDirectory else existingFolder(command.path)
-        (if (command.all || command.watch) null else multirepoContext(directory))?.takeIf { it.atFolder }?.let { return groupStatus(it, command.json) }
+        val context = if (command.all) null else locateMultirepo(directory)?.takeIf { it.atFolder }
+        if (context != null) {
+            resolveMultirepo.validate(context.multirepo)
+            return GroupStatusCommand(readGroups, fileManager, out, err).run(command, context.multirepo, members(context))
+        }
         return StatusFeed(statusReader, fileManager, projectRepository::list, { configFor(it) }, out).run(command, directory)
     }
 
@@ -1868,6 +1844,7 @@ class TaxilaneCli(
             pythonProject = findPythonProject(fileManager, worktree.path, environment.os.isWindows),
             androidCliInstalled = providers.emulator != null && ports.androidCli.location() != null,
             androidCliMetrics = ports.androidCliPreferences.metricsAllowed(),
+            agentDeviceInstalled = (providers.emulator != null || providers.iosSimulator != null) && findExecutable("agent-device") != null,
         )
     }
 
@@ -2790,7 +2767,7 @@ class TaxilaneCli(
             }
             if (folder == null && event in DESKTOP_RELEASING_EVENTS) releaseDesktopTurn.ifHeldBy(sessionPath)
             notify(state)
-            if (folder == null) owner!!.second.let { orcaBoard.startSync(it); herdrState.start(state, sessionId, agentProcessId, now().toEpochMilli()) }
+            if (folder == null) owner!!.second.let { orcaBoard.startSync(it); herdrState.start(state, sessionId, agentProcessId, now().toEpochMilli(), input) }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {

@@ -169,8 +169,6 @@ Left out:
 
 Provisioning and bounded resources for the stacks where a fresh worktree is furthest from building:
 
-- Studying an integration with the tools that already lend and drive devices for agents, [agent-device](https://github.com/callstack/agent-device) and [Simlock](https://github.com/callstackincubator/simlock).
-  Taxilane would hand each worktree the device they lend or drive, instead of extending its own leases.
 - Reporting the Flutter `pub get`, Node dependencies and Python environment of each worktree in the output of `taxilane new` for a multirepo group, as a single `taxilane new` does.
 - The `.build` folders of Swift packages that aren't in the worktree's main folder, which the Xcode provider doesn't read yet.
 - Flutter follow-ups:
@@ -182,7 +180,6 @@ Provisioning and bounded resources for the stacks where a fresh worktree is furt
 - Waiting for a device from the desktop app, and showing the worktrees waiting for each pool in its machine views; today only `taxilane emulator start --wait` and `taxilane simulator start --wait` wait, and the app fails a start while others wait.
 - Physical devices follow-ups:
   - Checking them with real devices beyond an Android phone over USB: wireless debugging, an iPhone or iPad over USB and on the network, and plugging a recorded device in while a worktree waits for it.
-  - Preferring a physical device or a virtual one automatically, instead of the agent choosing between `taxilane device acquire` and `taxilane emulator start`.
   - Uninstalling the project's app from a device when it's released.
   - Showing a worktree's physical devices in its row of the worktree list.
   - Giving the device's name more room in the Devices view, which cuts it at the default window width.
@@ -196,6 +193,10 @@ Provisioning and bounded resources for the stacks where a fresh worktree is furt
   - Listing the AVD copies it would delete in the plan `taxilane clean --json` prints without `--yes`, as the text plan does.
   - Saying that a removal stopped the worktree's emulator to delete its AVD copy, also when `taxilane clean` runs without `--stop-emulators`.
 - Backing the emulator pool with `android emulator` if Google's Android CLI gains a console port; today it doesn't offer one, so the pool keeps the SDK's `emulator`.
+- agent-device follow-ups:
+  - Checking the rule that keeps agents on their worktree's device with [agent-device](https://github.com/callstack/agent-device) in real use, on Android and iOS.
+  - Limiting agent-device to the worktree's Android device with `AGENT_DEVICE_ANDROID_DEVICE_ALLOWLIST`, after seeing how it behaves when worktrees share its daemon.
+- Preferring a physical device or a virtual one automatically, instead of the agent choosing between `taxilane device acquire` and `taxilane emulator start`.
 
 ### Internal maintenance
 
@@ -270,6 +271,8 @@ Taxilane's view is only neutral if it sees every agent:
 
 - Agent states for agents other than Claude Code (Codex, Gemini…), which have no equivalent hooks today.
 - The "in background" state for agents other than Claude Code, once their background commands have a recognisable process signature; today only Claude Code's background shells are detected.
+- Counting a Claude turn that waits for a background subagent as in background in the desktop app, `taxilane status` and the notifications, as Herdr's sidebar now does; today they show it as done.
+- Checking which of Claude Code's notifications don't wait for you (such as `agent_completed`) and no longer showing them as "needs you".
 - An "out of quota" state for an agent stopped because it used up its plan's usage limit, told apart from one that waits or is idle, with the time the limit resets when the agent reports it, in `taxilane status` (and its `--json`) and the control tower; today Taxilane has no such state.
   Taxilane only gives the signal: resuming the work is still up to the agent or its runner, since Taxilane doesn't run agents.
 - Notifying in the desktop app the turns shorter than its agent check (up to a minute with the window hidden), which go from idle to done without being seen working, by reading Herdr's completion counter.
@@ -294,10 +297,10 @@ Left out:
 ### Parallel changes that don't collide
 
 `taxilane overlap` lists the files that several worktrees of a repository change at once, and the guide tells agents to check it before their pull request.
+It also says which of those files would conflict when merged.
 What's left:
 
 - A mark in the control tower on each worktree whose files another worktree changes, with the shared files and worktrees in its inspector.
-- Telling whether the shared files would actually conflict when merged, instead of only that they are shared.
 
 ### Custom pools
 

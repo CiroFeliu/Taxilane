@@ -19,6 +19,8 @@ check() {
 check "docs pages" true $'docs/process/branching.md\ndocs/assets/logo.png\n'
 check "openspec change" true $'openspec/changes/a/proposal.md\nopenspec/changes/a/.openspec.yaml\n'
 check "mkdocs configuration" true $'mkdocs.yml\nrequirements-docs.txt\n'
+check "docs dependencies" true $'requirements-docs.in\nrequirements-docs.txt\n'
+check "nested docs dependencies" false $'sub/requirements-docs.in\n'
 check "mkdocs scripts" true $'scripts/mkdocs/changelog_hook.py\n'
 check "release notes" true $'.github/release-notes/1.5.0.json\n'
 check "markdown anywhere" true $'AGENTS.md\ncore/README.md\n'

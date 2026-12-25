@@ -36,6 +36,12 @@ Don't load all of `docs/` into context by default: search for the specific page 
 - Don't change `detekt.yml` to silence a finding without its reason in your change's `design.md`.
 - Before opening a pull request, run the ratchet against its base: `RATCHET_BASE_REF=origin/develop ./gradlew :core:test --tests 'dev.taxilane.architecture.RatchetTest'`. It compares with the merge-base of your branch and that base, so what the base tightened since is not reported until you merge it, and it needs the full history. It fails when a length cap was raised or added, a use case's default count, a file's count of discarded failures or the legacy fake's cap grew, or a baseline gained an entry.
 
+## Dependencies
+
+- After changing a Gradle dependency or plugin, run `scripts/update-dependency-checksums.py` and commit `gradle/verification-metadata.xml` with the change. Never edit or merge that file by hand.
+- Docs dependencies are changed in `requirements-docs.in`; `requirements-docs.txt` is generated from it. Both procedures are in `docs/process/branching.md`.
+- When a checksum changes for a version already recorded, stop and report it. Never record the new one.
+
 ## Testing integrations with real tools
 
 - Agent sessions usually run inside a Herdr pane and inherit `HERDR_SOCKET_PATH`, so any `herdr` command they run reaches the user's running server, whatever `HOME` says.
