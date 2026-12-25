@@ -20,7 +20,7 @@
 ## 3. Uninstall
 
 - [x] 3.1 Uninstall at the end of the macOS, Linux and Windows scripts and check nothing is left
-- [x] 3.2 End the Windows script without reading it again, so uninstalling exits with code 0
+- [x] 3.2 Leave the Windows script before Java starts, so uninstalling exits with code 0, and check a failed command keeps its exit code
 
 ## 4. Scripts
 

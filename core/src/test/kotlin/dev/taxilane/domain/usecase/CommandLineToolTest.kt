@@ -194,7 +194,7 @@ class CommandLineToolTest {
 
         val body = files.texts["C:\\Users\\dev\\.taxilane\\bin\\taxilane.cmd"]
         assertEquals(
-            "@\"C:\\Users\\dev\\AppData\\Local\\Taxilane\\runtime\\bin\\java.exe\" -cp \"C:\\Users\\dev\\AppData\\Local\\Taxilane\\app\\*\" dev.taxilane.MainKt %* & exit /b\r\n",
+            "@goto #_undefined_# 2>NUL || title %COMSPEC% & \"C:\\Users\\dev\\AppData\\Local\\Taxilane\\runtime\\bin\\java.exe\" -cp \"C:\\Users\\dev\\AppData\\Local\\Taxilane\\app\\*\" dev.taxilane.MainKt %*\r\n",
             body,
         )
         assertEquals(listOf("C:\\Users\\dev\\.taxilane\\bin"), userPath.entries)
@@ -323,6 +323,16 @@ class CommandLineToolTest {
         val status = windows(path = listOf("C:\\Windows", "c:\\users\\dev\\.taxilane\\bin\\")).status()
 
         assertEquals(CommandLineToolState.AVAILABLE, status.state)
+    }
+
+    @Test
+    fun `a Windows script written by an earlier version still names its runtime`() = runTest {
+        val java = "C:\\Users\\dev\\AppData\\Local\\Taxilane\\runtime\\bin\\java.exe"
+        files.others += java
+        windows().install().getOrThrow()
+        files.texts["C:\\Users\\dev\\.taxilane\\bin\\taxilane.cmd"] = "@\"$java\" -cp \"app\" dev.taxilane.MainKt %*\r\n"
+
+        assertTrue(windows().status().usableByHooks)
     }
 
     @Test

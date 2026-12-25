@@ -163,6 +163,10 @@ function Test-Uninstall {
 
     $launcher = Join-Path $Work 'taxilane-again.cmd'
     Copy-Item (Join-Path $ShimFolder 'taxilane.cmd') $launcher
+    $unknown = Start-WithSessionPath $env:ComSpec @('/d', '/c', 'taxilane no-such-command') @{} $Work
+    if ($unknown.ExitCode -eq 0) { throw 'taxilane.cmd hides the exit code of a command that failed.' }
+    Write-Host "ok: taxilane.cmd keeps the exit code of a failed command, $($unknown.ExitCode)"
+
     Write-Host 'Running taxilane uninstall --yes.'
     Invoke-Taxilane 'uninstall --yes' | Out-Null
     if ((Test-Path $Settings) -and (Select-String -Path $Settings -Pattern 'taxilane hook' -Quiet)) { throw "Uninstalling left the hooks in $Settings." }

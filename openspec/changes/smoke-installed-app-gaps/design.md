@@ -36,9 +36,11 @@ A rule in `proguard-rules.pro` keeps it. The barrier is the hooks' check on Wind
 
 Someone who updates from 1.4.1 has `taxilane.cmd` and the hooks, but not the shell script, so their hooks still fail in Git Bash. The command reads as broken, but the notice above the board only looked at the hooks. It now also shows when the hooks are installed and their command is broken, with "Repair". Discarded: writing the script when the app starts, because the app doesn't change the user's machine without being asked.
 
-### The Windows script ends without being read again
+### The Windows script is left before Java starts
 
-`taxilane uninstall` deletes the `taxilane.cmd` it was started from. `cmd` reads a script line by line, so it would look for the next line of a file that is gone and exit with an error after uninstalling correctly. The line ends with `& exit /b`, which `cmd` has already read and which keeps the exit code.
+`taxilane uninstall` deletes the `taxilane.cmd` it was started from. `cmd` goes back to the script when Java ends, doesn't find it and exits with 1 after uninstalling correctly, as `Release candidate` showed. The script now starts with a `goto` to a label that doesn't exist, which makes `cmd` leave the script and run the rest of the line, already read, as if it had been typed. npm's launchers do the same. The smoke test checks that a command that fails still returns its exit code.
+
+Discarded: ending the line with `& exit /b`, which `Release candidate` showed also goes back to the script.
 
 ### The user's own taxilane.cmd wins over the app's shell script
 
