@@ -741,6 +741,7 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     fun composeProjectsTakenDown(count: Int): String
     fun composeProjectDownFailed(name: String, detail: String): String
     val alsoTakeDownComposeProjects: String
+    val cleanupAgentsUnchecked: String
     fun cleanupComposeKept(reason: String?): String
     val composeSectionTitle: String
     val composeNotStarted: String

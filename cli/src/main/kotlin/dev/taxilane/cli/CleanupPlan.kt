@@ -3,14 +3,24 @@ package dev.taxilane.cli
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.usecase.AgentDetection
-import dev.taxilane.domain.usecase.AgentSearch
 import dev.taxilane.domain.usecase.CleanupSelection
-import dev.taxilane.domain.usecase.orLast
 import dev.taxilane.engine.TaxilaneEngine
 
-internal suspend fun TaxilaneEngine.agentsForCleanup(config: ProjectConfig, worktrees: List<Worktree>): AgentDetection {
-    val search = AgentSearch(config.agents.map { it.agentCommand }, worktrees.filterNot { it.isMain || it.isPrunable })
-    return detectRunningAgents.detect(listOf(search), AgentDetection.NONE).orLast(AgentDetection.NONE)
+internal suspend fun TaxilaneEngine.agentsForCleanup(config: ProjectConfig, worktrees: List<Worktree>): AgentDetection =
+    detectRunningAgents.detectOnce(config, worktrees.filterNot { it.isMain || it.isPrunable })
+
+internal suspend fun TaxilaneEngine.removalRefusal(config: ProjectConfig, worktree: Worktree, warn: (String) -> Unit): String? {
+    val detection = detectRunningAgents.detectOnce(config, listOf(worktree))
+    val agents = detection.agents[worktree.path].orEmpty()
+    if (agents.isNotEmpty()) return "${agents.map { it.name }.distinct().joinToString()} is running in ${worktree.path}; use --force to remove it anyway"
+    warnWhenUnchecked(detection, warn)
+    return detection.unchecked?.let {
+        "couldn't check for running agents, so ${worktree.path} was kept; try again, or use --force to remove it anyway, even with uncommitted changes: ${it.detail}"
+    }
+}
+
+internal fun warnWhenUnchecked(detection: AgentDetection, warn: (String) -> Unit) {
+    if (!detection.scanTimedOut) canCleanUp(detection, warn)
 }
 
 internal fun canCleanUp(detection: AgentDetection, warn: (String) -> Unit): Boolean {
@@ -27,7 +37,7 @@ internal fun cleanPlan(selection: CleanupSelection, skipped: List<CleanSkippedJs
 )
 
 private fun cleanupAgentWarning(detection: AgentDetection): String = when {
-    detection.scanTimedOut -> "couldn't check for running agents, so nothing was cleaned up; try again, or remove a worktree with 'taxilane remove'"
+    detection.scanTimedOut -> "couldn't check for running agents, so nothing was cleaned up; try again"
     detection.agents.isEmpty() -> "couldn't check for running agents, so none were taken into account"
     else -> "couldn't check for running agents, so only the ones Herdr, the Herdr app or Orca report were taken into account"
 }

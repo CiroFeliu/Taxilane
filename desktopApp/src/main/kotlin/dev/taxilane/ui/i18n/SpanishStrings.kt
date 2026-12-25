@@ -879,6 +879,7 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
     override fun composeProjectsTakenDown(count: Int) = if (count == 1) "1 proyecto bajado" else "$count proyectos bajados"
     override fun composeProjectDownFailed(name: String, detail: String) = "No se pudo bajar $name: $detail"
     override val alsoTakeDownComposeProjects = "Bajar también los proyectos de Compose de los worktrees que se eliminan y eliminar sus redes e imágenes construidas"
+    override val cleanupAgentsUnchecked = "No se pudieron comprobar los agentes en ejecución antes de limpiar; solo se tuvieron en cuenta los últimos conocidos y los que informan Herdr, la app de Herdr u Orca"
     override fun cleanupComposeKept(reason: String?) =
         "Los proyectos de Compose se conservaron porque Docker no está disponible" + if (reason.isNullOrBlank()) "" else " ($reason)"
     override val composeSectionTitle = "Compose"

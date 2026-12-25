@@ -42,8 +42,8 @@ import dev.taxilane.domain.executor.ClipboardWriter
 import dev.taxilane.domain.io.ResourceLimitsRepository
 import dev.taxilane.domain.model.ResourceKind
 import dev.taxilane.domain.usecase.DeviceStart
+import dev.taxilane.domain.usecase.AgentDetection
 import dev.taxilane.domain.usecase.AgentSearch
-import dev.taxilane.domain.usecase.keepsWorktreeInUse
 import dev.taxilane.ui.machine.MachineProject
 import dev.taxilane.infrastructure.PmsetPowerSource
 import dev.taxilane.ui.isMacOs
@@ -108,7 +108,6 @@ import dev.taxilane.domain.model.HerdrOpening
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.ProvisionDrift
 import dev.taxilane.domain.model.WorktreeEnvironment
-import dev.taxilane.domain.model.RunningAgent
 import dev.taxilane.domain.model.SimulatorDevice
 import dev.taxilane.domain.model.SimulatorRuntime
 import dev.taxilane.domain.model.Worktree
@@ -546,12 +545,12 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         trimDerivedData = { quotaBytes, declaring, listing ->
             runCatching {
                 val searches = agentSearches(declaring)
-                engine.trimDerivedData(quotaBytes, searches.flatMap { it.worktrees }, activeWorktrees(searches), measured = listing).getOrThrow()
+                engine.trimDerivedData(quotaBytes, searches.flatMap { it.worktrees }, detectRunningAgents.detectOnce(searches), measured = listing).getOrThrow()
             }
         },
         deleteUnusedSwiftBuilds = { declaring ->
             val searches = agentSearches(declaring)
-            engine.deleteUnusedSwiftBuilds(searches.flatMap { it.worktrees }, activeWorktrees(searches))
+            engine.deleteUnusedSwiftBuilds(searches.flatMap { it.worktrees }, detectRunningAgents.detectOnce(searches))
         },
         resolveDerivedDataQuota = { settings, usage -> engine.resolveDerivedDataQuota(settings, usage) },
     )
@@ -560,11 +559,6 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
 
     private fun agentSearches(declaring: List<MachineProject>): List<AgentSearch> = declaring.map { machineProject ->
         AgentSearch(machineProject.project.config.agents.map { it.agentCommand }, machineProject.worktrees.orEmpty().filterNot { it.isPrunable })
-    }
-
-    private suspend fun activeWorktrees(searches: List<AgentSearch>): Set<String> {
-        val agents = detectRunningAgents(searches).getOrNull().orEmpty()
-        return agents.filterValues { running -> running.any { it.keepsWorktreeInUse } }.keys
     }
 
     val repositoryApproval = DialogRepositoryApproval()
@@ -701,7 +695,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         resolveRecordedBases = { project.resolveRecordedBases() },
         readStatus = engine.readWorktreeStatus,
         cleanUp = project.cleanUp,
-        detectAgents = { worktrees -> detectRunningAgents(config, worktrees) },
+        detectAgents = { worktrees -> detectRunningAgents.detectOnce(config, worktrees) },
         measureSize = MeasureWorktreeSizeUseCase(fileManager),
         readFingerprint = ReadGitMetadataFingerprintUseCase(config, fileManager),
         invalidateEnvironments = environmentCache::invalidate,
@@ -869,7 +863,7 @@ data class WorktreeUseCases(
     val resolveRecordedBases: suspend () -> Map<String, MainBranch> = { emptyMap() },
     val readStatus: ReadWorktreeStatusUseCase,
     val cleanUp: CleanUpWorktreesUseCase,
-    val detectAgents: suspend (List<Worktree>) -> Result<Map<String, List<RunningAgent>>>,
+    val detectAgents: suspend (List<Worktree>) -> AgentDetection,
     val measureSize: MeasureWorktreeSizeUseCase,
     val readFingerprint: ReadGitMetadataFingerprintUseCase,
     val invalidateEnvironments: () -> Unit = {},
