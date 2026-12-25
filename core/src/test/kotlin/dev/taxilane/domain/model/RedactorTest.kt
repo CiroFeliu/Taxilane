@@ -13,6 +13,7 @@ class RedactorTest {
             userName = "jane",
             projectNames = { projects },
             branchNames = { branches },
+            folders = { emptyList() },
         )
 
     @Test
@@ -35,9 +36,9 @@ class RedactorTest {
     fun `replaces home relative and Windows paths`() {
         val redactor = redactor()
 
-        assertEquals("a <path> b", redactor.redact("a ~/Library/Logs/x.log b"))
-        assertEquals("a <path> b", redactor.redact("a C:\\Users\\jane\\repo\\x.txt b"))
-        assertEquals("a <path> b", redactor.redact("a D:/work/repo b"))
+        assertEquals("a <path> is b", redactor.redact("a ~/Library/Logs/x.log is b"))
+        assertEquals("a <path> is b", redactor.redact("a C:\\Users\\jane\\repo\\x.txt is b"))
+        assertEquals("a <path> is b", redactor.redact("a D:/work/repo is b"))
     }
 
     @Test
@@ -71,7 +72,7 @@ class RedactorTest {
 
     @Test
     fun `a root home, a short user name and short project names aren't replaced`() {
-        val redactor = Redactor(home = "/", userName = "jo", projectNames = { listOf("ab") }, branchNames = { emptyList() })
+        val redactor = Redactor(home = "/", userName = "jo", projectNames = { listOf("ab") }, branchNames = { emptyList() }, folders = { emptyList() })
 
         assertEquals("jo opened ab", redactor.redact("jo opened ab"))
     }
