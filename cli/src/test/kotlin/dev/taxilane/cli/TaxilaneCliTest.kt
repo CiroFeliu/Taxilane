@@ -4189,7 +4189,7 @@ class TaxilaneCliTest {
         val exitCode = cli(repositoryExecutor()).run(listOf("open", "--help"))
 
         assertEquals(0, exitCode)
-        assertTrue(out.contains("--herdr [--agent <name>] [--new] [--json]"), out.toString())
+        assertTrue(out.contains("--herdr [--agent <name>] [--new] [--no-focus] [--json]"), out.toString())
         assertTrue(out.contains("--orca [--agent <name>] [--new] [--json]"), out.toString())
         assertTrue(out.contains("--new starts another agent session in a new tab"), out.toString())
         assertTrue(out.contains("--new starts another agent session in a new terminal"), out.toString())
@@ -4205,6 +4205,67 @@ class TaxilaneCliTest {
         assertEquals("started Claude in $merged's open Herdr workspace (pane w1:p2)\n", out.toString())
         assertEquals(listOf(FakeHerdrClient.Tab("w1", merged, emptyList())), herdr.tabs)
         assertTrue(herdr.focusedAgents.isEmpty())
+    }
+
+    @Test
+    fun `open in herdr without focus starts the agent in the background`() {
+        listOf(listOf("--herdr", "--no-focus"), listOf("--no-focus")).forEach { options ->
+            val herdr = FakeHerdrClient()
+
+            val exitCode = cli(repositoryExecutor(), herdr = herdr).run(listOf("open", "TASK-1") + options)
+
+            assertEquals(0, exitCode, err.toString())
+            assertEquals(listOf("w1:p1"), herdr.ran.map { it.first })
+            assertEquals(listOf(false), herdr.focusRequests)
+        }
+        assertEquals("opened $merged in Herdr with Claude (pane w1:p1)\n".repeat(2), out.toString())
+    }
+
+    @Test
+    fun `open in herdr takes the focus unless told otherwise`() {
+        val herdr = FakeHerdrClient()
+
+        cli(repositoryExecutor(), herdr = herdr).run(listOf("open", "TASK-1", "--herdr"))
+
+        assertEquals(listOf(true), herdr.focusRequests)
+    }
+
+    @Test
+    fun `open in herdr without focus reports a live agent and leaves it alone`() {
+        val herdr = FakeHerdrClient(alreadyOpen = setOf(merged), panes = listOf(HerdrPane("w1:p3", "w1", merged, agent = "claude", agentStatus = "idle")))
+
+        assertEquals(0, cli(repositoryExecutor(), herdr = herdr).run(listOf("open", "TASK-1", "--herdr", "--no-focus")), err.toString())
+        assertEquals("$merged is already open in Herdr with its agent running (pane w1:p3)\n", out.toString())
+        out.clear()
+        cli(repositoryExecutor(), herdr = herdr).run(listOf("open", "TASK-1", "--herdr", "--no-focus", "--json"))
+
+        val result = Json.parseToJsonElement(out.toString()).jsonObject
+        assertEquals(JsonPrimitive("already-open"), result.getValue("herdr"))
+        assertEquals(JsonPrimitive("w1:p3"), result.getValue("pane_id"))
+        assertTrue(herdr.focusedAgents.isEmpty() && herdr.ran.isEmpty())
+    }
+
+    @Test
+    fun `open without focus is refused where Herdr wouldn't open it`() {
+        val cases = listOf(
+            Triple(listOf("--orca"), RunnerId.HERDR, "Orca"),
+            Triple(listOf("--herdr-app"), RunnerId.HERDR, "Herdr app"),
+            Triple(emptyList(), RunnerId.ORCA, "Orca"),
+            Triple(emptyList(), RunnerId.HERDR_APP, "Herdr app"),
+        )
+        cases.forEach { (options, inUse, name) ->
+            val orca = FakeOrcaClient()
+            val herdrApp = FakeHerdrAppClient()
+            val herdr = FakeHerdrClient()
+            err.clear()
+
+            val exitCode = cli(repositoryExecutor(), herdr = herdr, orca = orca, herdrApp = herdrApp, runner = FakeToolPreferenceRepository(runner = inUse))
+                .run(listOf("open", "TASK-1", "--no-focus") + options)
+
+            assertEquals(2, exitCode)
+            assertEquals("taxilane: --no-focus only works with Herdr, and this would open in $name\n", err.toString())
+            assertTrue(orca.created.isEmpty() && herdrApp.launched.isEmpty() && herdr.opened.isEmpty())
+        }
     }
 
     @Test

@@ -3,6 +3,7 @@ package dev.taxilane.cli
 import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.RunnerOpening
 import dev.taxilane.domain.model.RunnerOutcome
+import dev.taxilane.domain.model.foundLiveAgent
 
 internal fun openingLine(path: String, opening: RunnerOpening): String {
     val agent = opening.agent
@@ -12,13 +13,14 @@ internal fun openingLine(path: String, opening: RunnerOpening): String {
             RunnerOutcome.OPENED -> "opened $path in Herdr with $agent (pane $handle)"
             RunnerOutcome.STARTED_AGENT -> "started $agent in $path's open Herdr workspace (pane $handle)"
             RunnerOutcome.FOCUSED -> "focused $path in Herdr (already open, pane $handle)"
+            RunnerOutcome.ALREADY_OPEN -> "$path is already open in Herdr with its agent running (pane $handle)"
         }
         RunnerId.ORCA ->
-            if (opening.outcome == RunnerOutcome.FOCUSED) "focused $path's running agent in Orca (terminal $handle)" else "opened $path in Orca with $agent (terminal $handle)"
+            if (opening.outcome.foundLiveAgent) "focused $path's running agent in Orca (terminal $handle)" else "opened $path in Orca with $agent (terminal $handle)"
         RunnerId.HERDR_APP -> when (opening.outcome) {
             RunnerOutcome.OPENED -> "opened $path in the Herdr app with $agent (terminal $handle)"
             RunnerOutcome.STARTED_AGENT -> "started $agent in $path's open Herdr app space (terminal $handle)"
-            RunnerOutcome.FOCUSED -> "focused $path's running agent in the Herdr app (terminal $handle)"
+            RunnerOutcome.FOCUSED, RunnerOutcome.ALREADY_OPEN -> "focused $path's running agent in the Herdr app (terminal $handle)"
         }
     }
     val named = if (opening.sessionName == null) line else "$line as session ${opening.sessionName}"

@@ -231,6 +231,7 @@ Por orden:
   - Un worktree con su emulador y su simulador en marcha a la vez mostrado en la vista de emuladores de Orca.
     Orca 1.4.243 muestra un dispositivo por worktree y apaga el simulador al que sustituye, así que por ahora Taxilane no muestra ninguno.
   - Un iPhone o iPad físico mostrado en la vista de emulador de Orca, cuando Orca pueda emitir uno.
+- Abrir worktrees en Orca sin quitar el foco (`taxilane open --orca --no-focus`), como hace `--herdr`.
 - Comprobar:
   - Que Orca emite un dispositivo Android físico conectado por su serial de transporte, por USB y por depuración inalámbrica, y que el emulador del worktree sigue en marcha.
   - En Windows y en Linux (`orca-ide`), la ubicación de la CLI y la shell que ejecutan las terminales de Orca, que solo cubren pruebas con dobles.
@@ -243,6 +244,7 @@ Por orden:
 - Comprobar que desactivar las alertas de la app oculta también su aviso, como supone Taxilane cuando notifica por los agentes de la app.
 - Worktrees en las máquinas remotas de la app.
 - Mostrar el estado de los agentes de Taxilane en la lista de agentes de la app, como hace la barra de Herdr, si la app gana metadata de presentación para sus terminales.
+- Abrir worktrees en la app sin quitar el foco (`taxilane open --herdr-app --no-focus`), como hace `--herdr`.
 - Ejecutar la vigilancia de la carpeta de worktrees de la app fuera de los composables de la ventana, y avisar al usuario de sus fallos más allá del registro de diagnóstico.
 
 ### Stacks web

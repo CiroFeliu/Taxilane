@@ -663,6 +663,43 @@ class MultirepoCommandsTest {
     }
 
     @Test
+    fun `open without focus opens a group and the multirepo agent in the background`() {
+        groupTask1()
+        source.agents[folder] = AgentLaunchConfig(agentCommand = "claude", useHeadroom = false)
+
+        assertEquals(0, cli().run(listOf("open", "TASK-1", "--herdr", "--no-focus")), err.toString())
+        assertEquals(0, cli().run(listOf("open", "--herdr", "--no-focus")), err.toString())
+
+        assertEquals(2, herdr.opened.size)
+        assertEquals(1, herdr.createdWorkspaces.size)
+        assertTrue(herdr.focusRequests.none { it }, herdr.focusRequests.toString())
+    }
+
+    @Test
+    fun `open without focus reports a running multirepo agent as already open`() {
+        val running = FakeHerdrClient(
+            workspaces = listOf(HerdrWorkspace("w5", "product", null)),
+            panes = listOf(HerdrPane("w5:p1", "w5", folder, agent = "claude", agentStatus = "idle")),
+        )
+
+        assertEquals(0, cli(herdrClient = running).run(listOf("open", "--herdr", "--no-focus", "--json")), err.toString())
+
+        assertEquals("already-open", json()["herdr"]!!.jsonPrimitive.content)
+        assertEquals("false", json()["opened"]!!.jsonPrimitive.content)
+        assertTrue(running.focusedAgents.isEmpty())
+    }
+
+    @Test
+    fun `open without focus in another runner opens nothing of the multirepo`() {
+        groupTask1()
+
+        assertEquals(2, cli().run(listOf("open", "TASK-1", "--orca", "--no-focus")))
+        assertEquals(2, cli().run(listOf("open", "--orca", "--no-focus")))
+
+        assertTrue(err.contains("--no-focus only works with Herdr"), err.toString())
+    }
+
+    @Test
     fun `open without a target opens the multirepo agent in its own workspace`() {
         source.agents[folder] = AgentLaunchConfig(agentCommand = "claude", useHeadroom = false)
 

@@ -10,7 +10,7 @@ import dev.taxilane.domain.usecase.AddedRepository
 import dev.taxilane.domain.usecase.GroupCleanupSelection
 import dev.taxilane.domain.usecase.GroupCreation
 import dev.taxilane.domain.usecase.GroupKeptReason
-import dev.taxilane.domain.model.RunnerOutcome
+import dev.taxilane.domain.model.foundLiveAgent
 import dev.taxilane.domain.model.jsonKey
 import dev.taxilane.domain.usecase.GroupRepositoryOutcome
 import dev.taxilane.domain.usecase.GroupWorktreeState
@@ -252,7 +252,7 @@ fun groupOpenJson(branch: String, runner: RunnerId, openings: List<GroupRunnerOp
 
 fun multirepoAgentOpenJson(multirepo: Multirepo, opening: RunnerOpening): JsonObject = buildJsonObject {
     put("path", multirepo.folder)
-    if (opening.runner != RunnerId.ORCA) put("opened", opening.outcome != RunnerOutcome.FOCUSED)
+    if (opening.runner != RunnerId.ORCA) put("opened", !opening.outcome.foundLiveAgent)
     put(opening.runner.jsonKey, opening.outcome.jsonValue)
     put(opening.runner.handleKey, opening.handle)
     put("agent", opening.agent ?: multirepo.agent.displayName)

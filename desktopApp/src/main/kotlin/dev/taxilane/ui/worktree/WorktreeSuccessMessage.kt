@@ -19,7 +19,7 @@ internal fun Strings.successMessage(success: WorktreeSuccess): String = when (su
         when (success.outcome) {
             HerdrOutcome.OPENED -> openedInHerdr(name)
             HerdrOutcome.STARTED_AGENT -> agentStartedInHerdr(name)
-            HerdrOutcome.FOCUSED -> focusedInHerdr(name)
+            HerdrOutcome.FOCUSED, HerdrOutcome.ALREADY_OPEN -> focusedInHerdr(name)
         }
     }
     is WorktreeSuccess.OpenedInOrca -> {
@@ -34,7 +34,7 @@ internal fun Strings.successMessage(success: WorktreeSuccess): String = when (su
         when (success.outcome) {
             RunnerOutcome.OPENED -> openedInHerdrApp(name)
             RunnerOutcome.STARTED_AGENT -> agentStartedInHerdrApp(name)
-            RunnerOutcome.FOCUSED -> focusedInHerdrApp(name)
+            RunnerOutcome.FOCUSED, RunnerOutcome.ALREADY_OPEN -> focusedInHerdrApp(name)
         }
     }
     is WorktreeSuccess.CleanedUp -> listOfNotNull(

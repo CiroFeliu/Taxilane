@@ -25,16 +25,16 @@ class OpenWorktreeInHerdrUseCase(
         newSession: Boolean = false,
     ): Result<HerdrOpening> = runSuspendCatching {
         val label = normalizePath(worktree.path).substringAfterLast('/')
-        val opening = herdr.openWorktree(config.baseRepositoryPath, worktree.path, label)
+        val opening = herdr.openWorktree(config.baseRepositoryPath, worktree.path, label, launcher.takesFocus)
         if (newSession && opening.alreadyOpen) {
             val environment = resolveEnvironment(config.baseRepositoryPath, worktree.path).getOrThrow()
-            val pane = herdr.createTab(opening.workspaceId, worktree.path, environment.variables)
+            val pane = herdr.createTab(opening.workspaceId, worktree.path, environment.variables, launcher.takesFocus)
             return@runSuspendCatching launcher.launch(
                 opening.workspaceId, pane, agent.resolvedCommand(), agent.displayName, HerdrOutcome.STARTED_AGENT, sessionName, worktree.path,
             )
         }
         val choice = if (opening.alreadyOpen) {
-            launcher.focusLiveAgent(opening.workspaceId, worktree.path, sessionName)?.let { return@runSuspendCatching it }
+            launcher.useLiveAgent(opening.workspaceId, worktree.path, sessionName)?.let { return@runSuspendCatching it }
             launcher.paneForAgent(opening.workspaceId, worktree.path)
         } else {
             HerdrPaneChoice.Split
@@ -46,12 +46,12 @@ class OpenWorktreeInHerdrUseCase(
         }
         val environment = resolveEnvironment(config.baseRepositoryPath, worktree.path).getOrThrow()
         val pane = when {
-            opening.alreadyOpen -> herdr.splitPane(opening.rootPaneId, worktree.path, environment.variables)
+            opening.alreadyOpen -> herdr.splitPane(opening.rootPaneId, worktree.path, environment.variables, launcher.takesFocus)
             environment.variables.isEmpty() -> opening.rootPaneId
-            else -> herdr.splitPane(opening.rootPaneId, worktree.path, environment.variables)
-                .also { herdr.closePane(opening.rootPaneId) }
+            else -> herdr.splitPane(opening.rootPaneId, worktree.path, environment.variables, launcher.takesFocus)
+                .also { launcher.closeReplacedPane(opening.workspaceId, opening.rootPaneId) }
         }
-        if (choice is HerdrPaneChoice.Replace) herdr.closePane(choice.paneId)
+        if (choice is HerdrPaneChoice.Replace) launcher.closeReplacedPane(opening.workspaceId, choice.paneId)
         val outcome = if (opening.alreadyOpen) HerdrOutcome.STARTED_AGENT else HerdrOutcome.OPENED
         launcher.launch(opening.workspaceId, pane, agent.resolvedCommand(), agent.displayName, outcome, sessionName, worktree.path)
     }

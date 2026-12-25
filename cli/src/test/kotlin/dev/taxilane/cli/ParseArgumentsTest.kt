@@ -257,6 +257,8 @@ class ParseArgumentsTest {
         assertEquals(CliCommand.Open("TASK-123", RunnerId.ORCA, agent = "codex", json = true), command("open", "--orca", "--agent", "codex", "TASK-123", "--json"))
         assertEquals(CliCommand.Open("TASK-123", RunnerId.HERDR, newSession = true), command("open", "TASK-123", "--herdr", "--new"))
         assertEquals(CliCommand.Open("TASK-123", RunnerId.ORCA, newSession = true), command("open", "--new", "--orca", "TASK-123"))
+        assertEquals(CliCommand.Open("TASK-123", RunnerId.HERDR, noFocus = true), command("open", "TASK-123", "--herdr", "--no-focus"))
+        assertEquals(CliCommand.Open("TASK-123", newSession = true, noFocus = true), command("open", "--no-focus", "--new", "TASK-123"))
         assertEquals(CliCommand.Open("TASK-123", RunnerId.HERDR_APP, newSession = true), command("open", "TASK-123", "--herdr-app", "--new"))
     }
 

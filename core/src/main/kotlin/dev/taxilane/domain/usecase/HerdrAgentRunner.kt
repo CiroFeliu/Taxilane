@@ -45,4 +45,5 @@ fun HerdrOutcome.toRunnerOutcome(): RunnerOutcome = when (this) {
     HerdrOutcome.OPENED -> RunnerOutcome.OPENED
     HerdrOutcome.STARTED_AGENT -> RunnerOutcome.STARTED_AGENT
     HerdrOutcome.FOCUSED -> RunnerOutcome.FOCUSED
+    HerdrOutcome.ALREADY_OPEN -> RunnerOutcome.ALREADY_OPEN
 }
