@@ -41,7 +41,7 @@ class JsonMultirepoSource(
         val text = try {
             file.readText()
         } catch (error: IOException) {
-            throw WorktreeError.InvalidMultirepo(file.toString(), readFailureReason(error))
+            throw WorktreeError.LocalFileUnreadable(file.toString(), readFailureReason(error))
         }
         return try {
             json.decodeFromString<MultirepoDeclaration>(text)

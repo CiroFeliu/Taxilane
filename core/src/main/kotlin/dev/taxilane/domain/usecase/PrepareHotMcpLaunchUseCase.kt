@@ -6,11 +6,13 @@ import dev.taxilane.domain.io.RepositoryProvisioningSource
 import dev.taxilane.domain.model.HotMcpLaunch
 import dev.taxilane.domain.model.HotMcpLaunchFailure
 import dev.taxilane.domain.model.HotMcpLaunchProblem
+import dev.taxilane.domain.model.KeptHotMcpLaunch
 import dev.taxilane.domain.model.PreparedHotMcpLaunch
 import dev.taxilane.domain.model.hotMcpArgumentFile
 import dev.taxilane.domain.model.hotMcpLaunchDirectory
 import dev.taxilane.domain.model.runSuspendCatching
 import kotlinx.serialization.json.Json
+import java.util.UUID
 
 class PrepareHotMcpLaunchUseCase(
     private val provisioningSource: RepositoryProvisioningSource,
@@ -18,6 +20,8 @@ class PrepareHotMcpLaunchUseCase(
     private val fileManager: FileManager,
     private val pathSeparator: String,
 ) {
+    private val fingerprint = HotMcpLaunchFingerprint(fileManager)
+
     suspend operator fun invoke(worktreePath: String, module: String?): Result<PreparedHotMcpLaunch> = runSuspendCatching {
         val target = module ?: runSuspendCatching { provisioningSource.read(worktreePath).providers.desktopApp?.module }.getOrNull()
             ?: throw HotMcpLaunchFailure(HotMcpLaunchProblem.ModuleRequired)
@@ -25,28 +29,36 @@ class PrepareHotMcpLaunchUseCase(
         val directory = hotMcpLaunchDirectory(worktreePath, projectPath)
         val launchFile = "$directory/$LAUNCH_FILE"
         val argumentFile = "$directory/$ARGUMENT_FILE"
-        val launch = keptLaunch(launchFile, argumentFile) ?: freshLaunch(worktreePath, projectPath, launchFile, argumentFile)
+        val launch = keptLaunch(launchFile) ?: freshLaunch(worktreePath, projectPath, launchFile)
+        writeArgumentFile(argumentFile, launch)
         PreparedHotMcpLaunch(launch.javaExecutable, argumentFile)
     }
 
-    private fun keptLaunch(launchFile: String, argumentFile: String): HotMcpLaunch? {
-        val kept = fileManager.lastModifiedMillis(launchFile)?.takeIf { fileManager.exists(argumentFile) }?.let { keptAt ->
-            decodedOrNull(fileManager.readText(launchFile).orEmpty())?.let { keptAt to it }
-        }
-        return kept?.takeUnless { (keptAt, launch) -> isStale(launch, keptAt) }?.second
+    private fun keptLaunch(launchFile: String): HotMcpLaunch? =
+        fileManager.readText(launchFile)?.let(::keptOrNull)?.takeIf(::isCurrent)?.launch
+
+    private fun isCurrent(kept: KeptHotMcpLaunch): Boolean =
+        kept.fingerprint == fingerprint.of(reader.fingerprint, kept.launch) &&
+            (kept.launch.classpath + kept.launch.javaExecutable).all(fileManager::exists)
+
+    private suspend fun freshLaunch(worktreePath: String, module: String, launchFile: String): HotMcpLaunch {
+        val launch = decoded(module, textReadThroughGradle(worktreePath, module, "$launchFile.${UUID.randomUUID()}"))
+        val kept = KeptHotMcpLaunch(fingerprint.of(reader.fingerprint, launch), launch)
+        fileManager.writeText(launchFile, LAUNCH_JSON.encodeToString(kept))
+        return launch
     }
 
-    private fun isStale(launch: HotMcpLaunch, keptAt: Long): Boolean =
-        launch.buildFiles.any { (fileManager.lastModifiedMillis(it) ?: Long.MAX_VALUE) > keptAt } ||
-            (launch.classpath + launch.javaExecutable).any { !fileManager.exists(it) }
+    private suspend fun textReadThroughGradle(worktreePath: String, module: String, outputFile: String): String =
+        try {
+            reader.read(worktreePath, module, outputFile)
+            fileManager.readText(outputFile) ?: throw HotMcpLaunchFailure(HotMcpLaunchProblem.Unreadable(module, "Gradle wrote no launch"))
+        } finally {
+            fileManager.deleteFile(outputFile)
+        }
 
-    private suspend fun freshLaunch(worktreePath: String, module: String, launchFile: String, argumentFile: String): HotMcpLaunch {
-        reader.read(worktreePath, module, launchFile)
-        val text = fileManager.readText(launchFile)
-            ?: throw HotMcpLaunchFailure(HotMcpLaunchProblem.Unreadable(module, "Gradle wrote no launch"))
-        val launch = decoded(module, text)
-        fileManager.writeText(argumentFile, hotMcpArgumentFile(launch, pathSeparator))
-        return launch
+    private fun writeArgumentFile(argumentFile: String, launch: HotMcpLaunch) {
+        val text = hotMcpArgumentFile(launch, pathSeparator)
+        if (fileManager.readText(argumentFile) != text) fileManager.writeText(argumentFile, text)
     }
 
     private fun decoded(module: String, text: String): HotMcpLaunch {
@@ -60,8 +72,8 @@ class PrepareHotMcpLaunchUseCase(
     private val HotMcpLaunch.isComplete: Boolean
         get() = classpath.isNotEmpty() && mainClass.isNotBlank() && javaExecutable.isNotBlank()
 
-    private fun decodedOrNull(text: String): HotMcpLaunch? =
-        runSuspendCatching { LAUNCH_JSON.decodeFromString<HotMcpLaunch>(text) }.getOrNull()
+    private fun keptOrNull(text: String): KeptHotMcpLaunch? =
+        runSuspendCatching { LAUNCH_JSON.decodeFromString<KeptHotMcpLaunch>(text) }.getOrNull()
 
     private companion object {
         const val LAUNCH_FILE = "launch.json"

@@ -141,6 +141,121 @@ class HerdrAgentStateReporterTest {
         assertEquals(listOf(Triple(pane, "needs you", 42L), Triple(pane, null, 43L)), anonymous.reports())
     }
 
+    private val needsYou = "claude · needs you"
+    private val inBackground = "claude · in background"
+
+    private fun showing(shown: String, vararg states: AgentState?) = FakeHerdrClient(
+        agents = listOf(claude(AgentState.WORKING, shown)),
+        laterAgents = states.map { state -> state?.let { listOf(claude(it, shown)) } },
+    )
+
+    @Test
+    fun `a permission prompt resolved before Herdr was seen blocked stops needing you after two working checks`() = runTest {
+        val herdr = showing(needsYou, AgentState.WORKING)
+
+        reporter(herdr).report(hook(AgentState.BLOCKED).copy(permissionPrompt = true))
+
+        assertEquals(listOf(Triple(pane, "needs you", 42L), Triple(pane, null, 43L)), herdr.reports())
+        assertEquals(10_000L, testScheduler.currentTime)
+    }
+
+    @Test
+    fun `a failed read between two working checks of a permission prompt neither counts nor restarts them`() = runTest {
+        val herdr = showing(needsYou, AgentState.WORKING, null, AgentState.WORKING)
+
+        reporter(herdr).report(hook(AgentState.BLOCKED).copy(permissionPrompt = true))
+
+        assertEquals(listOf(Triple(pane, "needs you", 42L), Triple(pane, null, 43L)), herdr.reports())
+        assertEquals(15_000L, testScheduler.currentTime)
+    }
+
+    @Test
+    fun `a permission prompt Herdr sees late needs you until it is answered`() = runTest {
+        val herdr = showing(needsYou, AgentState.WORKING, AgentState.BLOCKED, AgentState.BLOCKED, AgentState.WORKING)
+
+        reporter(herdr).report(hook(AgentState.BLOCKED).copy(permissionPrompt = true))
+
+        assertEquals(listOf(Triple(pane, "needs you", 42L), Triple(pane, null, 43L)), herdr.reports())
+        assertEquals(20_000L, testScheduler.currentTime)
+    }
+
+    @Test
+    fun `a notification that isn't a permission prompt needs you however long Herdr says working`() = runTest {
+        val herdr = showing(needsYou, AgentState.WORKING)
+
+        reporter(herdr).report(hook(AgentState.BLOCKED))
+
+        assertEquals(listOf(Triple(pane, "needs you", 42L)), herdr.reports())
+    }
+
+    @Test
+    fun `a turn that ends with a subagent running is in background while Herdr says working`() = runTest {
+        val herdr = showing(inBackground, AgentState.WORKING)
+        val withoutProcess = showing(inBackground, AgentState.WORKING)
+
+        reporter(herdr).report(hook(AgentState.DONE).copy(backgroundAgents = true))
+        reporter(withoutProcess).report(hook(AgentState.DONE, pid = null).copy(backgroundAgents = true))
+
+        assertEquals(listOf(Triple(pane, "in background", 42L)), herdr.reports())
+        assertEquals(listOf(Triple(pane, "in background", 42L)), withoutProcess.reports())
+    }
+
+    @Test
+    fun `a turn whose subagent stopped is done after two checks in a row without work`() = runTest {
+        val herdr = showing(inBackground, AgentState.IDLE, AgentState.WORKING, AgentState.DONE, AgentState.IDLE)
+
+        reporter(herdr).report(hook(AgentState.DONE).copy(backgroundAgents = true))
+
+        assertEquals(listOf(Triple(pane, "in background", 42L), Triple(pane, "done", 43L)), herdr.reports())
+        assertEquals(20_000L, testScheduler.currentTime)
+    }
+
+    @Test
+    fun `a subagent waiting on a prompt is still in background`() = runTest {
+        val herdr = showing(inBackground, AgentState.BLOCKED, AgentState.BLOCKED, AgentState.IDLE, AgentState.IDLE)
+
+        reporter(herdr).report(hook(AgentState.DONE).copy(backgroundAgents = true))
+
+        assertEquals(listOf(Triple(pane, "in background", 42L), Triple(pane, "done", 43L)), herdr.reports())
+        assertEquals(20_000L, testScheduler.currentTime)
+    }
+
+    @Test
+    fun `a subagent is still in background while Herdr can't tell the agent's state`() = runTest {
+        val herdr = FakeHerdrClient(agents = listOf(claude(null, inBackground)))
+
+        reporter(herdr).report(hook(AgentState.DONE).copy(backgroundAgents = true))
+
+        assertEquals(listOf(Triple(pane, "in background", 42L)), herdr.reports())
+    }
+
+    @Test
+    fun `an idle prompt leaves a pane in background to the report that watches it`() = runTest {
+        val waiting = FakeHerdrClient(agents = listOf(claude(AgentState.WORKING, inBackground)))
+        val interrupted = FakeHerdrClient(agents = listOf(claude(AgentState.IDLE, null), claude(AgentState.WORKING, inBackground, paneId = "w1:p2", sessionId = "other")))
+
+        reporter(waiting).report(hook(AgentState.DONE).copy(idlePrompt = true))
+        reporter(interrupted).report(hook(AgentState.DONE).copy(idlePrompt = true))
+
+        assertEquals(emptyList(), waiting.reports())
+        assertEquals(listOf(Triple(pane, "done", 42L)), interrupted.reports())
+    }
+
+    @Test
+    fun `a turn with a shell and a subagent is done once both ended`() = runTest {
+        val shellFirst = showing(inBackground, AgentState.WORKING, AgentState.WORKING, AgentState.IDLE, AgentState.IDLE)
+        val subagentFirst = showing(inBackground, AgentState.IDLE)
+
+        reporter(shellFirst, shells = listOf(false)).report(hook(AgentState.DONE).copy(backgroundAgents = true))
+        val shellFirstEnd = testScheduler.currentTime
+        reporter(subagentFirst, shells = listOf(true, false)).report(hook(AgentState.DONE).copy(backgroundAgents = true))
+
+        assertEquals(listOf(Triple(pane, "in background", 42L), Triple(pane, "done", 43L)), shellFirst.reports())
+        assertEquals(20_000L, shellFirstEnd)
+        assertEquals(listOf(Triple(pane, "in background", 42L), Triple(pane, "done", 43L)), subagentFirst.reports())
+        assertEquals(15_000L, testScheduler.currentTime - shellFirstEnd)
+    }
+
     @Test
     fun `the watch stops when a later report or the agent's exit replaces what it reported`() = runTest {
         val replaced = FakeHerdrClient(agents = listOf(claude(AgentState.WORKING, "claude · done")))

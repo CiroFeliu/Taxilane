@@ -90,9 +90,11 @@ class ShellViewModel(
             ?: fallbackDestination()
     }
 
-    fun refresh() {
+    suspend fun refreshInBackground() = multirepoCatalog.readAhead()?.let(::refresh)
+
+    fun refresh(known: KnownMultirepos = multirepoCatalog.read()) {
         projects = loadProjects()
-        loadMultirepos()
+        loadMultirepos(known)
         pruneRecentProjects()
         if (destination?.let(::isAvailable) == false) select(fallbackDestination())
         if (destinationBeforeForm?.let(::isAvailable) == false) destinationBeforeForm = null
@@ -103,7 +105,7 @@ class ShellViewModel(
         while (true) {
             delay(interval)
             val modifiedAt = catalogModifiedAt()
-            if (modifiedAt != seen) refresh()
+            if (modifiedAt != seen) refreshInBackground()
             seen = modifiedAt
         }
     }
@@ -385,8 +387,8 @@ class ShellViewModel(
         if (fileProblems.none { it is WorktreeError.LocalFileUnreadable && it.path == problem.path }) fileProblems += problem
     }
 
-    private fun loadMultirepos() {
-        multirepoCatalog.refresh()
+    private fun loadMultirepos(known: KnownMultirepos = multirepoCatalog.read()) {
+        multirepoCatalog.refresh(known)
         if (multirepoCatalog.multirepos.filter { it.approved }.count { registerWorkspaceProject(it) } > 0) projects = loadProjects()
         memberships = multirepoMemberships(multirepoCatalog.multirepos, projects)
     }

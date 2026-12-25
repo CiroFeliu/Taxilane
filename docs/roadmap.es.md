@@ -115,7 +115,6 @@ Una demo en otro Mac mostró por qué: la app, abierta desde el Dock, recibe el 
 Ninguno de los dos fallos apareció en la máquina de desarrollo, cuya propia configuración los tapa.
 Por orden:
 
-- Arrancar los comandos en segundo plano de Taxilane en la app empaquetada, cuyo runtime no tiene `bin/java`, y que un hook de Claude Code nunca falle porque uno de ellos no pueda arrancar ([#443](https://github.com/CiroFeliu/Taxilane/issues/443)).
 - Tests que obligan al producto a cumplirlo:
   - Subir hasta el 100% los suelos de cobertura que exige CI: las líneas (hoy 97%) y ramas (97%) de la app de escritorio fuera de sus composables, que cubren los tests end to end.
     Las líneas de `core` y `cli`, las ramas de `cli`, todas las ramas de `core` a las que llega alguna entrada, y los textos y los ajustes de proyecto de la app de escritorio ya están cubiertos.
@@ -141,7 +140,6 @@ Taxilane 1.0.0 mantiene los nombres de ShogunAi hasta el 10 de enero de 2027, y 
 - Encontrar la causa raíz de los errores que cerraban la ventana de Preferencias, a partir de las entradas que el aislamiento deja ahora en el registro de diagnóstico, y del crash nativo visto en otra máquina que dejó un informe de diagnóstico vacío.
 - Comprobar en un Windows real que borrar y limpiar worktrees con salidas de build de más de 260 caracteres de profundidad funciona ahora (el soporte de rutas largas de Git y el borrado del resto solo están cubiertos con pruebas con dobles).
 - Sacar del hilo de la interfaz los puertos por proyecto de `ProjectWorktrees` que aún se ejecutan en el dispatcher de quien los llama (estados de emuladores y simuladores, puertos, liberar recursos), como ya hacen las vistas de la máquina.
-- Ocultar enteras, en el registro y el informe de diagnóstico, las rutas con espacios que no sean la carpeta del plugin de Herdr: hoy solo se sustituye la parte anterior al primer espacio.
 - Comprobar el estado de los daemons de Maven con un daemon real de mvnd 2.x: se comprobó con mvnd 1.0.6, y 2.x está cubierto por su código fuente y por tests con su argumento de log.
 - Soporte de repositorios bare con worktrees (el esquema «bare clone»), que cambia lo que significan el repositorio base y copiar desde él.
   Hoy Taxilane los rechaza con un error específico.
@@ -163,15 +161,12 @@ Queda fuera:
 
 - Pasar los errores del turno de build a los que la app describe.
 - Mostrar el build en marcha de un worktree o su puesto en la cola de builds en su fila y en su detalle.
-- Dar peso a los builds según su tamaño, para que compilar un módulo no ocupe el mismo hueco que una ejecución completa de tests, y reconocer más invocaciones ligeras que `--version`, `--stop`, `help` y `tasks`.
 - Los builds que lanzan scripts o agentes sin los hooks de Claude Code, a los que hoy solo llega la guía.
 
 ### Provisionado y recursos de los stacks móviles
 
 Provisionado y recursos acotados para los stacks en los que un worktree recién creado está más lejos de compilar:
 
-- Estudiar una integración con las herramientas que ya prestan y manejan dispositivos para agentes, [agent-device](https://github.com/callstack/agent-device) y [Simlock](https://github.com/callstackincubator/simlock).
-  Taxilane entregaría a cada worktree el dispositivo que ellas conceden o manejan, en vez de ampliar sus propias concesiones.
 - Informar del `pub get` de Flutter, las dependencias de Node y el entorno de Python de cada worktree en la salida de `taxilane new` para un grupo multirepo, como hace un `taxilane new` simple.
 - Las carpetas `.build` de los paquetes Swift que no están en la carpeta principal del worktree, que el provider de Xcode aún no lee.
 - Seguimiento de Flutter:
@@ -183,7 +178,6 @@ Provisionado y recursos acotados para los stacks en los que un worktree recién 
 - Esperar un dispositivo desde la app de escritorio y mostrar en sus vistas de máquina los worktrees que esperan cada pool; hoy solo esperan `taxilane emulator start --wait` y `taxilane simulator start --wait`, y la app hace fallar un arranque mientras otros esperan.
 - Seguimiento de los dispositivos físicos:
   - Comprobarlos con dispositivos reales más allá de un móvil Android por USB: depuración inalámbrica, un iPhone o iPad por USB y por la red, y enchufar un dispositivo registrado mientras un worktree lo espera.
-  - Preferir automáticamente un dispositivo físico o uno virtual, en lugar de que el agente elija entre `taxilane device acquire` y `taxilane emulator start`.
   - Desinstalar la app del proyecto de un dispositivo al liberarlo.
   - Mostrar los dispositivos físicos de un worktree en su fila de la lista de worktrees.
   - Dar más espacio al nombre del dispositivo en la vista Dispositivos, que lo corta con el ancho de ventana por defecto.
@@ -197,6 +191,10 @@ Provisionado y recursos acotados para los stacks en los que un worktree recién 
   - Incluir las copias de AVD que se borrarían en el plan que imprime `taxilane clean --json` sin `--yes`, como hace el plan en texto.
   - Decir que una eliminación paró el emulador del worktree para borrar su copia de AVD, también cuando `taxilane clean` se ejecuta sin `--stop-emulators`.
 - Respaldar el pool de emuladores con `android emulator` si el CLI de Android de Google llega a aceptar un puerto de consola; hoy no lo ofrece, así que el pool sigue usando el `emulator` del SDK.
+- Seguimiento de agent-device:
+  - Comprobar en uso real, en Android y en iOS, la regla que mantiene a los agentes en el dispositivo de su worktree con [agent-device](https://github.com/callstack/agent-device).
+  - Limitar agent-device al dispositivo Android del worktree con `AGENT_DEVICE_ANDROID_DEVICE_ALLOWLIST`, tras ver cómo se comporta cuando varios worktrees comparten su daemon.
+- Preferir automáticamente un dispositivo físico o uno virtual, en lugar de que el agente elija entre `taxilane device acquire` y `taxilane emulator start`.
 
 ### Mantenimiento interno
 
@@ -210,8 +208,9 @@ Provisionado y recursos acotados para los stacks en los que un worktree recién 
 - Vaciar las listas de excepciones de las reglas de diseño: runners montados una sola vez en el motor, resultados de worktree que no ganan un campo por cada runner o plataforma, constructores de casos de uso sin valores por defecto y casos de uso que solo lanzan errores tipados.
 - Enseñar a `FakeGitRepositories` los patrones de ignorados de `git ls-files`, con sus escenarios en la batería de contrato de git, y pasar los tests que usan `FakeFileManager` a `InMemoryFileManager`.
 - Ir pagando las baselines de detekt módulo a módulo.
-- Limpiar `~/.taxilane/notifications/pending.json`: una entrada cuyo registro de sesión de Claude ya no existe no se vuelve a observar, así que se queda en el fichero para siempre.
+- Vaciar la lista de casos de uso que descartan un fallo sin avisar de él.
 - Un bloqueo de estado de la máquina que se pueda esperar sin ocupar un hilo, para que cancelar la adquisición de un dispositivo llegue al trabajo hecho con el bloqueo tomado.
+- Reconocer un instalador de dependencias que sobrevive a un Taxilane cerrado a la fuerza, para que el siguiente provisionado lo espere en vez de lanzar otro en la misma carpeta.
 - Dejar pasar las cancelaciones en la herramienta de línea de comandos y en la app de escritorio como ya hace `core`, donde `runCatching` aún convierte una en un fallo corriente.
 - Importar los informes de detekt al [panel de calidad](process/quality-dashboard.md) cuando detekt esté en `develop`: ejecutar sus tareas antes de `sonar` en el workflow `Quality` y pasar los informes de cada módulo en `sonar.kotlin.detekt.reportPaths`.
 - Ejecutar el job de Linux del workflow `Tests` con una pantalla virtual (`xvfb-run`), para que las pruebas de escritorio que necesitan pantalla también se ejecuten en Linux en las pull requests y no solo en el análisis de `Quality` en `develop`.
@@ -269,6 +268,8 @@ La vista de Taxilane solo es neutral si ve a todos los agentes:
 
 - Estados de agente para agentes distintos de Claude Code (Codex, Gemini…), que hoy no tienen hooks equivalentes.
 - El estado «en segundo plano» para agentes distintos de Claude Code, cuando sus comandos en segundo plano tengan una firma de proceso reconocible; hoy solo se detectan los shells en segundo plano de Claude Code.
+- Contar como en segundo plano un turno de Claude que espera a un subagente en la app de escritorio, `taxilane status` y las notificaciones, como ya hace la barra de Herdr; hoy lo dan por terminado.
+- Comprobar qué avisos de Claude Code no te esperan (como `agent_completed`) y dejar de mostrarlos como «te necesita».
 - Un estado «sin cuota» para un agente parado porque ha agotado el límite de uso de su plan, distinto del de uno que espera o está inactivo, con la hora a la que se reinicia ese límite cuando el agente la informa, en `taxilane status` (y su `--json`) y en la torre de control; hoy Taxilane no tiene ese estado.
   Taxilane solo da la señal: retomar el trabajo sigue siendo cosa del agente o de su runner, porque Taxilane no ejecuta agentes.
 - Notificar en la app de escritorio los turnos más cortos que su lectura de agentes (hasta un minuto con la ventana oculta), que pasan de inactivo a terminado sin verse trabajando, leyendo el contador de turnos completados de Herdr.

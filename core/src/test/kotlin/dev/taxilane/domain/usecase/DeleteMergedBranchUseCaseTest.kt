@@ -128,7 +128,7 @@ class DeleteMergedBranchUseCaseTest {
         when {
             command.take(3) == listOf("git", "merge-base", "--is-ancestor") -> failure(command, exitCode = 1, stderr = "")
             command.take(2) == listOf("git", "merge-base") -> success(command, stdout = "fork123\n")
-            command.take(2) == listOf("git", "rev-parse") -> success(command, stdout = "sha1\nforkTree\nbranchTree\nmainTree\n")
+            command.take(2) == listOf("git", "rev-parse") -> success(command, stdout = "sha1\n/home/dev/projects/main-repo/.git\nforkTree\nbranchTree\nmainTree\n")
             "merge-tree" in command -> success(command, stdout = "$mergedTree\n")
             command.getOrNull(1) == "symbolic-ref" -> failure(command)
             else -> success(command)
@@ -140,7 +140,7 @@ class DeleteMergedBranchUseCaseTest {
         val executor = notContainedExecutor(mergedTree = "mainTree")
 
         assertTrue(DeleteMergedBranchUseCase(config, executor)("feature/TASK-123").getOrThrow())
-        assertTrue(executor.executed("git", "--attr-source=4b825dc642cb6eb9a060e54bf8d69288fbee4904", "-c", "core.attributesFile=", "-c", "merge.renormalize=false", "-c", "merge.default=", "merge-tree", "--write-tree", "main", "feature/TASK-123"))
+        assertTrue(executor.executed("git", "--git-dir=.", "--attr-source=4b825dc642cb6eb9a060e54bf8d69288fbee4904", "-c", "core.attributesFile=", "-c", "merge.renormalize=false", "-c", "merge.default=", "-c", "merge.union.driver=git merge-file -q --marker-size=%L %A %O %B || { test $? -lt 128 || cat %O > %A; exit 1; }", "-c", "merge.binary.driver=git merge-file -q --marker-size=%L %A %O %B || { test $? -lt 128 || cat %O > %A; exit 1; }", "merge-tree", "--write-tree", "main", "feature/TASK-123"))
         assertTrue(executor.executed("git", "branch", "-D", "--", "feature/TASK-123"))
     }
 

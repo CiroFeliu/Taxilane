@@ -14,4 +14,5 @@ sealed interface MultirepoUnavailability {
     data object FolderUnreachable : MultirepoUnavailability
     data object DeclarationMissing : MultirepoUnavailability
     data class InvalidDeclaration(val detail: String) : MultirepoUnavailability
+    data class ReadFailed(val detail: String) : MultirepoUnavailability
 }

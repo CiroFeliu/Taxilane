@@ -12,6 +12,7 @@ import dev.taxilane.domain.model.DerivedDataKind
 import dev.taxilane.domain.model.DerivedDataOwner
 import dev.taxilane.domain.model.MeasuredSize
 import dev.taxilane.domain.model.RememberedSize
+import dev.taxilane.domain.model.RunningAgentsUnchecked
 import dev.taxilane.domain.model.SwiftBuildDeletion
 import dev.taxilane.domain.model.Worktree
 import kotlinx.coroutines.flow.toList
@@ -20,6 +21,7 @@ import java.time.Duration
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -93,7 +95,7 @@ class SwiftBuildFoldersTest {
         val list = ListDerivedDataUseCase(source, swiftBuilds = builds)
         val listing = list(worktrees, false, DerivedDataMeasure.ALL, packageWorktrees = worktrees).getOrThrow()
 
-        val trim = TrimDerivedDataUseCase(source, list, builds) { now }(25 * gb, worktrees, emptySet(), measured = listing).getOrThrow()
+        val trim = TrimDerivedDataUseCase(source, list, builds) { now }(25 * gb, worktrees, AgentDetection.NONE, measured = listing).getOrThrow()
 
         assertEquals(28 * gb, trim.usageBefore)
         assertEquals(listOf(build.path), builds.deleted)
@@ -110,7 +112,7 @@ class SwiftBuildFoldersTest {
         val listing = list(worktrees, false, DerivedDataMeasure.NONE, packageWorktrees = worktrees).getOrThrow()
         builds.folders[task1.path] = build.copy(lastAccessed = now.minus(Duration.ofMinutes(2)))
 
-        val trim = TrimDerivedDataUseCase(source, list, builds) { now }(gb, worktrees, emptySet(), measured = listing).getOrThrow()
+        val trim = TrimDerivedDataUseCase(source, list, builds) { now }(gb, worktrees, AgentDetection.NONE, measured = listing).getOrThrow()
 
         assertTrue(builds.deleted.isEmpty())
         assertTrue(trim.isExceeded)
@@ -125,7 +127,7 @@ class SwiftBuildFoldersTest {
         val listing = list(worktrees, false, DerivedDataMeasure.NONE, packageWorktrees = worktrees).getOrThrow()
         builds.folders.clear()
 
-        TrimDerivedDataUseCase(source, list, builds) { now }(gb, worktrees, emptySet(), measured = listing).getOrThrow()
+        TrimDerivedDataUseCase(source, list, builds) { now }(gb, worktrees, AgentDetection.NONE, measured = listing).getOrThrow()
 
         assertTrue(builds.deleted.isEmpty())
     }
@@ -136,7 +138,7 @@ class SwiftBuildFoldersTest {
         val busy = swiftBuild(task2.path, daysAgo(1))
         val builds = FakeSwiftBuildSource(unused, busy).apply { sizes[unused.path] = 3 * gb }
 
-        val deletion = DeleteUnusedSwiftBuildsUseCase(builds) { now }(worktrees, setOf("${task2.path}/")).getOrThrow()
+        val deletion = DeleteUnusedSwiftBuildsUseCase(builds) { now }(worktrees, workingIn("${task2.path}/")).getOrThrow()
 
         assertEquals(listOf(unused.path), builds.deleted)
         assertEquals(3 * gb, deletion.bytesFreed)
@@ -149,7 +151,7 @@ class SwiftBuildFoldersTest {
         val recent = swiftBuild(task1.path, now.minus(Duration.ofMinutes(10)))
         val builds = FakeSwiftBuildSource(recent)
 
-        val deletion = DeleteUnusedSwiftBuildsUseCase(builds) { now }(worktrees, emptySet()).getOrThrow()
+        val deletion = DeleteUnusedSwiftBuildsUseCase(builds) { now }(worktrees, AgentDetection.NONE).getOrThrow()
 
         assertTrue(builds.deleted.isEmpty())
         assertEquals(listOf(recent), deletion.inUse)
@@ -161,7 +163,7 @@ class SwiftBuildFoldersTest {
         val builds = FakeSwiftBuildSource(build).apply { sizes[build.path] = 2 * gb }
         builds.afterSize = { builds.folders[task1.path] = build.copy(lastAccessed = now) }
 
-        val deletion = DeleteUnusedSwiftBuildsUseCase(builds) { now }(worktrees, emptySet()).getOrThrow()
+        val deletion = DeleteUnusedSwiftBuildsUseCase(builds) { now }(worktrees, AgentDetection.NONE).getOrThrow()
 
         assertTrue(builds.deleted.isEmpty())
         assertEquals(listOf(build.copy(sizeBytes = 2 * gb)), deletion.inUse)
@@ -173,7 +175,7 @@ class SwiftBuildFoldersTest {
         val builds = FakeSwiftBuildSource(build)
         builds.afterSize = { builds.folders.clear() }
 
-        val deletion = DeleteUnusedSwiftBuildsUseCase(builds) { now }(worktrees, emptySet()).getOrThrow()
+        val deletion = DeleteUnusedSwiftBuildsUseCase(builds) { now }(worktrees, AgentDetection.NONE).getOrThrow()
 
         assertEquals(SwiftBuildDeletionSummary(0, 0, 0), deletion.summary())
     }
@@ -184,7 +186,7 @@ class SwiftBuildFoldersTest {
         val second = swiftBuild(task2.path, daysAgo(1))
         val builds = FakeSwiftBuildSource(first, second).apply { failDeletionFor = setOf(first.path) }
 
-        val deletion = DeleteUnusedSwiftBuildsUseCase(builds) { now }(worktrees, emptySet()).getOrThrow()
+        val deletion = DeleteUnusedSwiftBuildsUseCase(builds) { now }(worktrees, AgentDetection.NONE).getOrThrow()
 
         assertEquals(listOf(second.path), builds.deleted)
         assertEquals(listOf(first.path), deletion.failures.map { it.path })
@@ -198,7 +200,7 @@ class SwiftBuildFoldersTest {
             override suspend fun delete(folder: DerivedDataFolder) = throw IllegalStateException()
         }
 
-        val deletion = DeleteUnusedSwiftBuildsUseCase(builds) { now }(worktrees, emptySet()).getOrThrow()
+        val deletion = DeleteUnusedSwiftBuildsUseCase(builds) { now }(worktrees, AgentDetection.NONE).getOrThrow()
 
         assertEquals("delete failed", deletion.failures.single().detail)
     }
@@ -224,4 +226,16 @@ class SwiftBuildFoldersTest {
     private data class SwiftBuildDeletionSummary(val deleted: Int, val inUse: Int, val failures: Int)
 
     private fun SwiftBuildDeletion.summary() = SwiftBuildDeletionSummary(deleted.size, inUse.size, failures.size)
+
+    @Test
+    fun `no build folder is deleted when the agents couldn't be checked in time`() = runTest {
+        val builds = FakeSwiftBuildSource(swiftBuild(task1.path, now.minusSeconds(86_400)))
+
+        val result = DeleteUnusedSwiftBuildsUseCase(builds) { now }(worktrees, scanOutOfTime)
+        val withoutFolders = DeleteUnusedSwiftBuildsUseCase(FakeSwiftBuildSource()) { now }(worktrees, scanOutOfTime)
+
+        assertIs<RunningAgentsUnchecked>(result.exceptionOrNull())
+        assertTrue(builds.deleted.isEmpty())
+        assertEquals(SwiftBuildDeletion(), withoutFolders.getOrThrow())
+    }
 }

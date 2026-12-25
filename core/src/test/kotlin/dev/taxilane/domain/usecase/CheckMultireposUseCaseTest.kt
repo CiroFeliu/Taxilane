@@ -8,6 +8,7 @@ import dev.taxilane.domain.model.InstallationCheck
 import dev.taxilane.domain.model.InstallationFinding
 import dev.taxilane.domain.model.MultirepoProblem
 import dev.taxilane.domain.model.Project
+import dev.taxilane.domain.model.WorktreeError
 import kotlinx.coroutines.test.runTest
 import java.io.IOException
 import kotlin.test.Test
@@ -76,8 +77,8 @@ class CheckMultireposUseCaseTest {
     }
 
     @Test
-    fun `a declaration that can't be read fails with the reason`() = runTest {
-        world.source.unreadable[world.folder] = IOException("Unexpected JSON token")
+    fun `a declaration that isn't valid JSON fails with the reason`() = runTest {
+        world.source.unreadable[world.folder] = WorktreeError.InvalidMultirepo("${world.folder}/.taxilane-multirepo.json", "Unexpected JSON token")
 
         val checks = check()
 
@@ -92,6 +93,19 @@ class CheckMultireposUseCaseTest {
             ),
             checks.finding(),
         )
+    }
+
+    @Test
+    fun `a declaration that can't be read warns with the reason`() = runTest {
+        val path = "${world.folder}/.taxilane-multirepo.json"
+        listOf(WorktreeError.LocalFileUnreadable(path, "permission denied"), IOException("permission denied")).forEach { failure ->
+            world.source.unreadable[world.folder] = failure
+
+            val checks = check()
+
+            assertEquals(CheckState.WARNING, checks.single().state)
+            assertEquals(listOf(MultirepoProblem.ReadFailed(path, "permission denied")), checks.finding().problems)
+        }
     }
 
     @Test

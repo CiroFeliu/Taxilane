@@ -1,5 +1,8 @@
 package dev.taxilane.domain.usecase
 
+import dev.taxilane.domain.model.ProcessIdentity
+import dev.taxilane.domain.FakeProvisioningRecordStore
+import dev.taxilane.domain.FakeProcessLiveness
 import dev.taxilane.domain.FakeFileManager
 import dev.taxilane.domain.FakeRepositoryProvisioningSource
 import dev.taxilane.domain.FakeShellCommandExecutor
@@ -17,6 +20,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class PrepareCocoaPodsUseCaseTest {
+    private val liveness = FakeProcessLiveness()
+    private val records = FakeProvisioningRecordStore(liveness = liveness)
     private val base = "/home/dev/projects/main-repo"
     private val worktree = "/home/dev/projects/main-repo-worktrees/task-123"
     private val lock = "PODFILE CHECKSUM: abc"
@@ -44,7 +49,7 @@ class PrepareCocoaPodsUseCaseTest {
         fileManager: FakeFileManager = fileManager(),
         source: FakeRepositoryProvisioningSource = source(),
         isMacOs: Boolean = true,
-    ) = PrepareCocoaPodsUseCase(executor, fileManager, source, isMacOs).prepare(base, worktree)
+    ) = PrepareCocoaPodsUseCase(executor, fileManager, source, isMacOs, DependencyFolders(fileManager, records)).prepare(base, worktree)
 
     @Test
     fun `does nothing when the option is off`() = runTest {
@@ -149,5 +154,28 @@ class PrepareCocoaPodsUseCaseTest {
 
         assertEquals(PodsPreparation(error = "git ls-files failed"), prepare(executor = silent))
         assertEquals(PodsPreparation(error = "IllegalStateException"), prepare(executor = throwing))
+    }
+
+    @Test
+    fun `pods whose clone was killed midway are cloned again`() = runTest {
+        val fileManager = fileManager(existing = listOf("$base/iosApp/Pods/Manifest.lock", "$worktree/iosApp/Pods"))
+        records.startFolder(worktree, "iosApp/Pods")
+        liveness.dead += liveness.currentProcess
+        liveness.currentProcess = ProcessIdentity(2000, 2)
+
+        assertEquals(PodsPreparation(cloned = listOf("iosApp")), prepare(fileManager = fileManager))
+        assertEquals(listOf("$worktree/iosApp/Pods"), fileManager.deletedRecursively)
+    }
+
+    @Test
+    fun `interrupted pods are kept when the base has none to clone`() = runTest {
+        val fileManager = fileManager(existing = listOf("$worktree/iosApp/Pods"), baseManifest = null)
+        records.startFolder(worktree, "iosApp/Pods")
+        records.endFolder(worktree, "iosApp/Pods", complete = false)
+
+        val result = prepare(fileManager = fileManager)
+
+        assertEquals(PodsPreparation(installNeeded = listOf(PodsInstallNeeded("iosApp", PodsInstallReason.BASE_HAS_NO_PODS))), result)
+        assertTrue(fileManager.deletedRecursively.isEmpty())
     }
 }

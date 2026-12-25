@@ -9,6 +9,7 @@ import dev.taxilane.domain.io.ProjectRepository
 import dev.taxilane.domain.model.HerdrAppCheckout
 import dev.taxilane.domain.model.Project
 import dev.taxilane.domain.model.ProjectConfig
+import dev.taxilane.domain.model.ProvisioningState
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -67,8 +68,8 @@ class HerdrAppWorktreeGitActionsTest {
         records.markProvisioned(path)
 
         assertEquals(listOf(project), actions.projects())
-        assertTrue(actions.isProvisioned(path))
-        assertFalse(actions.isProvisioned("/elsewhere"))
+        assertEquals(ProvisioningState.DONE, actions.provisioningState(path))
+        assertEquals(ProvisioningState.NONE, actions.provisioningState("/elsewhere"))
         assertTrue(actions.provision(project, path).isSuccess)
         assertEquals(listOf(project.config to path), provisioned)
     }
