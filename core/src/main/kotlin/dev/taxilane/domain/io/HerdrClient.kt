@@ -15,11 +15,11 @@ interface HerdrClient {
 
     fun location(): String?
 
-    suspend fun openWorktree(repository: String, path: String, label: String): HerdrWorktreeOpening
+    suspend fun openWorktree(repository: String, path: String, label: String, focus: Boolean): HerdrWorktreeOpening
 
-    suspend fun splitPane(paneId: String, cwd: String, environment: List<Pair<String, String>>): String
+    suspend fun splitPane(paneId: String, cwd: String, environment: List<Pair<String, String>>, focus: Boolean): String
 
-    suspend fun createTab(workspaceId: String, cwd: String, environment: List<Pair<String, String>>): String
+    suspend fun createTab(workspaceId: String, cwd: String, environment: List<Pair<String, String>>, focus: Boolean): String
 
     suspend fun closePane(paneId: String)
 
@@ -33,7 +33,7 @@ interface HerdrClient {
 
     suspend fun focusAgent(paneId: String)
 
-    suspend fun createWorkspace(cwd: String, label: String): HerdrWorktreeOpening
+    suspend fun createWorkspace(cwd: String, label: String, focus: Boolean): HerdrWorktreeOpening
 
     suspend fun listWorkspaces(): List<HerdrWorkspace>
 

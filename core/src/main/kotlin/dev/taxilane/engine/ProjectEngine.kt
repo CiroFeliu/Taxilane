@@ -34,7 +34,7 @@ class ProjectEngine(
     val resolveMainBranch = ResolveMainBranchUseCase(config, executor)
     val resolveRecordedBases = ResolveRecordedBasesUseCase(config, executor)
     val readBaseBranches = ReadBaseBranchesUseCase(config, executor)
-    val readOverlap = ReadWorktreeOverlapUseCase(config, executor, ports.provisioningSource)
+    val readOverlap = ReadWorktreeOverlapUseCase(config, executor, ports.provisioningSource, fileManager)
     val setBaseBranch = SetBaseBranchUseCase(config, executor)
     val deleteBranch = DeleteBranchUseCase(config, executor)
     val repair = RepairWorktreesUseCase(config, executor, fileManager)

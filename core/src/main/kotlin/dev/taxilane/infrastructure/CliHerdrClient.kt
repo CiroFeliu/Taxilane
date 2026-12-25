@@ -34,8 +34,8 @@ class CliHerdrClient(
 
     override fun location(): String? = findExecutable(binaryName())
 
-    override suspend fun openWorktree(repository: String, path: String, label: String): HerdrWorktreeOpening {
-        val arguments = listOf("worktree", "open", "--cwd", repository, "--path", path, "--label", label, "--focus")
+    override suspend fun openWorktree(repository: String, path: String, label: String, focus: Boolean): HerdrWorktreeOpening {
+        val arguments = listOf("worktree", "open", "--cwd", repository, "--path", path, "--label", label, focusFlag(focus))
         val result = run(arguments)
         val workspaceId = (result.field("workspace") as? JsonObject)?.string("workspace_id")
         val rootPaneId = (result.field("root_pane") as? JsonObject)?.string("pane_id")
@@ -44,17 +44,17 @@ class CliHerdrClient(
         return HerdrWorktreeOpening(workspaceId = workspaceId, rootPaneId = rootPaneId, alreadyOpen = alreadyOpen)
     }
 
-    override suspend fun splitPane(paneId: String, cwd: String, environment: List<Pair<String, String>>): String {
+    override suspend fun splitPane(paneId: String, cwd: String, environment: List<Pair<String, String>>, focus: Boolean): String {
         val arguments = listOf("pane", "split", paneId, "--direction", "right", "--cwd", cwd) +
             environment.flatMap { (name, value) -> listOf("--env", "$name=$value") } +
-            "--focus"
+            focusFlag(focus)
         return (run(arguments).field("pane") as? JsonObject)?.string("pane_id") ?: throw unexpectedResponse(arguments)
     }
 
-    override suspend fun createTab(workspaceId: String, cwd: String, environment: List<Pair<String, String>>): String {
+    override suspend fun createTab(workspaceId: String, cwd: String, environment: List<Pair<String, String>>, focus: Boolean): String {
         val arguments = listOf("tab", "create", "--workspace", workspaceId, "--cwd", cwd) +
             environment.flatMap { (name, value) -> listOf("--env", "$name=$value") } +
-            "--focus"
+            focusFlag(focus)
         return (run(arguments).field("root_pane") as? JsonObject)?.string("pane_id") ?: throw unexpectedResponse(arguments)
     }
 
@@ -99,8 +99,8 @@ class CliHerdrClient(
         run(listOf("agent", "focus", paneId))
     }
 
-    override suspend fun createWorkspace(cwd: String, label: String): HerdrWorktreeOpening {
-        val arguments = listOf("workspace", "create", "--cwd", cwd, "--label", label, "--focus")
+    override suspend fun createWorkspace(cwd: String, label: String, focus: Boolean): HerdrWorktreeOpening {
+        val arguments = listOf("workspace", "create", "--cwd", cwd, "--label", label, focusFlag(focus))
         val result = run(arguments)
         val workspaceId = (result.field("workspace") as? JsonObject)?.string("workspace_id")
         val rootPaneId = (result.field("root_pane") as? JsonObject)?.string("pane_id")
@@ -129,6 +129,7 @@ class CliHerdrClient(
                 directory = pane.string("foreground_cwd") ?: pane.string("cwd"),
                 agent = pane.string("agent"),
                 agentStatus = pane.string("agent_status") ?: HerdrPane.UNKNOWN_AGENT_STATUS,
+                focused = pane.flag("focused"),
             )
         }
     }
@@ -187,6 +188,8 @@ class CliHerdrClient(
         val result = run(listOf("server", "reload-config"))
         return result.field("status") == JsonPrimitive("applied") && result.field("diagnostics") == JsonArray(emptyList())
     }
+
+    private fun focusFlag(focus: Boolean): String = if (focus) "--focus" else "--no-focus"
 
     private fun reportMetadata(paneId: String, sequence: Long): List<String> =
         listOf("pane", "report-metadata", paneId, "--source", HerdrPaneMetadata.SOURCE, "--seq", sequence.toString())

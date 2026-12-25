@@ -4,6 +4,7 @@ import dev.taxilane.domain.FakeFileManager
 import dev.taxilane.domain.FakeShellCommandExecutor
 import dev.taxilane.domain.FakeShellCommandExecutor.Companion.failure
 import dev.taxilane.domain.FakeShellCommandExecutor.Companion.success
+import dev.taxilane.domain.executor.CommandResult
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.WorktreeError
 import kotlinx.coroutines.test.runTest
@@ -81,17 +82,37 @@ class ListWorktreesUseCaseTest {
         assertTrue(worktrees.single().isMain)
     }
 
+    private fun submodule(prefix: String) = FakeShellCommandExecutor {
+        success(it, stdout = if ("--show-prefix" in it) prefix else "worktree /home/dev/projects/super/.git/modules/lib\nHEAD abc123\nbranch refs/heads/main\n")
+    }
+
+    @Test
+    fun `a folder inside a submodule that isn't a repository fails instead of listing the submodule's worktrees`() = runTest {
+        val nested = config.copy(baseRepositoryPath = "/home/dev/projects/super/lib/app")
+
+        assertIs<WorktreeError.RepositoryNotFound>(ListWorktreesUseCase(nested, submodule(prefix = "app/\n"))().exceptionOrNull())
+    }
+
     @Test
     fun `a submodule's main worktree is listed at its working tree instead of its Git folder`() = runTest {
-        val executor = FakeShellCommandExecutor {
-            success(it, stdout = "worktree /home/dev/projects/super/.git/modules/lib\nHEAD abc123\nbranch refs/heads/main\n")
-        }
-        val submodule = config.copy(baseRepositoryPath = "/home/dev/projects/super/lib")
+        val executor = submodule(prefix = "\n")
+        val checkout = config.copy(baseRepositoryPath = "/home/dev/projects/super/lib")
 
-        val main = ListWorktreesUseCase(submodule, executor)().getOrThrow().single()
+        val main = ListWorktreesUseCase(checkout, executor)().getOrThrow().single()
 
         assertEquals("/home/dev/projects/super/lib", main.path)
         assertTrue(main.isMain)
+    }
+
+    @Test
+    fun `a folder that no worktree matches is still listed unless Git places it below another checkout`() = runTest {
+        val elsewhere = config.copy(baseRepositoryPath = "/home/dev/projects/elsewhere")
+        fun listing(prefix: CommandResult) = FakeShellCommandExecutor { if ("--show-prefix" in it) prefix else success(it, stdout = porcelain) }
+
+        assertEquals(3, ListWorktreesUseCase(elsewhere, listing(success(emptyList(), stdout = "\n")))().getOrThrow().size)
+        assertEquals(3, ListWorktreesUseCase(elsewhere, listing(failure(emptyList(), exitCode = 128, stderr = "fatal")))().getOrThrow().size)
+        val inside = ListWorktreesUseCase(elsewhere, listing(success(emptyList(), stdout = "elsewhere/\n")))().exceptionOrNull()
+        assertEquals("/home/dev/projects/elsewhere", assertIs<WorktreeError.RepositoryNotFound>(inside).path)
     }
 
     @Test
@@ -171,7 +192,7 @@ class ListWorktreesUseCaseTest {
     @Test
     fun `only the first entry can be a submodule's main worktree`() = runTest {
         val executor = FakeShellCommandExecutor {
-            success(it, stdout = "worktree /home/dev/projects/other\nHEAD abc123\nbranch refs/heads/main\n\nworktree /home/dev/projects/super/.git/modules/lib\nHEAD abc124\nbranch refs/heads/task\n")
+            if ("--show-prefix" in it) success(it, stdout = "\n") else success(it, stdout = "worktree /home/dev/projects/other\nHEAD abc123\nbranch refs/heads/main\n\nworktree /home/dev/projects/super/.git/modules/lib\nHEAD abc124\nbranch refs/heads/task\n")
         }
 
         val worktrees = ListWorktreesUseCase(config.copy(baseRepositoryPath = "/home/dev/projects/super/lib"), executor)().getOrThrow()

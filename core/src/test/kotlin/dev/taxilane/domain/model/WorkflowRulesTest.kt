@@ -55,6 +55,7 @@ class WorkflowRulesTest {
             nodeProvider = true,
             pythonProvider = true,
             androidCliInstalled = true,
+            agentDeviceInstalled = true,
         )
         val lines = WorkflowRules.sessionStartLines(richest)
 
@@ -194,11 +195,25 @@ class WorkflowRulesTest {
     }
 
     @Test
+    fun `only with Herdr do the open rules leave the person's focus alone`() {
+        val session = WorkflowRules.sessionStartLines(worktree)
+        val guide = WorkflowRules.rulesFor(worktree, WorkflowTopic.PARALLEL).applicable.single { it.id == "parallel.open" }
+
+        assertTrue("Open another session with `taxilane open <id> --herdr --no-focus`." in session, session.toString())
+        assertTrue("`taxilane open <id> --herdr --no-focus`" in guide.text, guide.text)
+        assertTrue("leave --no-focus out when the person asks to be taken there" in guide.text, guide.text)
+        listOf(RunnerId.ORCA, RunnerId.HERDR_APP).forEach { runner ->
+            assertTrue(WorkflowRules.forRunner(runner).none { "--no-focus" in it.text })
+            assertTrue(WorkflowRules.sessionStartLines(worktree.copy(runner = runner)).none { "--no-focus" in it })
+        }
+    }
+
+    @Test
     fun `the guide names --new for another session in a checkout with the runner in use, never at session start`() {
         val herdr = WorkflowRules.rulesFor(worktree, WorkflowTopic.PARALLEL).applicable.single { it.id == "parallel.open-new" }
         val orca = WorkflowRules.rulesFor(worktree.copy(runner = RunnerId.ORCA), WorkflowTopic.PARALLEL).applicable.single { it.id == "parallel.open-new" }
 
-        assertTrue("`taxilane open <id | path> --herdr --new`" in herdr.text, herdr.text)
+        assertTrue("`taxilane open <id | path> --herdr --new --no-focus`" in herdr.text, herdr.text)
         assertTrue("`taxilane open <id | path> --orca --new`" in orca.text, orca.text)
         assertEquals(WorkflowCondition.RUNNER, herdr.condition)
         assertFalse(WorkflowRules.sessionStartLines(worktree).any { "--new" in it })

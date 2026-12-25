@@ -61,6 +61,7 @@ import java.nio.file.Files
 import kotlin.io.path.readText
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.test.assertEquals
@@ -659,6 +660,43 @@ class MultirepoCommandsTest {
         assertTrue(err.contains("--new opens another session in a single repository's checkout"), err.toString())
         assertTrue(herdr.opened.isEmpty())
         assertTrue(herdr.createdWorkspaces.isEmpty())
+    }
+
+    @Test
+    fun `open without focus opens a group and the multirepo agent in the background`() {
+        groupTask1()
+        source.agents[folder] = AgentLaunchConfig(agentCommand = "claude", useHeadroom = false)
+
+        assertEquals(0, cli().run(listOf("open", "TASK-1", "--herdr", "--no-focus")), err.toString())
+        assertEquals(0, cli().run(listOf("open", "--herdr", "--no-focus")), err.toString())
+
+        assertEquals(2, herdr.opened.size)
+        assertEquals(1, herdr.createdWorkspaces.size)
+        assertTrue(herdr.focusRequests.none { it }, herdr.focusRequests.toString())
+    }
+
+    @Test
+    fun `open without focus reports a running multirepo agent as already open`() {
+        val running = FakeHerdrClient(
+            workspaces = listOf(HerdrWorkspace("w5", "product", null)),
+            panes = listOf(HerdrPane("w5:p1", "w5", folder, agent = "claude", agentStatus = "idle")),
+        )
+
+        assertEquals(0, cli(herdrClient = running).run(listOf("open", "--herdr", "--no-focus", "--json")), err.toString())
+
+        assertEquals("already-open", json()["herdr"]!!.jsonPrimitive.content)
+        assertEquals("false", json()["opened"]!!.jsonPrimitive.content)
+        assertTrue(running.focusedAgents.isEmpty())
+    }
+
+    @Test
+    fun `open without focus in another runner opens nothing of the multirepo`() {
+        groupTask1()
+
+        assertEquals(2, cli().run(listOf("open", "TASK-1", "--orca", "--no-focus")))
+        assertEquals(2, cli().run(listOf("open", "--orca", "--no-focus")))
+
+        assertTrue(err.contains("--no-focus only works with Herdr"), err.toString())
     }
 
     @Test
@@ -1400,7 +1438,7 @@ class MultirepoCommandsTest {
         val silent = "/home/dev/projects/silent"
         source.known += listOf(invalid, silent)
         source.unreadable[invalid] = WorktreeError.InvalidMultirepo("$invalid/.taxilane-multirepo.json", "unexpected end of input")
-        source.unreadable[silent] = IllegalStateException()
+        source.unreadable[silent] = WorktreeError.InvalidMultirepo("$silent/.taxilane-multirepo.json", "")
 
         assertEquals(0, cli().run(listOf("multirepo", "trust", invalid, "--revoke")))
         assertEquals(0, cli().run(listOf("multirepo", "trust", silent, "--revoke")))
@@ -1408,6 +1446,18 @@ class MultirepoCommandsTest {
         assertEquals(listOf(folder), source.known)
         assertTrue(out.contains("forgot $invalid/.taxilane-multirepo.json; its declaration is invalid: unexpected end of input"))
         assertTrue(out.lines().contains("forgot $silent/.taxilane-multirepo.json; its declaration is invalid"))
+    }
+
+    @Test
+    fun `trust --revoke forgets a known multirepo whose declaration can't be opened and says so`() {
+        val locked = "/home/dev/projects/locked"
+        source.known += locked
+        source.unreadable[locked] = WorktreeError.LocalFileUnreadable("$locked/.taxilane-multirepo.json", "permission denied")
+
+        assertEquals(0, cli().run(listOf("multirepo", "trust", locked, "--revoke")))
+
+        assertEquals(listOf(folder), source.known)
+        assertTrue(out.contains("forgot $locked/.taxilane-multirepo.json; its declaration couldn't be read: permission denied"))
     }
 
     @Test
@@ -1428,7 +1478,7 @@ class MultirepoCommandsTest {
         assertEquals("$unreachable/.taxilane-multirepo.json", reports[0]["declaration"]!!.jsonPrimitive.content)
         assertEquals("false", reports[0]["approved"]!!.jsonPrimitive.content)
         assertEquals("true", reports[0]["changed"]!!.jsonPrimitive.content)
-        assertEquals(listOf("folder-unreachable", "declaration-missing", "invalid-declaration"), reports.map { it["unavailable"]!!.jsonPrimitive.content })
+        assertEquals(listOf("folder-unreachable", "declaration-missing", "read-failed"), reports.map { it["unavailable"]!!.jsonPrimitive.content })
         assertEquals("permission denied", reports[2]["detail"]!!.jsonPrimitive.content)
         assertNull(reports[0]["detail"])
         assertEquals(listOf(folder), source.known)
@@ -2086,14 +2136,33 @@ class MultirepoCommandsTest {
         assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list", "--json")))
         val unavailable = json()["unavailable"]!!.jsonArray.map { it.jsonObject }
         assertEquals(listOf(unreachable, nested, invalid), unavailable.map { it["path"]!!.jsonPrimitive.content })
-        assertEquals(listOf("folder-unreachable", "declaration-missing", "invalid-declaration"), unavailable.map { it["reason"]!!.jsonPrimitive.content })
+        assertEquals(listOf("folder-unreachable", "declaration-missing", "read-failed"), unavailable.map { it["reason"]!!.jsonPrimitive.content })
         assertEquals(listOf(JsonNull, JsonNull), unavailable.take(2).map { it["detail"] })
         assertEquals("permission denied", unavailable[2]["detail"]!!.jsonPrimitive.content)
 
         out.clear()
         assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list")))
         assertTrue(out.contains("$unreachable  unavailable: folder-unreachable\n"))
-        assertTrue(out.contains("$invalid  unavailable: invalid-declaration (permission denied)"))
+        assertTrue(out.contains("$invalid  unavailable: read-failed (permission denied)"))
+    }
+
+    @Test
+    fun `multirepo list reports a multirepo whose check timed out as read-failed, not as an invalid declaration`() {
+        val timingOut = object : ShellCommandExecutor by git {
+            override suspend fun executeWithin(
+                command: List<String>,
+                timeout: Duration,
+                workingDirectory: String?,
+                environment: Map<String, String>,
+            ): CommandResult = throw CommandExecutionException.TimedOut(command, timeout)
+        }
+
+        assertEquals(0, cli(workingDirectory = "/home/dev", executor = timingOut).run(listOf("multirepo", "list", "--json")))
+
+        val unavailable = json()["unavailable"]!!.jsonArray.single().jsonObject
+        assertEquals(folder, unavailable["path"]!!.jsonPrimitive.content)
+        assertEquals("read-failed", unavailable["reason"]!!.jsonPrimitive.content)
+        assertTrue(unavailable["detail"]!!.jsonPrimitive.content.startsWith("The command did not finish within"))
     }
 
     @Test
@@ -2130,5 +2199,15 @@ class MultirepoCommandsTest {
         assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list")))
 
         assertTrue(out.contains("  app  $appBase  project=product\\u001b[2Japp"))
+    }
+
+    @Test
+    fun `multirepo list escapes an invisible character outside the basic plane`() {
+        source.declarations[folder] = declaration.copy(name = "product")
+        projects.save(Project("app", "product\uDB40\uDC67app", ProjectConfig(appBase, "$worktreesRoot/app", emptyList())))
+
+        assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list")))
+
+        assertTrue(out.contains("  app  $appBase  project=product\\udb40\\udc67app"))
     }
 }

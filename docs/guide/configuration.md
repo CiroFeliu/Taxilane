@@ -149,7 +149,7 @@ Each worktree's reserved ports and resources (its iOS simulator, for instance) a
 ## Other locations
 
 - `$GRADLE_USER_HOME/init.d/taxilane-ios-simulator.init.gradle.kts` (`~/.gradle/init.d/` by default): the init script installed by `taxilane simulator gradle-init install`.
-- Herdr's `config.toml` (`$XDG_CONFIG_HOME/herdr/`, or `~/.config/herdr/`): Taxilane only reads its `[worktrees] directory`, to recognize worktrees created from Herdr (`~/.herdr/worktrees` when unset).
+- Herdr's `config.toml` (`$XDG_CONFIG_HOME/herdr/`, or `~/.config/herdr/`): Taxilane reads its `[worktrees] directory`, to recognize worktrees created from Herdr (`~/.herdr/worktrees` when unset), and adds [the sidebar colours](../agents.md) to it once.
 
 ## Port ranges
 

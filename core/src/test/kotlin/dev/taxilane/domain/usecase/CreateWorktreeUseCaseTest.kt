@@ -30,6 +30,8 @@ import dev.taxilane.domain.model.UnavailableLocalFile
 import dev.taxilane.domain.model.UnavailableReason
 import dev.taxilane.domain.model.parseEnvironmentVariable
 import kotlinx.coroutines.test.runTest
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.test.assertFailsWith
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -707,6 +709,20 @@ class CreateWorktreeUseCaseTest {
 
         assertIs<WorktreeError.SecretCopyFailed>(error)
         assertTrue(executor.executed("git", "worktree", "remove", "--force", worktreePath))
+    }
+
+    @Test
+    fun `a creation cancelled midway leaves the worktree unmarked`() = runTest {
+        val records = FakeProvisioningRecordStore()
+        val fileManager = InMemoryFileManager().also { it.createDirectory(config.baseRepositoryPath) }
+        val useCase = CreateWorktreeUseCase(
+            config.copy(secretFiles = emptyList()), FakeShellCommandExecutor { success(it) }, fileManager, FakeRepositoryProvisioningSource(),
+            environment = { _, _ -> throw CancellationException("closed") }, records = records,
+        )
+
+        assertFailsWith<CancellationException> { useCase("TASK-123", BranchType.FEATURE) }
+
+        assertFalse(records.isProvisioned(worktreePath))
     }
 
     private val environmentProvisioning = FakeRepositoryProvisioningSource(

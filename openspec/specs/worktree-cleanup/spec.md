@@ -372,3 +372,57 @@ When listing the machine's processes runs out of time, `taxilane clean` SHALL se
 #### Scenario: Processes can't be listed while a runner reports an agent
 - **WHEN** `ps` isn't available, Herdr reports an agent in one merged worktree and the user runs `taxilane clean`
 - **THEN** that worktree is kept, the other merged ones are listed, and standard error says that agents outside the runners couldn't be checked
+
+### Requirement: Check merges whatever the merge drivers
+Whether a branch reads as merged SHALL NOT depend on the merge drivers that Git's attributes, `.git/info/attributes` included, name for a file. When their effect can't be ruled out, the branch SHALL read as not merged. The check SHALL NOT modify the user's attributes or Git configuration.
+
+#### Scenario: Merge driver in the local attributes file
+- **WHEN** `.git/info/attributes` sets `merge=union`, or a driver from the Git configuration that always succeeds, on a file, a branch deletes a line of it, and `develop` edited that line
+- **THEN** the branch doesn't read as merged into `develop`, from any worktree of the repository
+
+#### Scenario: Squash merge of a file with a merge driver
+- **WHEN** `.git/info/attributes` sets a merge driver on a file, a branch that edits it was squash-merged into `develop`, and `develop` edited other lines of it since
+- **THEN** the branch reads as merged into `develop`
+
+#### Scenario: Merge drivers that can't be read
+- **WHEN** Git fails to list the configured merge drivers
+- **THEN** the branch doesn't read as merged
+
+#### Scenario: Binary file with several fork points
+- **WHEN** `.git/info/attributes` sets a merge driver on a binary file, a branch and `develop` merged each other, and each kept a different version of the file
+- **THEN** the branch doesn't read as merged into `develop`
+
+#### Scenario: Merge that takes too long
+- **WHEN** the merge of the check exceeds its timeout
+- **THEN** the branch doesn't read as merged, and the rest of the worktree's status is still shown
+
+#### Scenario: Temporary files
+- **WHEN** the check merges a file with a merge driver
+- **THEN** its temporary files are never created in the working tree
+
+### Requirement: Clean up in the desktop app only after checking the agents
+The desktop app's cleanup SHALL check the running agents right before removing. When listing the machine's processes runs out of time, it SHALL remove nothing and show that running agents couldn't be checked. When they can't be listed for any other reason, it SHALL keep every worktree where the last listing that worked found an agent, go on with the others and show that running agents couldn't be checked. Both SHALL apply also when Herdr, the Herdr app or Orca report agents.
+
+#### Scenario: The scan runs out of time
+- **WHEN** the user confirms the cleanup of a merged worktree and listing the processes runs out of time
+- **THEN** nothing is removed and the app says that running agents couldn't be checked
+
+#### Scenario: Several projects
+- **WHEN** the user confirms the cleanup of a multirepo group and the scan of one of its repositories runs out of time
+- **THEN** no worktree of the group is removed
+
+#### Scenario: The scan fails while a runner reports an agent
+- **WHEN** an agent outside the runners was working in a merged worktree, and the scan before the cleanup fails while Herdr reports an agent in another one
+- **THEN** both worktrees are kept and the app says that running agents couldn't be checked
+
+#### Scenario: An earlier check already failed
+- **WHEN** the scan that worked found an agent in a merged worktree, and every later check fails
+- **THEN** the cleanup confirmation lists that worktree as kept, and it isn't removed
+
+#### Scenario: The scan works again
+- **WHEN** a later scan works and finds no agent in that worktree
+- **THEN** the worktree can be cleaned up
+
+#### Scenario: No agent was known
+- **WHEN** the processes can't be listed on the machine and no agent was ever found in a merged worktree
+- **THEN** the worktree is removed and the app says that running agents couldn't be checked

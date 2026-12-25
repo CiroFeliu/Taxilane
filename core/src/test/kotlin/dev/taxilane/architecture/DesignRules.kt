@@ -200,3 +200,32 @@ object AtomicMoves {
                 .map { (index, _) -> "${source.location(index + 1)}: moves a file atomically by hand; use writeAtomically or moveAtomically from AtomicWrite.kt" }
         }
 }
+
+object AgentDetectorConstruction {
+
+    private const val DETECTOR = "DetectRunningAgentsUseCase"
+    private const val ENGINE = "$PROJECT_PACKAGE.engine"
+    private val construction = Regex("""(?<!\w)(?<!class )$DETECTOR\s*\(|::$DETECTOR\b""")
+
+    fun violations(tree: SourceTree): List<String> = tree.kotlinSources
+        .filter { it.isProduction && it.packageName != ENGINE && !it.packageName.startsWith("$ENGINE.") }
+        .flatMap { source ->
+            source.scanned.code.withIndex()
+                .filter { (_, code) -> construction.containsMatchIn(code) }
+                .map { (index, _) -> "${source.location(index + 1)}: constructs $DETECTOR; use the engine's detectRunningAgents, which knows every runner" }
+        }
+}
+
+object CliClock {
+
+    private const val CLI_SOURCES = "cli/src/main/"
+    private val wallClock = Regex("""\bcurrentTimeMillis\b""")
+
+    fun violations(tree: SourceTree): List<String> = tree.kotlinSources
+        .filter { it.isProduction && it.path.startsWith(CLI_SOURCES) }
+        .flatMap { source ->
+            source.scanned.code.withIndex()
+                .filter { (_, code) -> wallClock.containsMatchIn(code) }
+                .map { (index, _) -> "${source.location(index + 1)}: reads the system clock in milliseconds, which can be set back; measure elapsed time with a TimeSource" }
+        }
+}

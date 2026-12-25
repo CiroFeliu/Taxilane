@@ -17,7 +17,7 @@ class HerdrConfigFile(
 
     private fun readLines(): List<String>? = runCatching { File(configPath()).takeIf { it.isFile }?.readLines() }.getOrNull()
 
-    fun configPath(): String {
+    override fun configPath(): String {
         environmentVariable(CONFIG_PATH_VARIABLE)?.takeIf { it.isNotBlank() }?.let { return it }
         val configDirectory = environmentVariable("XDG_CONFIG_HOME")?.takeIf { it.isNotBlank() }
             ?: environmentVariable("APPDATA")?.takeIf { isWindows && it.isNotBlank() }

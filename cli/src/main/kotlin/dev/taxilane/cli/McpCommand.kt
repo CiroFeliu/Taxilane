@@ -46,6 +46,6 @@ internal val MCP_HELP = """
   mcp hot-reload [<module>]   Prepare the worktree's Compose Hot Reload MCP server to run as a plain Java process,
                               with no Gradle daemon behind it, and print the Java executable and the argument file
                               to run it with (java @<file>); the module defaults to the desktop-app provider's;
-                              the launch is read through Gradle once and again when the build files change;
+                              the launch is read through Gradle once and again when the build files or logic change;
                               exits non-zero with nothing printed when it can't be prepared
 """.trimIndent()

@@ -5,9 +5,11 @@ import dev.taxilane.domain.FakeShellCommandExecutor.Companion.failure
 import dev.taxilane.domain.FakeShellCommandExecutor.Companion.success
 import dev.taxilane.domain.model.MainBranch
 import dev.taxilane.domain.model.ProjectConfig
+import dev.taxilane.domain.model.WorktreeError
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 
 class ResolveMainBranchUseCaseTest {
@@ -83,6 +85,15 @@ class ResolveMainBranchUseCaseTest {
     @Test
     fun `nothing is resolved when the configured branch does not exist`() = runTest {
         assertNull(resolve(config("develop"), executor(existingRefs = setOf("refs/heads/main"))))
+    }
+
+    @Test
+    fun `a Git that fails isn't taken as a branch that doesn't exist`() = runTest {
+        listOf("symbolic-ref", "rev-parse").forEach { killed ->
+            val executor = FakeShellCommandExecutor { failure(it, exitCode = if (it[1] == killed) 137 else 1, stderr = "") }
+
+            assertIs<WorktreeError.GitCommandFailed>(ResolveMainBranchUseCase(config(), executor)().exceptionOrNull(), killed)
+        }
     }
 
     @Test

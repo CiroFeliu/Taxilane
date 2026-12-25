@@ -6,7 +6,7 @@ Runs the automated test suite in CI on every branch and pull request that feeds 
 ## Requirements
 
 ### Requirement: Tests run on every pull request to develop
-The system SHALL run the full test suite in CI for every pull request targeting `develop` that changes at least one file other than documentation, and report the result on the pull request. Documentation is the files under `docs/`, `openspec/`, `scripts/mkdocs/` and `.github/release-notes/`, `mkdocs.yml`, `requirements-docs.txt` and Markdown files anywhere; no test reads them. Pull requests to `epic/**` and `release/**` branches follow the same rule.
+The system SHALL run the full test suite in CI for every pull request targeting `develop` that changes at least one file other than documentation, and report the result on the pull request. Documentation is the files under `docs/`, `openspec/`, `scripts/mkdocs/` and `.github/release-notes/`, `mkdocs.yml`, `requirements-docs.in`, `requirements-docs.txt` and Markdown files anywhere; no test reads them. Pull requests to `epic/**` and `release/**` branches follow the same rule.
 
 #### Scenario: Pull request with passing tests
 - **WHEN** a pull request targeting `develop` is opened or updated and every test passes
@@ -99,7 +99,7 @@ The test workflow SHALL verify every module's coverage threshold together with t
 - **THEN** the macOS job fails naming the test, and the run keeps no coverage reports
 
 ### Requirement: Documentation checked on pull requests that touch it
-The system SHALL build the documentation site in strict mode and run the changelog hook's tests in CI for every pull request that changes `docs/`, `mkdocs.yml`, `requirements-docs.txt`, `scripts/mkdocs/` or `.github/release-notes/`, whatever its base branch, and report the result on the pull request. A warning from the build, including a link to a page or an anchor that does not exist, SHALL fail the check.
+The system SHALL build the documentation site in strict mode and run the changelog hook's tests in CI for every pull request that changes `docs/`, `mkdocs.yml`, `requirements-docs.in`, `requirements-docs.txt`, `scripts/mkdocs/` or `.github/release-notes/`, whatever its base branch, and report the result on the pull request. A warning from the build, including a link to a page or an anchor that does not exist, SHALL fail the check.
 
 #### Scenario: Pull request with a broken anchor
 - **WHEN** a pull request edits a page under `docs/` so that it links to a heading that does not exist on the target page
@@ -207,3 +207,75 @@ The repository SHALL only let a pull request into `develop` when its branch cont
 #### Scenario: Step of an epic
 - **WHEN** a pull request to an `epic/**` branch is behind that branch
 - **THEN** the rule of `develop` doesn't stop its merge
+
+### Requirement: Pull requests can't add an action from another publisher
+The system SHALL fail the `Tests verdict` of a pull request when a workflow references an action that isn't published by `actions` or `gradle`, even when it is pinned to a commit. Workflows and actions of this repository, referenced by a relative path, SHALL be exempt. The failure SHALL name the file, the line and the reference.
+
+#### Scenario: Pinned action from another publisher
+- **WHEN** a pull request adds `uses: vedantmgoyal9/winget-releaser@` followed by a full commit SHA
+- **THEN** `Tests verdict` fails and the log names the file, the line and that reference
+
+#### Scenario: Action from an accepted publisher
+- **WHEN** a workflow uses `actions/checkout` or `gradle/actions/setup-gradle`
+- **THEN** the check passes
+
+#### Scenario: Workflow of this repository
+- **WHEN** a workflow calls `./.github/workflows/test-suite.yml`
+- **THEN** the check passes
+
+### Requirement: Pull requests can't add an unpinned action
+The system SHALL fail the `Tests verdict` of a pull request when a workflow references an external action, whoever publishes it, by anything other than a full commit SHA with its version in a comment on the same line. Workflows and actions of this repository under `.github/` SHALL be exempt. The failure SHALL name the file, the line and the reference.
+
+#### Scenario: Action referenced by tag
+- **WHEN** a pull request to `develop` adds `uses: gradle/actions/setup-gradle@v6` to a workflow
+- **THEN** `Tests verdict` fails and the log names the file, the line and that reference
+
+#### Scenario: GitHub's own action referenced by tag
+- **WHEN** a pull request adds `uses: actions/checkout@v7` to a workflow
+- **THEN** `Tests verdict` fails
+
+#### Scenario: Pinned action without its version
+- **WHEN** a pull request adds an action by its full commit SHA with no version comment
+- **THEN** `Tests verdict` fails
+
+#### Scenario: Pinned action
+- **WHEN** a pull request adds an action by its full commit SHA followed by a comment such as `# v7.0.1`
+- **THEN** the check passes
+
+#### Scenario: Workflow of this repository
+- **WHEN** a workflow calls `./.github/workflows/test-suite.yml`
+- **THEN** the check passes
+
+#### Scenario: Local action outside the checked folder
+- **WHEN** a pull request adds `uses: ./tools/setup` to a workflow
+- **THEN** `Tests verdict` fails, since the actions it uses inside wouldn't be checked
+
+### Requirement: Pull requests can't add a download that accepts plain HTTP
+The system SHALL fail the `Tests verdict` of a pull request when a workflow, or a shell or PowerShell script under `.github/` other than the CI checks themselves, runs `curl` without `--proto '=https'` or with another protocol allowed, whether or not it follows redirects and also when the command spans several lines. The failure SHALL name the file and the line.
+
+#### Scenario: Download that follows redirects to HTTP
+- **WHEN** a pull request adds `curl -sL -f -o SHA256SUMS "$URL"` to a workflow
+- **THEN** `Tests verdict` fails and the log names the file and the line
+
+#### Scenario: Command in several lines
+- **WHEN** a `curl` command continues on the next line with a backslash and has `--proto '=https'` on that second line
+- **THEN** the check passes
+
+#### Scenario: Restriction overridden
+- **WHEN** a `curl` command has `--proto '=https'` and later `--proto '=http,https'`
+- **THEN** `Tests verdict` fails
+
+#### Scenario: Two commands on one line
+- **WHEN** one line runs two `curl` commands and only one has `--proto '=https'`
+- **THEN** `Tests verdict` fails
+
+### Requirement: Release candidates install the winget tool
+The `Release candidate` workflow SHALL download, verify and start the same version of the winget tool the release uses, without any secret, and SHALL fail when it can't.
+
+#### Scenario: Version changed without its checksum
+- **WHEN** a release branch has a new version of the tool with the previous checksum
+- **THEN** the release candidate fails before anything is published
+
+#### Scenario: Tool ready
+- **WHEN** the version and the checksum match the official release
+- **THEN** the tool prints its version and the job passes

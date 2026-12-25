@@ -9,6 +9,7 @@ import dev.taxilane.domain.model.HerdrAppCheckout
 import dev.taxilane.domain.model.HerdrAppWorktrees
 import dev.taxilane.domain.model.Project
 import dev.taxilane.domain.model.ProjectConfig
+import dev.taxilane.domain.model.ProvisioningState
 import dev.taxilane.domain.model.TaxilaneRemoval
 import dev.taxilane.domain.model.canonicalPath
 import kotlinx.coroutines.test.runTest
@@ -109,7 +110,7 @@ class SyncHerdrAppWorktreesUseCaseTest {
     fun `a checkout Taxilane already provisioned isn't provisioned again`() = runTest {
         known(pending = listOf(login))
         checkout(login)
-        actions.marked += login
+        actions.states[login] = ProvisioningState.DONE
 
         val result = sync()().getOrThrow()
 
@@ -385,7 +386,7 @@ class SyncHerdrAppWorktreesUseCaseTest {
     }
 
     @Test
-    fun `a removal by Taxilane of a tracked checkout is recorded once by its canonical path and kept`() {
+    fun `a removal by Taxilane is recorded once by its canonical path and kept`() {
         val old = TaxilaneRemoval(canonicalPath(crash), now.minus(Duration.ofDays(30)).toEpochMilli())
         store.state = HerdrAppWorktrees(root, listOf(recorded(login), recorded(crash)), emptyList(), listOf(old))
 
@@ -396,14 +397,73 @@ class SyncHerdrAppWorktreesUseCaseTest {
     }
 
     @Test
-    fun `a removal of a checkout the watch doesn't track isn't recorded`() {
+    fun `a removal of a checkout the watch doesn't track yet is recorded`() {
+        known(pending = listOf(login))
+
+        recordTaxilaneRemoval(store, login, now)
+        recordTaxilaneRemoval(store, crash, now)
+
+        assertEquals(listOf(login, crash).map(::canonicalPath), store.state.removedByTaxilane.map { it.path })
+    }
+
+    @Test
+    fun `a checkout another process is provisioning waits until that ends`() = runTest {
+        known(pending = listOf(login))
+        checkout(login)
+        actions.states[login] = ProvisioningState.IN_PROGRESS
+
+        sync()().getOrThrow()
+
+        assertTrue(actions.provisioned.isEmpty())
+        assertEquals(listOf(login), store.state.pending)
+        assertTrue(store.state.checkouts.isEmpty())
+
+        actions.states[login] = ProvisioningState.NONE
+        sync()().getOrThrow()
+
+        assertEquals(listOf(project to login), actions.provisioned)
+    }
+
+    @Test
+    fun `a checkout another process starts provisioning during the check waits for a later one`() = runTest {
+        known(pending = listOf(login, crash))
+        checkout(login)
+        checkout(crash)
+        actions.whileProvisioning = { actions.states[crash] = ProvisioningState.IN_PROGRESS }
+
+        sync()().getOrThrow()
+
+        assertEquals(listOf(project to login), actions.provisioned)
+        assertEquals(listOf(login), store.state.checkouts.map { it.path })
+        assertEquals(listOf(crash), store.state.pending)
+    }
+
+    @Test
+    fun `a checkout Taxilane removes while the check provisions it keeps its branch`() = runTest {
+        known(pending = listOf(login))
+        checkout(login)
+        actions.whileProvisioning = {
+            recordTaxilaneRemoval(store, login, now)
+            files.deleteRecursively(login)
+        }
+
+        sync()().getOrThrow()
+        val next = sync()().getOrThrow()
+
+        assertTrue(actions.deleted.isEmpty())
+        assertTrue(next.branches.isEmpty())
+        assertTrue(store.state.checkouts.isEmpty())
+        assertTrue(store.state.removedByTaxilane.isEmpty())
+    }
+
+    @Test
+    fun `a removal outside the watched folder isn't recorded`() {
         recordTaxilaneRemoval(store, login, now)
 
         assertEquals(HerdrAppWorktrees.EMPTY, store.state)
 
         store.state = HerdrAppWorktrees(root, listOf(recorded(login)), listOf(crash), emptyList())
         recordTaxilaneRemoval(store, "/home/dev/projects/main-repo-worktrees/TASK-1", now)
-        recordTaxilaneRemoval(store, crash, now)
 
         assertTrue(store.state.removedByTaxilane.isEmpty())
     }
@@ -417,7 +477,7 @@ class SyncHerdrAppWorktreesUseCaseTest {
     private inner class FakeActions : HerdrAppWorktreeActions {
         val provisioned = mutableListOf<Pair<Project, String>>()
         val deleted = mutableListOf<Pair<Project, String>>()
-        val marked = mutableSetOf<String>()
+        val states = mutableMapOf<String, ProvisioningState>()
         val repositories = mutableMapOf<String, String?>()
         val deletions = mutableMapOf<String, BranchDeletion?>()
         var provisionFailure: Throwable? = null
@@ -426,14 +486,15 @@ class SyncHerdrAppWorktreesUseCaseTest {
         var markerFailure: Throwable? = null
         var deleteThrows: Throwable? = null
         var deletesBranches = true
+        var whileProvisioning: () -> Unit = {}
 
         override fun projects(): List<Project> = listOf(project)
 
         override fun deletesMergedBranches(): Boolean = deletesBranches
 
-        override fun isProvisioned(path: String): Boolean {
+        override fun provisioningState(path: String): ProvisioningState {
             markerFailure?.let { throw it }
-            return path in marked
+            return states[path] ?: ProvisioningState.NONE
         }
 
         override suspend fun describe(path: String): HerdrAppCheckout = describeFailure?.let { throw it } ?: HerdrAppCheckout(
@@ -444,6 +505,7 @@ class SyncHerdrAppWorktreesUseCaseTest {
 
         override suspend fun provision(project: Project, path: String): Result<Unit> {
             provisioned += project to path
+            whileProvisioning()
             return provisionFailure?.let { Result.failure(it) } ?: Result.success(Unit)
         }
 

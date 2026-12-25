@@ -27,6 +27,8 @@ class FakeFileManager(
         paths += path
     }
 
+    override fun writeTextThroughLink(path: String, text: String) = writeText(path, text)
+
     val unreadableTexts = mutableSetOf<String>()
 
     override fun readText(path: String): String? = if (path in unreadableTexts) null else writtenTexts[path]
@@ -49,6 +51,8 @@ class FakeFileManager(
     override fun setLastModifiedMillis(path: String, millis: Long) {
         modifiedAt[path] = millis
     }
+
+    override fun createTemporaryDirectory(prefix: String): String = "/tmp/$prefix"
 
     val deletedRecursively = mutableListOf<String>()
     var lockedFolders: Set<String> = emptySet()

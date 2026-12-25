@@ -14,7 +14,7 @@ class NioProvisioningRecordStoreContractTest : ProvisioningRecordStoreContract()
 
     private val root: Path = createTempDirectory("provisioning-record-contract").toRealPath()
 
-    override val store: ProvisioningRecordStore = NioProvisioningRecordStore()
+    override val store: ProvisioningRecordStore = NioProvisioningRecordStore(liveness)
 
     override fun linkedWorktree(name: String): String {
         val admin = root.resolve("main-repo/.git/worktrees/$name").createDirectories()
