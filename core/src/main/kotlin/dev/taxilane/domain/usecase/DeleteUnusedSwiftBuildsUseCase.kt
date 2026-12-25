@@ -14,12 +14,14 @@ class DeleteUnusedSwiftBuildsUseCase(
     private val swiftBuilds: SwiftBuildSource,
     private val now: () -> Instant = Instant::now,
 ) {
-    suspend operator fun invoke(worktrees: List<Worktree>, activeWorktreePaths: Set<String>): Result<SwiftBuildDeletion> = runSuspendCatching {
-        val active = activeWorktreePaths.map(::normalizePath).toSet()
+    suspend operator fun invoke(worktrees: List<Worktree>, agents: AgentDetection): Result<SwiftBuildDeletion> = runSuspendCatching {
+        val folders = worktrees.mapNotNull { swiftBuilds.folderOf(it.path) }
+        if (folders.isNotEmpty()) agents.unchecked?.let { throw it }
+        val active = agents.worktreesInUse.map(::normalizePath).toSet()
         val deleted = mutableListOf<DerivedDataFolder>()
         val inUse = mutableListOf<DerivedDataFolder>()
         val failures = mutableListOf<DerivedDataDeletionFailure>()
-        worktrees.mapNotNull { swiftBuilds.folderOf(it.path) }.forEach { folder ->
+        folders.forEach { folder ->
             if (isInUse(folder, active)) {
                 inUse += folder
                 return@forEach

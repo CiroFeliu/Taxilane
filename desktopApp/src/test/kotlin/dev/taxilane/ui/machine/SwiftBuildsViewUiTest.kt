@@ -188,6 +188,20 @@ class SwiftBuildsViewUiTest {
     }
 
     @Test
+    fun `a failed deletion stays shown when the quota applies without problems`() {
+        val job = Job()
+        val failure = IllegalStateException("ps timed out")
+        val settings = ResourceSettings(derivedDataQuotaGigabytes = 100)
+        val machine = machine(useCases(Calls(), listOf(build(task1)), deletion = { Result.failure(failure) }, settings = settings), job)
+        machine.show(MachineResource.XCODE_DERIVED_DATA)
+
+        machine.swiftBuilds.deleteUnused()
+
+        assertEquals(failure, machine.error)
+        job.cancel()
+    }
+
+    @Test
     fun `a deletion already running is not started twice and its report can be dismissed`() {
         val gate = CompletableDeferred<Result<SwiftBuildDeletion>>()
         val calls = Calls()

@@ -19,7 +19,7 @@ class HostNotificationSetup(
     private val process: OwnProcess = OwnProcess.current(),
 ) : NotificationSetup {
     private val diagnostics by lazy {
-        val redactor = Redactor(environment.home, System.getProperty("user.name", ""), projectNames = { emptyList() }, branchNames = { emptyList() })
+        val redactor = Redactor(environment.home, System.getProperty("user.name", ""), projectNames = { emptyList() }, branchNames = { emptyList() }, folders = { emptyList() })
         RotatingFileDiagnosticsLog(files.logs, redact = redactor::redact)
     }
     private val ports by lazy {

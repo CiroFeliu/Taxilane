@@ -46,6 +46,17 @@ class RunnerEndToEndTest {
     }
 
     @Test
+    fun `open in Herdr without focus never asks Herdr for it`() {
+        repeat(2) { sandbox.taxilaneSucceeds(repository, "open", "TASK-1", "--herdr", "--no-focus") }
+        sandbox.taxilaneSucceeds(repository, "open", "TASK-1", "--herdr", "--new", "--no-focus")
+
+        val calls = FakeRunners.calls(sandbox, "herdr")
+        assertEquals(3, calls.count { it.take(2) == listOf("worktree", "open") && "--no-focus" in it }, calls.toString())
+        assertEquals(1, calls.count { it.take(2) == listOf("tab", "create") && "--no-focus" in it }, calls.toString())
+        assertTrue(calls.none { "--focus" in it || "focus" in it }, calls.toString())
+    }
+
+    @Test
     fun `open in Orca adds the repository and creates the agent's terminal in the worktree`() {
         sandbox.taxilaneSucceeds(repository, "open", "TASK-1", "--orca")
 

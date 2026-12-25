@@ -6,6 +6,7 @@ import dev.taxilane.domain.usecase.CommandLineTool
 import dev.taxilane.domain.usecase.DetectInstallChannelUseCase
 import dev.taxilane.domain.usecase.MigrateUserFolderUseCase
 import dev.taxilane.engine.LegacyLeftovers
+import dev.taxilane.engine.EngineOptions
 import dev.taxilane.engine.TaxilaneEngine
 import dev.taxilane.infrastructure.ExecutableLocator
 import dev.taxilane.infrastructure.HostNotificationSetup
@@ -77,7 +78,7 @@ private fun runHeadless(args: Array<String>): Int {
     )
     val legacy = LegacyCli(leftovers, workingDirectory, environment.variable(LegacyNames.INVOKED_AS_VARIABLE), out, err, readAnswer)
     val exitCode = TaxilaneCli(
-        engine = TaxilaneEngine(ports),
+        engine = TaxilaneEngine(ports, EngineOptions(reportDiagnostic = { err.println("taxilane: warning: ${it.message}") })),
         workingDirectory = workingDirectory,
         out = out,
         err = err,

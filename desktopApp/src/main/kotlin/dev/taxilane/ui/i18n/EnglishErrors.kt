@@ -14,6 +14,9 @@ import dev.taxilane.domain.model.ProjectsFileReplaced
 import dev.taxilane.domain.model.SimulatorRuntimeFailure
 import dev.taxilane.domain.model.SimulatorRuntimeProblem
 import dev.taxilane.domain.model.HerdrAppError
+import dev.taxilane.domain.model.LegacyNames
+import dev.taxilane.domain.model.MULTIREPO_FILE_NAME
+import dev.taxilane.domain.model.RunningAgentsUnchecked
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.UnavailableReason
 import dev.taxilane.domain.model.UnavailableLocalFile
@@ -89,6 +92,11 @@ private fun englishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
             ErrorTexts(
                 "The settings file ${error.path} couldn't be read, so the default settings are in use.",
                 "The unreadable file is kept next to it. Fix it or delete it to dismiss this.",
+            )
+        } else if (error.path.endsWith(MULTIREPO_FILE_NAME) || error.path.endsWith(LegacyNames.MULTIREPO_DECLARATION)) {
+            ErrorTexts(
+                "The multirepo's declaration ${error.path} couldn't be read.",
+                "Check that you have permission to read it and try again.",
             )
         } else {
             ErrorTexts(
@@ -387,6 +395,10 @@ private fun englishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
     is WorktreeError.WorktreeLocked -> ErrorTexts(
         "${error.path} is locked${error.reason?.let { " ($it)" }.orEmpty()}.",
         "Remove it forcing it to override the lock, or unlock it with git worktree unlock.",
+    )
+    is RunningAgentsUnchecked -> ErrorTexts(
+        "Couldn't check for running agents, so nothing was deleted.",
+        "Listing the machine's processes ran out of time; try again.",
     )
     is WorktreeError.AgentRunningInWorktree -> ErrorTexts(
         "${error.agents.joinToString()} is running in ${error.path}.",

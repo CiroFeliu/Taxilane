@@ -1,5 +1,6 @@
 package dev.taxilane.infrastructure
 
+import dev.taxilane.domain.FakeProcessLiveness
 import dev.taxilane.domain.io.ProvisioningRecordStore
 import java.nio.file.Files
 import kotlin.io.path.createDirectories
@@ -20,7 +21,7 @@ class NioProvisioningRecordStoreTest {
     private val worktree = root.resolve("TASK-123").createDirectories().also {
         it.resolve(".git").writeText("gitdir: ${adminDirectory}\n")
     }
-    private val store = NioProvisioningRecordStore()
+    private val store = NioProvisioningRecordStore(FakeProcessLiveness())
 
     @AfterTest
     fun tearDown() {
@@ -72,8 +73,29 @@ class NioProvisioningRecordStoreTest {
     }
 
     @Test
+    fun `an empty marker from an earlier version and an unreadable one count as provisioned`() {
+        listOf("", "{ not json", "{}").forEach { text ->
+            adminDirectory.resolve("taxilane-provisioned").writeText(text)
+
+            assertTrue(store.isProvisioned(worktree.toString()), text)
+        }
+    }
+
+    @Test
+    fun `a finished provisioning leaves the empty marker earlier versions read`() {
+        store.startProvisioning(worktree.toString())
+        store.markProvisioned(worktree.toString())
+
+        assertEquals("", Files.readString(adminDirectory.resolve("taxilane-provisioned")))
+    }
+
+    @Test
     fun `the NONE store never marks a worktree`() {
         val none = ProvisioningRecordStore.NONE
+        none.startProvisioning(worktree.toString())
+        none.startFolder(worktree.toString(), "node_modules")
+        none.endFolder(worktree.toString(), "node_modules", complete = false)
+        assertFalse(none.isInterrupted(worktree.toString(), "node_modules"))
         none.markProvisioned(worktree.toString())
         none.clearProvisioned(worktree.toString())
 

@@ -21,6 +21,18 @@ A battery of file manager behaviour SHALL run against the real file manager on a
 - **WHEN** the battery lists the tree of a folder holding files, a link and a subfolder
 - **THEN** both implementations return the same files and the same skipped links
 
+#### Scenario: Writing through a link
+- **WHEN** the battery writes text through a symbolic link whose target exists
+- **THEN** the target has the new text and the link still points to it, in both implementations
+
+#### Scenario: Writing through a broken link
+- **WHEN** the battery writes text through a symbolic link whose target is gone
+- **THEN** both implementations leave a regular file in its place and don't create the target
+
+#### Scenario: Plain write over a link
+- **WHEN** the battery writes text over a symbolic link without going through it
+- **THEN** both implementations replace the link with a file and leave the target as it was
+
 ### Requirement: The in-memory fake can't hold an impossible state
 The in-memory file system fake SHALL derive every answer from one tree of folders, files with content and links, so a listing, an existence check and a content read can never disagree.
 
@@ -46,3 +58,14 @@ A battery of the git commands the git repositories fake models SHALL run against
 #### Scenario: Command the fake doesn't model
 - **WHEN** a test sends the git repositories fake a git command it doesn't model
 - **THEN** the fake fails the test naming the command instead of answering success
+
+### Requirement: The provisioning record fake follows the real store
+A battery of provisioning record behaviour SHALL run against the real store on a temporary folder and against its fake, with the same scenarios and the same expected results, including the marks of provisionings in progress.
+
+#### Scenario: Owner still running
+- **WHEN** the battery starts provisioning a worktree and its process still runs
+- **THEN** both stores say it is in progress and not provisioned
+
+#### Scenario: Owner gone
+- **WHEN** the battery starts provisioning a worktree and its process no longer runs
+- **THEN** both stores say it isn't provisioned nor in progress

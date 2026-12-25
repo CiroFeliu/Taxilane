@@ -420,7 +420,7 @@ For each Claude Code session whose hooks run in a Herdr pane, Taxilane SHALL rep
 - **THEN** the label Taxilane reports for that pane is `in background`, whatever Herdr's own state for the pane is
 
 #### Scenario: Turn ended
-- **WHEN** Claude Code's `Stop` hook fires in a Herdr pane without a background shell running, and Herdr shows the pane as `idle` because it was viewed
+- **WHEN** Claude Code's `Stop` hook fires in a Herdr pane without a background shell or subagent running, and Herdr shows the pane as `idle` because it was viewed
 - **THEN** the label Taxilane reports for that pane is `done`
 
 #### Scenario: Labels follow the app's language
@@ -435,11 +435,15 @@ When the hooks record that the agent is working, Taxilane SHALL clear the visibl
 - **THEN** Herdr shows its own agent name and, with the app in Spanish, its own state as `trabajando` and then `inactivo`
 
 ### Requirement: Herdr's sidebar colours Taxilane's states
-The first time the background report runs, Taxilane SHALL add to Herdr's `config.toml` (`HERDR_CONFIG_PATH`, or `~/.config/herdr/config.toml`) a sidebar layout that shows the `state_text` token coloured by Taxilane's labels in every language, and reload Herdr's config. It SHALL do it once per user, SHALL NOT touch a config that already lays out the sidebar, and SHALL restore the file when Herdr doesn't apply the layout cleanly.
+The first time the background report runs, Taxilane SHALL add to the `config.toml` Herdr reads (`HERDR_CONFIG_PATH`, else `$XDG_CONFIG_HOME/herdr/`, else `%APPDATA%\herdr\` on Windows, else `~/.config/herdr/`) a sidebar layout that shows the `state_text` token coloured by Taxilane's labels in every language, and reload Herdr's config. It SHALL do it once per user, SHALL NOT touch a config that already lays out the sidebar, and SHALL restore the file when Herdr doesn't apply the layout cleanly.
 
 #### Scenario: Update without configuring anything
 - **WHEN** a user whose Herdr config doesn't mention the sidebar updates Taxilane and a Claude session reports its first state
 - **THEN** Herdr's config gains the coloured layout, Herdr reloads it, and the sidebar shows `te necesita` in amber, `terminado` in green and `en segundo plano` in blue
+
+#### Scenario: Config under XDG_CONFIG_HOME
+- **WHEN** `XDG_CONFIG_HOME` is set and the first state is reported
+- **THEN** the layout is added to `$XDG_CONFIG_HOME/herdr/config.toml` and no other `config.toml` is created
 
 #### Scenario: The user removed the layout
 - **WHEN** Taxilane added the layout once and the user deleted it
@@ -450,7 +454,7 @@ The first time the background report runs, Taxilane SHALL add to Herdr's `config
 - **THEN** Taxilane leaves the config unchanged
 
 #### Scenario: Herdr rejects the layout
-- **WHEN** Herdr's config reload reports diagnostics or fails after Taxilane added the layout
+- **WHEN** Herdr answers the reload after Taxilane added the layout with diagnostics or without applying it
 - **THEN** Taxilane restores the config as it was and doesn't try again
 
 ### Requirement: Herdr metadata is display-only
@@ -502,7 +506,7 @@ When Claude Code's `SessionStart` hook runs inside a Herdr pane, Taxilane SHALL 
 - **THEN** Taxilane clears the pane when the new session starts
 
 ### Requirement: Transitions without a hook are followed
-After reporting `needs you` or `in background`, the background report SHALL keep watching the pane, every 5 seconds and for at most 12 hours. After `needs you`, it SHALL go back to Herdr's own state, as for a working agent, once Herdr shows the agent neither blocked nor, before Herdr saw it blocked, working. After `in background`, it SHALL report `done` once a process listing shows the background shells ended. It SHALL stop as soon as the pane shows something else than what it reported.
+After reporting `needs you` or `in background`, the background report SHALL watch the pane every 5 seconds for at most 12 hours, and stop once the pane shows something else than what it reported. After `needs you`, it SHALL go back to Herdr's own state, as for a working agent, once Herdr shows the agent neither blocked nor, before Herdr saw it blocked, working. After `in background`, with no subagent left running, it SHALL report `done` once a process listing shows the background shells ended.
 
 #### Scenario: Permission granted
 - **WHEN** Taxilane reported `claude · needs you` to a pane, Herdr saw the agent blocked, and the user answers the permission prompt, so Herdr sees it working
@@ -513,7 +517,7 @@ After reporting `needs you` or `in background`, the background report SHALL keep
 - **THEN** within about 5 seconds Taxilane goes back to Herdr's own name and state, which shows idle
 
 #### Scenario: Dialog Herdr doesn't see as blocked
-- **WHEN** Taxilane reported `claude · needs you` for a notification while Herdr still shows the agent working
+- **WHEN** Taxilane reported `claude · needs you` for a notification that isn't a permission prompt while Herdr still shows the agent working
 - **THEN** the label stays until Herdr shows a change or a later hook event reports
 
 #### Scenario: Background shell finishes
@@ -541,3 +545,121 @@ When Herdr isn't installed, its server isn't running, it rejects the metadata re
 #### Scenario: Herdr not running
 - **WHEN** the hook's background report tries to report while Herdr's server isn't running
 - **THEN** nothing is reported, no error is shown and the background process exits with code 0
+
+### Requirement: Open in Herdr without taking the focus
+`taxilane open <target> --no-focus`, when it opens in Herdr, SHALL open the worktree and start its agent as without the option, but SHALL leave Herdr's focus in the pane that had it, from the start of the command to its end. This SHALL hold when the workspace is new, when it's open without a live agent, when it's open with one, and with `--new`. Without `--no-focus` the command SHALL take the focus as before.
+
+#### Scenario: Worktree not open
+- **WHEN** the person's focus is in pane `w1:p1` and an agent runs `taxilane open TASK-123 --herdr --no-focus` on a worktree Herdr doesn't have open
+- **THEN** the workspace opens with the worktree's environment, the agent starts in it, the output says `opened` with its pane, and the focus is still in `w1:p1`
+
+#### Scenario: Open without an agent
+- **WHEN** Herdr has the worktree open without a live agent and the user runs `taxilane open TASK-123 --herdr --no-focus`
+- **THEN** the agent starts in the workspace's idle pane, or in a new pane when there's none to reuse, and the focus doesn't move
+
+#### Scenario: Another session
+- **WHEN** Herdr has the worktree open with a live agent and the user runs `taxilane open TASK-123 --herdr --new --no-focus`
+- **THEN** a new tab opens in that workspace, the agent starts in it, and the focus doesn't move
+
+#### Scenario: Herdr in use without a runner flag
+- **WHEN** Herdr is the runner in use and the user runs `taxilane open TASK-123 --no-focus`
+- **THEN** the worktree opens in Herdr as with `taxilane open TASK-123 --herdr --no-focus`
+
+#### Scenario: Without the option
+- **WHEN** the user runs `taxilane open TASK-123 --herdr`
+- **THEN** the focus goes to the worktree's agent, as before
+
+### Requirement: Report a live agent left without the focus
+When the worktree's open workspace has a live agent, `taxilane open --herdr --no-focus` without `--new` SHALL focus nothing, type nothing and create nothing. It SHALL report the pane, the agent and the session name it would have focused, with the outcome `already-open` in `--json` and a line that says the agent is already running, and SHALL exit with code 0.
+
+#### Scenario: Live agent
+- **WHEN** Herdr has the worktree open with a live agent in pane `w1:p3` and the user runs `taxilane open TASK-123 --herdr --no-focus --json`
+- **THEN** the output has `"herdr": "already-open"` and `"pane_id": "w1:p3"`, and the focus doesn't move
+
+#### Scenario: Live agent with the focus wanted
+- **WHEN** the same worktree is opened with `taxilane open TASK-123 --herdr --json`
+- **THEN** pane `w1:p3` is focused and the output has `"herdr": "focused"`
+
+### Requirement: Never type into the person's pane without the focus
+With `--no-focus`, Taxilane SHALL NOT run the agent command in a pane that has Herdr's focus, nor close it. When the workspace's idle pane is the one with the focus, it SHALL add a pane to that workspace in the worktree, with the worktree's environment, and start the agent there.
+
+#### Scenario: The person is in the idle pane
+- **WHEN** the worktree's workspace has a single idle pane, that pane has the focus, and an agent runs `taxilane open TASK-123 --herdr --no-focus` from another pane
+- **THEN** a new pane opens in the workspace with the agent, nothing is typed into the focused pane, and it keeps the focus
+
+#### Scenario: The person is elsewhere
+- **WHEN** the workspace's single idle pane doesn't have the focus
+- **THEN** the agent starts in that pane and no pane is created
+
+### Requirement: The sidebar colours never damage Herdr's config
+When adding the sidebar layout, Taxilane SHALL keep a linked config a link, SHALL leave alone a config it can't read or write, and SHALL try again at a later report, without leaving the layout in the config, when Herdr doesn't answer the reload.
+
+#### Scenario: Linked config
+- **WHEN** Herdr's `config.toml` is a symbolic link into a dotfiles repository
+- **THEN** the layout is added to the file in that repository and `config.toml` is still a link to it
+
+#### Scenario: Herdr doesn't answer the reload
+- **WHEN** the reload command fails or times out
+- **THEN** the config ends as it was, and Taxilane tries again at the next report
+
+#### Scenario: Config edited meanwhile
+- **WHEN** the user saves a change to the config while the layout waits for a reload that ends up failing
+- **THEN** Taxilane removes only its layout and the user's change stays
+
+#### Scenario: Interrupted report
+- **WHEN** the config holds Taxilane's layout because an earlier report was interrupted before it finished
+- **THEN** the next report keeps the layout if Herdr applies it and removes it if Herdr rejects it
+
+#### Scenario: Another session reports meanwhile
+- **WHEN** a second session reports while the layout is waiting for a reload that ends up failing
+- **THEN** Taxilane still tries again at the next report
+
+#### Scenario: Config that can't be read
+- **WHEN** Herdr's `config.toml` exists but can't be read, or is a link whose target is gone
+- **THEN** Taxilane leaves it as it is
+
+#### Scenario: Config that can't be written
+- **WHEN** Herdr's `config.toml` can be read but not written
+- **THEN** Taxilane leaves it as it is and tries again at the next report
+
+### Requirement: A resolved permission prompt stops needing you
+After reporting `needs you` for a permission prompt, the background report SHALL also go back to Herdr's own state, as for a working agent, once Herdr shows the agent working in two consecutive checks, even if Herdr never showed it blocked. A failed read of Herdr SHALL NOT count as a check. For any other notification, working before blocked SHALL NOT end the label.
+
+#### Scenario: Prompt resolved between two checks
+- **WHEN** Taxilane reported `claude · needs you` for a permission prompt that was resolved before any check saw the agent blocked, and Herdr shows it working in two consecutive checks
+- **THEN** Taxilane goes back to Herdr's own name and state, about 10 seconds after the report
+
+#### Scenario: Herdr is late to see the prompt
+- **WHEN** Taxilane reported `claude · needs you` for a permission prompt, and Herdr shows the agent working in one check and blocked in the next
+- **THEN** the label stays until the prompt is answered or dismissed
+
+#### Scenario: Question dialog while Herdr says working
+- **WHEN** Taxilane reported `claude · needs you` for a notification that isn't a permission prompt, and Herdr keeps showing the agent working
+- **THEN** the label stays
+
+### Requirement: A turn waiting for a subagent is in background
+When Claude Code's `Stop` hook lists a running subagent among its background tasks, Taxilane SHALL report `in background` to the session's pane. It SHALL report `done` only once the background shells ended and Herdr showed the agent idle or done in two consecutive checks. An idle notification SHALL NOT replace `in background`. When the hook lists no background tasks or doesn't say, only the background shells SHALL decide.
+
+#### Scenario: Turn ends with a subagent running
+- **WHEN** a Claude turn ends while a subagent it started runs in the background, with no background shell
+- **THEN** Taxilane reports `claude · in background`, and the label stays while Herdr shows the agent working
+
+#### Scenario: Subagent reports back
+- **WHEN** the subagent finishes and Claude starts a turn with its report
+- **THEN** the hook of that turn takes over and the pane shows Herdr's own working state
+
+#### Scenario: Subagent stopped without a new turn
+- **WHEN** the user stops the subagent, no turn follows and Herdr shows the agent idle in two consecutive checks
+- **THEN** Taxilane reports `claude · done`
+
+#### Scenario: Shell ends before the subagent
+- **WHEN** a turn ended with a background shell and a subagent, the shell ends and Herdr still shows the agent working
+- **THEN** the label stays `in background`
+
+#### Scenario: Idle notification while the subagent runs
+- **WHEN** a pane shows `claude · in background` and Claude Code notifies that the session is idle
+- **THEN** the label stays `in background`
+
+#### Scenario: Claude Code without the list
+- **WHEN** the `Stop` hook's input has no background tasks
+- **THEN** Taxilane reports `in background` or `done` from the background shells, as before

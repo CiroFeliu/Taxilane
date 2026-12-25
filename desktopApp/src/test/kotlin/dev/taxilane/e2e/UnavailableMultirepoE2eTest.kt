@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.taxilane.AppContainer
+import dev.taxilane.domain.model.MultirepoUnavailability
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -42,5 +43,20 @@ class UnavailableMultirepoE2eTest {
         awaitNoText("main-multirepo")
         awaitNoText(strings.removeMultirepoTitle)
         assertFalse(registry.readText().contains("main-multirepo"))
+    }
+
+    @Test
+    fun `the app lists a declaration that breaks a rule as invalid, as the command line does`() {
+        val environment = E2eEnvironment.prepare()
+        val folder = environment.workspace.resolve("product").apply { mkdirs() }
+        val declaration = folder.resolve(".taxilane-multirepo.json")
+        declaration.writeText("""{"worktreesRoot":"../product-worktrees","repos":{},"defaultRepos":["ghost"]}""")
+        environment.taxilaneFolder.resolve("multirepos.json").apply { parentFile.mkdirs() }
+            .writeText("""{"multirepos":[${JsonPrimitive(declaration.absolutePath)}]}""")
+
+        val known = AppContainer(environment.hostEnvironment()).knownMultirepos()
+
+        assertEquals(emptyList(), known.available)
+        assertEquals(MultirepoUnavailability.InvalidDeclaration("'ghost' isn't a declared repository"), known.unavailable.single().reason)
     }
 }

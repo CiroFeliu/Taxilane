@@ -54,7 +54,7 @@ class HerdrAgentLauncherTest {
                 ),
             )
 
-            val opening = HerdrAgentLauncher(herdr).focusLiveAgent("w1")
+            val opening = HerdrAgentLauncher(herdr).useLiveAgent("w1")
 
             assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p2", "claude"), opening)
             assertEquals(listOf("w1:p2"), herdr.focusedAgents)
@@ -66,7 +66,7 @@ class HerdrAgentLauncherTest {
     fun `a workspace without a live agent has nothing to focus`() = runTest {
         val herdr = FakeHerdrClient(panes = listOf(HerdrPane("w1:p1", "w1", "/home/dev/projects/main-repo")))
 
-        assertNull(HerdrAgentLauncher(herdr).focusLiveAgent("w1"))
+        assertNull(HerdrAgentLauncher(herdr).useLiveAgent("w1"))
         assertTrue(herdr.focusedAgents.isEmpty())
     }
 
@@ -278,7 +278,7 @@ class HerdrAgentLauncherTest {
     fun `a focused agent reports its session`() = runTest {
         val registry = FakeClaudeSessionRegistry(listOf(ClaudeSession(42, folder, "task-123-1a")))
 
-        val opening = launcher(focusable(), registry).focusLiveAgent("w1", folder, "main-repo-task-123")
+        val opening = launcher(focusable(), registry).useLiveAgent("w1", folder, "main-repo-task-123")
 
         assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p1", "claude", "task-123-1a"), opening)
     }
@@ -303,9 +303,9 @@ class HerdrAgentLauncherTest {
         val pids = mapOf("w1:p1" to setOf(4000L, 42L), "w1:p2" to setOf(41L))
 
         val expectedHerdr = twoClaudePanes(pids)
-        val expected = launcher(expectedHerdr, FakeClaudeSessionRegistry(sessions)).focusLiveAgent("w1", folder, "main-repo-task-123")
+        val expected = launcher(expectedHerdr, FakeClaudeSessionRegistry(sessions)).useLiveAgent("w1", folder, "main-repo-task-123")
         val latestHerdr = twoClaudePanes(pids)
-        val latest = launcher(latestHerdr, FakeClaudeSessionRegistry(sessions)).focusLiveAgent("w1", folder, "other-name")
+        val latest = launcher(latestHerdr, FakeClaudeSessionRegistry(sessions)).useLiveAgent("w1", folder, "other-name")
 
         assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p2", "claude", "main-repo-task-123"), expected)
         assertEquals(listOf("w1:p2"), expectedHerdr.focusedAgents)
@@ -324,7 +324,7 @@ class HerdrAgentLauncherTest {
         )
         val registry = FakeClaudeSessionRegistry(listOf(ClaudeSession(41, folder, "main-repo-task-123-2")))
 
-        val opening = launcher(herdr, registry).focusLiveAgent("w1", folder, "main-repo-task-123")
+        val opening = launcher(herdr, registry).useLiveAgent("w1", folder, "main-repo-task-123")
 
         assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p2", "claude", "main-repo-task-123-2"), opening)
         assertEquals(listOf("w1:p2"), herdr.processReads)
@@ -341,16 +341,16 @@ class HerdrAgentLauncherTest {
             ),
         )
 
-        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p1", "claude", "main-repo-task-123"), launcher(focusable(), one).focusLiveAgent("w1", folder, null))
-        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p1", "claude"), launcher(focusable(), two).focusLiveAgent("w1", folder, "main-repo-task-123"))
-        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p1", "claude"), launcher(twoClaudePanes(), one).focusLiveAgent("w1", folder, null))
-        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p1", "codex"), launcher(codexFirst, one).focusLiveAgent("w1", folder, null))
-        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p1", "claude"), launcher(focusable(), one).focusLiveAgent("w1"))
+        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p1", "claude", "main-repo-task-123"), launcher(focusable(), one).useLiveAgent("w1", folder, null))
+        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p1", "claude"), launcher(focusable(), two).useLiveAgent("w1", folder, "main-repo-task-123"))
+        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p1", "claude"), launcher(twoClaudePanes(), one).useLiveAgent("w1", folder, null))
+        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p1", "codex"), launcher(codexFirst, one).useLiveAgent("w1", folder, null))
+        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p1", "claude"), launcher(focusable(), one).useLiveAgent("w1"))
         val unreadable = FakeHerdrClient(
             panes = listOf(HerdrPane("w1:p1", "w1", folder, agent = "claude", agentStatus = "working")),
             unknownProcessPanes = setOf("w1:p1"),
         )
-        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p1", "claude"), launcher(unreadable, two).focusLiveAgent("w1", folder, null))
+        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p1", "claude"), launcher(unreadable, two).useLiveAgent("w1", folder, null))
     }
 
     @Test
@@ -361,7 +361,7 @@ class HerdrAgentLauncherTest {
         )
         val registry = FakeClaudeSessionRegistry(listOf(ClaudeSession(900, folder, "main-repo-task-123")))
 
-        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p1", "claude"), launcher(herdr, registry).focusLiveAgent("w1", folder, "main-repo-task-123"))
+        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p1", "claude"), launcher(herdr, registry).useLiveAgent("w1", folder, "main-repo-task-123"))
     }
 
     @Test
@@ -370,8 +370,8 @@ class HerdrAgentLauncherTest {
         val codex = FakeHerdrClient(panes = listOf(HerdrPane("w1:p1", "w1", folder, agent = "codex", agentStatus = "working")))
         val withSession = FakeClaudeSessionRegistry(listOf(ClaudeSession(42, folder, "main-repo-task-123")))
 
-        assertNull(launcher(focusable(), registry).focusLiveAgent("w1", folder, "main-repo-task-123")?.sessionName)
-        assertNull(launcher(codex, withSession).focusLiveAgent("w1", folder, "main-repo-task-123")?.sessionName)
+        assertNull(launcher(focusable(), registry).useLiveAgent("w1", folder, "main-repo-task-123")?.sessionName)
+        assertNull(launcher(codex, withSession).useLiveAgent("w1", folder, "main-repo-task-123")?.sessionName)
     }
     @Test
     fun `a named launch without a folder doesn't wait for the session`() = runTest {

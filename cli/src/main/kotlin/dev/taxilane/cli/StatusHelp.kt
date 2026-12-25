@@ -7,5 +7,6 @@ internal val STATUS_HELP = """
   status --all [--json]       Every registered project, read in one run from any directory
   status --watch --json [--all | <path>] [--interval <seconds>]
                               Keep running and print one JSON line per repository whenever its status
-                              changes, checking every 5 seconds by default
+                              changes, checking every 5 seconds by default; in a multirepo folder, one
+                              line with all its groups
 """.trimIndent()

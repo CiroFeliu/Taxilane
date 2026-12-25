@@ -201,6 +201,16 @@ fun CleanupIssues(report: CleanupReport, onDismiss: () -> Unit) {
 }
 
 @Composable
+fun AgentsUncheckedNotice(onDismiss: () -> Unit) {
+    Notice(
+        kind = NoticeKind.WARNING,
+        message = LocalStrings.current.cleanupAgentsUnchecked,
+        onDismiss = onDismiss,
+        modifier = Modifier.padding(top = Spacing.sm),
+    )
+}
+
+@Composable
 fun HerdrCloseFailures(failures: List<CleanupFailure>, onDismiss: () -> Unit) {
     val strings = LocalStrings.current
     Notice(

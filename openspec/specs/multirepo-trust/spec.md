@@ -163,6 +163,10 @@ On a terminal, `taxilane multirepo trust` SHALL ask and, on an explicit yes, reg
 - **WHEN** the known multirepo `~/projects/product` has a `.taxilane-multirepo.json` that isn't valid JSON and the user runs `taxilane multirepo trust ~/projects/product --revoke`
 - **THEN** the multirepo is no longer known, the invalid file is left untouched and the command names the problem found in it
 
+#### Scenario: Declaration that can't be opened
+- **WHEN** the known multirepo `~/projects/product` has a `.taxilane-multirepo.json` the user has no permission to read and the user runs `taxilane multirepo trust ~/projects/product --revoke`
+- **THEN** the multirepo is no longer known and the command says that its declaration couldn't be read, with the reason `read-failed` in `--json`
+
 #### Scenario: JSON output
 - **WHEN** the user runs `taxilane multirepo trust ~/projects/product --revoke --json` for a known multirepo whose folder can't be reached
 - **THEN** the output holds its folder, its declaration path, `approved` false, `changed` true and the reason `folder-unreachable`

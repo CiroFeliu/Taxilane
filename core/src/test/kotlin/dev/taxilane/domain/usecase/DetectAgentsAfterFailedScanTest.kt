@@ -11,6 +11,7 @@ import dev.taxilane.domain.model.AgentSessionRecord
 import dev.taxilane.domain.model.AgentState
 import dev.taxilane.domain.model.BackgroundShell
 import dev.taxilane.domain.model.HerdrAgent
+import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.model.WorktreeError
 import kotlinx.coroutines.test.runTest
@@ -168,6 +169,17 @@ class DetectAgentsAfterFailedScanTest {
         assertFalse(detection.scanTimedOut)
         assertFalse(detection.copyFailing(CommandExecutionException(listOf("ps"), IllegalStateException())).scanTimedOut)
         assertTrue(detection.copyFailing(CommandExecutionException.TimedOut(listOf("ps"), 10.seconds)).scanTimedOut)
+    }
+
+    @Test
+    fun `a single detection of a project keeps the scan's failure`() = runTest {
+        val detect = useCase(store(AgentState.WORKING))
+        val config = ProjectConfig(baseRepositoryPath = "/projects/main-repo", worktreesRoot = "/projects", secretFiles = emptyList())
+        assertEquals(setOf(task.path), detect.detectOnce(config, listOf(task)).agents.keys)
+
+        failing += "ps"
+
+        assertIs<WorktreeError.ProcessListingFailed>(detect.detectOnce(config, listOf(task)).scanFailure)
     }
 
     private fun AgentDetection.copyFailing(failure: Throwable) = Result.failure<AgentDetection>(failure).orLast(this)

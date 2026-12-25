@@ -34,11 +34,15 @@ interface FileManager {
 
     fun writeText(path: String, text: String)
 
+    fun writeTextThroughLink(path: String, text: String)
+
     fun readText(path: String): String?
 
     fun lastModifiedMillis(path: String): Long?
 
     fun setLastModifiedMillis(path: String, millis: Long)
+
+    fun createTemporaryDirectory(prefix: String): String
 
     fun deleteRecursively(path: String)
 

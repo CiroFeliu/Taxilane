@@ -3,9 +3,9 @@ package dev.taxilane.cli
 import dev.taxilane.cli.TaxilaneCli.Companion.EXIT_OK
 import dev.taxilane.domain.model.KnownMultirepos
 import dev.taxilane.domain.model.Multirepo
-import dev.taxilane.domain.model.MultirepoUnavailability
 import dev.taxilane.domain.model.Project
 import dev.taxilane.domain.model.UnavailableMultirepo
+import dev.taxilane.domain.model.printable
 import dev.taxilane.engine.TaxilaneEngine
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -21,7 +21,7 @@ internal class MultirepoListCommand(
 ) {
 
     suspend fun run(json: Boolean): Int {
-        val known = engine.resolveMultirepo.validatedListing()
+        val known = engine.resolveMultirepo.listing()
         val projects = engine.ports.projectRepository.list()
         val projectOf = { path: String -> projects.firstOrNull { sameDirectory(it.config.baseRepositoryPath, path) } }
         if (json) out(multirepoListJson(known, projectOf).compact()) else textLines(known, projectOf).forEach(out)
@@ -69,13 +69,3 @@ private fun JsonObjectBuilder.unavailableEntry(multirepo: UnavailableMultirepo) 
     put("reason", multirepo.reason.label)
     put("detail", multirepo.reason.detail)
 }
-
-internal val MultirepoUnavailability.label: String
-    get() = when (this) {
-        MultirepoUnavailability.FolderUnreachable -> "folder-unreachable"
-        MultirepoUnavailability.DeclarationMissing -> "declaration-missing"
-        is MultirepoUnavailability.InvalidDeclaration -> "invalid-declaration"
-    }
-
-internal val MultirepoUnavailability.detail: String?
-    get() = (this as? MultirepoUnavailability.InvalidDeclaration)?.detail

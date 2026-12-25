@@ -7,13 +7,16 @@ object Ratchet {
     private val baselineEntry = Regex("<ID>(.*?)</ID>")
     private val defaultsBlock = Regex("""val USE_CASE_DEFAULT_EXCEPTIONS[^=]*=\s*mapOf\((.*?)\n\)""", RegexOption.DOT_MATCHES_ALL)
     private val defaultsEntry = Regex(""""(\w+)"\s+to\s+(\d+)""")
+    private val discardsBlock = Regex("""val DISCARDED_FAILURE_EXCEPTIONS[^=]*=\s*mapOf\((.*?)\n\)""", RegexOption.DOT_MATCHES_ALL)
     private val legacyFakeCap = Regex("""const val LEGACY_FILE_MANAGER_FAKE_USERS = (\d+)""")
 
     fun counts(exceptionsText: String): Map<String, Int> {
         val block = defaultsBlock.find(exceptionsText)?.groupValues?.get(1).orEmpty()
         val defaults = defaultsEntry.findAll(block).associate { "USE_CASE_DEFAULT_EXCEPTIONS[${it.groupValues[1]}]" to it.groupValues[2].toInt() }
+        val discardsText = discardsBlock.find(exceptionsText)?.groupValues?.get(1).orEmpty()
+        val discards = capEntry.findAll(discardsText).associate { "DISCARDED_FAILURE_EXCEPTIONS[${it.groupValues[2]}]" to it.groupValues[3].toInt() }
         val legacy = legacyFakeCap.find(exceptionsText)?.let { mapOf("LEGACY_FILE_MANAGER_FAKE_USERS" to it.groupValues[1].toInt()) }.orEmpty()
-        return defaults + legacy
+        return defaults + discards + legacy
     }
 
     fun loosenedCounts(base: Map<String, Int>, head: Map<String, Int>): List<String> {

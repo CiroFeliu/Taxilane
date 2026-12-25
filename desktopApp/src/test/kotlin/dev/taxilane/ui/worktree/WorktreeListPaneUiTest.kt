@@ -1,5 +1,6 @@
 package dev.taxilane.ui.worktree
 
+import dev.taxilane.domain.usecase.AgentDetection
 import kotlin.test.assertFalse
 import dev.taxilane.domain.usecase.WorktreeResourcePlan
 import dev.taxilane.domain.usecase.StopHeadlessAppUseCase
@@ -410,7 +411,7 @@ class WorktreeListPaneUiTest {
             spaces = listOf(HerdrAppSpace("sp1", "TASK", loosePath, listOf("t1"))),
             closeFailures = mapOf("sp1" to HerdrAppError.CommandFailed(listOf("herdr-app"), "no space")),
         )
-        val close = CloseHerdrAppSpacesUseCase(client, {}) { path, root -> path == root }
+        val close = CloseHerdrAppSpacesUseCase(client, {}, { _, _ -> }) { path, root -> path == root }
         assertNotice(raise = { it.removeLoose() }, dismiss = { it.herdrApp.dismissCloseFailures() }) { repository, useCases ->
             useCases.copy(remove = RemoveWorktreeUseCase(repository.config, repository.executor, closeHerdrAppSpaces = close))
         }
@@ -488,7 +489,7 @@ class WorktreeListPaneUiTest {
         val focused = mutableListOf<String>()
         val board = uiBoard(listOf(app)) { _, useCases ->
             useCases.copy(
-                detectAgents = { Result.success(mapOf(loosePath to listOf(RunningAgent("claude", AgentState.BLOCKED, herdrPaneId = "w1:p1")))) },
+                detectAgents = { AgentDetection.of(mapOf(loosePath to listOf(RunningAgent("claude", AgentState.BLOCKED, herdrPaneId = "w1:p1")))) },
                 herdr = HerdrUseCases.NONE.copy(focusAgent = { pane -> focused += pane; Result.success(Unit) }),
             )
         }

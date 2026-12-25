@@ -115,7 +115,6 @@ A demo on another Mac showed why: the app, opened from the Dock, gets macOS's mi
 Neither showed up on the developer's machine, whose own setup hides them.
 In order:
 
-- Starting Taxilane's background commands in the packaged app, whose runtime has no `bin/java`, and never failing a Claude Code hook because one of them can't start ([#443](https://github.com/CiroFeliu/Taxilane/issues/443)).
 - Tests that hold the product to it:
   - Raising the coverage floors that CI enforces up to 100%: the lines (97% today) and branches (97%) of the desktop app outside its composables, which the end-to-end tests cover.
     Lines of `core` and `cli`, branches of `cli`, every branch of `core` that some input can reach, and the desktop app's texts and project settings are already covered.
@@ -141,7 +140,6 @@ Taxilane 1.0.0 keeps the ShogunAi names working until January 10, 2027, and the 
 - Finding the root cause of the errors that closed the Preferences window, from the entries the isolation now leaves in the diagnostics log, and of the native crash seen on another machine that left an empty diagnostic report.
 - Checking on a real Windows machine that removing and cleaning up worktrees with build outputs deeper than 260 characters now succeeds (Git's long path support and the leftover fallback are covered by tests with fakes only).
 - Moving the per-project ports of `ProjectWorktrees` that still run on the caller's dispatcher (emulator and simulator states, ports, releasing resources) off the interface thread, as the machine views now do.
-- Hiding whole, in the diagnostics log and report, the paths with spaces other than the Herdr plugin's folder: today only the part before the first space is replaced.
 - Checking the state of Maven daemons on a real mvnd 2.x daemon: it was checked on mvnd 1.0.6, and 2.x is covered by its sources and by tests with its log argument.
 - Support for bare repositories with worktrees (the "bare clone" layout), which changes what the base repository and copying from it mean.
   Today Taxilane rejects them with a specific error.
@@ -152,6 +150,7 @@ Taxilane 1.0.0 keeps the ShogunAi names working until January 10, 2027, and the 
 - Checking on a real Herdr that `herdr agent focus` brings forward the tab of a pane in another tab, as sessions opened with `taxilane open --new` live in tabs of their own; focusing the tab first if it doesn't.
 - Checking on a real Herdr, with several sessions opened with `taxilane open --new` in one checkout, that the desktop app shows each one as its own agent (covered by tests with Herdr's output only).
 - Showing each session's name in the desktop app's agent indicator and inspector, so several sessions of one agent in a worktree can be told apart.
+- Keeping Claude Code's `settings.json` and the agents' instructions file linked when they are symbolic links, as Herdr's `config.toml` now is, once each write checks that a link in a repository can't lead it outside.
 - Matching the sessions Orca and the Herdr app report to their Claude processes by session id, once they report it, instead of in order of urgency.
 - Showing in the desktop app's Clean up the emulators it couldn't stop, as removing one worktree now does, and keeping a removal's resource release alive when its project's holder is replaced mid-release.
 
@@ -162,15 +161,12 @@ Left out:
 
 - Moving the build turn's errors under the ones the app describes.
 - Showing a worktree's running build or its place in the build queue in its row and its detail.
-- Weighing builds by size, so a single-module compile doesn't take the same slot as a full test run, and learning more light invocations than `--version`, `--stop`, `help` and `tasks`.
 - Builds started by scripts or by agents without Claude Code's hooks, which only the guide reaches today.
 
 ### Provisioning and resources of mobile stacks
 
 Provisioning and bounded resources for the stacks where a fresh worktree is furthest from building:
 
-- Studying an integration with the tools that already lend and drive devices for agents, [agent-device](https://github.com/callstack/agent-device) and [Simlock](https://github.com/callstackincubator/simlock).
-  Taxilane would hand each worktree the device they lend or drive, instead of extending its own leases.
 - Reporting the Flutter `pub get`, Node dependencies and Python environment of each worktree in the output of `taxilane new` for a multirepo group, as a single `taxilane new` does.
 - The `.build` folders of Swift packages that aren't in the worktree's main folder, which the Xcode provider doesn't read yet.
 - Flutter follow-ups:
@@ -182,7 +178,6 @@ Provisioning and bounded resources for the stacks where a fresh worktree is furt
 - Waiting for a device from the desktop app, and showing the worktrees waiting for each pool in its machine views; today only `taxilane emulator start --wait` and `taxilane simulator start --wait` wait, and the app fails a start while others wait.
 - Physical devices follow-ups:
   - Checking them with real devices beyond an Android phone over USB: wireless debugging, an iPhone or iPad over USB and on the network, and plugging a recorded device in while a worktree waits for it.
-  - Preferring a physical device or a virtual one automatically, instead of the agent choosing between `taxilane device acquire` and `taxilane emulator start`.
   - Uninstalling the project's app from a device when it's released.
   - Showing a worktree's physical devices in its row of the worktree list.
   - Giving the device's name more room in the Devices view, which cuts it at the default window width.
@@ -196,6 +191,10 @@ Provisioning and bounded resources for the stacks where a fresh worktree is furt
   - Listing the AVD copies it would delete in the plan `taxilane clean --json` prints without `--yes`, as the text plan does.
   - Saying that a removal stopped the worktree's emulator to delete its AVD copy, also when `taxilane clean` runs without `--stop-emulators`.
 - Backing the emulator pool with `android emulator` if Google's Android CLI gains a console port; today it doesn't offer one, so the pool keeps the SDK's `emulator`.
+- agent-device follow-ups:
+  - Checking the rule that keeps agents on their worktree's device with [agent-device](https://github.com/callstack/agent-device) in real use, on Android and iOS.
+  - Limiting agent-device to the worktree's Android device with `AGENT_DEVICE_ANDROID_DEVICE_ALLOWLIST`, after seeing how it behaves when worktrees share its daemon.
+- Preferring a physical device or a virtual one automatically, instead of the agent choosing between `taxilane device acquire` and `taxilane emulator start`.
 
 ### Internal maintenance
 
@@ -209,8 +208,9 @@ Provisioning and bounded resources for the stacks where a fresh worktree is furt
 - Emptying the exception lists of the design rules: runners wired once in the engine, worktree results that don't grow a field per runner or platform, use case constructors without defaults, and use cases that throw only typed errors.
 - Teaching `FakeGitRepositories` the ignore patterns of `git ls-files`, with their scenarios in the git contract battery, and moving the tests that use `FakeFileManager` to `InMemoryFileManager`.
 - Paying down the detekt baselines module by module.
-- Cleaning `~/.taxilane/notifications/pending.json`: an entry whose Claude session record is gone is never observed again, so it stays in the file forever.
+- Emptying the list of use cases that discard a failure without reporting it.
 - A machine-wide state lock that can be awaited without pinning a thread, so cancelling a device acquisition reaches the work done under the lock.
+- Recognising a dependency installer that outlives a Taxilane that was force-quit, so the next provisioning waits for it instead of running a second one in the same folder.
 - Letting cancellations through in the command-line tool and the desktop app as `core` now does, where `runCatching` still turns one into an ordinary failure.
 - Importing detekt's reports into the [quality dashboard](process/quality-dashboard.md) once detekt is in `develop`: running its tasks before `sonar` in the `Quality` workflow and passing each module's reports in `sonar.kotlin.detekt.reportPaths`.
 - Running the Linux job of the `Tests` workflow under a virtual display (`xvfb-run`), so the desktop tests that need a display also run on Linux in pull requests and not only in the `Quality` analysis on `develop`.
@@ -231,6 +231,7 @@ In order:
   - A worktree running both its emulator and its simulator shown in Orca's emulator view.
     Orca 1.4.243 shows one device per worktree and shuts down the simulator it replaces, so Taxilane shows neither for now.
   - A physical iPhone or iPad shown in Orca's emulator view, once Orca can stream one.
+- Opening worktrees in Orca without taking the focus (`taxilane open --orca --no-focus`), as `--herdr` does.
 - Checking:
   - That Orca streams a physical Android device attached by its transport serial, over USB and wireless debugging, and that the worktree's emulator keeps running.
   - On Windows and Linux (`orca-ide`), the CLI's location and the shell Orca's terminals run, which only tests with fakes cover.
@@ -243,6 +244,7 @@ In order:
 - Checking that turning the app's alerts off also hides its toast, as Taxilane assumes when it notifies for the app's agents.
 - Worktrees on the app's remote machines.
 - Showing Taxilane's agent state in the app's agent list, as Herdr's sidebar does, if the app gains display metadata for its terminals.
+- Opening worktrees in the app without taking the focus (`taxilane open --herdr-app --no-focus`), as `--herdr` does.
 - Running the watch of the app's worktrees folder outside the window's composables, and telling the user about its failures beyond the diagnostics log.
 
 ### Web stacks
@@ -268,6 +270,8 @@ Taxilane's view is only neutral if it sees every agent:
 
 - Agent states for agents other than Claude Code (Codex, Gemini…), which have no equivalent hooks today.
 - The "in background" state for agents other than Claude Code, once their background commands have a recognisable process signature; today only Claude Code's background shells are detected.
+- Counting a Claude turn that waits for a background subagent as in background in the desktop app, `taxilane status` and the notifications, as Herdr's sidebar now does; today they show it as done.
+- Checking which of Claude Code's notifications don't wait for you (such as `agent_completed`) and no longer showing them as "needs you".
 - An "out of quota" state for an agent stopped because it used up its plan's usage limit, told apart from one that waits or is idle, with the time the limit resets when the agent reports it, in `taxilane status` (and its `--json`) and the control tower; today Taxilane has no such state.
   Taxilane only gives the signal: resuming the work is still up to the agent or its runner, since Taxilane doesn't run agents.
 - Notifying in the desktop app the turns shorter than its agent check (up to a minute with the window hidden), which go from idle to done without being seen working, by reading Herdr's completion counter.
@@ -292,10 +296,10 @@ Left out:
 ### Parallel changes that don't collide
 
 `taxilane overlap` lists the files that several worktrees of a repository change at once, and the guide tells agents to check it before their pull request.
+It also says which of those files would conflict when merged.
 What's left:
 
 - A mark in the control tower on each worktree whose files another worktree changes, with the shared files and worktrees in its inspector.
-- Telling whether the shared files would actually conflict when merged, instead of only that they are shared.
 
 ### Custom pools
 

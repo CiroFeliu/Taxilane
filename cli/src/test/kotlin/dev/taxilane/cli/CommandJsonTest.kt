@@ -339,8 +339,9 @@ class CommandJsonTest {
     fun `multirepo agent open json in Herdr says whether it opened or focused the agent`() {
         val opened = multirepoAgentOpenJson(multirepo(), RunnerOpening(RunnerId.HERDR, RunnerOutcome.OPENED, "p1", "claude"))
         val focused = multirepoAgentOpenJson(multirepo(), RunnerOpening(RunnerId.HERDR, RunnerOutcome.FOCUSED, "p1", "claude"))
+        val running = multirepoAgentOpenJson(multirepo(), RunnerOpening(RunnerId.HERDR, RunnerOutcome.ALREADY_OPEN, "p1", "claude"))
 
-        assertEquals(listOf("true", "false"), listOf(opened, focused).map { it.text("opened") })
+        assertEquals(listOf("true", "false", "false"), listOf(opened, focused, running).map { it.text("opened") })
     }
 
     @Test

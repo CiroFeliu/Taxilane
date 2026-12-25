@@ -241,6 +241,7 @@ object InstallationReportText {
     private fun multirepoFix(finding: InstallationFinding.MultirepoCheck, problem: MultirepoProblem): String = when (problem) {
         MultirepoProblem.DeclarationMissing -> "Restore ${finding.folder}, or forget it with ${forgetCommand(finding)}"
         is MultirepoProblem.InvalidDeclaration -> "${problem.path}${problem.detail.suffix()}; correct it, or forget it with ${forgetCommand(finding)}"
+        is MultirepoProblem.ReadFailed -> "Couldn't read ${problem.path}${problem.detail.suffix()}; check you can read it and run the check again"
         is MultirepoProblem.RepositoryMissing ->
             "'${problem.alias}': ${problem.path} isn't a Git repository; restore it, or change its path in ${joinPath(finding.folder, MULTIREPO_FILE_NAME)}"
         MultirepoProblem.NotTrusted -> "It isn't trusted on this machine; review it and run 'taxilane multirepo trust ${finding.folder}'"

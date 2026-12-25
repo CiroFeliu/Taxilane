@@ -5,6 +5,7 @@ import dev.taxilane.domain.FakeDerivedDataSource.Companion.derivedData
 import dev.taxilane.domain.model.BYTES_PER_GIGABYTE
 import dev.taxilane.domain.model.DerivedDataFolder
 import dev.taxilane.domain.model.DerivedDataOwner
+import dev.taxilane.domain.model.RunningAgentsUnchecked
 import dev.taxilane.domain.model.Worktree
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
@@ -16,6 +17,7 @@ import dev.taxilane.domain.model.DerivedDataDeletionFailure
 import dev.taxilane.domain.model.DerivedDataListing
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -53,9 +55,9 @@ class TrimDerivedDataUseCaseTest {
     private suspend fun trim(
         source: FakeDerivedDataSource,
         quotaGb: Long?,
-        active: Set<String> = emptySet(),
+        agents: AgentDetection = AgentDetection.NONE,
         dryRun: Boolean = false,
-    ) = useCase(source)(quotaGb?.let { it * gb }, worktrees, active, dryRun).getOrThrow()
+    ) = useCase(source)(quotaGb?.let { it * gb }, worktrees, agents, dryRun).getOrThrow()
 
     private fun names(source: FakeDerivedDataSource) = source.deleted.map { it.substringAfterLast('/') }
 
@@ -152,7 +154,7 @@ class TrimDerivedDataUseCaseTest {
             folder("Idle", project2, 20, daysAgo(10)),
         )
 
-        val result = trim(source, quotaGb = 25, active = setOf(task1.path))
+        val result = trim(source, quotaGb = 25, agents = workingIn(task1.path))
 
         assertEquals(listOf("Idle"), names(source))
         assertEquals(listOf(DerivedDataOwner.Worktree(task1.path)), result.inUse.map { it.owner })
@@ -185,7 +187,7 @@ class TrimDerivedDataUseCaseTest {
             folder("B", project2, 20, daysAgo(2)),
         )
 
-        val result = trim(source, quotaGb = 10, active = setOf(task1.path, task2.path))
+        val result = trim(source, quotaGb = 10, agents = workingIn(task1.path, task2.path))
 
         assertTrue(source.deleted.isEmpty())
         assertTrue(result.isExceeded)
@@ -250,7 +252,7 @@ class TrimDerivedDataUseCaseTest {
     fun `a trim is real unless asked for a dry run`() = runTest {
         val source = source(folder("A", project1, 1, daysAgo(30)))
 
-        val result = useCase(source)(quotaBytes = null, worktrees, emptySet()).getOrThrow()
+        val result = useCase(source)(quotaBytes = null, worktrees, AgentDetection.NONE).getOrThrow()
 
         assertFalse(result.dryRun)
     }
@@ -280,7 +282,7 @@ class TrimDerivedDataUseCaseTest {
         val source = source(unknown)
         val listing = DerivedDataListing(listOf(AttributedDerivedData(unknown, DerivedDataOwner.Worktree(task1.path))), null)
 
-        val result = useCase(source)(1L, worktrees, emptySet(), measured = listing).getOrThrow()
+        val result = useCase(source)(1L, worktrees, AgentDetection.NONE, measured = listing).getOrThrow()
 
         assertEquals(0L, result.usageBefore)
     }
@@ -293,7 +295,7 @@ class TrimDerivedDataUseCaseTest {
             override suspend fun delete(folder: DerivedDataFolder) = throw IllegalStateException()
         }
 
-        val result = TrimDerivedDataUseCase(source, ListDerivedDataUseCase(source)) { now }(5 * gb, worktrees, emptySet()).getOrThrow()
+        val result = TrimDerivedDataUseCase(source, ListDerivedDataUseCase(source)) { now }(5 * gb, worktrees, AgentDetection.NONE).getOrThrow()
 
         assertEquals(listOf(DerivedDataDeletionFailure(broken.path, "delete failed")), result.failures)
     }
@@ -308,7 +310,7 @@ class TrimDerivedDataUseCaseTest {
             null,
         )
 
-        useCase(source)(1L, worktrees, emptySet(), measured = listing).getOrThrow()
+        useCase(source)(1L, worktrees, AgentDetection.NONE, measured = listing).getOrThrow()
 
         assertEquals(listOf("Unknown", "Big"), names(source))
     }
@@ -324,5 +326,19 @@ class TrimDerivedDataUseCaseTest {
         trim(source, quotaGb = 5)
 
         assertEquals(emptyList(), names(source))
+    }
+
+    @Test
+    fun `nothing is released over the quota when the agents couldn't be checked in time`() = runTest {
+        val source = source(folder("A", project1, 20, daysAgo(3)), folder("B", project2, 15, daysAgo(2)))
+
+        listOf(false, true).forEach { dryRun ->
+            val result = useCase(source)(10 * gb, worktrees, scanOutOfTime, dryRun)
+
+            assertIs<RunningAgentsUnchecked>(result.exceptionOrNull())
+        }
+
+        assertTrue(source.deleted.isEmpty())
+        assertEquals(35 * gb, trim(source, quotaGb = 100, agents = scanOutOfTime).usageAfter)
     }
 }

@@ -412,16 +412,18 @@ class InstallationReportTextTest {
         val broken = healthy.copy(
             problems = listOf(
                 MultirepoProblem.InvalidDeclaration("$folder/.taxilane-multirepo.json", "worktreesRoot is missing"),
+                MultirepoProblem.ReadFailed("$folder/.taxilane-multirepo.json", "permission denied"),
                 MultirepoProblem.RepositoryMissing("api", "$folder/product-api"),
                 MultirepoProblem.NotTrusted,
                 MultirepoProblem.ListingFailed("app", "boom"),
                 MultirepoProblem.GroupWorktreeMissing("feature/TASK-123", "app", "/home/dev/worktrees/app/TASK-123"),
             ),
         )
-        assertEquals("Multirepo product (/home/dev/projects/product): 5 problems", summary(CheckState.FAILED, broken))
+        assertEquals("Multirepo product (/home/dev/projects/product): 6 problems", summary(CheckState.FAILED, broken))
         assertEquals(
             listOf(
                 "/home/dev/projects/product/.taxilane-multirepo.json: worktreesRoot is missing; correct it, or forget it with 'taxilane multirepo trust /home/dev/projects/product --revoke'",
+                "Couldn't read /home/dev/projects/product/.taxilane-multirepo.json: permission denied; check you can read it and run the check again",
                 "'api': /home/dev/projects/product/product-api isn't a Git repository; restore it, or change its path in /home/dev/projects/product/.taxilane-multirepo.json",
                 "It isn't trusted on this machine; review it and run 'taxilane multirepo trust /home/dev/projects/product'",
                 "Couldn't list the worktrees of 'app': boom; check it's a Git repository you can read",

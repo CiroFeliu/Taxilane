@@ -136,6 +136,10 @@ private class FakeHerdr(history: List<List<String>>) {
             val pane = Pane("pane-${panes.size + 1}", parent.workspaceId, call.option("--cwd") ?: parent.cwd).also(panes::add)
             buildJsonObject { put("pane", buildJsonObject { put("pane_id", pane.id) }) }
         }
+        call.startsWith("tab", "create") -> {
+            val pane = Pane("pane-${panes.size + 1}", call.option("--workspace").orEmpty(), call.option("--cwd").orEmpty()).also(panes::add)
+            buildJsonObject { put("root_pane", buildJsonObject { put("pane_id", pane.id) }) }
+        }
         call.startsWith("pane", "close") -> empty().also { panes.first { it.id == call[2] }.closed = true }
         call.startsWith("pane", "run") -> empty().also { panes.first { it.id == call[2] }.agent = agentOf(call[3]) }
         call.startsWith("pane", "list") -> buildJsonObject {

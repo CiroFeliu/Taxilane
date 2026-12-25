@@ -182,7 +182,7 @@ A provider tool that is missing or unusable SHALL be a warning, not a failure, n
 - **THEN** the check warns, with the fix to install Docker with its Compose plugin
 
 ### Requirement: Check each multirepo
-For each multirepo Taxilane knows, the check SHALL report one check that passes, naming its repositories and how many groups it has, or that fails when its declaration is missing or invalid or a declared repository isn't a Git repository, and warns when it isn't trusted on this machine. Each problem SHALL be listed with its fix.
+For each multirepo Taxilane knows, the check SHALL report one check that passes, naming its repositories and how many groups it has, or that fails when its declaration is missing or invalid or a declared repository isn't a Git repository, and warns when it isn't trusted on this machine or when it or a declared repository couldn't be read. Each problem SHALL be listed with its fix.
 
 #### Scenario: Healthy multirepo
 - **WHEN** a trusted multirepo declares `api` and `app`, both Git repositories, with one group
@@ -207,6 +207,14 @@ For each multirepo Taxilane knows, the check SHALL report one check that passes,
 #### Scenario: No multirepos
 - **WHEN** Taxilane knows no multirepo
 - **THEN** no multirepo check is reported
+
+#### Scenario: Multirepo that couldn't be read
+- **WHEN** a multirepo's declaration can't be opened, or Git doesn't answer in time in its folder
+- **THEN** its check warns with the error, and doesn't say that the declaration is invalid
+
+#### Scenario: Repository that couldn't be read
+- **WHEN** Git doesn't answer in time in `api`, a healthy repository of the multirepo
+- **THEN** its check warns, naming `api` and the error, doesn't say that `api` isn't a Git repository, and still checks the other repositories
 
 ### Requirement: Check each multirepo's groups
 For each group of a multirepo whose repositories can be read, the check SHALL warn when the group's worktree in one of its repositories points to a folder that no longer exists, naming the group, the repository and the folder, with the fix to restore the folder or run `git worktree prune` in that repository.

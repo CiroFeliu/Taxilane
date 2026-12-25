@@ -338,3 +338,51 @@ When a base branch is given, the ratchet check SHALL fail, naming that base and 
 #### Scenario: Several merge-bases
 - **WHEN** the change and the base branch have more than one merge-base, and a cap is looser than in one of them
 - **THEN** the check fails naming that cap
+
+### Requirement: Herdr's config path is resolved in one place
+No production source SHALL build the path of Herdr's `config.toml` or name the variable that overrides it, except the file that resolves it for every feature. The rule SHALL have no exception list.
+
+#### Scenario: Path built in a use case
+- **WHEN** a use case joins `herdr` and `config.toml` into a path, on one line or on neighbouring ones
+- **THEN** the tests fail naming the file and the line, and asking to take the path from the shared source
+
+#### Scenario: Override variable read elsewhere
+- **WHEN** another production file names `HERDR_CONFIG_PATH`
+- **THEN** the tests fail naming the file and the line
+
+#### Scenario: Another tool's config
+- **WHEN** a production file names a `config.toml` that isn't Herdr's
+- **THEN** the rule reports nothing for it
+
+### Requirement: Use cases don't discard failures
+No use case source SHALL call `runSuspendCatching` as a statement whose result nobody reads, except for the files on an exception list with their exact count. The counts SHALL NOT grow against the merge-base of a change.
+
+#### Scenario: Discarded result
+- **WHEN** a use case contains `runSuspendCatching { store.save(entry) }` as a statement
+- **THEN** the tests fail naming that file and line
+
+#### Scenario: Failure handled
+- **WHEN** a use case returns the result, assigns it or calls `onFailure`, `getOrElse` or another function on it
+- **THEN** the rule reports nothing for it
+
+#### Scenario: Exception fixed
+- **WHEN** a change handles one of a listed file's discarded results without lowering its count
+- **THEN** the tests fail asking to lower or remove its entry
+
+### Requirement: The agent detector is constructed only in the engine
+The architecture tests SHALL fail when production code outside `core`'s `engine` package constructs `DetectRunningAgentsUseCase`, naming the file and the line. The rule SHALL have no exception list.
+
+#### Scenario: A command builds its own detector
+- **WHEN** a file of the CLI constructs `DetectRunningAgentsUseCase`
+- **THEN** the build fails naming that file and line
+
+### Requirement: The command line doesn't measure time with the system clock
+No production source of the `cli` module SHALL read the system clock in milliseconds, so elapsed time is measured with a clock that can't be set back. The rule SHALL have no exception list.
+
+#### Scenario: Age measured with the system clock
+- **WHEN** a production file of `cli` uses `System.currentTimeMillis`, called or as a reference
+- **THEN** the tests fail naming the file and the line, and asking to use a `TimeSource`
+
+#### Scenario: Timestamps and other modules
+- **WHEN** a file of `cli` reads the current date to print it, or a file of another module reads the system clock
+- **THEN** the rule reports nothing for it
