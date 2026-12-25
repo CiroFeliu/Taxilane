@@ -298,4 +298,23 @@ class MultirepoViewUiTest {
         onNodeWithText("Trust").performClick()
         assertEquals(1, trusted)
     }
+
+    @Test
+    fun `the review escapes invisible characters in the declaration path and the aliases`() = runComposeUiTest {
+        val multirepo = Multirepo(
+            "/home/dev/projects/product\u202E",
+            MultirepoDeclaration(
+                mapOf("app\u202E" to "/srv/app"),
+                "/srv/worktrees",
+                env = SharedVariablesDeclaration(mapOf("api\u202E" to mapOf("API_URL" to "http://localhost"))),
+            ),
+        )
+        setContent {
+            MaterialTheme { MultirepoReviewPane(multirepo, isTrusting = false, onTrust = {}) }
+        }
+
+        onNodeWithText("/home/dev/projects/product\\u202e/", substring = true).assertIsDisplayed()
+        onNodeWithText("app\\u202e").assertIsDisplayed()
+        onNodeWithText("api\\u202e").assertIsDisplayed()
+    }
 }

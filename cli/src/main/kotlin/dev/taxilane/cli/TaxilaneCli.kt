@@ -166,6 +166,7 @@ import dev.taxilane.domain.model.AppRequest
 import dev.taxilane.domain.model.DeviceWait
 import dev.taxilane.domain.model.toLocalClockTime
 import dev.taxilane.domain.model.toWaitText
+import dev.taxilane.domain.model.printable
 import dev.taxilane.domain.usecase.ProjectRegistration
 import dev.taxilane.domain.usecase.RegisterProjectUseCase
 import dev.taxilane.domain.usecase.UnregisterProjectUseCase
