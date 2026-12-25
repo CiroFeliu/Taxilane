@@ -52,6 +52,29 @@ function Copy-Logs {
     if (Test-Path $logs) { Copy-Item $logs (Join-Path $Out 'app-logs') -Recurse -Force }
 }
 
+function Start-SmokeTestMode([string] $Executable, [string] $SampleRepository, [string] $ReportPath) {
+    & bash (Join-Path $Scripts 'prepare-repository.sh') ($SampleRepository -replace '\\', '/') | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw 'Preparing the sample repository failed.' }
+
+    Write-Host 'Starting the app with the PATH a new session reads from the registry.'
+    $run = Start-WithSessionPath $Executable @() @{
+        TAXILANE_SMOKE_TEST_REPORT = $ReportPath
+        TAXILANE_SMOKE_TEST_REPOSITORY = $SampleRepository
+        TAXILANE_SMOKE_TEST_LOCAL_FILES = '.env.local'
+    } $Work
+    Write-Host "The app exited with $($run.ExitCode)."
+    if (-not (Test-Path $ReportPath)) { throw "The app exited without writing $ReportPath." }
+    Get-Content $ReportPath | Out-Host
+    Get-Content $ReportPath -Raw | ConvertFrom-Json
+}
+
+function Complete-Report($Result) {
+    foreach ($step in $Result.steps | Where-Object { $_.status -eq 'failed' }) {
+        Write-Host "::error::Step $($step.name) failed: $($step.detail)"
+    }
+    if ($script:Failures -gt 0) { throw 'The smoke test report doesn''t match this machine.' }
+}
+
 function Test-Window([string] $Executable) {
     Write-Host 'Opening the window of the installed app.'
     $window = Join-Path $Out 'window.txt'
@@ -119,9 +142,9 @@ function Wait-HerdrCall([string] $Calls, [string] $Pattern, [string] $Meaning) {
     throw "$Meaning didn't reach Herdr in 30 seconds."
 }
 
-function Test-Hooks {
-    $folder = Join-Path $Work 'herdr'
-    $calls = Join-Path $Out 'herdr-calls.log'
+function Test-Hooks([string] $Name) {
+    $folder = Join-Path $Work $Name
+    $calls = Join-Path $Out "$Name-calls.log"
     New-HerdrStandIn $folder
     $rules = Invoke-InstalledHook 'SessionStart' '' $folder $calls
     if ("$rules" -notmatch 'taxilane guide') { throw "The SessionStart hook didn't print the workflow rules." }
@@ -138,6 +161,40 @@ function Invoke-Taxilane([string] $Arguments, [string] $Launcher = 'taxilane') {
     Write-Host $result.Output
     if ($result.ExitCode -ne 0) { throw "taxilane $Arguments exited with $($result.ExitCode)." }
     $result.Output
+}
+
+function Test-UpdatedInstall([string] $Executable) {
+    Write-Host 'Leaving the command and the hooks as version 1.4.1 left them.'
+    $installFolder = Split-Path $Executable
+    $command = Join-Path $ShimFolder 'taxilane.cmd'
+    Remove-Item (Join-Path $ShimFolder 'taxilane')
+    [IO.File]::WriteAllText($command, "@`"$installFolder\runtime\bin\java.exe`" -cp `"$installFolder\app\*`" dev.taxilane.MainKt %*`r`n")
+    $preferences = Join-Path $env:USERPROFILE '.taxilane\settings.json'
+    $values = if (Test-Path $preferences) { Get-Content $preferences -Raw | ConvertFrom-Json } else { [pscustomobject]@{} }
+    $values | Add-Member -NotePropertyName 'claudeHooksNoticeDismissed' -NotePropertyValue $true -Force
+    $values | ConvertTo-Json -Depth 20 | Set-Content $preferences
+    $bash = Start-WithSessionPath $GitBash @('-c', 'command -v taxilane') @{} $Work
+    if ($bash.ExitCode -eq 0) { throw "Git Bash still finds taxilane at $($bash.Output), so this isn't what 1.4.1 left." }
+
+    $doctor = Start-WithSessionPath $env:ComSpec @('/d', '/c', 'taxilane doctor --json') @{} $Repository
+    $doctor.Output | Set-Content (Join-Path $Out 'doctor-updated.json')
+    $check = ($doctor.Output | ConvertFrom-Json).checks | Where-Object { $_.id -eq 'claude-hooks' }
+    Expect-Report $check.state 'failed' 'doctor claude-hooks'
+    Expect-Report $check.summary "Claude Code hooks run 'taxilane', which is incomplete" 'doctor claude-hooks summary'
+
+    $result = Start-SmokeTestMode $Executable (Join-Path $Work 'updated-repo') (Join-Path $Out 'updated-report.json')
+    $steps = @{}
+    foreach ($step in $result.steps) { $steps[$step.name] = $step }
+    Expect-Report $result.passed 'True' 'passed'
+    Expect-Report $steps['read-command'].detail "INCOMPLETE at $command" 'read-command'
+    Expect-Report $result.hooks.repairSuggested 'True' 'hooks.repairSuggested'
+    Expect-Report $steps['install-command'].status 'passed' 'install-command'
+    Expect-Report $result.commandLineTool.state 'AVAILABLE' 'commandLineTool.state'
+    Expect-Report $result.hooks.state 'INSTALLED' 'hooks.state'
+    Complete-Report $result
+
+    Test-Hooks 'herdr-updated'
+    Write-Host 'ok: the app repaired the command 1.4.1 left and its hooks run'
 }
 
 function Test-Uninstall {
@@ -192,20 +249,7 @@ try {
     if (-not $app) { throw 'The .msi installed no Taxilane.exe.' }
     Write-Host "Installed $($app.FullName) from $(Split-Path $Msi -Leaf)."
 
-    & bash (Join-Path $Scripts 'prepare-repository.sh') ($Repository -replace '\\', '/')
-    if ($LASTEXITCODE -ne 0) { throw 'Preparing the sample repository failed.' }
-
-    Write-Host "Starting the app with the PATH a new session reads from the registry."
-    $run = Start-WithSessionPath $app.FullName @() @{
-        TAXILANE_SMOKE_TEST_REPORT = $Report
-        TAXILANE_SMOKE_TEST_REPOSITORY = $Repository
-        TAXILANE_SMOKE_TEST_LOCAL_FILES = '.env.local'
-    } $Work
-    Write-Host "The app exited with $($run.ExitCode)."
-    if (-not (Test-Path $Report)) { throw "The app exited without writing $Report." }
-    Get-Content $Report | Write-Host
-
-    $result = Get-Content $Report -Raw | ConvertFrom-Json
+    $result = Start-SmokeTestMode $app.FullName $Repository $Report
     $steps = @{}
     foreach ($step in $result.steps) { $steps[$step.name] = $step }
     Expect-Report $result.passed 'True' 'passed'
@@ -214,12 +258,10 @@ try {
     Expect-Report $result.commandLineTool.restartNeeded 'True' 'commandLineTool.restartNeeded'
     Expect-Report $result.commandLineTool.folder $ShimFolder 'commandLineTool.folder'
     Expect-Report $result.hooks.state 'INSTALLED' 'hooks.state'
+    Expect-Report $result.hooks.repairSuggested 'False' 'hooks.repairSuggested'
     Expect-Report $result.tour.reached 'OPEN_AGENT' 'tour.reached'
     Expect-Report ($result.worktree.copiedFiles -join ',') '.env.local,config/local.json' 'worktree.copiedFiles'
-    foreach ($step in $result.steps | Where-Object { $_.status -eq 'failed' }) {
-        Write-Host "::error::Step $($step.name) failed: $($step.detail)"
-    }
-    if ($Failures -gt 0) { throw 'The smoke test report doesn''t match this machine.' }
+    Complete-Report $result
 
     $sessionPath = Get-SessionPath
     if (-not ($sessionPath -split ';' | Where-Object { $_.TrimEnd('\') -ieq $ShimFolder })) { throw "$ShimFolder isn't on the user's PATH in the registry." }
@@ -243,7 +285,8 @@ try {
     Write-Host 'ok: taxilane doctor has no failed check'
 
     Test-Window $app.FullName
-    Test-Hooks
+    Test-Hooks 'herdr'
+    Test-UpdatedInstall $app.FullName
     Test-Uninstall
 } finally {
     Copy-Logs

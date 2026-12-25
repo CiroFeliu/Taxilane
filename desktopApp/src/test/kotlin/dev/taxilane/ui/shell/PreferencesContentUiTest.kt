@@ -99,8 +99,8 @@ class PreferencesContentUiTest {
                 override suspend fun remove(folder: String) = Unit
             },
         ),
-        noticeDismissedStore = { true },
-        rememberNoticeDismissed = {},
+        installNotice = NoticeDismissal({ true }) {},
+        repairNotice = NoticeDismissal({ true }) {},
     )
 
     @Test

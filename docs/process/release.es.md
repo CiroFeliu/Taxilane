@@ -58,7 +58,9 @@ Después, cada script comprueba lo que la suite de tests no ve porque se ejecuta
 - **Los hooks** (`check-hooks.sh`). Los comandos de `SessionStart`, `Notification` y `Stop` se leen de la configuración de Claude Code y se ejecutan con la shell que usa Claude Code (`sh`, o Git Bash en Windows) como dentro de un panel de Herdr. Un `herdr` de pega apunta que llegan el inicio de la sesión, "te necesita" y "terminado", y así se comprueba también que la app instalada puede arrancar sus [comandos en segundo plano](../architecture/notifications.md#comandos-en-segundo-plano). En Windows el de pega es un pequeño `herdr.exe` que compila el script.
 - **La desinstalación** (`check-uninstall.sh`), al final. `taxilane uninstall --yes` no puede dejar hooks, guías de los agentes, script de inicio de Gradle, comando `taxilane` ni `~/.taxilane`, ni su carpeta en el `PATH` de Windows, y al repetirlo no debe encontrar nada.
 
-`smoke-windows.ps1` tiene su propia versión de estas comprobaciones.
+`smoke-windows.ps1` tiene su propia versión de estas comprobaciones, y una más antes de desinstalar: una instalación actualizada desde la 1.4.1.
+Vuelve a poner el `taxilane.cmd` que escribía esa versión, sin el script de shell que necesita Git Bash, y marca como descartado el aviso que sugiere instalar los hooks.
+Entonces `taxilane doctor` debe decir que el comando está incompleto, y la app, arrancada otra vez en su modo smoke test, debe sugerir la reparación (`hooks.repairSuggested` en su informe) y hacerla, tras lo cual los hooks deben ejecutarse en Git Bash.
 
 Otros dos jobs instalan los manifiestos de los gestores de paquetes que la release va a publicar, renderizados por los mismos scripts a partir de los instaladores recién compilados, antes de publicar nada:
 

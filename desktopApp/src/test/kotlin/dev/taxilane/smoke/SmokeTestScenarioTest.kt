@@ -18,6 +18,7 @@ import dev.taxilane.ui.projectconfig.ProjectConfigViewModel
 import dev.taxilane.ui.projectconfig.RepositoryInspection
 import dev.taxilane.ui.shell.ClaudeHooksState
 import dev.taxilane.ui.shell.FakeLauncherFiles
+import dev.taxilane.ui.shell.NoticeDismissal
 import dev.taxilane.ui.shell.TourActions
 import dev.taxilane.ui.shell.TourState
 import dev.taxilane.ui.shell.TourStep
@@ -118,8 +119,8 @@ class SmokeTestScenarioTest {
             hooks = ClaudeCodeHooks(settingsFiles),
             settingsPath = { "/home/dev/.claude/settings.json" },
             tool = tool,
-            noticeDismissedStore = { false },
-            rememberNoticeDismissed = {},
+            installNotice = NoticeDismissal({ false }) {},
+            repairNotice = NoticeDismissal({ false }) {},
         )
         val tour = TourState(
             TourActions(
@@ -219,6 +220,25 @@ class SmokeTestScenarioTest {
         assertEquals(true, report.commandLineTool?.restartNeeded)
         assertEquals(listOf("C:\\Users\\dev\\.taxilane\\bin"), userPath)
         assertEquals(HooksInstallState.INSTALLED, report.hooksState)
+        assertFalse(report.repairSuggested)
+        assertTrue(report.passed)
+    }
+
+    @Test
+    fun `on a Windows install updated from before the shell script it reports the suggested repair and repairs`() {
+        val folder = "C:\\Users\\dev\\.taxilane\\bin"
+        val tool = windowsTool()
+        ClaudeCodeHooks(settingsFiles).install("/home/dev/.claude/settings.json")
+        userPath += folder
+        launcherFiles.texts["$folder\\taxilane.cmd"] = "@\"C:\\Program Files\\Taxilane\\runtime\\bin\\java.exe\" dev.taxilane.MainKt %*"
+
+        val report = run(scenario(tool = tool))
+
+        assertTrue(report.repairSuggested)
+        assertEquals("INCOMPLETE at $folder\\taxilane.cmd", report.detail(SmokeStepName.READ_COMMAND))
+        assertEquals(SmokeStepStatus.PASSED, report.status(SmokeStepName.INSTALL_COMMAND))
+        assertEquals(true, report.commandLineTool?.usableByHooks)
+        assertTrue("$folder\\taxilane" in launcherFiles.texts)
         assertTrue(report.passed)
     }
 

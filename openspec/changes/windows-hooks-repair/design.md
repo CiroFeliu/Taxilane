@@ -10,9 +10,13 @@ Outdated hooks count too. They run the same command, and an update that changes 
 
 Discarded: also showing it on Windows for agents with a state. It would still miss a machine with no agent running, which is the usual case when the app opens after an update.
 
+### Another command on the PATH
+
+The state describes the launcher the app installed, but the hooks run the first `taxilane` their shell finds. When the app's one fails, `CommandLineTool` also looks in the other folders of the `PATH`, on Windows only for the names Git Bash runs. If there is one, the hooks are usable: the notice doesn't show and the hooks' check passes, while the command's own check still fails and Preferences still offers the repair.
+
 ### A dismissal of its own that ends with the repair
 
-`claudeHooksRepairDismissed` is stored next to `claudeHooksNoticeDismissed`. It is forgotten as soon as the command is read without needing repair, so dismissing one failure doesn't hide the next. Both dismissals have the same shape, `NoticeDismissal`, which `ClaudeHooksState` receives twice.
+`claudeHooksRepairDismissed` is stored next to `claudeHooksNoticeDismissed`. It is forgotten as soon as the command is read without needing repair, so dismissing one failure doesn't hide the next. If the settings can't be written then, the status stays and the error shows in Preferences. Both dismissals have the same shape, `NoticeDismissal`, which `ClaudeHooksState` receives twice.
 
 Discarded: a notice that can't be dismissed, because someone may keep a broken command on purpose. Also discarded: a permanent dismissal, which is how the installation notice hid the repair.
 

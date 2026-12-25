@@ -44,7 +44,8 @@ object InstallationReportText {
         is InstallationFinding.TaxilaneCommand -> when (finding.state) {
             CommandLineToolState.AVAILABLE -> "taxilane command at ${finding.launcher}"
             CommandLineToolState.INSTALLED_NOT_ON_PATH -> "taxilane is at ${finding.launcher}, but ${finding.folder} isn't on the PATH"
-            CommandLineToolState.BROKEN -> "The taxilane command at ${finding.launcher} is incomplete or points to a Taxilane app that no longer exists"
+            CommandLineToolState.BROKEN -> "The taxilane command at ${finding.launcher} points to a Taxilane app that no longer exists"
+            CommandLineToolState.INCOMPLETE -> "The taxilane command at ${finding.launcher} is incomplete"
             CommandLineToolState.MISSING -> "taxilane command not found"
         }
         is InstallationFinding.Hooks -> hooksSummary(check.state, finding)
@@ -107,6 +108,7 @@ object InstallationReportText {
         state == CheckState.PASSED -> "Claude Code hooks installed in ${finding.settingsPath}"
         finding.taxilane == CommandLineToolState.INSTALLED_NOT_ON_PATH -> "Claude Code hooks run 'taxilane', which isn't on the PATH"
         finding.taxilane == CommandLineToolState.BROKEN -> "Claude Code hooks run 'taxilane', whose launcher no longer exists"
+        finding.taxilane == CommandLineToolState.INCOMPLETE -> "Claude Code hooks run 'taxilane', which is incomplete"
         else -> "Claude Code hooks run 'taxilane', which isn't installed"
     }
 
@@ -256,7 +258,7 @@ object InstallationReportText {
         CommandLineToolState.INSTALLED_NOT_ON_PATH ->
             if (restartNeeded) "Restart your terminal and Claude Code so they pick up ${folder ?: "its folder"}"
             else "Add ${folder ?: "its folder"} to your PATH"
-        CommandLineToolState.BROKEN -> "Install the command again from $PREFERENCES"
+        CommandLineToolState.BROKEN, CommandLineToolState.INCOMPLETE -> "Install the command again from $PREFERENCES"
         CommandLineToolState.MISSING, CommandLineToolState.AVAILABLE -> "Install the command from $PREFERENCES, or follow the installation guide"
     }
 

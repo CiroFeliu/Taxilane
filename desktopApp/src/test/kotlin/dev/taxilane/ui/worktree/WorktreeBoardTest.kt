@@ -2933,6 +2933,11 @@ class WorktreeBoardTest {
         )
         assertFalse(board.hasClaudeWithoutState)
 
+        board.holder("api")!!.applyAgents(
+            mapOf("/home/dev/projects/api-TASK-12" to listOf(RunningAgent("claude", stateSource = AgentStateSource.HERDR))),
+        )
+        assertFalse(board.hasClaudeWithoutState)
+
         board.holder("api")!!.applyAgents(mapOf("/home/dev/projects/api-TASK-12" to listOf(RunningAgent("claude"))))
         assertTrue(board.hasClaudeWithoutState)
     }

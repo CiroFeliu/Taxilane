@@ -4,7 +4,16 @@ enum class CheckState { PASSED, WARNING, FAILED, NOT_FOUND }
 
 enum class HostPathSource { LOGIN_SHELL, PROCESS, FALLBACK }
 
-enum class CommandLineToolState { AVAILABLE, INSTALLED_NOT_ON_PATH, BROKEN, MISSING }
+enum class CommandLineToolState {
+    AVAILABLE,
+    INSTALLED_NOT_ON_PATH,
+    BROKEN,
+    INCOMPLETE,
+    MISSING,
+    ;
+
+    val needsRepair: Boolean get() = this == BROKEN || this == INCOMPLETE
+}
 
 enum class HooksInstallState { INSTALLED, OUTDATED, MISSING }
 

@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Suggest repairing the command the installed hooks run
-When Taxilane's hooks are in the user settings, current or outdated, and the command-line tool the app installed is broken or incomplete, the app SHALL show a notice saying that the hooks can't run, with the action that repairs the tool and "Dismiss", in place of the one that suggests installing the hooks. It SHALL NOT depend on the agents detected, on their state, nor on the user having dismissed that other notice.
+When Taxilane's hooks are in the user settings, current or outdated, and the command-line tool the app installed is broken or incomplete with no other the hooks can run, the app SHALL show a notice saying that the hooks can't run, with the action that repairs the tool and "Dismiss", in place of the one that suggests installing the hooks. It SHALL NOT depend on the agents detected, on their state, nor on the user having dismissed that other notice.
 
 #### Scenario: Updated on Windows from a version without the shell script
 - **WHEN** the hooks and the app's `taxilane.cmd` are installed without the `taxilane` shell script and the app starts with no agent detected
@@ -24,6 +24,10 @@ When Taxilane's hooks are in the user settings, current or outdated, and the com
 #### Scenario: No hooks
 - **WHEN** the tool is broken and the user settings have none of Taxilane's hooks
 - **THEN** the repair notice isn't shown
+
+#### Scenario: Another command on the PATH
+- **WHEN** the app's command is incomplete and the hooks find another `taxilane` they can run on the `PATH`
+- **THEN** the repair notice isn't shown, and Settings still offers the repair
 
 #### Scenario: Repaired
 - **WHEN** the user repairs the tool from the notice

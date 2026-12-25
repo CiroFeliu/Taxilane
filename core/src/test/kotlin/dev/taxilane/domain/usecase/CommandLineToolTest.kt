@@ -3,8 +3,12 @@ package dev.taxilane.domain.usecase
 import dev.taxilane.domain.FakeLauncherFiles
 import dev.taxilane.domain.FakeShellCommandExecutor
 import dev.taxilane.domain.FakeUserPath
+import dev.taxilane.domain.model.CheckState
 import dev.taxilane.domain.model.CommandLineToolState
+import dev.taxilane.domain.model.HooksInstallState
 import dev.taxilane.domain.model.HostOs
+import dev.taxilane.domain.model.InstallationCheck
+import dev.taxilane.domain.model.InstallationFinding
 import dev.taxilane.infrastructure.SystemHostEnvironment
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -212,12 +216,12 @@ class CommandLineToolTest {
     }
 
     @Test
-    fun `a Windows script without its shell script is broken until it is installed again`() = runTest {
+    fun `a Windows script without its shell script is incomplete until it is installed again`() = runTest {
         files.others += "C:\\Users\\dev\\AppData\\Local\\Taxilane\\runtime\\bin\\java.exe"
         windows().install().getOrThrow()
         files.texts.remove("C:\\Users\\dev\\.taxilane\\bin\\taxilane")
 
-        assertEquals(CommandLineToolState.BROKEN, windows().status().state)
+        assertEquals(CommandLineToolState.INCOMPLETE, windows().status().state)
         assertFalse(windows().status().usableByHooks)
 
         windows().install().getOrThrow()
@@ -226,23 +230,62 @@ class CommandLineToolTest {
     }
 
     @Test
-    fun `a shell script that runs another install than the Windows script is broken`() = runTest {
+    fun `a Windows script from before the shell script isn't reported as pointing to an app that is gone`() = runTest {
+        files.others += "C:\\Program Files\\Taxilane\\runtime\\bin\\java.exe"
+        files.texts["C:\\Users\\dev\\.taxilane\\bin\\taxilane.cmd"] =
+            "@\"C:\\Program Files\\Taxilane\\runtime\\bin\\java.exe\" -cp \"C:\\Program Files\\Taxilane\\app\\*\" dev.taxilane.MainKt %*\r\n"
+
+        val hooks = InstallationFinding.Hooks("/home/dev/.claude/settings.json", HooksInstallState.INSTALLED, taxilane = windows().status().state)
+
+        assertEquals("Claude Code hooks run 'taxilane', which is incomplete", InstallationReportText.summary(InstallationCheck(CheckState.FAILED, hooks)))
+    }
+
+    @Test
+    fun `the hooks can use another taxilane on the PATH while the app's launcher needs repair`() = runTest {
+        files.others += "C:\\Users\\dev\\AppData\\Local\\Taxilane\\runtime\\bin\\java.exe"
+        windows().install().getOrThrow()
+        files.texts.remove("C:\\Users\\dev\\.taxilane\\bin\\taxilane")
+        val path = listOf("C:\\Users\\dev\\.taxilane\\bin", "C:\\Users\\dev\\scoop\\shims")
+
+        files.others += "C:\\Users\\dev\\scoop\\shims\\taxilane.cmd"
+        assertFalse(windows(path = path).status().usableByHooks)
+
+        files.others += "C:\\Users\\dev\\scoop\\shims\\taxilane"
+        val status = windows(path = path).status()
+
+        assertEquals(CommandLineToolState.INCOMPLETE, status.state)
+        assertTrue(status.usableByHooks)
+    }
+
+    @Test
+    fun `the hooks can use another taxilane on the PATH while the app's link is broken`() = runTest {
+        files.links["/usr/local/bin/taxilane"] = "/Applications/Taxilane.app/Contents/MacOS/Taxilane"
+        assertFalse(unix().status().usableByHooks)
+
+        files.others += "/usr/bin/taxilane"
+
+        assertEquals(CommandLineToolState.BROKEN, unix().status().state)
+        assertTrue(unix().status().usableByHooks)
+    }
+
+    @Test
+    fun `a shell script that runs another install than the Windows script is incomplete`() = runTest {
         files.others += "C:\\Users\\dev\\AppData\\Local\\Taxilane\\runtime\\bin\\java.exe"
         windows().install().getOrThrow()
         files.texts["C:\\Users\\dev\\.taxilane\\bin\\taxilane"] = "exec 'C:/Old/runtime/bin/java.exe' dev.taxilane.MainKt"
 
-        assertEquals(CommandLineToolState.BROKEN, windows().status().state)
+        assertEquals(CommandLineToolState.INCOMPLETE, windows().status().state)
     }
 
     @Test
-    fun `a shell script left without its Windows script is broken and can be removed`() = runTest {
+    fun `a shell script left without its Windows script is incomplete and can be removed`() = runTest {
         val script = "C:\\Users\\dev\\.taxilane\\bin\\taxilane"
         windows().install().getOrThrow()
         files.texts.remove("$script.cmd")
 
         val status = windows(found = script).status()
 
-        assertEquals(CommandLineToolState.BROKEN, status.state)
+        assertEquals(CommandLineToolState.INCOMPLETE, status.state)
         assertEquals(script, status.launcher)
         assertTrue(status.installedByApp)
 
@@ -407,10 +450,10 @@ class CommandLineToolTest {
     }
 
     @Test
-    fun `a Windows script that doesn't name its runtime is broken`() = runTest {
+    fun `a Windows script that doesn't name its runtime is incomplete`() = runTest {
         files.texts["C:\\Users\\dev\\.taxilane\\bin\\taxilane.cmd"] = "@echo dev.taxilane.MainKt"
 
-        assertEquals(CommandLineToolState.BROKEN, windows().status().state)
+        assertEquals(CommandLineToolState.INCOMPLETE, windows().status().state)
     }
     @Test
     fun `scripts and links that aren't Taxilane's are found but not owned`() = runTest {

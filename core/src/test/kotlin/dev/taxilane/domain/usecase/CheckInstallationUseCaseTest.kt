@@ -230,6 +230,7 @@ class CheckInstallationUseCaseTest {
         assertEquals(CheckState.PASSED, stateFor(available))
         assertEquals(CheckState.WARNING, stateFor(CommandLineToolStatus(CommandLineToolState.INSTALLED_NOT_ON_PATH, "/home/dev/.local/bin/taxilane", "/home/dev/.local/bin")))
         assertEquals(CheckState.FAILED, stateFor(CommandLineToolStatus(CommandLineToolState.BROKEN, "/home/dev/.local/bin/taxilane", "/home/dev/.local/bin")))
+        assertEquals(CheckState.FAILED, stateFor(CommandLineToolStatus(CommandLineToolState.INCOMPLETE)))
         assertEquals(CheckState.FAILED, stateFor(CommandLineToolStatus(CommandLineToolState.MISSING)))
     }
 
@@ -260,6 +261,7 @@ class CheckInstallationUseCaseTest {
         val broken = CommandLineToolStatus(CommandLineToolState.BROKEN, "/home/dev/.local/bin/taxilane", "/home/dev/.local/bin")
 
         assertEquals(CheckState.FAILED, check(tool = { broken }).single<InstallationFinding.Hooks>().state)
+        assertEquals(CheckState.FAILED, check(tool = { broken.copy(state = CommandLineToolState.INCOMPLETE) }).single<InstallationFinding.Hooks>().state)
     }
 
     @Test

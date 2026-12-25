@@ -88,8 +88,8 @@ internal fun CommandLineToolPrerequisite(state: ClaudeHooksState, os: HostOs, sh
             if (!status.canInstall || needsAttention) Text(strings.commandLineToolManualSteps(os), style = MaterialTheme.typography.bodySmall)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            if (needsAttention && status.canInstall && status.state != CommandLineToolState.INSTALLED_NOT_ON_PATH) {
-                val label = if (status.state == CommandLineToolState.BROKEN) strings.commandLineToolRepair else strings.commandLineToolInstall
+            if (state.offersToolInstallation) {
+                val label = if (state.toolNeedsRepair) strings.commandLineToolRepair else strings.commandLineToolInstall
                 PrimaryButton(onClick = { scope.launch { state.installTool() } }) { Text(label) }
             }
             if (status.installedByApp) {
@@ -139,22 +139,47 @@ fun ClaudeHooksNotice(
     modifier: Modifier = Modifier,
     os: HostOs = HostOs.current(),
 ) {
-    if (!claudeWithoutState || !state.suggestsInstalling) return
+    when {
+        state.suggestsRepairing -> HooksRepairNotice(state, os, modifier)
+        claudeWithoutState && state.suggestsInstalling -> HooksInstallNotice(state, os, modifier)
+    }
+}
+
+@Composable
+private fun HooksRepairNotice(state: ClaudeHooksState, os: HostOs, modifier: Modifier) {
+    Notice(
+        kind = NoticeKind.WARNING,
+        message = LocalStrings.current.claudeHooksRepairMessage,
+        onDismiss = state.repairNotice::dismiss,
+        modifier = modifier,
+        details = { HooksNoticeDetails(state, os, state.repairNotice) },
+    )
+}
+
+@Composable
+private fun HooksInstallNotice(state: ClaudeHooksState, os: HostOs, modifier: Modifier) {
     val strings = LocalStrings.current
     Notice(
         kind = NoticeKind.INFO,
         message = if (state.canChangeHooks) strings.claudeHooksNoticeMessage else strings.claudeHooksNoticeToolMessage,
-        onDismiss = state::dismissNotice,
+        onDismiss = state.installNotice::dismiss,
         modifier = modifier,
         details = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                CommandLineToolPrerequisite(state, os, showWhenReady = false)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    state.installAction?.let { HooksActionButton(state, it, strings, prominent = true) }
-                    NeutralTextButton(onClick = state::dismissNotice) { Text(strings.claudeHooksNoticeDismiss) }
-                }
+            HooksNoticeDetails(state, os, state.installNotice) {
+                state.installAction?.let { HooksActionButton(state, it, strings, prominent = true) }
             }
         },
     )
     state.pending?.let { ClaudeHooksConfirmDialog(it, state, strings) }
+}
+
+@Composable
+private fun HooksNoticeDetails(state: ClaudeHooksState, os: HostOs, dismissal: NoticeDismissal, action: @Composable () -> Unit = {}) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        CommandLineToolPrerequisite(state, os, showWhenReady = false)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            action()
+            NeutralTextButton(onClick = dismissal::dismiss) { Text(LocalStrings.current.claudeHooksNoticeDismiss) }
+        }
+    }
 }
