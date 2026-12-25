@@ -90,11 +90,16 @@ private fun MachineSummary.figure(resource: MachineResource, strings: Strings): 
     MachineResource.MAVEN_DAEMONS, MachineResource.COMPOSE_PROJECTS -> count.toString()
     MachineResource.DESKTOP_TURN -> strings.desktopTurnSummary(holder, count)
     MachineResource.PHYSICAL_DEVICES -> count.toString()
-    MachineResource.BUILD_SLOTS -> strings.poolSummary(poolInUse ?: 0, poolLimit)
+    MachineResource.BUILD_SLOTS -> buildSlotsFigure(strings)
 }
 
 private fun MachineSummary.warning(resource: MachineResource, strings: Strings): String? = when {
-    (poolKindOf(resource) != null || resource == MachineResource.BUILD_SLOTS) && poolInUse != null && poolLimit != null && poolInUse > poolLimit && !poolHeldByBuilds -> strings.overLimit
+    poolLimit != null && isOver(resource, poolLimit) && !poolHeldByBuilds -> strings.overLimit
     resource == MachineResource.XCODE_DERIVED_DATA && !calculating && bytes != null && quotaBytes != null && bytes > quotaBytes -> strings.overQuota
     else -> null
+}
+
+private fun MachineSummary.isOver(resource: MachineResource, limit: Int): Boolean = when {
+    resource == MachineResource.BUILD_SLOTS -> slotsInUse != null && slotsInUse.exceeds(limit)
+    else -> poolKindOf(resource) != null && poolInUse != null && poolInUse > limit
 }

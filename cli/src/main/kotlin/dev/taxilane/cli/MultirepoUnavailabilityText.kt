@@ -1,6 +1,7 @@
 package dev.taxilane.cli
 
 import dev.taxilane.domain.model.MultirepoUnavailability
+import dev.taxilane.domain.model.printable
 
 internal val MultirepoUnavailability.label: String
     get() = when (this) {

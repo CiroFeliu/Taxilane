@@ -3045,7 +3045,7 @@ class TaxilaneCliTest {
 
                 assertEquals(1, cli(executor, herdr = herdr).run(arguments))
 
-                assertTrue(err.startsWith("taxilane: couldn't check for running agents, so nothing was cleaned up; try again, or remove a worktree with 'taxilane remove': "), err.toString())
+                assertTrue(err.startsWith("taxilane: couldn't check for running agents, so nothing was cleaned up; try again: "), err.toString())
                 assertEquals("", out.toString())
                 assertFalse(executor.calls.any { it.first.take(3) == listOf("git", "worktree", "remove") })
             }
@@ -4567,6 +4567,34 @@ class TaxilaneCliTest {
 
         assertEquals(1, exitCode)
         assertEquals("taxilane: claude is running in $merged; use --force to remove it anyway\n", err.toString())
+    }
+
+    @Test
+    fun `remove keeps the worktree when listing the processes runs out of time, unless forced`() {
+        listOf(FakeHerdrClient(), codexInDirty()).forEach { herdr ->
+            err.setLength(0)
+            val executor = scanFailingWith { CommandExecutionException.TimedOut(it, 10.seconds) }
+
+            assertEquals(1, cli(executor, herdr = herdr).run(listOf("remove", "TASK-1")))
+
+            assertTrue(err.startsWith("taxilane: couldn't check for running agents, so $merged was kept; try again, or use --force to remove it anyway, even with uncommitted changes: "), err.toString())
+            assertEquals("", out.toString())
+            assertFalse(executor.calls.any { it.first.take(3) == listOf("git", "worktree", "remove") })
+        }
+        val forced = scanFailingWith { CommandExecutionException.TimedOut(it, 10.seconds) }
+        assertEquals(0, cli(forced).run(listOf("remove", "TASK-1", "--force")), err.toString())
+        assertTrue(forced.ran("git", "worktree", "remove", "--force", merged))
+    }
+
+    @Test
+    fun `remove refuses a worktree with an agent only a runner reports`() {
+        val executor = scanFailingWith { CommandExecutionException(it, java.io.IOException("No such file")) }
+        val herdr = FakeHerdrClient(agents = listOf(HerdrAgent("codex", AgentState.WORKING, merged, "w1:p1")))
+
+        assertEquals(1, cli(executor, herdr = herdr).run(listOf("remove", "TASK-1")))
+
+        assertEquals("taxilane: codex is running in $merged; use --force to remove it anyway\n", err.toString())
+        assertFalse(executor.calls.any { it.first.take(3) == listOf("git", "worktree", "remove") })
     }
 
     @Test

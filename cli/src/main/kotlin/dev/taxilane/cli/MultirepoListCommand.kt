@@ -5,6 +5,7 @@ import dev.taxilane.domain.model.KnownMultirepos
 import dev.taxilane.domain.model.Multirepo
 import dev.taxilane.domain.model.Project
 import dev.taxilane.domain.model.UnavailableMultirepo
+import dev.taxilane.domain.model.printable
 import dev.taxilane.engine.TaxilaneEngine
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder

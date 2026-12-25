@@ -1,5 +1,6 @@
 package dev.taxilane.ui.worktree
 
+import dev.taxilane.domain.usecase.AgentDetection
 import dev.taxilane.domain.ScriptedShellCommandExecutor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -14,6 +15,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -84,7 +86,7 @@ class CleanupDialogUiTest {
             useCases
         } else {
             useCases.copy(
-                detectAgents = { Result.success(mapOf("/home/dev/projects/api-TASK-2" to listOf(RunningAgent("claude")))) },
+                detectAgents = { AgentDetection.of(mapOf("/home/dev/projects/api-TASK-2" to listOf(RunningAgent("claude")))) },
                 gradle = GradleUseCases(
                     provider = { GradleProvider() },
                     listDaemons = ListGradleDaemonsUseCase(FakeGradleDaemonSource(), FakeFileManager()),
@@ -211,7 +213,7 @@ class CleanupDialogUiTest {
         val derivedData = FakeDerivedDataSource(existing = listOf(unreadable)).apply { failSizeFor = setOf(unreadable.path) }
         val board = uiBoard(listOf(api)) { repository, useCases ->
             everyProvider(repository, useCases, gate).copy(
-                detectAgents = { Result.success(emptyMap()) },
+                detectAgents = { AgentDetection.of(emptyMap()) },
                 herdrApp = HerdrAppUseCases.NONE.copy(withHolders = { paths -> paths.toSet() }),
                 xcode = XcodeUseCases(
                     provider = { XcodeProvider() },
@@ -229,5 +231,21 @@ class CleanupDialogUiTest {
         waitForText(strings.openInHerdrAppMark)
 
         waitForText(strings.orphanedDerivedData(1, formatSize(0L)))
+    }
+
+    @Test
+    fun `a cleanup that couldn't check the agents says so until it's dismissed`() = runComposeUiTest {
+        val board = uiBoard(listOf(docs)) { _, useCases ->
+            useCases.copy(detectAgents = { AgentDetection.of(emptyMap(), IllegalStateException("ps failed")) })
+        }
+        show(board)
+        waitUntil(timeoutMillis = 5_000) { board.holder("docs")!!.cleanupCandidates.isNotEmpty() }
+
+        runOnIdle { board.openCleanup() }
+        runOnIdle { board.confirmCleanup() }
+        waitForText(strings.cleanupAgentsUnchecked)
+
+        runOnIdle { board.holder("docs")!!.cleanupAgents.dismissUncheckedNotice() }
+        onNodeWithText(strings.cleanupAgentsUnchecked).assertDoesNotExist()
     }
 }

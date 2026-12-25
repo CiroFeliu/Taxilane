@@ -12,6 +12,7 @@ import dev.taxilane.domain.model.ProvisionDriftState
 import dev.taxilane.domain.model.AppLanguage
 import dev.taxilane.domain.model.AgentStateSource
 import dev.taxilane.domain.model.RunnerId
+import dev.taxilane.domain.model.SlotAmount
 import dev.taxilane.ui.components.AgentPhase
 import dev.taxilane.domain.usecase.HookEntry
 import dev.taxilane.domain.usecase.HookReplacement
@@ -486,7 +487,9 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     val buildSlotsLabel: String
     val buildSlotsTitle: String
     val machineStatusBuilds: String
-    fun buildSlotsSummary(running: Int, limit: Int?, waiting: Int): String
+    fun slotsSummary(inUse: SlotAmount, limit: Int): String
+    fun buildSlotsSummary(inUse: String, waiting: Int): String
+    val smallBuild: String
     val buildSlotsExplanation: String
     fun buildSlotsLimit(limit: Int?): String
     val buildSlotsIdle: String
@@ -741,6 +744,7 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     fun composeProjectsTakenDown(count: Int): String
     fun composeProjectDownFailed(name: String, detail: String): String
     val alsoTakeDownComposeProjects: String
+    val cleanupAgentsUnchecked: String
     fun cleanupComposeKept(reason: String?): String
     val composeSectionTitle: String
     val composeNotStarted: String

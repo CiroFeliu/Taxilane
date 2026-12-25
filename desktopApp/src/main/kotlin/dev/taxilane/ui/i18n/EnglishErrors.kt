@@ -16,6 +16,7 @@ import dev.taxilane.domain.model.SimulatorRuntimeProblem
 import dev.taxilane.domain.model.HerdrAppError
 import dev.taxilane.domain.model.LegacyNames
 import dev.taxilane.domain.model.MULTIREPO_FILE_NAME
+import dev.taxilane.domain.model.RunningAgentsUnchecked
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.UnavailableReason
 import dev.taxilane.domain.model.UnavailableLocalFile
@@ -394,6 +395,10 @@ private fun englishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
     is WorktreeError.WorktreeLocked -> ErrorTexts(
         "${error.path} is locked${error.reason?.let { " ($it)" }.orEmpty()}.",
         "Remove it forcing it to override the lock, or unlock it with git worktree unlock.",
+    )
+    is RunningAgentsUnchecked -> ErrorTexts(
+        "Couldn't check for running agents, so nothing was deleted.",
+        "Listing the machine's processes ran out of time; try again.",
     )
     is WorktreeError.AgentRunningInWorktree -> ErrorTexts(
         "${error.agents.joinToString()} is running in ${error.path}.",
