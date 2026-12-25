@@ -867,7 +867,7 @@ When Herdr already has the multirepo's workspace open, `taxilane open --herdr` w
 #### Scenario: Group projects by multirepo
 - **GIVEN** the approved multirepo `product` in `~/projects/product` declares `app` and `api`, and `app` is registered as a project
 - **WHEN** a client runs `taxilane multirepo list --json` in any directory
-- **THEN** the output is one JSON object whose `multirepos` holds `{ "name": "product", "path": "~/projects/product" expanded, "approved": true, "repos": [...] }`, where the `app` repository has `alias`, `path` and `project` set to the project's id, and `api` has `project` `null`
+- **THEN** the output is one JSON object whose `multirepos` holds `{ "name": "product", "path": "~/projects/product" expanded, "approved": true, "repos": [...] }`, where the `app` repository has `alias`, `path` and `projectId` set to the project's id, and `api` has `projectId` `null`
 
 #### Scenario: Unapproved multirepo
 - **WHEN** a known multirepo isn't approved on this machine
@@ -875,15 +875,15 @@ When Herdr already has the multirepo's workspace open, `taxilane open --herdr` w
 
 #### Scenario: Multirepo that can't be read
 - **WHEN** a known multirepo's folder can't be reached, or its declaration is missing or invalid
-- **THEN** it isn't in `multirepos` but in `unavailable`, as `{ path, reason, detail }` with `reason` `folder-unreachable`, `declaration-missing` or `invalid-declaration` and `detail` the problem found in an invalid declaration (`null` otherwise), and the exit code is still 0
+- **THEN** it isn't in `multirepos` but in `unavailableMultirepos`, as `{ path, reason, detail }` with `reason` `folder-unreachable`, `declaration-missing` or `invalid-declaration` and `detail` the problem found in an invalid declaration (`null` otherwise), and the exit code is still 0
 
 #### Scenario: Read that fails
 - **WHEN** Git doesn't answer in time while a known multirepo is checked, or its declaration exists but can't be opened
-- **THEN** it's in `unavailable` with `reason` `read-failed` and `detail` the error, never `invalid-declaration`, the other multirepos are listed as usual, and the exit code is still 0
+- **THEN** it's in `unavailableMultirepos` with `reason` `read-failed` and `detail` the error, never `invalid-declaration`, the other multirepos are listed as usual, and the exit code is still 0
 
 #### Scenario: No multirepos
 - **WHEN** Taxilane knows no multirepo
-- **THEN** `--json` prints `{"multirepos": [], "unavailable": []}`, the text output says there are no multirepos, and the exit code is 0
+- **THEN** `--json` prints `{"multirepos": [], "unavailableMultirepos": []}`, the text output says there are no multirepos, and the exit code is 0
 
 #### Scenario: Text output
 - **WHEN** the user runs `taxilane multirepo list`

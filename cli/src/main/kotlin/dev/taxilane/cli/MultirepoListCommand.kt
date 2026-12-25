@@ -54,14 +54,14 @@ internal fun multirepoListJson(known: KnownMultirepos, projectOf: (String) -> Pr
                         addJsonObject {
                             put("alias", repository.alias)
                             put("path", repository.path)
-                            put("project", projectOf(repository.path)?.id)
+                            put("projectId", projectOf(repository.path)?.id)
                         }
                     }
                 }
             }
         }
     }
-    putJsonArray("unavailable") { known.unavailable.forEach { addJsonObject { unavailableEntry(it) } } }
+    putJsonArray("unavailableMultirepos") { known.unavailable.forEach { addJsonObject { unavailableEntry(it) } } }
 }
 
 private fun JsonObjectBuilder.unavailableEntry(multirepo: UnavailableMultirepo) {

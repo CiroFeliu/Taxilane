@@ -41,17 +41,21 @@ internal class OverlapMergeForecaster(
 
     private suspend fun forecastPairs(filesByPair: Map<WorktreePair, Set<String>>): Map<WorktreePair, Map<String, MergeForecast>> =
         runSuspendCatching {
-            if (gitMergesTrees()) {
-                mergeInTemporaryRepository(filesByPair)
-            } else {
-                filesByPair.mapValues { (_, files) -> files.associateWith { MergeForecast.GitTooOld(MINIMUM_GIT) } }
+            when (val obstacle = gitObstacle()) {
+                null -> mergeInTemporaryRepository(filesByPair)
+                else -> filesByPair.mapValues { (_, files) -> files.associateWith { obstacle } }
             }
         }.getOrElse { error -> filesByPair.mapValues { (_, files) -> files.associateWith { failed(error) } } }
 
-    private suspend fun gitMergesTrees(): Boolean {
+    private suspend fun gitObstacle(): MergeForecast.Unknown? {
         val result = executor.executeWithin(listOf("git", "--version"), CommandTimeouts.GIT_READ, repositoryPath)
         val version = CheckInstallationUseCase.gitVersion(result.stdout)
-        return version != null && CheckInstallationUseCase.isAtLeast(version, MINIMUM_GIT)
+        return when {
+            !result.isSuccess -> MergeForecast.Failed(failureDetail(result))
+            version == null -> MergeForecast.Failed("can't read Git's version from '${result.stdout.trim()}'")
+            CheckInstallationUseCase.isAtLeast(version, MINIMUM_GIT) -> null
+            else -> MergeForecast.GitTooOld(MINIMUM_GIT)
+        }
     }
 
     private suspend fun mergeInTemporaryRepository(

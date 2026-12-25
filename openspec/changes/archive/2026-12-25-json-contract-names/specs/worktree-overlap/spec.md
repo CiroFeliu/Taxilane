@@ -16,6 +16,10 @@ When a pair's `merge` is `unknown`, its `reason` SHALL be one of these labels, w
 - **WHEN** the installed Git is 2.34.1, two worktrees share `core/Engine.kt` and the user runs `taxilane overlap --json`
 - **THEN** its pair has `merge` `unknown`, `reason` `git-too-old` and `detail` `2.38`
 
+#### Scenario: Git's version can't be read
+- **WHEN** `git --version` fails or prints something that isn't a version, and two worktrees share `core/Engine.kt`
+- **THEN** its pair has `merge` `unknown`, `reason` `check-failed` and what went wrong in `detail`, never `git-too-old`
+
 #### Scenario: Merge driver in JSON
 - **WHEN** `CHANGELOG.md` has `merge=union`, two worktrees add different lines to it and the user runs `taxilane overlap --json`
 - **THEN** its pair has `merge` `unknown`, `reason` `merge-driver` and `detail` `union`

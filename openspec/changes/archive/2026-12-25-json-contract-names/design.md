@@ -15,7 +15,7 @@ The guide promises that later versions only add fields, never rename, remove or 
 **Non-Goals:**
 
 - Changing any field 1.4.1 published, even where it's inconsistent.
-- Changing the text outputs.
+- Changing the text outputs, except where the sentence was wrong (see "A version that can't be read").
 - `skipped[].reason` of `overlap --json`: it's also a sentence, but it's published. A label can only be added next to it, in a change of its own.
 
 ## Decisions
@@ -37,10 +37,12 @@ The guide promises that later versions only add fields, never rename, remove or 
 
 `detail` holds the value and not the sentence, so a script doesn't have to cut a version or a name out of a text. The text output keeps its sentences. `check-failed` and not `merge-failed`, which reads as a conflict, nor `git-failed`, since a time limit also ends there. Discarded: one field per reason (`minimumGit`, `driver`), which adds fields that are `null` almost always.
 
-**Barrier: a field has one type across related commands.** `JsonContractTest` builds each output with every field filled in, collects the type at each path and fails when two outputs of a family disagree. `null` has no type, and a path that is only ever `null` or an empty list in the samples fails too, since it would hide a clash. There are two families:
+**A version that can't be read is `check-failed`.** The forecast took a failed `git --version`, or one with unknown text, for an old Git. As a sentence it was vague; as a label it would tell a script to ask for an update of a Git that may be recent. It's now `Failed` with the error, so in that case the text output also shows the error instead of "it needs Git 2.38 or later". It's the only text that changes.
 
-- *multirepo*: every function that builds a JSON object in the `Multirepo*.kt` files. The test reads those sources and fails when one has no sample, so a new command can't be left out.
-- *worktrees*: `status`, `overlap` and `base`, the commands that read worktrees.
+**Barrier: a field has one type across related commands.** `JsonContractTest` builds each output with every field filled in, collects the type of each field and fails when two outputs of a family disagree. A field is compared within the object that holds it (`repos[].project`), at any depth, and each entry of `multirepos` also as the multirepo `show` prints at the top level. Comparing whole paths was discarded: `multirepos[].repos[].project` and `repos[].project` never meet, so it missed the very clash this change corrects. `null` has no type, so the test also fails when a sample leaves `null` or an empty list where another output has a value, since that would hide a clash. There are two families:
+
+- *multirepo*: every function that builds a JSON object in the `Multirepo*.kt` files. The test looks them up in the compiled classes and fails when one has no sample, so a new command can't be left out.
+- *worktrees*: `status`, `overlap` and `base`, the commands that read worktrees. Each worktree `status` and `overlap` list is also compared with the one `base` prints at the top level.
 
 A test for every command was discarded as disproportionate: `CommandJson.kt` has some fifty builders, and a sample with every field of each needs most of the models of `core`. Unrelated commands may also use one name for different things.
 
@@ -52,4 +54,4 @@ A test for every command was discarded as disproportionate: `CommandJson.kt` has
 
 - [Someone already reads `multirepo list` from a build of `develop`] → Nothing in this repository does, and no published version has it.
 - [A pull request that only edits the guides doesn't run the tests that read them] → Known and separate from this change; the next pull request with code finds it.
-- [The samples are written by hand] → The checks on empty paths and on missing builders catch a sample that falls behind.
+- [The samples are written by hand] → The checks on empty fields and on missing builders catch a sample that falls behind.

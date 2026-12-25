@@ -11,7 +11,8 @@ Neither shape is in a published version, so correcting them now breaks nobody.
 
 - `multirepo list --json`: `repos[].project` becomes `repos[].projectId`, and the list `unavailable` becomes `unavailableMultirepos`. Its entries keep `path`, `reason` and `detail`.
 - `overlap --json`: the `reason` of a pair that is `unknown` becomes a stable label (`git-too-old`, `merge-driver`, `moved-or-deleted` or `check-failed`), and each pair gains `detail`.
-- The text output of both commands stays as it is, and so does every field 1.4.1 published.
+- When Git's version can't be read, `overlap` says so instead of taking it for an old Git, in both outputs.
+- The rest of the text output of both commands stays as it is, and so does every field 1.4.1 published.
 - A test fails when a field changes type between the JSON outputs of related commands, and another when a reason of `unknown` has no label of its own or isn't in the guides.
 
 ## Capabilities
@@ -28,7 +29,8 @@ None.
 
 ## Impact
 
-- `cli`: `MultirepoListCommand.kt`, `OverlapMergeText.kt` and `CliHelp.kt` if it names the fields; tests of both commands and a new contract test.
+- `cli`: `MultirepoListCommand.kt` and `OverlapMergeText.kt`; tests of both commands and a new contract test.
 - Docs: `docs/guide/cli.md` and its translation.
-- No change in `core`, the desktop app, dependencies or stored data.
+- `core`: `OverlapMergeForecaster.kt`.
+- No change in the desktop app, dependencies or stored data.
 - A client written against a build of `develop` has to read the new names.

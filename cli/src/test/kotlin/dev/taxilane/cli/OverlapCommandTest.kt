@@ -273,12 +273,15 @@ class OverlapCommandTest {
         assertEquals(listOf(task1, task2), pair.getValue("worktrees").jsonArray.map { it.jsonPrimitive.content })
         assertEquals("conflict", pair.getValue("merge").jsonPrimitive.content)
         assertEquals(JsonNull, pair["reason"])
+        assertEquals(JsonNull, pair["detail"])
 
         assertEquals("clean", file(Merging()).getValue("merge").jsonPrimitive.content)
 
         val unknown = file(Merging(version = "git version 2.34.1"))
         assertEquals("unknown", unknown.getValue("merge").jsonPrimitive.content)
-        assertEquals("it needs Git 2.38 or later", unknown.getValue("pairs").jsonArray.single().jsonObject.getValue("reason").jsonPrimitive.content)
+        val untold = unknown.getValue("pairs").jsonArray.single().jsonObject
+        assertEquals("git-too-old", untold.getValue("reason").jsonPrimitive.content)
+        assertEquals("2.38", untold.getValue("detail").jsonPrimitive.content)
     }
 
     @Test
