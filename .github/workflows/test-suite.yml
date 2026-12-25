@@ -115,7 +115,7 @@ jobs:
           SHELLCHECK_SHA256: 28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
         run: |
           ARCHIVE="$RUNNER_TEMP/shellcheck.tar.xz"
-          curl --fail --silent --show-error --location --retry 3 --output "$ARCHIVE" \
+          curl --proto '=https' --fail --silent --show-error --location --retry 3 --output "$ARCHIVE" \
             "https://github.com/koalaman/shellcheck/releases/download/$SHELLCHECK_VERSION/shellcheck-$SHELLCHECK_VERSION.linux.x86_64.tar.xz"
           echo "$SHELLCHECK_SHA256  $ARCHIVE" | sha256sum --check
           tar --extract --file "$ARCHIVE" --directory "$RUNNER_TEMP"
