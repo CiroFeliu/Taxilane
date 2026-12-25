@@ -78,6 +78,7 @@ The tests in `core/src/test/kotlin/dev/taxilane/architecture/` read the sources 
 - **File length**: no production file over 400 lines, except the files directly in a folder exempt as a whole because it only holds data that grows with every feature (the desktop app's translation tables in `ui/i18n`).
 - **Worktree models name no runner or platform**: `Worktree`, `WorktreeRemoval`, `ProvisionedFiles` and `CleanupReport` have no property that names a runner, a provider or the platform behind one, in its name or its type. The words come from the domain's own runner, provider and stack enums, so a new runner is checked without touching the rule.
 - **Runners are built in the engine**: a class that implements the `AgentRunner` port is constructed only in `core`'s `engine` package.
+- **The agent detector is built in the engine**: `DetectRunningAgentsUseCase` is constructed only in `core`'s `engine` package, so every command and the app know the same runners. The rule has no exception list.
 - **Use case constructors have no defaults**: a forgotten dependency is a compile error, not a feature that is silently off.
 - **Use cases throw only typed errors**: a `throw` that constructs an exception constructs a member of a sealed error hierarchy of `core`, and no use case calls `error`, `check` or `require`.
 - **Use cases don't discard failures**: no use case calls `runSuspendCatching` as a statement whose result nobody reads. The best-effort steps that already did are listed with their count in `DISCARDED_FAILURE_EXCEPTIONS`.

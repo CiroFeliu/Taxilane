@@ -1,5 +1,6 @@
 package dev.taxilane.ui.worktree
 
+import dev.taxilane.domain.usecase.AgentDetection
 import dev.taxilane.domain.ScriptedShellCommandExecutor
 import dev.taxilane.EmulatorUseCases
 import dev.taxilane.GradleUseCases
@@ -84,7 +85,7 @@ internal class FakeWorktreeRepository(
             resolveMainBranch = ResolveMainBranchUseCase(config, executor),
             readStatus = ReadWorktreeStatusUseCase(executor, FakeFileManager()),
             cleanUp = CleanUpWorktreesUseCase(config, executor),
-            detectAgents = { worktrees -> DetectRunningAgentsUseCase(executor)(config, worktrees) },
+            detectAgents = { worktrees -> DetectRunningAgentsUseCase(executor).detectOnce(config, worktrees) },
             measureSize = MeasureWorktreeSizeUseCase(FakeFileManager(), dispatcher),
             readFingerprint = ReadGitMetadataFingerprintUseCase(config, FakeFileManager(), dispatcher),
             readPorts = { Result.success(emptyMap()) },
@@ -117,7 +118,7 @@ internal fun uiBoard(
         val repository = repositories.first { it.config.baseRepositoryPath == config.baseRepositoryPath }
         customize(repository, repository.useCases())
     },
-    detectAgents = { Result.success(agents) },
+    detectAgents = { AgentDetection.of(agents) },
     preferences = FakeShellPreferenceRepository(),
     ioDispatcher = Dispatchers.Unconfined,
     multirepoActions = multirepoActions,

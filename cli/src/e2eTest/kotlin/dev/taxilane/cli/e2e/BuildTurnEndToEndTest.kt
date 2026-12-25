@@ -3,7 +3,10 @@ package dev.taxilane.cli.e2e
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
+import kotlin.io.path.writeText
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -27,6 +30,24 @@ class BuildTurnEndToEndTest {
         assertFalse(sandbox.home.resolve(".taxilane/build-turns.json").exists())
         val status = Json.parseToJsonElement(sandbox.taxilaneSucceeds(repository, "build", "status", "--json").stdout).jsonObject
         assertTrue(status.getValue("running").jsonArray.isEmpty())
+    }
+
+    @Test
+    fun `builds without a known size count as full`() {
+        val process = ProcessHandle.current()
+        val startedAt = process.info().startInstant().map { it.toEpochMilli().toString() }.orElse("null")
+        val fields = """"adminDirectory":"/a/.git","worktreePath":"/a","command":"mvn","since":1,"pid":${process.pid()},"processStartedAt":$startedAt"""
+        val file = sandbox.home.resolve(".taxilane/build-turns.json")
+        file.parent.createDirectories()
+        file.writeText("""{"slots":[{"id":"a",$fields},{"id":"b",$fields,"size":"huge"},{"id":"c",$fields,"size":"small"}]}""")
+
+        val status = Json.parseToJsonElement(sandbox.taxilaneSucceeds(repository, "build", "status", "--json").stdout).jsonObject
+
+        assertEquals("2.5", status.getValue("inUse").toString())
+        assertEquals(
+            listOf("full", "full", "small"),
+            status.getValue("running").jsonArray.map { it.jsonObject.getValue("size").jsonPrimitive.content },
+        )
     }
 
     @Test

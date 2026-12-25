@@ -25,9 +25,11 @@ class SwiftBuildCleanup(
         scope.launch {
             try {
                 deleteUnused.invoke()
-                    .onSuccess { report = it }
+                    .onSuccess {
+                        report = it
+                        afterDeletion()
+                    }
                     .onFailure { onFailure(it, ::deleteUnused) }
-                afterDeletion()
             } finally {
                 isDeleting = false
             }

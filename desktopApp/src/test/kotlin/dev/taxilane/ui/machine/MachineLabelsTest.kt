@@ -14,10 +14,12 @@ import dev.taxilane.domain.model.EmulatorState
 import dev.taxilane.domain.model.GradleProvider
 import dev.taxilane.domain.model.SimulatorSettings
 import dev.taxilane.domain.model.SimulatorState
+import dev.taxilane.domain.model.SlotAmount
 import dev.taxilane.domain.model.WorktreeEmulator
 import dev.taxilane.domain.model.WorktreeSimulator
 import dev.taxilane.domain.usecase.ProjectOwner
 import dev.taxilane.ui.i18n.EnglishStrings
+import dev.taxilane.ui.i18n.SpanishStrings
 import dev.taxilane.ui.machine.MachineFake.Companion.project
 import dev.taxilane.ui.worktree.formatSize
 import kotlin.test.Test
@@ -89,6 +91,16 @@ class MachineLabelsTest {
         assertEquals(strings.desktopTurnSummary("agent", 0), MachineSummary(0, holder = "agent").text(MachineResource.DESKTOP_TURN, strings))
         assertEquals(strings.desktopTurnSummary(null, 2), MachineSummary(2).text(MachineResource.DESKTOP_TURN, strings))
         assertEquals(strings.physicalDevicesSummary(2, 1), MachineSummary(2, held = 1).text(MachineResource.PHYSICAL_DEVICES, strings))
+    }
+
+    @Test
+    fun `builds are counted in half slots with the decimal mark of the language`() {
+        val builds = MachineSummary(1, poolInUse = 2, poolLimit = 2, slotsInUse = SlotAmount(3))
+
+        assertEquals("1.5 of 2 running · 1 waiting", builds.text(MachineResource.BUILD_SLOTS, strings))
+        assertEquals("1,5 de 2 en marcha · 1 esperando", builds.text(MachineResource.BUILD_SLOTS, SpanishStrings))
+        assertEquals("2 running", builds.copy(count = 0, poolLimit = null).text(MachineResource.BUILD_SLOTS, strings))
+        assertEquals("0 running", MachineSummary(0).text(MachineResource.BUILD_SLOTS, strings))
     }
 
     @Test

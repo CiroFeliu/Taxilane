@@ -5,15 +5,18 @@ import dev.taxilane.domain.io.DeviceWaitQueue
 import dev.taxilane.domain.io.EnvironmentStateStore
 import dev.taxilane.domain.io.ForegroundCommandRunner
 import dev.taxilane.domain.io.ProcessLiveness
+import dev.taxilane.domain.model.BuildSize
 import dev.taxilane.domain.model.BuildSlot
 import dev.taxilane.domain.model.BuildSlotAcquisition
 import dev.taxilane.domain.model.BuildTurnError
 import dev.taxilane.domain.model.BuildTurnState
 import dev.taxilane.domain.model.BuildWait
 import dev.taxilane.domain.model.BuildWaitProgress
+import dev.taxilane.domain.model.HeavyBuildCommand
 import dev.taxilane.domain.model.WaitQueueName
 import dev.taxilane.domain.model.normalizePath
 import dev.taxilane.domain.model.runSuspendCatching
+import dev.taxilane.domain.model.slotsInUse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -43,8 +46,8 @@ class BuildTurnLedger(
         return live
     }
 
-    internal fun add(admin: String, worktree: String, command: List<String>): BuildSlot {
-        val slot = BuildSlot(newId(), admin, worktree, command.joinToString(" "), clock().toEpochMilli(), liveness.current())
+    internal fun add(admin: String, worktree: String, command: List<String>, size: BuildSize): BuildSlot {
+        val slot = BuildSlot(newId(), admin, worktree, command.joinToString(" "), clock().toEpochMilli(), liveness.current(), size)
         store.write(liveSlots() + slot)
         return slot
     }
@@ -64,32 +67,41 @@ class AcquireBuildSlotUseCase(private val ledger: BuildTurnLedger) {
         runSuspendCatching {
             val admin = ledger.adminOf(worktreePath)
             val worktree = normalizePath(worktreePath)
+            val size = HeavyBuildCommand.sizeOf(command)
             val waited = ledger.inLine.await(
                 queue = WaitQueueName.BUILD,
                 adminDirectory = admin,
                 worktreePath = worktree,
                 timeout = wait.timeout,
-                attempt = { ticketId -> attempt(admin, worktree, command, ticketId) },
+                attempt = { ticketId -> attempt(admin, worktree, command, size, ticketId) },
                 blockedBy = { it as? BuildTurnError.SlotsTaken },
                 onWaiting = { line ->
                     wait.onProgress(BuildWaitProgress(line.position, line.waiting, line.blocked.limit, line.blocked.running))
                     null
                 },
                 timedOut = { waitedFor, taken -> BuildTurnError.WaitTimedOut(waitedFor, taken.limit, taken.running) },
+                request = size.key,
             )
             BuildSlotAcquisition(waited.value, waited.waitedSeconds)
         }
 
-    private suspend fun attempt(admin: String, worktree: String, command: List<String>, ticketId: String?): Result<BuildSlot> =
+    private suspend fun attempt(
+        admin: String,
+        worktree: String,
+        command: List<String>,
+        size: BuildSize,
+        ticketId: String?,
+    ): Result<BuildSlot> =
         runSuspendCatching {
             ledger.locked {
                 val limit = ledger.limit()
                 val running = ledger.liveSlots()
                 val queue = ledger.inLine.liveQueue(WaitQueueName.BUILD)
-                if (limit != null && (running.size >= limit || queue.othersAheadOf(ticketId, admin))) {
-                    throw BuildTurnError.SlotsTaken(limit, running, queue.othersThan(admin).size)
+                val isFirst = queue.isEmpty() || queue.first().id == ticketId
+                if (limit != null && (!isFirst || (running.slotsInUse + size).exceeds(limit))) {
+                    throw BuildTurnError.SlotsTaken(limit, running, queue.count { it.id != ticketId })
                 }
-                ledger.add(admin, worktree, command)
+                ledger.add(admin, worktree, command, size)
             }
         }
 }
