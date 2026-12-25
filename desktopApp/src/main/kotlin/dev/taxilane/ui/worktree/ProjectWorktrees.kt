@@ -10,12 +10,8 @@ import androidx.compose.runtime.setValue
 import dev.taxilane.WorktreeUseCases
 import dev.taxilane.domain.model.BranchOption
 import dev.taxilane.domain.model.BranchType
-import dev.taxilane.domain.model.DaemonStopReport
 import dev.taxilane.domain.model.DerivedDataFolder
 import dev.taxilane.domain.model.EmulatorState
-import dev.taxilane.domain.model.GradleDaemon
-import dev.taxilane.domain.model.MavenDaemon
-import dev.taxilane.domain.model.MavenDaemonStopReport
 import dev.taxilane.domain.model.GradleProvider
 import dev.taxilane.domain.model.HeadlessAppProcess
 import dev.taxilane.domain.model.HerdrOpening
@@ -48,11 +44,10 @@ import dev.taxilane.ui.machine.MachineResource
 import dev.taxilane.ui.shell.ToolsPreferences
 import dev.taxilane.domain.usecase.DerivedDataMeasure
 import dev.taxilane.domain.usecase.BranchDeletion
+import dev.taxilane.domain.usecase.AgentDetection
 import dev.taxilane.domain.usecase.CleanupFailure
 import dev.taxilane.domain.usecase.CleanupReport
 import dev.taxilane.domain.usecase.CleanupSelection
-import dev.taxilane.domain.usecase.idleDaemonsOfRemovedWorktrees
-import dev.taxilane.domain.usecase.idleMavenDaemonsOfRemovedWorktrees
 import dev.taxilane.domain.usecase.selectCleanup
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -165,8 +160,9 @@ class ProjectWorktrees(
     val totalSize: Long
         get() = sizes.values.sum()
 
+    val cleanupAgents = CleanupAgents()
     private val cleanupSelection: CleanupSelection
-        get() = selectCleanup(worktrees, loadedStatuses(), agents)
+        get() = selectCleanup(worktrees, loadedStatuses(), cleanupAgents.known(agents))
     val cleanupCandidates: List<Worktree>
         get() = cleanupSelection.candidates
     val cleanupKeptForRunningAgent: Map<Worktree, List<RunningAgent>>
@@ -368,6 +364,11 @@ class ProjectWorktrees(
         return parts.size == 1 || (parts.size == LINKED_INDEX_DEPTH && parts.first() == WORKTREES_DIRECTORY)
     }
 
+    fun applyDetection(detection: AgentDetection) {
+        cleanupAgents.record(detection)
+        applyAgents(detection.reported)
+    }
+
     fun applyAgents(detected: Map<String, List<RunningAgent>>?) {
         val paths = worktrees.map { it.path }.toSet()
         agents = detected?.filterKeys { it in paths }
@@ -467,13 +468,8 @@ class ProjectWorktrees(
         scope.launch { herdrWorktreesRoot = useCases.herdr.worktreesRoot() }
         herdrApp.readFolder()
         scope.launch {
-            val detected = useCases.detectAgents(listed).getOrNull()
-            if (generation == listGeneration) {
-                agents = detected
-                agentsReadAt = clock()
-                orcaOrigins = useCases.orca.origins()
-                observedPorts = useCases.orca.ports(listed).orEmpty()
-            }
+            val detection = useCases.detectAgents(listed)
+            if (generation == listGeneration) applyDetection(detection)
         }
         loadGradleSection()
         loadMavenAndComposeSections(generation, listed)
@@ -1106,8 +1102,13 @@ class ProjectWorktrees(
         removeError = null
     }
 
-    suspend fun cleanUp(options: CleanupOptions, only: Set<String>? = null): WorktreeSuccess.CleanedUp? {
-        useCases.detectAgents(worktrees).getOrNull()?.let(::applyAgents)
+    suspend fun detectForCleanup(): AgentDetection = useCases.detectAgents(worktrees).also { it.unchecked?.let(::fail) }
+
+    suspend fun cleanUp(options: CleanupOptions, only: Set<String>? = null): WorktreeSuccess.CleanedUp? = listOf(this).cleanUp(options, only)
+
+    suspend fun cleanUp(options: CleanupOptions, only: Set<String>?, detection: AgentDetection): WorktreeSuccess.CleanedUp? {
+        cleanupAgents.record(detection)
+        detection.reported?.let(::applyAgents)
         val candidates = cleanupCandidates.filter { only == null || it.path in only }
         val listed = worktrees
         val stopDaemons = isGradleRepository && options.stopGradleDaemons
@@ -1140,8 +1141,9 @@ class ProjectWorktrees(
             )
                 .onSuccess { report ->
                     dismissError()
-                    val daemonReport = stopDaemonsOfRemovedWorktrees(daemonsBefore, listed, report.removed)
-                    val mavenDaemonReport = stopMavenDaemonsOfRemovedWorktrees(mavenDaemonsBefore, listed, report.removed)
+                    cleanupAgents.showNoticeWhenFailed(detection)
+                    val daemonReport = useCases.gradle.stopDaemonsOfRemovedWorktrees(daemonsBefore, listed, report.removed)
+                    val mavenDaemonReport = useCases.maven.stopDaemonsOfRemovedWorktrees(mavenDaemonsBefore, listed, report.removed)
                     val removedSerials = report.removed.mapNotNull { emulatorsBefore[it]?.serial }
                     val stoppedEmulators = if (removedSerials.isEmpty()) {
                         0
@@ -1182,26 +1184,6 @@ class ProjectWorktrees(
         }
         refresh()
         return cleanedUp
-    }
-
-    private suspend fun stopDaemonsOfRemovedWorktrees(
-        daemons: List<GradleDaemon>,
-        listed: List<Worktree>,
-        removed: List<String>,
-    ): DaemonStopReport? {
-        val pids = idleDaemonsOfRemovedWorktrees(daemons, listed, removed)
-        if (pids.isEmpty()) return null
-        return useCases.gradle.stopDaemons(pids).getOrNull()
-    }
-
-    private suspend fun stopMavenDaemonsOfRemovedWorktrees(
-        daemons: List<MavenDaemon>,
-        listed: List<Worktree>,
-        removed: List<String>,
-    ): MavenDaemonStopReport? {
-        val pids = idleMavenDaemonsOfRemovedWorktrees(daemons, listed, removed)
-        if (pids.isEmpty()) return null
-        return useCases.maven.stopDaemons(pids).getOrNull()
     }
 
     fun dismissCleanupIssues() {

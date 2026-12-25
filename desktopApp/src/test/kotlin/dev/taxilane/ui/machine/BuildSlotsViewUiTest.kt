@@ -1,13 +1,19 @@
 package dev.taxilane.ui.machine
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.taxilane.MachineUseCases
+import dev.taxilane.domain.model.BuildSize
 import dev.taxilane.domain.model.BuildSlot
 import dev.taxilane.domain.model.BuildTurnState
 import dev.taxilane.domain.model.ProcessIdentity
@@ -17,6 +23,10 @@ import dev.taxilane.domain.model.ResourceSettings
 import dev.taxilane.domain.model.WaitTicket
 import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.model.toLocalClockTime
+import dev.taxilane.ui.i18n.EnglishStrings
+import dev.taxilane.ui.i18n.LocalStrings
+import dev.taxilane.ui.i18n.SpanishStrings
+import dev.taxilane.ui.i18n.Strings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -89,6 +99,28 @@ class BuildSlotsViewUiTest {
 
         waitUntil { onAllNodesWithText("No build is running.").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("The capacity profile in Preferences sets no build limit.").assertIsDisplayed()
+    }
+
+    @Test
+    fun `small builds and waiters are marked in English and Spanish`() = runComposeUiTest {
+        turn = turn.copy(
+            running = turn.running.map { if (it.id == "a") it.copy(size = BuildSize.SMALL) else it },
+            waiting = turn.waiting.map { it.copy(request = BuildSize.SMALL.key) },
+        )
+        val machine = machine()
+        runBlocking { machine.buildTurn.refresh() }
+        var strings by mutableStateOf<Strings>(EnglishStrings)
+        setContent {
+            CompositionLocalProvider(LocalStrings provides strings) { MaterialTheme { BuildSlotsView(machine) { _, _ -> } } }
+        }
+
+        onAllNodesWithText("small build").assertCountEquals(2)
+        onNodeWithText("takes half a slot", substring = true).assertIsDisplayed()
+
+        strings = SpanishStrings
+
+        onAllNodesWithText("build pequeño").assertCountEquals(2)
+        onNodeWithText("ocupa medio hueco", substring = true).assertIsDisplayed()
     }
 
     @Test

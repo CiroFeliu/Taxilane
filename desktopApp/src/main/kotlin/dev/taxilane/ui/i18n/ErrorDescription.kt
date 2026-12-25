@@ -5,6 +5,7 @@ import dev.taxilane.domain.model.CustomPoolFailure
 import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.model.HerdrAppError
 import dev.taxilane.domain.model.ProjectsFileReplaced
+import dev.taxilane.domain.model.RunningAgentsUnchecked
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.usecase.GitFailureCause
 import dev.taxilane.domain.usecase.classifyGitFailure
@@ -61,6 +62,7 @@ private fun technicalDetailsOf(error: Throwable): TechnicalDetails? = when (erro
     is WorktreeError.AppleToolFailed -> TechnicalDetails(error.command, error.exitCode, error.output)
     is WorktreeError.EmulatorExitedEarly -> TechnicalDetails(emptyList(), null, error.lastLogLines)
     is WorktreeError.AndroidToolFailed -> TechnicalDetails(error.command, error.exitCode, error.output)
+    is RunningAgentsUnchecked -> TechnicalDetails(null, null, error.detail)
     is WorktreeError.ProcessListingFailed -> TechnicalDetails(error.command, error.exitCode, "")
     is WorktreeError.WorktreeFolderInUse -> TechnicalDetails(error.command, error.exitCode, error.errorOutput)
     is WorktreeError.WorktreeLocked -> TechnicalDetails(error.command, error.exitCode, error.errorOutput)

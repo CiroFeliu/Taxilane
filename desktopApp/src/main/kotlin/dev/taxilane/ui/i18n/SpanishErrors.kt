@@ -15,6 +15,7 @@ import dev.taxilane.domain.model.ShellQuoting
 import dev.taxilane.domain.model.MacPermission
 import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.model.HerdrAppError
+import dev.taxilane.domain.model.RunningAgentsUnchecked
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.UnavailableReason
 import dev.taxilane.domain.model.UnavailableLocalFile
@@ -388,6 +389,10 @@ private fun spanishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
     is WorktreeError.WorktreeLocked -> ErrorTexts(
         "${error.path} está bloqueado${error.reason?.let { " ($it)" }.orEmpty()}.",
         "Elimínalo forzándolo para saltarte el bloqueo, o desbloquéalo con git worktree unlock.",
+    )
+    is RunningAgentsUnchecked -> ErrorTexts(
+        "No se pudieron comprobar los agentes en ejecución, así que no se borró nada.",
+        "Listar los procesos del equipo se quedó sin tiempo; vuelve a intentarlo.",
     )
     is WorktreeError.AgentRunningInWorktree -> ErrorTexts(
         "${error.agents.joinToString()} se está ejecutando en ${error.path}.",

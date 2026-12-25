@@ -2131,4 +2131,14 @@ class MultirepoCommandsTest {
 
         assertTrue(out.contains("  app  $appBase  project=product\\u001b[2Japp"))
     }
+
+    @Test
+    fun `multirepo list escapes an invisible character outside the basic plane`() {
+        source.declarations[folder] = declaration.copy(name = "product")
+        projects.save(Project("app", "product\uDB40\uDC67app", ProjectConfig(appBase, "$worktreesRoot/app", emptyList())))
+
+        assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list")))
+
+        assertTrue(out.contains("  app  $appBase  project=product\\udb40\\udc67app"))
+    }
 }

@@ -72,6 +72,73 @@ class HeavyBuildCommandTest {
     }
 
     @Test
+    fun `Gradle invocations that only read the build aren't flagged`() {
+        listOf(
+            "./gradlew --help",
+            "gradle -h",
+            "./gradlew test koverVerify --dry-run",
+            "./gradlew -m build",
+            "./gradlew projects",
+            "./gradlew -q properties",
+            "./gradlew properties --property version",
+            "./gradlew :core:dependencies --configuration runtimeClasspath",
+            "./gradlew core:dependencyInsight --dependency okio --configuration compileClasspath",
+            "./gradlew buildEnvironment",
+            "./gradlew javaToolchains",
+            "./gradlew :core:outgoingVariants --variant apiElements",
+            "./gradlew :core:resolvableConfigurations",
+            "./gradlew :core:tasks --group verification :cli:help",
+        ).forEach { assertEquals(emptyList(), flagged(it), it) }
+    }
+
+    @Test
+    fun `reports next to a build and options used as values are flagged`() {
+        listOf(
+            "./gradlew dependencies build",
+            "./gradlew :core:dependencies :core:test",
+            "./gradlew test --args \"-m\"",
+            "./gradlew test --tests --help",
+            "./gradlew printDependencies",
+        ).forEach { assertEquals(listOf(it), flagged(it), it) }
+    }
+
+    @Test
+    fun `Maven invocations that only read the build aren't flagged`() {
+        listOf(
+            "mvn --help",
+            "./mvnw -h",
+            "./mvnw -q help:evaluate -Dexpression=project.version -DforceStdout",
+            "mvn help:effective-pom help:active-profiles",
+            "mvn -pl core dependency:tree",
+            "mvn dependency:tree > >(tee tree.txt)",
+        ).forEach { assertEquals(emptyList(), flagged(it), it) }
+    }
+
+    @Test
+    fun `Maven builds next to a report are flagged`() {
+        listOf(
+            "mvn",
+            "mvn -q",
+            "mvn help:evaluate verify",
+            "mvn dependency:tree package",
+            "mvn dependency:go-offline",
+            "mvn -f help:evaluate",
+        ).forEach { assertEquals(listOf(it), flagged(it), it) }
+    }
+
+    @Test
+    fun `Xcode and Swift invocations that only read the build aren't flagged`() {
+        listOf(
+            "xcodebuild -showTestPlans -scheme App",
+            "xcodebuild -help",
+            "xcodebuild -usage",
+            "swift build --show-bin-path",
+            "swift build -c release --show-bin-path",
+        ).forEach { assertEquals(emptyList(), flagged(it), it) }
+        assertEquals(listOf("swift test --show-bin-path"), flagged("swift test --show-bin-path"))
+    }
+
+    @Test
     fun `commands that only mention a tool aren't flagged`() {
         assertEquals(emptyList(), flagged("grep -r gradle docs"))
         assertEquals(emptyList(), flagged("echo xcodebuild"))
@@ -110,7 +177,7 @@ class HeavyBuildCommandTest {
         assertEquals(listOf("./gradlew build"), flagged("echo `./gradlew build`"))
         assertEquals(listOf("mvn verify"), flagged("cd app || exit 1\nmvn verify"))
         assertEquals(listOf("./mvnw test"), flagged("gh pr create --body \"Result: `./mvnw test`\""))
-        assertEquals(listOf("./gradlew -q properties"), flagged("echo \"version \$(./gradlew -q properties)\""))
+        assertEquals(listOf("./gradlew -q printSize"), flagged("echo \"size \$(./gradlew -q printSize)\""))
         assertEquals(listOf("./gradlew test"), flagged("# don't run in parallel\n./gradlew test"))
         assertEquals(listOf("./gradlew test"), flagged("echo \$((1<<4))\n./gradlew test"))
         assertEquals(listOf("./gradlew :\$m:test"), flagged("for m in a b; do ./gradlew :\$m:test; done"))
@@ -229,7 +296,7 @@ class HeavyBuildCommandTest {
 
     @Test
     fun `builds inside process substitutions are flagged`() {
-        assertEquals(listOf("./gradlew -q dependencies"), flagged("diff <(./gradlew -q dependencies) deps.txt"))
+        assertEquals(listOf("./gradlew -q printSize"), flagged("diff <(./gradlew -q printSize) size.txt"))
         assertEquals(listOf("./gradlew build"), flagged("./gradlew tasks > >(./gradlew build)"))
         assertEquals(listOf("./gradlew build"), flagged("./gradlew tasks > \$(./gradlew build)"))
     }

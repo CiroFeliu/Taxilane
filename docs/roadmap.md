@@ -115,7 +115,6 @@ A demo on another Mac showed why: the app, opened from the Dock, gets macOS's mi
 Neither showed up on the developer's machine, whose own setup hides them.
 In order:
 
-- Starting Taxilane's background commands in the packaged app, whose runtime has no `bin/java`, and never failing a Claude Code hook because one of them can't start ([#443](https://github.com/CiroFeliu/Taxilane/issues/443)).
 - Tests that hold the product to it:
   - Raising the coverage floors that CI enforces up to 100%: the lines (97% today) and branches (97%) of the desktop app outside its composables, which the end-to-end tests cover.
     Lines of `core` and `cli`, branches of `cli`, every branch of `core` that some input can reach, and the desktop app's texts and project settings are already covered.
@@ -141,7 +140,6 @@ Taxilane 1.0.0 keeps the ShogunAi names working until January 10, 2027, and the 
 - Finding the root cause of the errors that closed the Preferences window, from the entries the isolation now leaves in the diagnostics log, and of the native crash seen on another machine that left an empty diagnostic report.
 - Checking on a real Windows machine that removing and cleaning up worktrees with build outputs deeper than 260 characters now succeeds (Git's long path support and the leftover fallback are covered by tests with fakes only).
 - Moving the per-project ports of `ProjectWorktrees` that still run on the caller's dispatcher (emulator and simulator states, ports, releasing resources) off the interface thread, as the machine views now do.
-- Hiding whole, in the diagnostics log and report, the paths with spaces other than the Herdr plugin's folder: today only the part before the first space is replaced.
 - Checking the state of Maven daemons on a real mvnd 2.x daemon: it was checked on mvnd 1.0.6, and 2.x is covered by its sources and by tests with its log argument.
 - Support for bare repositories with worktrees (the "bare clone" layout), which changes what the base repository and copying from it mean.
   Today Taxilane rejects them with a specific error.
@@ -162,7 +160,6 @@ Left out:
 
 - Moving the build turn's errors under the ones the app describes.
 - Showing a worktree's running build or its place in the build queue in its row and its detail.
-- Weighing builds by size, so a single-module compile doesn't take the same slot as a full test run, and learning more light invocations than `--version`, `--stop`, `help` and `tasks`.
 - Builds started by scripts or by agents without Claude Code's hooks, which only the guide reaches today.
 
 ### Provisioning and resources of mobile stacks
@@ -210,7 +207,6 @@ Provisioning and bounded resources for the stacks where a fresh worktree is furt
 - Emptying the exception lists of the design rules: runners wired once in the engine, worktree results that don't grow a field per runner or platform, use case constructors without defaults, and use cases that throw only typed errors.
 - Teaching `FakeGitRepositories` the ignore patterns of `git ls-files`, with their scenarios in the git contract battery, and moving the tests that use `FakeFileManager` to `InMemoryFileManager`.
 - Paying down the detekt baselines module by module.
-- Cleaning `~/.taxilane/notifications/pending.json`: an entry whose Claude session record is gone is never observed again, so it stays in the file forever.
 - A machine-wide state lock that can be awaited without pinning a thread, so cancelling a device acquisition reaches the work done under the lock.
 - Letting cancellations through in the command-line tool and the desktop app as `core` now does, where `runCatching` still turns one into an ordinary failure.
 - Importing detekt's reports into the [quality dashboard](process/quality-dashboard.md) once detekt is in `develop`: running its tasks before `sonar` in the `Quality` workflow and passing each module's reports in `sonar.kotlin.detekt.reportPaths`.

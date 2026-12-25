@@ -1,5 +1,6 @@
 package dev.taxilane.ui.worktree
 
+import dev.taxilane.domain.usecase.AgentDetection
 import dev.taxilane.domain.usecase.worktreeComposeProjectName
 import dev.taxilane.domain.model.ComposeProject
 import dev.taxilane.domain.FakeComposeProjectSource
@@ -179,7 +180,7 @@ class ProjectWorktreesStatesTest {
         resolveMainBranch = ResolveMainBranchUseCase(config, executor),
         readStatus = ReadWorktreeStatusUseCase(executor, FakeFileManager()),
         cleanUp = CleanUpWorktreesUseCase(config, executor),
-        detectAgents = { worktrees -> DetectRunningAgentsUseCase(executor)(config, worktrees) },
+        detectAgents = { worktrees -> DetectRunningAgentsUseCase(executor).detectOnce(config, worktrees) },
         measureSize = MeasureWorktreeSizeUseCase(sizes, dispatcher),
         readFingerprint = ReadGitMetadataFingerprintUseCase(config, files, dispatcher),
         readPorts = { Result.success(emptyMap()) },
@@ -208,7 +209,7 @@ class ProjectWorktreesStatesTest {
     private val devicesDeclared: WorktreeUseCases
         get() = useCases().copy(
             readPorts = { pass(); Result.success(mapOf("PORT" to 4123)) },
-            detectAgents = { pass(); Result.success(emptyMap()) },
+            detectAgents = { pass(); AgentDetection.of(emptyMap()) },
             resolveRecordedBases = { pass(); emptyMap() },
             emulator = EmulatorUseCases.NONE.copy(
                 declared = { true },
@@ -1026,7 +1027,7 @@ class ProjectWorktreesStatesTest {
         val failure = IOException("unreadable")
         val holder = holder(
             useCases().copy(
-                detectAgents = { Result.failure(failure) },
+                detectAgents = { AgentDetection.of(emptyMap(), failure) },
                 emulator = EmulatorUseCases.NONE.copy(
                     declared = { true },
                     readStates = { Result.success(mapOf(path to WorktreeEmulator("emulator-5554", EmulatorState.RUNNING), base to WorktreeEmulator("emulator-5556", EmulatorState.STOPPED))) },
@@ -1125,7 +1126,7 @@ class ProjectWorktreesStatesTest {
         }
         val holder = holder(
             useCases().copy(
-                detectAgents = { Result.failure(IOException("ps failed")) },
+                detectAgents = { AgentDetection.of(emptyMap(), IOException("ps failed")) },
                 resolveMainBranch = ResolveMainBranchUseCase(config, throwing),
                 herdr = HerdrUseCases.NONE.copy(open = { worktree, _ -> opened += worktree.path; Result.success(HerdrOpening(HerdrOutcome.OPENED, "w1:p1", "Claude")) }),
             ),

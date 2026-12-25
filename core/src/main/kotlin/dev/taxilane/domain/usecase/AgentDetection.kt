@@ -3,6 +3,7 @@ package dev.taxilane.domain.usecase
 import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.model.BackgroundShell
 import dev.taxilane.domain.model.RunningAgent
+import dev.taxilane.domain.model.RunningAgentsUnchecked
 
 internal typealias Detected = Map<String, List<DetectedAgent>>
 
@@ -15,8 +16,19 @@ data class AgentDetection internal constructor(
     val scanTimedOut: Boolean
         get() = scanFailure is CommandExecutionException.TimedOut
 
+    val reported: Map<String, List<RunningAgent>>?
+        get() = agents.takeUnless { scanFailure != null && it.isEmpty() }
+
+    val worktreesInUse: Set<String>
+        get() = agents.filterValues { running -> running.any { it.keepsWorktreeInUse } }.keys
+
+    val unchecked: RunningAgentsUnchecked?
+        get() = (scanFailure as? CommandExecutionException.TimedOut)?.let { RunningAgentsUnchecked(it.message) }
+
     companion object {
         val NONE = AgentDetection(emptyMap(), AgentProcesses(), null)
+
+        fun of(agents: Map<String, List<RunningAgent>>, scanFailure: Throwable? = null) = AgentDetection(agents, AgentProcesses(), scanFailure)
     }
 }
 

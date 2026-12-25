@@ -64,7 +64,7 @@ fun MachineSummary.text(resource: MachineResource, strings: Strings): String {
         MachineResource.COMPOSE_PROJECTS -> strings.composeProjectsSummary(count)
         MachineResource.DESKTOP_TURN -> if (holder == null && count == 0) strings.desktopTurnFree else strings.desktopTurnSummary(holder, count)
         MachineResource.PHYSICAL_DEVICES -> strings.physicalDevicesSummary(count, held)
-        MachineResource.BUILD_SLOTS -> strings.buildSlotsSummary(poolInUse ?: 0, poolLimit, count)
+        MachineResource.BUILD_SLOTS -> strings.buildSlotsSummary(buildSlotsFigure(strings), count)
         MachineResource.XCODE_DERIVED_DATA -> when {
             calculating -> "$count · ${strings.calculating}"
             quotaBytes != null -> strings.derivedDataQuotaUsage(formatSize(bytes ?: 0), formatSize(quotaBytes), quotaAutomatic)
@@ -73,6 +73,9 @@ fun MachineSummary.text(resource: MachineResource, strings: Strings): String {
     }
     return if (pool == null) base else "$base · $pool"
 }
+
+fun MachineSummary.buildSlotsFigure(strings: Strings): String =
+    if (poolLimit == null || slotsInUse == null) strings.poolSummary(poolInUse ?: 0, poolLimit) else strings.slotsSummary(slotsInUse, poolLimit)
 
 fun formatMemorySetting(size: String): String {
     val unit = when (size.last().lowercaseChar()) {
