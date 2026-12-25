@@ -80,7 +80,9 @@ class InstallationReportTextTest {
         )
 
         val broken = InstallationFinding.TaxilaneCommand(CommandLineToolState.BROKEN, launcher, folder, false)
-        assertEquals("The taxilane command at $launcher is incomplete or points to a Taxilane app that no longer exists", summary(CheckState.FAILED, broken))
+        assertEquals("The taxilane command at $launcher points to a Taxilane app that no longer exists", summary(CheckState.FAILED, broken))
+        assertEquals("The taxilane command at $launcher is incomplete", summary(CheckState.FAILED, broken.copy(state = CommandLineToolState.INCOMPLETE)))
+        assertEquals(fix(CheckState.FAILED, broken), fix(CheckState.FAILED, broken.copy(state = CommandLineToolState.INCOMPLETE)))
         assertEquals("Install the command again from the desktop app's Preferences › Claude Code", fix(CheckState.FAILED, broken))
 
         val missing = InstallationFinding.TaxilaneCommand(CommandLineToolState.MISSING, null, null, false)
@@ -109,6 +111,10 @@ class InstallationReportTextTest {
         assertEquals(
             "Claude Code hooks run 'taxilane', whose launcher no longer exists",
             summary(CheckState.FAILED, noTaxilane.copy(taxilane = CommandLineToolState.BROKEN)),
+        )
+        assertEquals(
+            "Claude Code hooks run 'taxilane', which is incomplete",
+            summary(CheckState.FAILED, noTaxilane.copy(taxilane = CommandLineToolState.INCOMPLETE)),
         )
         assertEquals(
             "Claude Code hooks run 'taxilane', which isn't on the PATH",

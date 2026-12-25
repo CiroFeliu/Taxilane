@@ -46,8 +46,8 @@ class ClaudeHooksStateTest {
         hooks = ClaudeCodeHooks(files),
         settingsPath = { path },
         tool = tool,
-        noticeDismissedStore = { false },
-        rememberNoticeDismissed = {},
+        installNotice = NoticeDismissal({ false }) {},
+        repairNotice = NoticeDismissal({ false }) {},
     )
 
     private fun installedByApp() {
@@ -167,13 +167,26 @@ class ClaudeHooksStateTest {
         state.refresh()
 
         assertEquals(CommandLineToolState.BROKEN, state.toolStatus?.state)
-        assertTrue(state.suggestsInstalling)
+        assertTrue(state.suggestsRepairing)
+        assertFalse(state.suggestsInstalling)
         assertNull(state.installAction)
 
         launcherFiles.others += appLauncher
         state.installTool()
 
-        assertFalse(state.suggestsInstalling)
+        assertFalse(state.suggestsRepairing)
+    }
+
+    @Test
+    fun `a broken command without hooks doesn't suggest a repair`() = runBlocking<Unit> {
+        launcherFiles.links["/usr/local/bin/taxilane"] = appLauncher
+        val state = state()
+
+        state.refresh()
+
+        assertTrue(state.toolNeedsRepair)
+        assertFalse(state.suggestsRepairing)
+        assertTrue(state.suggestsInstalling)
     }
 
     private suspend fun ClaudeHooksState.awaitHooksStatus(expected: HooksInstallState) = withTimeout(5_000) {

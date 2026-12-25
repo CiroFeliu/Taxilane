@@ -265,8 +265,8 @@ class TourUiTest {
                 override suspend fun remove(folder: String) = Unit
             },
         ),
-        noticeDismissedStore = { true },
-        rememberNoticeDismissed = {},
+        installNotice = NoticeDismissal({ true }) {},
+        repairNotice = NoticeDismissal({ true }) {},
     ).also { runBlocking { it.refresh() } }
 
     @Test
@@ -467,8 +467,8 @@ class TourUiTest {
                     override suspend fun remove(folder: String) = Unit
                 },
             ),
-            noticeDismissedStore = { true },
-            rememberNoticeDismissed = {},
+            installNotice = NoticeDismissal({ true }) {},
+            repairNotice = NoticeDismissal({ true }) {},
         )
         val state = TourState(FakeTour(toolAvailable = false).actions).also { it.start() }
         showDialog(state, unread)

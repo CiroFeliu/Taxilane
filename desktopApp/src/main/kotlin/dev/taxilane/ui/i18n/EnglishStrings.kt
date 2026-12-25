@@ -270,7 +270,8 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
         CommandLineToolState.INSTALLED_NOT_ON_PATH ->
             if (status.restartNeeded) "The taxilane command is installed; restart your terminal and Claude Code to use it"
             else "The taxilane command is installed but its folder isn't on your PATH"
-        CommandLineToolState.BROKEN -> "The taxilane command is incomplete or points to an app that is no longer there"
+        CommandLineToolState.BROKEN -> "The taxilane command points to an app that is no longer there"
+        CommandLineToolState.INCOMPLETE -> "The taxilane command is incomplete"
         CommandLineToolState.MISSING -> "The taxilane command isn't installed"
     }
     override val commandLineToolNeededByHooks = "Taxilane's Claude Code hooks run the taxilane command, so it must be installed first."
@@ -299,6 +300,7 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
         "Replace in ${replacement.event}: ${replacement.from.joinToString()} with ${replacement.to}"
     override fun claudeHooksRemoved(entry: HookEntry) = "Remove from ${entry.event}: ${entry.command}"
     override val claudeHooksNoticeMessage = "Claude is running without a known state. Install Taxilane's Claude Code hooks to see when it needs you."
+    override val claudeHooksRepairMessage = "Taxilane's Claude Code hooks can't run until you repair the taxilane command they use. Meanwhile, Claude can't tell Taxilane when it needs you."
     override val claudeHooksNoticeDismiss = "Dismiss"
     override fun agentPhaseName(phase: AgentPhase) = when (phase) {
         AgentPhase.NEEDS_YOU -> "needs you"

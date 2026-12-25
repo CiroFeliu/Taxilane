@@ -16,9 +16,10 @@ data class CommandLineToolStatus(
     val restartNeeded: Boolean = false,
     val canInstall: Boolean = false,
     val installedByApp: Boolean = false,
+    val hooksFindAnother: Boolean = false,
 ) {
     val usableByHooks: Boolean
-        get() = state == CommandLineToolState.AVAILABLE || (state == CommandLineToolState.INSTALLED_NOT_ON_PATH && restartNeeded)
+        get() = hooksFindAnother || state == CommandLineToolState.AVAILABLE || (state == CommandLineToolState.INSTALLED_NOT_ON_PATH && restartNeeded)
 }
 
 data class AppPackage(val launcher: String?, val resources: String? = null)
@@ -55,8 +56,10 @@ class CommandLineTool(
     suspend fun status(): CommandLineToolStatus {
         val canInstall = appLauncher != null
         val owned = ownedLauncher()
-        if (owned != null && !isComplete(owned)) {
-            return CommandLineToolStatus(CommandLineToolState.BROKEN, owned.path, folderOf(owned.path), canInstall = canInstall, installedByApp = true)
+        val failure = owned?.let(::failureOf)
+        if (owned != null && failure != null) {
+            val folder = folderOf(owned.path)
+            return CommandLineToolStatus(failure, owned.path, folder, canInstall = canInstall, installedByApp = true, hooksFindAnother = hooksFindTaxilaneOutside(folder))
         }
         val found = if (owned != null) owned.path else findTaxilane()
         if (found == null) return CommandLineToolStatus(CommandLineToolState.MISSING, canInstall = canInstall)
@@ -162,10 +165,21 @@ class CommandLineTool(
 
     private fun isForeignScript(path: String): Boolean = files.exists(path) && !isOwnScript(path)
 
-    private fun isComplete(owned: OwnedLauncher): Boolean {
-        val target = owned.target?.takeIf(files::exists) ?: return false
-        return os != HostOs.WINDOWS || isForeignScript(windowsShellScript) || files.readText(windowsShellScript)?.contains(shellPath(target)) == true
+    private fun failureOf(owned: OwnedLauncher): CommandLineToolState? = when {
+        owned.target == null -> CommandLineToolState.INCOMPLETE
+        !files.exists(owned.target) -> CommandLineToolState.BROKEN
+        os == HostOs.WINDOWS && !shellScriptRuns(owned.target) -> CommandLineToolState.INCOMPLETE
+        else -> null
     }
+
+    private fun hooksFindTaxilaneOutside(folder: String): Boolean {
+        val names = if (os == HostOs.WINDOWS) listOf("taxilane", "taxilane.exe") else listOf("taxilane")
+        return pathFolders().filter { normalize(it) != normalize(folder) }
+            .any { other -> names.any { files.exists("${other.trimEnd('/', '\\')}$separator$it") } }
+    }
+
+    private fun shellScriptRuns(java: String): Boolean =
+        isForeignScript(windowsShellScript) || files.readText(windowsShellScript)?.contains(shellPath(java)) == true
 
     private fun linkFolders(): List<String> = userBinFolders
 

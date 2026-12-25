@@ -68,7 +68,7 @@ Los hooks que instala, todos de tipo `command`:
 | `PreToolUse`, para los comandos `Bash` que mencionan `computer` (`"if": "Bash(*computer *)"`) | `taxilane hook desktop-turn` |
 | `PreToolUse`, para las herramientas de computer use de Claude que actúan sobre el escritorio (clics, escritura, teclas, desplazamiento, abrir una app, escribir el portapapeles, lotes) | `taxilane hook desktop-turn` |
 
-Los hooks ejecutan `taxilane`, así que debe estar en el `PATH` del shell desde el que ejecutas Claude Code. En la app de escritorio, Preferencias y el aviso de hooks del tablero muestran este requisito junto a "Instalar", lo mantienen desactivado hasta que el comando esté disponible y ofrecen "Instalar herramienta de línea de comandos" (consulta [El comando `taxilane`](guide/installation.es.md#el-comando-taxilane)).
+Los hooks ejecutan `taxilane`, así que debe estar en el `PATH` del shell desde el que ejecutas Claude Code. En la app de escritorio, Preferencias y el aviso de hooks del tablero muestran este requisito junto a "Instalar", lo mantienen desactivado hasta que el comando esté disponible y ofrecen "Instalar herramienta de línea de comandos" (consulta [El comando `taxilane`](guide/installation.es.md#el-comando-taxilane)). Cuando los hooks están instalados pero el comando está incompleto o apunta a una app que ya no está, los hooks no pueden ejecutarse, y un aviso sobre el tablero ofrece "Reparar herramienta de línea de comandos".
 
 Qué pasa entonces:
 

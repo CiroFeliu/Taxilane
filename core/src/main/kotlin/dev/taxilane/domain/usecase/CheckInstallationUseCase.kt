@@ -91,7 +91,7 @@ class CheckInstallationUseCase(
         val state = when (status.state) {
             CommandLineToolState.AVAILABLE -> CheckState.PASSED
             CommandLineToolState.INSTALLED_NOT_ON_PATH -> CheckState.WARNING
-            CommandLineToolState.BROKEN, CommandLineToolState.MISSING -> CheckState.FAILED
+            CommandLineToolState.BROKEN, CommandLineToolState.INCOMPLETE, CommandLineToolState.MISSING -> CheckState.FAILED
         }
         return InstallationCheck(state, InstallationFinding.TaxilaneCommand(status.state, status.launcher, status.folder, status.restartNeeded))
     }

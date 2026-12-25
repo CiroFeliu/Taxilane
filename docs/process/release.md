@@ -58,7 +58,9 @@ Each script then checks what the test suite can't see because it runs on a JDK:
 - **The hooks** (`check-hooks.sh`). The commands of `SessionStart`, `Notification` and `Stop` are read from Claude Code's settings and run with the shell Claude Code uses (`sh`, or Git Bash on Windows) as inside a Herdr pane. A stand-in `herdr` records that the session's start, "needs you" and "done" arrive, which also checks that the installed app can start its [background commands](../architecture/notifications.md#background-commands). On Windows the stand-in is a small `herdr.exe` the script compiles.
 - **Uninstalling** (`check-uninstall.sh`), last. `taxilane uninstall --yes` must leave no hooks, agents' guides, Gradle init script, `taxilane` command or `~/.taxilane`, nor its folder on Windows' `PATH`, and running it again must find nothing.
 
-`smoke-windows.ps1` has its own version of these checks.
+`smoke-windows.ps1` has its own version of these checks, and one more before uninstalling: an install updated from 1.4.1.
+It puts back the `taxilane.cmd` that version wrote, without the shell script Git Bash needs, and marks the notice that suggests installing the hooks as dismissed.
+`taxilane doctor` must then say that the command is incomplete, and the app, started again in its smoke-test mode, must suggest the repair (`hooks.repairSuggested` in its report) and do it, after which the hooks must run in Git Bash.
 
 Two more jobs install the package manager manifests the release will push, rendered by the same scripts from the installers just built, before anything is published:
 

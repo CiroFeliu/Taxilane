@@ -25,8 +25,8 @@ class ClaudeHooksState(
     private val hooks: ClaudeCodeHooks,
     private val settingsPath: () -> String,
     private val tool: CommandLineTool,
-    private val noticeDismissedStore: () -> Boolean,
-    private val rememberNoticeDismissed: () -> Unit,
+    val installNotice: NoticeDismissal,
+    val repairNotice: NoticeDismissal,
 ) {
     var status by mutableStateOf<HooksStatus?>(null)
         private set
@@ -42,8 +42,6 @@ class ClaudeHooksState(
         private set
     var toolReadError by mutableStateOf<Throwable?>(null)
         private set
-    var noticeDismissed by mutableStateOf(noticeDismissedStore())
-        private set
 
     val installAction: HooksAction? get() = when (status?.state) {
         HooksInstallState.MISSING -> HooksAction.INSTALL
@@ -55,15 +53,20 @@ class ClaudeHooksState(
 
     val toolNeedsAttention: Boolean get() = toolStatus?.usableByHooks == false
 
+    val offersToolInstallation: Boolean
+        get() = toolStatus?.canInstall == true && (toolNeedsRepair || toolStatus?.state == CommandLineToolState.MISSING)
+
     val canChangeHooks: Boolean get() = toolReady
 
     val canRemove: Boolean get() = status?.state.let { it == HooksInstallState.INSTALLED || it == HooksInstallState.OUTDATED }
 
     val suggestsInstalling: Boolean
-        get() = !noticeDismissed && toolStatus != null && (installAction != null || installedHooksCannotRun)
+        get() = !installNotice.dismissed && toolStatus != null && installAction != null
 
-    private val installedHooksCannotRun: Boolean
-        get() = status?.state == HooksInstallState.INSTALLED && toolStatus?.state == CommandLineToolState.BROKEN
+    val suggestsRepairing: Boolean
+        get() = !repairNotice.dismissed && canRemove && toolNeedsRepair && toolNeedsAttention
+
+    val toolNeedsRepair: Boolean get() = toolStatus?.state?.needsRepair == true
 
     suspend fun refresh() = coroutineScope {
         launch { refreshHooks() }
@@ -80,9 +83,10 @@ class ClaudeHooksState(
 
     suspend fun refreshTool() {
         toolReadError = null
-        runSuspendCatching { withContext(Dispatchers.IO) { tool.status() } }
-            .onSuccess { toolStatus = it }
-            .onFailure { toolReadError = it }
+        runSuspendCatching {
+            toolStatus = withContext(Dispatchers.IO) { tool.status() }
+            if (!toolNeedsRepair) repairNotice.forget()
+        }.onFailure { toolReadError = it }
     }
 
     suspend fun installTool() {
@@ -123,11 +127,6 @@ class ClaudeHooksState(
         val result = if (change.action == HooksAction.REMOVE) hooks.uninstall(change.path) else hooks.install(change.path)
         result.onFailure { error = it }
         status = hooks.status(change.path).getOrNull() ?: status
-    }
-
-    fun dismissNotice() {
-        noticeDismissed = true
-        rememberNoticeDismissed()
     }
 
     fun dismissError() {

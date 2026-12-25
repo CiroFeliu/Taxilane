@@ -3,7 +3,6 @@ package dev.taxilane.smoke
 import dev.taxilane.domain.model.Project
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.Worktree
-import dev.taxilane.domain.model.CommandLineToolState
 import dev.taxilane.domain.usecase.CommandLineToolStatus
 import dev.taxilane.domain.model.HooksInstallState
 import dev.taxilane.ui.projectconfig.ProjectConfigViewModel
@@ -23,6 +22,7 @@ class SmokeTestScenario(
     private val createWorktree: suspend (config: ProjectConfig, taskId: String) -> Result<Worktree>,
 ) {
     private val steps = mutableListOf<SmokeStep>()
+    private var repairSuggested = false
     private var tourReached: TourStep? = null
     private var tourToolStepShown = false
     private var worktreePath: String? = null
@@ -40,6 +40,7 @@ class SmokeTestScenario(
             steps = steps.toList(),
             commandLineTool = hooks.toolStatus,
             hooksState = hooks.status?.state,
+            repairSuggested = repairSuggested,
             tourReached = tourReached,
             tourToolStepShown = tourToolStepShown,
             worktreePath = worktreePath,
@@ -49,14 +50,14 @@ class SmokeTestScenario(
 
     private suspend fun readCommand() {
         hooks.refresh()
+        repairSuggested = hooks.suggestsRepairing
         val status = hooks.toolStatus ?: return fail(SmokeStepName.READ_COMMAND, "the command-line tool's state couldn't be read")
         pass(SmokeStepName.READ_COMMAND, describe(status))
     }
 
     private suspend fun installCommand() {
         val status = hooks.toolStatus ?: return skip(SmokeStepName.INSTALL_COMMAND, "state unknown")
-        val offered = hooks.toolNeedsAttention && status.canInstall && status.state != CommandLineToolState.INSTALLED_NOT_ON_PATH
-        if (!offered) return skip(SmokeStepName.INSTALL_COMMAND, "not offered: ${describe(status)}")
+        if (!hooks.offersToolInstallation) return skip(SmokeStepName.INSTALL_COMMAND, "not offered: ${describe(status)}")
         hooks.installTool()
         val error = hooks.toolError
         val installed = hooks.toolStatus

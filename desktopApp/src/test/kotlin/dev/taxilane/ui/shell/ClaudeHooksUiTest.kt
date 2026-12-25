@@ -59,11 +59,11 @@ class ClaudeHooksUiTest {
         hooks = ClaudeCodeHooks(files),
         settingsPath = { path },
         tool = tool,
-        noticeDismissedStore = { dismissed },
-        rememberNoticeDismissed = {
-            dismissed = true
+        installNotice = NoticeDismissal({ dismissed }) {
+            dismissed = it
             dismissals++
         },
+        repairNotice = NoticeDismissal({ false }) {},
     )
 
     @Test

@@ -283,6 +283,7 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     fun claudeHooksReplaced(replacement: HookReplacement): String
     fun claudeHooksRemoved(entry: HookEntry): String
     val claudeHooksNoticeMessage: String
+    val claudeHooksRepairMessage: String
     val claudeHooksNoticeDismiss: String
     val allProjects: String
     val projectLabel: String

@@ -49,6 +49,7 @@ class SmokeTestLaunchTest {
             ),
             commandLineTool = CommandLineToolStatus(CommandLineToolState.AVAILABLE, "/opt/homebrew/bin/taxilane", "/opt/homebrew/bin", canInstall = true, installedByApp = true),
             hooksState = HooksInstallState.INSTALLED,
+            repairSuggested = true,
             tourReached = TourStep.OPEN_AGENT,
             worktreePath = "/projects/main-repo-worktrees/smoke-app",
             copiedFiles = listOf(".env.local"),
@@ -65,6 +66,7 @@ class SmokeTestLaunchTest {
         assertEquals("/opt/homebrew/bin", tool.getValue("folder").jsonPrimitive.content)
         assertTrue(tool.getValue("usableByHooks").jsonPrimitive.boolean)
         assertEquals("INSTALLED", json.getValue("hooks").jsonObject.getValue("state").jsonPrimitive.content)
+        assertTrue(json.getValue("hooks").jsonObject.getValue("repairSuggested").jsonPrimitive.boolean)
         assertEquals("OPEN_AGENT", json.getValue("tour").jsonObject.getValue("reached").jsonPrimitive.content)
         assertEquals(".env.local", json.getValue("worktree").jsonObject.getValue("copiedFiles").jsonArray.single().jsonPrimitive.content)
     }

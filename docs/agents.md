@@ -68,7 +68,7 @@ The hooks it installs, each one a `command` hook:
 | `PreToolUse`, for `Bash` commands that mention `computer` (`"if": "Bash(*computer *)"`) | `taxilane hook desktop-turn` |
 | `PreToolUse`, for Claude's computer-use tools that act on the desktop (clicks, typing, keys, scrolling, opening an app, writing the clipboard, batches) | `taxilane hook desktop-turn` |
 
-The hooks run `taxilane`, so it must be on the `PATH` of the shell you run Claude Code from. In the desktop app, Preferences and the board's hooks notice show this prerequisite next to "Install", keep it disabled until the command is available and offer "Install command-line tool" (see [The `taxilane` command](guide/installation.md#the-taxilane-command)).
+The hooks run `taxilane`, so it must be on the `PATH` of the shell you run Claude Code from. In the desktop app, Preferences and the board's hooks notice show this prerequisite next to "Install", keep it disabled until the command is available and offer "Install command-line tool" (see [The `taxilane` command](guide/installation.md#the-taxilane-command)). When the hooks are installed but the command is incomplete or points to an app that is gone, the hooks can't run, and a notice above the board offers "Repair command-line tool".
 
 What happens then:
 

@@ -55,7 +55,8 @@ internal fun spanishInstallationSummary(check: InstallationCheck): String = when
     is InstallationFinding.TaxilaneCommand -> when (finding.state) {
         CommandLineToolState.AVAILABLE -> "El comando taxilane está en ${finding.launcher}"
         CommandLineToolState.INSTALLED_NOT_ON_PATH -> "El comando taxilane está en ${finding.launcher}, pero ${finding.folder} no está en el PATH"
-        CommandLineToolState.BROKEN -> "El comando taxilane de ${finding.launcher} está incompleto o apunta a una app que ya no está"
+        CommandLineToolState.BROKEN -> "El comando taxilane de ${finding.launcher} apunta a una app que ya no está"
+        CommandLineToolState.INCOMPLETE -> "El comando taxilane de ${finding.launcher} está incompleto"
         CommandLineToolState.MISSING -> "El comando taxilane no está instalado"
     }
     is InstallationFinding.Hooks -> when {
@@ -65,6 +66,7 @@ internal fun spanishInstallationSummary(check: InstallationCheck): String = when
         check.state == CheckState.PASSED -> "Los hooks de Taxilane para Claude Code están instalados en ${finding.settingsPath}"
         finding.taxilane == CommandLineToolState.INSTALLED_NOT_ON_PATH -> "Los hooks de Claude Code ejecutan taxilane, que no está en el PATH"
         finding.taxilane == CommandLineToolState.BROKEN -> "Los hooks de Claude Code ejecutan taxilane, cuyo lanzador ya no está"
+        finding.taxilane == CommandLineToolState.INCOMPLETE -> "Los hooks de Claude Code ejecutan taxilane, que está incompleto"
         else -> "Los hooks de Claude Code ejecutan taxilane, que no está instalado"
     }
     is InstallationFinding.AgentTool ->
@@ -144,7 +146,7 @@ private fun spanishTaxilaneFix(state: CommandLineToolState, folder: String?, res
     CommandLineToolState.INSTALLED_NOT_ON_PATH ->
         if (restartNeeded) "Reinicia tu terminal y Claude Code para que vean ${folder ?: "su carpeta"}."
         else "Añade ${folder ?: "su carpeta"} a tu PATH."
-    CommandLineToolState.BROKEN -> "Vuelve a instalar el comando desde $SPANISH_PREFERENCES."
+    CommandLineToolState.BROKEN, CommandLineToolState.INCOMPLETE -> "Vuelve a instalar el comando desde $SPANISH_PREFERENCES."
     CommandLineToolState.MISSING, CommandLineToolState.AVAILABLE -> "Instala el comando desde $SPANISH_PREFERENCES."
 }
 

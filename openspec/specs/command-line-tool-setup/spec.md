@@ -41,7 +41,7 @@ The app SHALL offer an "Install command-line tool" action whenever the tool is m
 
 #### Scenario: Incomplete Windows launcher
 - **WHEN** only one of the app's `taxilane.cmd` and shell script is in place, or they run different installs
-- **THEN** the tool reads as broken, the hooks can't use it, and installing it again writes both
+- **THEN** the tool reads as incomplete, not as pointing to an app that is gone, the hooks can't use it unless they find another `taxilane` on the `PATH`, and installing it again writes both
 
 #### Scenario: Someone else's taxilane.cmd
 - **WHEN** a `taxilane.cmd` that the app didn't write is in the folder

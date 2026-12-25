@@ -56,6 +56,7 @@ import dev.taxilane.domain.usecase.DetectInstallChannelUseCase
 import dev.taxilane.infrastructure.GitHubReleaseSource
 import dev.taxilane.infrastructure.JsonUpdatePreferenceRepository
 import dev.taxilane.ui.shell.ClaudeHooksState
+import dev.taxilane.ui.shell.NoticeDismissal
 import dev.taxilane.ui.shell.TourActions
 import dev.taxilane.ui.shell.TourState
 import dev.taxilane.domain.model.CommandLineToolState
@@ -287,8 +288,8 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         hooks = ClaudeCodeHooks(fileManager),
         settingsPath = { ClaudeCodeHooks.userSettingsPath(hostEnvironment.variable("CLAUDE_CONFIG_DIR"), hostEnvironment.home) },
         tool = commandLineTool,
-        noticeDismissedStore = { settingsFile.read().claudeHooksNoticeDismissed },
-        rememberNoticeDismissed = { settingsFile.update { it.copy(claudeHooksNoticeDismissed = true) } },
+        installNotice = NoticeDismissal({ settingsFile.read().claudeHooksNoticeDismissed }) { value -> settingsFile.update { it.copy(claudeHooksNoticeDismissed = value) } },
+        repairNotice = NoticeDismissal({ settingsFile.read().claudeHooksRepairDismissed }) { value -> settingsFile.update { it.copy(claudeHooksRepairDismissed = value) } },
     )
     val tourLocation = TourLocation(hostEnvironment.home)
     val tour = TourState(
