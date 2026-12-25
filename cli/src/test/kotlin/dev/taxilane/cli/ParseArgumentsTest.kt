@@ -265,6 +265,9 @@ class ParseArgumentsTest {
     @Test
     fun `hook herdr-state takes a pane, the event's time and a state or --clear`() {
         assertEquals(HookHerdrState("w1:p2", 42, AgentState.BLOCKED, 4242, "session-1"), command("hook", "herdr-state", "w1:p2", "--seq", "42", "--state", "blocked", "--pid", "4242", "--session", "session-1"))
+        assertEquals(HookHerdrState("w1:p2", 42, AgentState.BLOCKED, permissionPrompt = true), command("hook", "herdr-state", "w1:p2", "--seq", "42", "--state", "blocked", "--permission-prompt"))
+        assertEquals(HookHerdrState("w1:p2", 42, AgentState.DONE, backgroundAgents = true), command("hook", "herdr-state", "w1:p2", "--seq", "42", "--state", "done", "--background-agents"))
+        assertEquals(HookHerdrState("w1:p2", 42, AgentState.DONE, idlePrompt = true), command("hook", "herdr-state", "w1:p2", "--seq", "42", "--state", "done", "--idle-prompt"))
         assertEquals(HookHerdrState("w1:p2", 42), command("hook", "herdr-state", "--clear", "--seq", "42", "w1:p2"))
         val needs = "'hook herdr-state' needs a Herdr pane, --seq and either --state or --clear"
         assertEquals(needs, usageError("hook", "herdr-state", "--seq", "42", "--clear"))

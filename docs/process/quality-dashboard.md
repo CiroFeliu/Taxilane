@@ -23,6 +23,18 @@ The desktop app's translation tables (`desktopApp/src/main/kotlin/dev/taxilane/u
 They are pure data, the same reason they are exempt from the file length cap: the duplicate detector ignores the text of literals, so the English and Spanish tables and the help's entries look like copies of each other.
 They still count for size, issues and coverage.
 
+Besides the modules' Kotlin, the analysis covers the Gradle build scripts and everything in `.github/`: workflows, issue templates, and the packaging and smoke test scripts (YAML, shell, PowerShell, Ruby and JSON).
+Those files count for issues, such as an insecure workflow step, and for size.
+`.github/` is left out of the coverage measure (`sonar.coverage.exclusions` in the root `build.gradle.kts`), because no Kover report can cover a script.
+
+## New code period
+
+SonarQube Cloud judges new code apart from the rest, and its quality gate only looks at new code.
+The project's new code period is **Previous version**: it starts again when an analysis arrives with a different version.
+
+- The version sent (`sonar.projectVersion`) is the one in `integrations/herdr/herdr-plugin.toml`, the only place on `develop` that declares the app's version.
+- It is bumped on `develop` right before a release branch is cut (see [Release](release.md)), so the new code is what has been merged since then, for the next version.
+
 ## How the analysis runs
 
 The `Quality` workflow (`.github/workflows/quality.yml`) runs on every push to `develop` (pull request merges included) and can be started by hand from the Actions tab (**Quality** → **Run workflow**, on `develop`).
@@ -39,8 +51,8 @@ The `Quality` workflow (`.github/workflows/quality.yml`) runs on every push to `
 A broken analysis property would otherwise only show up after merge, when the `Quality` run on `develop` fails.
 The `Sonar configuration` workflow (`.github/workflows/sonar-config.yml`) catches it on the pull request instead.
 
-- It runs on pull requests to `develop` or an `epic/**` branch that change a `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`, `gradle/libs.versions.toml`, `gradle/wrapper/`, `buildSrc/`, `quality.yml` or the workflow itself.
-- It runs the SonarQube Gradle plugin with `sonar.scanner.internal.dumpToFile`, which writes the configuration the scanner would receive and stops before contacting SonarQube Cloud, and then `sonarConfigCheck`, which fails listing every `sonar.sources` or `sonar.tests` path in it that doesn't exist.
+- It runs on pull requests to `develop` or an `epic/**` branch that change a `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`, `gradle/libs.versions.toml`, `gradle/wrapper/`, `buildSrc/`, `integrations/herdr/herdr-plugin.toml`, `quality.yml` or the workflow itself.
+- It runs the SonarQube Gradle plugin with `sonar.scanner.internal.dumpToFile`, which writes the configuration the scanner would receive and stops before contacting SonarQube Cloud, and then `sonarConfigCheck`, which fails listing every `sonar.sources` or `sonar.tests` path in it that doesn't exist, or when the analysis has no `X.Y.Z` version.
 - It needs no secret and never sees `SONAR_TOKEN`; the server and API URLs point at an unreachable local address, so it can't reach SonarQube Cloud whatever the plugin does.
 - It is not a required check, since it only runs on the pull requests that touch those files.
 

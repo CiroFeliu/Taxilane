@@ -1,9 +1,11 @@
 package dev.taxilane.domain.usecase
 
+import dev.taxilane.domain.executor.CommandResult
 import dev.taxilane.domain.executor.CommandTimeouts
 import dev.taxilane.domain.executor.ShellCommandExecutor
 import dev.taxilane.domain.model.MainBranch
 import dev.taxilane.domain.model.ProjectConfig
+import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.runSuspendCatching
 
 class ResolveMainBranchUseCase(
@@ -22,7 +24,7 @@ class ResolveMainBranchUseCase(
 
     private suspend fun remoteDefaultBranch(): String? {
         val result = git("symbolic-ref", "--quiet", "--short", "refs/remotes/$REMOTE/HEAD")
-        if (!result.isSuccess) return null
+        if (!result.found()) return null
         return result.stdout.trim().removePrefix("$REMOTE/").ifEmpty { null }
     }
 
@@ -48,6 +50,14 @@ private suspend fun localBranchRef(executor: ShellCommandExecutor, directory: St
     MainBranch(name, name).takeIf { refExists(executor, directory, "refs/heads/$name") }
 
 private suspend fun refExists(executor: ShellCommandExecutor, directory: String, ref: String): Boolean =
-    executor.executeWithin(listOf("git", "rev-parse", "--verify", "--quiet", ref), CommandTimeouts.GIT_READ, workingDirectory = directory).isSuccess
+    executor.executeWithin(listOf("git", "rev-parse", "--verify", "--quiet", ref), CommandTimeouts.GIT_READ, workingDirectory = directory).found()
+
+private fun CommandResult.found(): Boolean = when (exitCode) {
+    0 -> true
+    EXIT_NOT_FOUND -> false
+    else -> throw WorktreeError.GitCommandFailed(command, exitCode, stderr)
+}
+
+private const val EXIT_NOT_FOUND = 1
 
 private const val REMOTE = "origin"

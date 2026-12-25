@@ -254,11 +254,11 @@ The rule to take the desktop turn SHALL NOT be in the session-start context, sin
 - **THEN** the context doesn't include the rule to take the desktop turn before computer use
 
 ### Requirement: Rule for overlapping changes
-The `worktrees` topic SHALL tell agents to run `taxilane overlap` before opening a pull request and, when it lists files, to tell the person which files and worktrees they share. The rule SHALL NOT be in the session-start context.
+The `worktrees` topic SHALL tell agents to run `taxilane overlap` before opening a pull request and, when it lists files, to tell the person which files and worktrees they share and which of them would conflict. The rule SHALL NOT be in the session-start context.
 
 #### Scenario: Guide
 - **WHEN** the user runs `taxilane guide worktrees`
-- **THEN** the output says to run `taxilane overlap` before opening a pull request and to tell the person about the files it lists
+- **THEN** the output says to run `taxilane overlap` before opening a pull request and to tell the person about the files it lists and which would conflict
 
 #### Scenario: Session context
 - **WHEN** a Claude Code session starts in a worktree
@@ -292,15 +292,23 @@ The `parallel` topic SHALL tell agents, when the runner in use is available, tha
 - **THEN** the context doesn't mention `--new`
 
 ### Requirement: The session context fits twelve lines in any context
-The workflow rules the session-start context carries SHALL fit at most twelve lines in any context, the precedence line and the guide pointer included. The emulator, `android` CLI, iOS simulator and Flutter device rules SHALL be one devices line, and the node, python and Flutter `pub get` rules one dependencies line, each with only the parts that apply to the repository's providers. `taxilane guide resources` SHALL keep those rules in full.
+The workflow rules the session-start context carries SHALL fit at most twelve lines in any context, the precedence line and the guide pointer included. The emulator, `android` CLI, agent-device, iOS simulator and Flutter device rules SHALL be one devices line, and the node, python and Flutter `pub get` rules one dependencies line, each with only the parts that apply to the repository's providers. `taxilane guide resources` SHALL keep those rules in full.
 
 #### Scenario: Every provider
-- **WHEN** a Claude Code session starts in a worktree of a repository that declares the emulator, ios-simulator, flutter, node, python, docker-compose and desktop-app providers and custom pools, and Google's `android` CLI is installed
+- **WHEN** a Claude Code session starts in a worktree of a repository that declares the emulator, ios-simulator, flutter, node, python, docker-compose and desktop-app providers and custom pools, and Google's `android` CLI and agent-device are installed
 - **THEN** the workflow rules fit at most eleven lines, with one devices line and one dependencies line
 
 #### Scenario: Devices line
 - **WHEN** a Claude Code session starts in a worktree of a repository that declares the emulator provider
 - **THEN** one line says to run `taxilane emulator start` before every use of the emulator, with `--wait` in the background when the pool is full, never to run `adb kill-server` nor pass `-s`, `-e` or `-d` to `adb`, and to see `taxilane guide resources`
+
+#### Scenario: Devices line with agent-device
+- **WHEN** a Claude Code session starts in a worktree of a repository that declares the emulator and ios-simulator providers, and agent-device is installed
+- **THEN** the devices line says to pass `--platform android --serial "$ANDROID_SERIAL"` or `--platform ios --udid "$IOS_SIMULATOR_UDID"` to `agent-device open`, never empty
+
+#### Scenario: Devices line with agent-device on one platform
+- **WHEN** a Claude Code session starts in a worktree of a repository that declares the ios-simulator provider and not the emulator provider, and agent-device is installed
+- **THEN** the devices line says to pass `--udid "$IOS_SIMULATOR_UDID"` to `agent-device open` and doesn't mention `--serial`
 
 #### Scenario: Only the declared devices
 - **WHEN** a Claude Code session starts in a worktree of a repository that declares the ios-simulator provider and not the emulator provider

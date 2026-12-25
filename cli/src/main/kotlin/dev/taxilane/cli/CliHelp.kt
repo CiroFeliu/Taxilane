@@ -44,7 +44,8 @@ internal object CliHelp {
   overlap [<task id | path | branch>] [--all] [--json]
                               List the files that more than one worktree of the repository changes against
                               its own base (commits, uncommitted and untracked changes), with each worktree's
-                              branch and base; inside a worktree or with a target, only the files it shares;
+                              branch and base, and tell whether merging those worktrees would conflict (needs
+                              Git 2.38 or later); inside a worktree or with a target, only the files it shares;
                               --all includes the files .taxilane.json declares in overlap.ignore
 """.trimIndent(),
         "remove" to """

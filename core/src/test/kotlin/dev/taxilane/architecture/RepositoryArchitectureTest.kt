@@ -81,4 +81,9 @@ class RepositoryArchitectureTest {
     fun `the desktop app takes the system as a parameter instead of branching on it`() {
         assertEquals(emptyList(), SystemBranches.violations(tree, SYSTEM_BRANCH_EXCEPTIONS))
     }
+
+    @Test
+    fun `the command line measures time with a clock that never goes back`() {
+        assertEquals(emptyList(), CliClock.violations(tree))
+    }
 }

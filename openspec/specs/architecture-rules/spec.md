@@ -338,3 +338,14 @@ When a base branch is given, the ratchet check SHALL fail, naming that base and 
 #### Scenario: Several merge-bases
 - **WHEN** the change and the base branch have more than one merge-base, and a cap is looser than in one of them
 - **THEN** the check fails naming that cap
+
+### Requirement: The command line doesn't measure time with the system clock
+No production source of the `cli` module SHALL read the system clock in milliseconds, so elapsed time is measured with a clock that can't be set back. The rule SHALL have no exception list.
+
+#### Scenario: Age measured with the system clock
+- **WHEN** a production file of `cli` uses `System.currentTimeMillis`, called or as a reference
+- **THEN** the tests fail naming the file and the line, and asking to use a `TimeSource`
+
+#### Scenario: Timestamps and other modules
+- **WHEN** a file of `cli` reads the current date to print it, or a file of another module reads the system clock
+- **THEN** the rule reports nothing for it

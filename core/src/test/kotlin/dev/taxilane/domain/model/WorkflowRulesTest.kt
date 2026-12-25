@@ -55,6 +55,7 @@ class WorkflowRulesTest {
             nodeProvider = true,
             pythonProvider = true,
             androidCliInstalled = true,
+            agentDeviceInstalled = true,
         )
         val lines = WorkflowRules.sessionStartLines(richest)
 

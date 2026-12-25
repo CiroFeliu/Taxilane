@@ -169,8 +169,6 @@ Queda fuera:
 
 Provisionado y recursos acotados para los stacks en los que un worktree recién creado está más lejos de compilar:
 
-- Estudiar una integración con las herramientas que ya prestan y manejan dispositivos para agentes, [agent-device](https://github.com/callstack/agent-device) y [Simlock](https://github.com/callstackincubator/simlock).
-  Taxilane entregaría a cada worktree el dispositivo que ellas conceden o manejan, en vez de ampliar sus propias concesiones.
 - Informar del `pub get` de Flutter, las dependencias de Node y el entorno de Python de cada worktree en la salida de `taxilane new` para un grupo multirepo, como hace un `taxilane new` simple.
 - Las carpetas `.build` de los paquetes Swift que no están en la carpeta principal del worktree, que el provider de Xcode aún no lee.
 - Seguimiento de Flutter:
@@ -182,7 +180,6 @@ Provisionado y recursos acotados para los stacks en los que un worktree recién 
 - Esperar un dispositivo desde la app de escritorio y mostrar en sus vistas de máquina los worktrees que esperan cada pool; hoy solo esperan `taxilane emulator start --wait` y `taxilane simulator start --wait`, y la app hace fallar un arranque mientras otros esperan.
 - Seguimiento de los dispositivos físicos:
   - Comprobarlos con dispositivos reales más allá de un móvil Android por USB: depuración inalámbrica, un iPhone o iPad por USB y por la red, y enchufar un dispositivo registrado mientras un worktree lo espera.
-  - Preferir automáticamente un dispositivo físico o uno virtual, en lugar de que el agente elija entre `taxilane device acquire` y `taxilane emulator start`.
   - Desinstalar la app del proyecto de un dispositivo al liberarlo.
   - Mostrar los dispositivos físicos de un worktree en su fila de la lista de worktrees.
   - Dar más espacio al nombre del dispositivo en la vista Dispositivos, que lo corta con el ancho de ventana por defecto.
@@ -196,6 +193,10 @@ Provisionado y recursos acotados para los stacks en los que un worktree recién 
   - Incluir las copias de AVD que se borrarían en el plan que imprime `taxilane clean --json` sin `--yes`, como hace el plan en texto.
   - Decir que una eliminación paró el emulador del worktree para borrar su copia de AVD, también cuando `taxilane clean` se ejecuta sin `--stop-emulators`.
 - Respaldar el pool de emuladores con `android emulator` si el CLI de Android de Google llega a aceptar un puerto de consola; hoy no lo ofrece, así que el pool sigue usando el `emulator` del SDK.
+- Seguimiento de agent-device:
+  - Comprobar en uso real, en Android y en iOS, la regla que mantiene a los agentes en el dispositivo de su worktree con [agent-device](https://github.com/callstack/agent-device).
+  - Limitar agent-device al dispositivo Android del worktree con `AGENT_DEVICE_ANDROID_DEVICE_ALLOWLIST`, tras ver cómo se comporta cuando varios worktrees comparten su daemon.
+- Preferir automáticamente un dispositivo físico o uno virtual, en lugar de que el agente elija entre `taxilane device acquire` y `taxilane emulator start`.
 
 ### Mantenimiento interno
 
@@ -270,6 +271,8 @@ La vista de Taxilane solo es neutral si ve a todos los agentes:
 
 - Estados de agente para agentes distintos de Claude Code (Codex, Gemini…), que hoy no tienen hooks equivalentes.
 - El estado «en segundo plano» para agentes distintos de Claude Code, cuando sus comandos en segundo plano tengan una firma de proceso reconocible; hoy solo se detectan los shells en segundo plano de Claude Code.
+- Contar como en segundo plano un turno de Claude que espera a un subagente en la app de escritorio, `taxilane status` y las notificaciones, como ya hace la barra de Herdr; hoy lo dan por terminado.
+- Comprobar qué avisos de Claude Code no te esperan (como `agent_completed`) y dejar de mostrarlos como «te necesita».
 - Un estado «sin cuota» para un agente parado porque ha agotado el límite de uso de su plan, distinto del de uno que espera o está inactivo, con la hora a la que se reinicia ese límite cuando el agente la informa, en `taxilane status` (y su `--json`) y en la torre de control; hoy Taxilane no tiene ese estado.
   Taxilane solo da la señal: retomar el trabajo sigue siendo cosa del agente o de su runner, porque Taxilane no ejecuta agentes.
 - Notificar en la app de escritorio los turnos más cortos que su lectura de agentes (hasta un minuto con la ventana oculta), que pasan de inactivo a terminado sin verse trabajando, leyendo el contador de turnos completados de Herdr.
@@ -294,10 +297,10 @@ Quedaron fuera:
 ### Cambios en paralelo que no chocan
 
 `taxilane overlap` lista los archivos que varios worktrees de un repositorio cambian a la vez, y la guía pide a los agentes consultarlo antes de su pull request.
+También dice cuáles de esos archivos darían conflicto al fusionar.
 Lo que queda:
 
 - Una marca en la torre de control en cada worktree cuyos archivos cambia otro worktree, con los archivos y worktrees compartidos en su inspector.
-- Saber si los archivos compartidos llegarían a dar conflicto al fusionar, en vez de solo que se comparten.
 
 ### Pools propios
 

@@ -27,6 +27,7 @@ enum class WorkflowCondition(val label: String) {
     MOBILE_PROVIDER("when the repository declares the emulator or ios-simulator provider"),
     CUSTOM_POOLS("when the repository declares pools in .taxilane.json"),
     ANDROID_CLI("when the repository declares the emulator provider and Google's `android` CLI is installed"),
+    AGENT_DEVICE("when the repository declares the emulator or ios-simulator provider and `agent-device` is installed"),
 }
 
 data class WorkflowRule(
@@ -56,6 +57,7 @@ data class WorkflowContext(
     val pythonProject: PythonProject? = null,
     val androidCliInstalled: Boolean = false,
     val androidCliMetrics: Boolean = false,
+    val agentDeviceInstalled: Boolean = false,
 ) {
     fun holds(condition: WorkflowCondition): Boolean = when (condition) {
         WorkflowCondition.ALWAYS -> true
@@ -72,6 +74,7 @@ data class WorkflowContext(
         WorkflowCondition.MOBILE_PROVIDER -> emulatorProvider || simulatorProvider
         WorkflowCondition.CUSTOM_POOLS -> customPools.isNotEmpty()
         WorkflowCondition.ANDROID_CLI -> emulatorProvider && androidCliInstalled
+        WorkflowCondition.AGENT_DEVICE -> agentDeviceInstalled && (emulatorProvider || simulatorProvider)
     }
 }
 
@@ -91,6 +94,7 @@ object WorkflowRules {
     private const val NODE_RULE_ID = "resources.node"
     private const val PYTHON_RULE_ID = "resources.python"
     private const val ANDROID_CLI_RULE_ID = "resources.android-cli"
+    private const val AGENT_DEVICE_RULE_ID = "resources.agent-device"
 
     val all: List<WorkflowRule> = listOf(
         WorkflowRule(
@@ -130,7 +134,7 @@ object WorkflowRules {
             "worktrees.overlap",
             WorkflowTopic.WORKTREES,
             "Before opening a pull request, run `taxilane overlap`; if it lists files, tell the person which files " +
-                "and worktrees your change shares, since those pull requests may conflict.",
+                "and worktrees your change shares and which of them it says would conflict.",
         ),
         WorkflowRule(
             "worktrees.handoff",
@@ -193,6 +197,13 @@ object WorkflowRules {
                 "Pass the device explicitly: `adb -s \"\$TAXILANE_ANDROID_DEVICE_SERIAL\"` or xcodebuild -destination \"id=\$TAXILANE_IOS_DEVICE_UDID\", " +
                 "and read them again from `taxilane device status` after the device reconnects. Run `taxilane device release` when done.",
             WorkflowCondition.MOBILE_PROVIDER,
+            onlyWhenApplicable = true,
+        ),
+        WorkflowRule(
+            AGENT_DEVICE_RULE_ID,
+            WorkflowTopic.RESOURCES,
+            agentDeviceRuleText(android = true, ios = true),
+            WorkflowCondition.AGENT_DEVICE,
             onlyWhenApplicable = true,
         ),
         WorkflowRule(
@@ -290,6 +301,7 @@ object WorkflowRules {
         NODE_RULE_ID -> copy(text = nodeRuleText(context.nodeProject))
         PYTHON_RULE_ID -> copy(text = pythonRuleText(context.pythonProject))
         ANDROID_CLI_RULE_ID -> copy(text = androidCliRuleText(context.androidCliMetrics))
+        AGENT_DEVICE_RULE_ID -> copy(text = agentDeviceRuleText(context.emulatorProvider, context.simulatorProvider))
         else -> this
     }
 

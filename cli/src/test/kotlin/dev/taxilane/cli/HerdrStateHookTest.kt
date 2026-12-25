@@ -7,6 +7,8 @@ import dev.taxilane.domain.model.AgentState
 import dev.taxilane.domain.model.AppLanguage
 import dev.taxilane.domain.usecase.HerdrAgentStateReporter
 import dev.taxilane.domain.usecase.HerdrSidebarColors
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -35,5 +37,34 @@ class HerdrStateHookTest {
         hook(nested = true).start(null, "session-1", { 4242 }, 43)
 
         assertEquals(emptyList(), started)
+    }
+
+    private fun flagsFor(state: AgentState, input: String): List<String> {
+        started.clear()
+        hook().start(state, "session-1", { null }, 42, Json.parseToJsonElement(input).jsonObject)
+        return started.single().drop(9)
+    }
+
+    @Test
+    fun `a permission prompt and an idle prompt are told apart from the other notifications`() {
+        assertEquals(listOf("--idle-prompt"), flagsFor(AgentState.DONE, """{"notification_type":"idle_prompt"}"""))
+        assertEquals(listOf("--permission-prompt"), flagsFor(AgentState.BLOCKED, """{"notification_type":"permission_prompt"}"""))
+        assertEquals(emptyList(), flagsFor(AgentState.BLOCKED, """{"notification_type":"elicitation_dialog"}"""))
+        assertEquals(emptyList(), flagsFor(AgentState.BLOCKED, "{}"))
+        assertEquals(emptyList(), flagsFor(AgentState.WORKING, """{"notification_type":"permission_prompt"}"""))
+    }
+
+    @Test
+    fun `a turn that ends with a subagent running says so`() {
+        assertEquals(listOf("--background-agents"), flagsFor(AgentState.DONE, """{"background_tasks":[{"type":"shell","status":"running"},{"type":"subagent","status":"running"}]}"""))
+        assertEquals(emptyList(), flagsFor(AgentState.DONE, """{"background_tasks":[{"type":"subagent","status":"completed"}]}"""))
+        assertEquals(emptyList(), flagsFor(AgentState.DONE, """{"background_tasks":[{"type":"shell","status":"running"}]}"""))
+    }
+
+    @Test
+    fun `a turn whose background tasks are missing or malformed says nothing about them`() {
+        listOf("{}", """{"background_tasks":[]}""", """{"background_tasks":"none"}""", """{"background_tasks":["subagent",{"type":["subagent"]},{}]}""").forEach {
+            assertEquals(emptyList(), flagsFor(AgentState.DONE, it), it)
+        }
     }
 }
