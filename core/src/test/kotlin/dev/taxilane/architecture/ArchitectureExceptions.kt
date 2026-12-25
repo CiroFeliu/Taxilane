@@ -33,7 +33,7 @@ val ARGV_EXCEPTIONS: Set<String> = setOf(
 
 val FILE_LENGTH_CAPS: Map<String, Int> = mapOf(
     cli("CommandJson.kt") to 948,
-    cli("TaxilaneCli.kt") to 3129,
+    cli("TaxilaneCli.kt") to 3112,
     core("domain/model/WorktreeError.kt") to 456,
     desktop("AppContainer.kt") to 1015,
     desktop("main.kt") to 453,
@@ -43,7 +43,7 @@ val FILE_LENGTH_CAPS: Map<String, Int> = mapOf(
     desktop("ui/shell/AppShell.kt") to 515,
     desktop("ui/shell/ShellViewModel.kt") to 414,
     desktop("ui/shell/Sidebar.kt") to 620,
-    desktop("ui/worktree/ProjectWorktrees.kt") to 1320,
+    desktop("ui/worktree/ProjectWorktrees.kt") to 1295,
     desktop("ui/worktree/WorktreeBoard.kt") to 1275,
     desktop("ui/worktree/WorktreeListPane.kt") to 828,
     desktop("ui/worktree/WorktreeScreen.kt") to 432,
@@ -131,6 +131,23 @@ val TYPED_THROW_EXCEPTIONS: Set<String> = setOf(
     domain("usecase/MigrateLegacyLeftoversUseCase.kt"),
     domain("usecase/PrepareCocoaPodsUseCase.kt"),
     domain("usecase/WorktreeCreation.kt"),
+)
+
+val DISCARDED_FAILURE_EXCEPTIONS: Map<String, Int> = mapOf(
+    domain("usecase/AcquireWorktreeResourceUseCase.kt") to 1,
+    domain("usecase/ComposeProjectUseCases.kt") to 3,
+    domain("usecase/DesktopTurnUseCases.kt") to 1,
+    domain("usecase/DetectRunningAgentsUseCase.kt") to 1,
+    domain("usecase/MeasureDerivedDataUseCase.kt") to 1,
+    domain("usecase/OrcaWorktreeReader.kt") to 1,
+    domain("usecase/OrcaWorktreeSync.kt") to 1,
+    domain("usecase/PhysicalDeviceUseCases.kt") to 1,
+    domain("usecase/PrepareCocoaPodsUseCase.kt") to 1,
+    domain("usecase/PrepareNodeDependenciesUseCase.kt") to 1,
+    domain("usecase/PreparePythonEnvironmentUseCase.kt") to 1,
+    domain("usecase/ResolveWorktreeEnvironmentUseCase.kt") to 1,
+    domain("usecase/TourUseCases.kt") to 1,
+    domain("usecase/WorktreeSimulatorUseCases.kt") to 1,
 )
 
 val ENGLISH_TEXT_EXCEPTIONS: Map<String, Map<String, String>> = mapOf(

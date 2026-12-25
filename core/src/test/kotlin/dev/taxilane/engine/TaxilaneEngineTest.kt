@@ -1,5 +1,12 @@
 package dev.taxilane.engine
 
+import java.io.IOException
+import dev.taxilane.domain.model.ProvisioningState
+import dev.taxilane.domain.model.ProcessIdentity
+import dev.taxilane.domain.model.DiagnosticKind
+import dev.taxilane.domain.model.DiagnosticEntry
+import dev.taxilane.domain.io.HerdrAppWorktreeStore
+import dev.taxilane.domain.FakeProcessLiveness
 import dev.taxilane.domain.ScriptedShellCommandExecutor
 import dev.taxilane.domain.model.Project
 import dev.taxilane.domain.model.HerdrAppWorktrees
@@ -164,7 +171,7 @@ class TaxilaneEngineTest {
 
     private val herdrCheckout = "/home/dev/.herdr/worktrees/main-repo/feature-login"
 
-    private fun herdrAppEngine(records: FakeProvisioningRecordStore, store: FakeHerdrAppWorktreeStore): TaxilaneEngine {
+    private fun herdrAppEngine(records: FakeProvisioningRecordStore, store: HerdrAppWorktreeStore, reportDiagnostic: (DiagnosticEntry) -> Unit = {}): TaxilaneEngine {
         val files = InMemoryFileManager().also {
             it.createDirectory(herdrCheckout)
             it.writeText("$herdrCheckout/.git", "gitdir: $common/worktrees/feature-login\n")
@@ -184,7 +191,7 @@ class TaxilaneEngineTest {
             projectRepository = FakeProjectRepository(listOf(Project("p1", "main-repo", config))),
             provisioningRecords = records,
         ).copy(herdrApp = FakeHerdrAppClient(), herdrAppConfig = FakeHerdrAppConfigSource(), herdrAppWorktrees = store)
-        return TaxilaneEngine(ports, EngineOptions(clock = { Instant.parse("2026-12-10T12:00:00Z") }))
+        return TaxilaneEngine(ports, EngineOptions(clock = { Instant.parse("2026-12-10T12:00:00Z") }, reportDiagnostic = reportDiagnostic))
     }
 
     private fun pendingHerdrCheckout() =
@@ -216,5 +223,63 @@ class TaxilaneEngineTest {
         assertIs<WorktreeError.SecretCopyFailed>(failed.exceptionOrNull())
         assertEquals(listOf(herdrCheckout), sync.provisioned, sync.failures.joinToString { it.error.toString() })
         assertTrue(records.isProvisioned(herdrCheckout))
+    }
+
+    @Test
+    fun `the Herdr app sync completes a provisioning whose process was killed midway`() = runTest {
+        val liveness = FakeProcessLiveness()
+        val records = FakeProvisioningRecordStore(liveness = liveness).also {
+            it.failWrites = true
+            it.failClears = true
+        }
+        val engine = herdrAppEngine(records, pendingHerdrCheckout())
+        engine.project(config).provision(RepositoryApproval.SKIP)(herdrCheckout)
+        records.failWrites = false
+        records.failClears = false
+        assertEquals(ProvisioningState.IN_PROGRESS, records.provisioningState(herdrCheckout))
+        liveness.dead += liveness.currentProcess
+        liveness.currentProcess = ProcessIdentity(2000, 2)
+
+        val sync = engine.syncHerdrAppWorktrees().getOrThrow()
+
+        assertEquals(listOf(herdrCheckout), sync.provisioned)
+        assertTrue(records.isProvisioned(herdrCheckout))
+    }
+
+    @Test
+    fun `a removal the engine can't record is reported as a diagnostic`() {
+        val unwritable = object : HerdrAppWorktreeStore {
+            override fun read(): HerdrAppWorktrees = HerdrAppWorktrees.EMPTY
+            override fun update(transform: (HerdrAppWorktrees) -> HerdrAppWorktrees): Unit = throw IOException("disk full")
+        }
+        val reported = mutableListOf<DiagnosticEntry>()
+
+        herdrAppEngine(FakeProvisioningRecordStore(), unwritable, reported::add).closeHerdrAppSpaces.beforeRemoving(herdrCheckout)
+
+        val entry = reported.single()
+        assertEquals(DiagnosticKind.BACKGROUND_TASK, entry.kind)
+        assertEquals(
+            "couldn't record that Taxilane removed $herdrCheckout, so its merged branch may be deleted as if the Herdr app had removed it: disk full",
+            entry.message,
+        )
+    }
+
+    @Test
+    fun `a removal that can't be recorded isn't reported when the Herdr app has nothing to do with it`() {
+        val unwritable = object : HerdrAppWorktreeStore {
+            override fun read(): HerdrAppWorktrees = HerdrAppWorktrees.EMPTY
+            override fun update(transform: (HerdrAppWorktrees) -> HerdrAppWorktrees): Unit = throw IOException("read-only home")
+        }
+        val reported = mutableListOf<DiagnosticEntry>()
+        fun remove(path: String, app: FakeHerdrAppClient, root: String?) {
+            val ports = fakeEnginePorts().copy(herdrApp = app, herdrAppConfig = FakeHerdrAppConfigSource(root), herdrAppWorktrees = unwritable)
+            TaxilaneEngine(ports, EngineOptions(reportDiagnostic = reported::add)).closeHerdrAppSpaces.beforeRemoving(path)
+        }
+
+        remove("/home/dev/projects/main-repo-worktrees/TASK-1", FakeHerdrAppClient(), "/home/dev/.herdr/worktrees")
+        remove(herdrCheckout, FakeHerdrAppClient(installed = false), "/home/dev/.herdr/worktrees")
+        remove(herdrCheckout, FakeHerdrAppClient(), null)
+
+        assertEquals(emptyList(), reported)
     }
 }

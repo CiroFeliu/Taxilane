@@ -53,6 +53,11 @@ class RepositoryArchitectureTest {
     }
 
     @Test
+    fun `the agent detector is constructed only in the engine`() {
+        assertEquals(emptyList(), AgentDetectorConstruction.violations(tree))
+    }
+
+    @Test
     fun `use case constructors have no defaults`() {
         assertEquals(emptyList(), UseCaseDefaults.violations(tree, USE_CASE_DEFAULT_EXCEPTIONS))
     }
@@ -60,6 +65,11 @@ class RepositoryArchitectureTest {
     @Test
     fun `use cases throw only typed errors`() {
         assertEquals(emptyList(), TypedThrows.violations(tree, TYPED_THROW_EXCEPTIONS))
+    }
+
+    @Test
+    fun `use cases don't discard failures`() {
+        assertEquals(emptyList(), DiscardedFailures.violations(tree, DISCARDED_FAILURE_EXCEPTIONS))
     }
 
     @Test
@@ -75,6 +85,11 @@ class RepositoryArchitectureTest {
     @Test
     fun `files are moved atomically only in the shared helper`() {
         assertEquals(emptyList(), AtomicMoves.violations(tree))
+    }
+
+    @Test
+    fun `Herdr's config path is resolved only in its shared source`() {
+        assertEquals(emptyList(), HerdrConfigPath.violations(tree))
     }
 
     @Test

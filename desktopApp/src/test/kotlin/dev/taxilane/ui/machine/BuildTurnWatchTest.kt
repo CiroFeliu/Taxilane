@@ -1,6 +1,10 @@
 package dev.taxilane.ui.machine
 
+import dev.taxilane.domain.model.BuildSize
+import dev.taxilane.domain.model.BuildSlot
 import dev.taxilane.domain.model.BuildTurnState
+import dev.taxilane.domain.model.ProcessIdentity
+import dev.taxilane.domain.model.SlotAmount
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,10 +30,20 @@ class BuildTurnWatchTest {
 
         watch.refresh()
 
-        assertEquals(MachineSummary(0, poolInUse = 0, poolLimit = 2), watch.summary)
+        assertEquals(MachineSummary(0, poolInUse = 0, poolLimit = 2, slotsInUse = SlotAmount(0)), watch.summary)
         assertEquals("unreadable", watch.failure?.message)
         watch.dismissFailure()
         assertNull(watch.failure)
+    }
+
+    @Test
+    fun `small builds take half a slot`() = runTest {
+        val small = BuildSlot("a", "/a/.git", "/a", "./gradlew", 0L, ProcessIdentity(1, 1), BuildSize.SMALL)
+        result = Result.success(BuildTurnState(limit = 1, running = listOf(small, small.copy(id = "b")), waiting = emptyList()))
+
+        watch.refresh()
+
+        assertEquals(MachineSummary(0, poolInUse = 2, poolLimit = 1, slotsInUse = SlotAmount(2)), watch.summary)
     }
 
     @Test

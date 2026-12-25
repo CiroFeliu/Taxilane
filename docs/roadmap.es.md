@@ -115,7 +115,6 @@ Una demo en otro Mac mostró por qué: la app, abierta desde el Dock, recibe el 
 Ninguno de los dos fallos apareció en la máquina de desarrollo, cuya propia configuración los tapa.
 Por orden:
 
-- Arrancar los comandos en segundo plano de Taxilane en la app empaquetada, cuyo runtime no tiene `bin/java`, y que un hook de Claude Code nunca falle porque uno de ellos no pueda arrancar ([#443](https://github.com/CiroFeliu/Taxilane/issues/443)).
 - Tests que obligan al producto a cumplirlo:
   - Subir hasta el 100% los suelos de cobertura que exige CI: las líneas (hoy 97%) y ramas (97%) de la app de escritorio fuera de sus composables, que cubren los tests end to end.
     Las líneas de `core` y `cli`, las ramas de `cli`, todas las ramas de `core` a las que llega alguna entrada, y los textos y los ajustes de proyecto de la app de escritorio ya están cubiertos.
@@ -141,7 +140,6 @@ Taxilane 1.0.0 mantiene los nombres de ShogunAi hasta el 10 de enero de 2027, y 
 - Encontrar la causa raíz de los errores que cerraban la ventana de Preferencias, a partir de las entradas que el aislamiento deja ahora en el registro de diagnóstico, y del crash nativo visto en otra máquina que dejó un informe de diagnóstico vacío.
 - Comprobar en un Windows real que borrar y limpiar worktrees con salidas de build de más de 260 caracteres de profundidad funciona ahora (el soporte de rutas largas de Git y el borrado del resto solo están cubiertos con pruebas con dobles).
 - Sacar del hilo de la interfaz los puertos por proyecto de `ProjectWorktrees` que aún se ejecutan en el dispatcher de quien los llama (estados de emuladores y simuladores, puertos, liberar recursos), como ya hacen las vistas de la máquina.
-- Ocultar enteras, en el registro y el informe de diagnóstico, las rutas con espacios que no sean la carpeta del plugin de Herdr: hoy solo se sustituye la parte anterior al primer espacio.
 - Comprobar el estado de los daemons de Maven con un daemon real de mvnd 2.x: se comprobó con mvnd 1.0.6, y 2.x está cubierto por su código fuente y por tests con su argumento de log.
 - Soporte de repositorios bare con worktrees (el esquema «bare clone»), que cambia lo que significan el repositorio base y copiar desde él.
   Hoy Taxilane los rechaza con un error específico.
@@ -152,6 +150,7 @@ Taxilane 1.0.0 mantiene los nombres de ShogunAi hasta el 10 de enero de 2027, y 
 - Comprobar en un Herdr real que `herdr agent focus` trae al frente la pestaña de un panel que está en otra pestaña, ya que las sesiones abiertas con `taxilane open --new` viven en pestañas propias; enfocar antes la pestaña si no lo hace.
 - Comprobar en un Herdr real, con varias sesiones abiertas con `taxilane open --new` en un checkout, que la app de escritorio muestra cada una como un agente propio (cubierto por tests solo con la salida de Herdr).
 - Mostrar el nombre de cada sesión en el indicador de agentes y en el inspector de la app de escritorio, para distinguir varias sesiones de un mismo agente en un worktree.
+- Conservar el enlace del `settings.json` de Claude Code y del fichero de instrucciones de los agentes cuando son enlaces simbólicos, como ya se hace con el `config.toml` de Herdr, una vez que cada escritura compruebe que un enlace de un repositorio no la lleva fuera.
 - Emparejar las sesiones que informan Orca y la app Herdr con sus procesos de Claude por id de sesión, cuando lo informen, en vez de por orden de urgencia.
 - Mostrar en Limpiar de la app de escritorio los emuladores que no pudo parar, como ya hace eliminar un worktree, y que la liberación de recursos de un borrado siga viva cuando se sustituye el holder de su proyecto a mitad.
 
@@ -162,7 +161,6 @@ Queda fuera:
 
 - Pasar los errores del turno de build a los que la app describe.
 - Mostrar el build en marcha de un worktree o su puesto en la cola de builds en su fila y en su detalle.
-- Dar peso a los builds según su tamaño, para que compilar un módulo no ocupe el mismo hueco que una ejecución completa de tests, y reconocer más invocaciones ligeras que `--version`, `--stop`, `help` y `tasks`.
 - Los builds que lanzan scripts o agentes sin los hooks de Claude Code, a los que hoy solo llega la guía.
 
 ### Provisionado y recursos de los stacks móviles
@@ -210,8 +208,9 @@ Provisionado y recursos acotados para los stacks en los que un worktree recién 
 - Vaciar las listas de excepciones de las reglas de diseño: runners montados una sola vez en el motor, resultados de worktree que no ganan un campo por cada runner o plataforma, constructores de casos de uso sin valores por defecto y casos de uso que solo lanzan errores tipados.
 - Enseñar a `FakeGitRepositories` los patrones de ignorados de `git ls-files`, con sus escenarios en la batería de contrato de git, y pasar los tests que usan `FakeFileManager` a `InMemoryFileManager`.
 - Ir pagando las baselines de detekt módulo a módulo.
-- Limpiar `~/.taxilane/notifications/pending.json`: una entrada cuyo registro de sesión de Claude ya no existe no se vuelve a observar, así que se queda en el fichero para siempre.
+- Vaciar la lista de casos de uso que descartan un fallo sin avisar de él.
 - Un bloqueo de estado de la máquina que se pueda esperar sin ocupar un hilo, para que cancelar la adquisición de un dispositivo llegue al trabajo hecho con el bloqueo tomado.
+- Reconocer un instalador de dependencias que sobrevive a un Taxilane cerrado a la fuerza, para que el siguiente provisionado lo espere en vez de lanzar otro en la misma carpeta.
 - Dejar pasar las cancelaciones en la herramienta de línea de comandos y en la app de escritorio como ya hace `core`, donde `runCatching` aún convierte una en un fallo corriente.
 - Importar los informes de detekt al [panel de calidad](process/quality-dashboard.md) cuando detekt esté en `develop`: ejecutar sus tareas antes de `sonar` en el workflow `Quality` y pasar los informes de cada módulo en `sonar.kotlin.detekt.reportPaths`.
 - Ejecutar el job de Linux del workflow `Tests` con una pantalla virtual (`xvfb-run`), para que las pruebas de escritorio que necesitan pantalla también se ejecuten en Linux en las pull requests y no solo en el análisis de `Quality` en `develop`.

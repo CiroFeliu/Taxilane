@@ -201,6 +201,21 @@ object AtomicMoves {
         }
 }
 
+object AgentDetectorConstruction {
+
+    private const val DETECTOR = "DetectRunningAgentsUseCase"
+    private const val ENGINE = "$PROJECT_PACKAGE.engine"
+    private val construction = Regex("""(?<!\w)(?<!class )$DETECTOR\s*\(|::$DETECTOR\b""")
+
+    fun violations(tree: SourceTree): List<String> = tree.kotlinSources
+        .filter { it.isProduction && it.packageName != ENGINE && !it.packageName.startsWith("$ENGINE.") }
+        .flatMap { source ->
+            source.scanned.code.withIndex()
+                .filter { (_, code) -> construction.containsMatchIn(code) }
+                .map { (index, _) -> "${source.location(index + 1)}: constructs $DETECTOR; use the engine's detectRunningAgents, which knows every runner" }
+        }
+}
+
 object CliClock {
 
     private const val CLI_SOURCES = "cli/src/main/"

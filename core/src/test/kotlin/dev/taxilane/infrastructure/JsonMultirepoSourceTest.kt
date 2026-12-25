@@ -240,13 +240,15 @@ class JsonMultirepoSourceTest {
     private fun jsonString(value: String) = JsonPrimitive(value).toString()
 
     @Test
-    fun `a declaration that can't be read is invalid`() {
+    fun `a declaration that can't be opened is a failed read, not an invalid one`() {
         assumeTrue(home.fileSystem.supportedFileAttributeViews().contains("posix"))
         source.write(folder.toString(), MultirepoDeclaration(worktreesRoot = "../product-worktrees"))
         val file = folder.resolve(".taxilane-multirepo.json")
         Files.setPosixFilePermissions(file, emptySet())
         try {
-            assertFailsWith<WorktreeError.InvalidMultirepo> { source.read(folder.toString()) }
+            val error = assertFailsWith<WorktreeError.LocalFileUnreadable> { source.read(folder.toString()) }
+
+            assertTrue(error.path.endsWith(".taxilane-multirepo.json"))
         } finally {
             Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-------"))
         }

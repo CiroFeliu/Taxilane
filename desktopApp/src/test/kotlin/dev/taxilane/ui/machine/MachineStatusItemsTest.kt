@@ -1,6 +1,7 @@
 package dev.taxilane.ui.machine
 
 import dev.taxilane.domain.model.WorktreeError
+import dev.taxilane.domain.model.SlotAmount
 import dev.taxilane.ui.i18n.EnglishStrings
 import dev.taxilane.ui.i18n.SpanishStrings
 import dev.taxilane.ui.theme.Status
@@ -195,7 +196,7 @@ class MachineStatusItemsTest {
     fun `builds show the running builds against the slots and the waiters`() {
         val item = items(
             listOf(MachineResource.BUILD_SLOTS),
-            mapOf(MachineResource.BUILD_SLOTS to MachineSummary(1, poolInUse = 2, poolLimit = 2)),
+            mapOf(MachineResource.BUILD_SLOTS to MachineSummary(1, poolInUse = 2, poolLimit = 2, slotsInUse = SlotAmount(4))),
         ).single()
 
         assertEquals("2 of 2", item.figure)
@@ -206,9 +207,21 @@ class MachineStatusItemsTest {
 
     @Test
     fun `more builds than a lowered limit are flagged`() {
-        val item = items(listOf(MachineResource.BUILD_SLOTS), mapOf(MachineResource.BUILD_SLOTS to MachineSummary(0, poolInUse = 2, poolLimit = 1))).single()
+        val item = items(listOf(MachineResource.BUILD_SLOTS), mapOf(MachineResource.BUILD_SLOTS to MachineSummary(0, poolInUse = 2, poolLimit = 1, slotsInUse = SlotAmount(4)))).single()
 
         assertEquals(Status.WARNING, item.attention)
+    }
+
+    @Test
+    fun `small builds that share the slots aren't flagged`() {
+        fun item(limit: Int, halves: Int) = items(
+            listOf(MachineResource.BUILD_SLOTS),
+            mapOf(MachineResource.BUILD_SLOTS to MachineSummary(0, poolInUse = 2, poolLimit = limit, slotsInUse = SlotAmount(halves))),
+        ).single()
+
+        assertEquals("1 of 1" to null, item(limit = 1, halves = 2).let { it.figure to it.attention })
+        assertEquals("1.5 of 2" to null, item(limit = 2, halves = 3).let { it.figure to it.attention })
+        assertEquals("1.5 of 1" to Status.WARNING, item(limit = 1, halves = 3).let { it.figure to it.attention })
     }
 
     @Test

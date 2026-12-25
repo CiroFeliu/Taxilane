@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.taxilane.domain.model.Multirepo
+import dev.taxilane.domain.model.printable
 import dev.taxilane.ui.components.InlineProgress
 import dev.taxilane.ui.components.Notice
 import dev.taxilane.ui.components.NoticeKind
@@ -24,21 +25,18 @@ import dev.taxilane.ui.i18n.LocalStrings
 import dev.taxilane.ui.theme.TaxilaneTheme
 
 private val ReviewMaxWidth = 720.dp
-private val UNPRINTABLE = Regex("[\\p{Cc}\\p{Cf}\\u2028\\u2029]")
 
 data class MultirepoReviewLine(val label: String, val path: String, val outsideParent: Boolean)
 
 fun multirepoReviewLines(multirepo: Multirepo, workspaceLabel: String, worktreesRootLabel: String): List<MultirepoReviewLine> =
     multirepo.repositories.map { repository ->
-        val label = if (repository == multirepo.workspaceRepository) "${repository.alias} ($workspaceLabel)" else repository.alias
-        MultirepoReviewLine(label, printablePath(repository.path), multirepo.isOutsideParent(repository.path))
-    } + MultirepoReviewLine(worktreesRootLabel, printablePath(multirepo.worktreesRoot), multirepo.isOutsideParent(multirepo.worktreesRoot))
+        val alias = printable(repository.alias)
+        val label = if (repository == multirepo.workspaceRepository) "$alias ($workspaceLabel)" else alias
+        MultirepoReviewLine(label, printable(repository.path), multirepo.isOutsideParent(repository.path))
+    } + MultirepoReviewLine(worktreesRootLabel, printable(multirepo.worktreesRoot), multirepo.isOutsideParent(multirepo.worktreesRoot))
 
 fun multirepoParentFolder(multirepo: Multirepo): String =
-    printablePath(multirepo.parentFolder)
-
-private fun printablePath(path: String): String =
-    path.replace(UNPRINTABLE) { "\\u%04x".format(it.value.single().code) }
+    printable(multirepo.parentFolder)
 
 @Composable
 fun MultirepoReviewDetails(multirepo: Multirepo, modifier: Modifier = Modifier) {
@@ -48,7 +46,7 @@ fun MultirepoReviewDetails(multirepo: Multirepo, modifier: Modifier = Modifier) 
         multirepo.declaredName?.let { name ->
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text(strings.multirepoNameTitle, style = MaterialTheme.typography.bodyMedium)
-                Text(printablePath(name), style = MaterialTheme.typography.bodyMedium)
+                Text(printable(name), style = MaterialTheme.typography.bodyMedium)
             }
         }
         multirepoReviewLines(multirepo, strings.workspaceRepositoryTitle, strings.multirepoWorktreesRootTitle).forEach { line ->
@@ -67,8 +65,8 @@ fun MultirepoReviewDetails(multirepo: Multirepo, modifier: Modifier = Modifier) 
             Text(strings.multirepoSharedVariablesTitle, style = MaterialTheme.typography.bodyMedium)
             sharedTemplates.forEach { (alias, name, template) ->
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Text(alias, style = MaterialTheme.typography.bodyMedium)
-                    Text("${printablePath(name)}=${printablePath(template)}", style = TaxilaneTheme.typography.data)
+                    Text(printable(alias), style = MaterialTheme.typography.bodyMedium)
+                    Text("${printable(name)}=${printable(template)}", style = TaxilaneTheme.typography.data)
                 }
             }
         }
@@ -84,7 +82,7 @@ fun MultirepoReviewPane(multirepo: Multirepo, isTrusting: Boolean, onTrust: () -
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         Notice(NoticeKind.WARNING, strings.multirepoNeedsReviewExplanation, onDismiss = null)
-        Text(multirepo.declarationPath, style = TaxilaneTheme.typography.data)
+        Text(printable(multirepo.declarationPath), style = TaxilaneTheme.typography.data)
         MultirepoReviewDetails(multirepo)
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             PrimaryButton(onClick = onTrust, enabled = !isTrusting) { Text(strings.trustMultirepo) }

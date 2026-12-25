@@ -69,6 +69,44 @@ abstract class FileManagerContract {
     }
 
     @Test
+    fun `writing through a symlink updates the target and keeps the link`() {
+        files.writeText(at("dotfiles/config.toml"), "first")
+        link(at("dotfiles/config.toml"), at("app/config.toml"))
+        files.writeTextThroughLink(at("app/config.toml"), "second")
+        assertTrue(files.isSymbolicLinkTo(at("app/config.toml"), at("dotfiles/config.toml")))
+        assertEquals("second", files.readText(at("dotfiles/config.toml")))
+        assertEquals(listOf("config.toml"), files.listNames(at("dotfiles")))
+        assertEquals(listOf("config.toml"), files.listNames(at("app")))
+    }
+
+    @Test
+    fun `writing through a broken symlink leaves a file and doesn't create the target`() {
+        createDirectory(at("elsewhere"))
+        link(at("elsewhere/gone.txt"), at("link.txt"))
+        files.writeTextThroughLink(at("link.txt"), "text")
+        assertFalse(files.isSymbolicLink(at("link.txt")))
+        assertEquals("text", files.readText(at("link.txt")))
+        assertFalse(files.exists(at("elsewhere/gone.txt")))
+    }
+
+    @Test
+    fun `a plain write over a symlink replaces the link and keeps the target`() {
+        files.writeText(at("target.txt"), "first")
+        link(at("target.txt"), at("link.txt"))
+        files.writeText(at("link.txt"), "second")
+        assertFalse(files.isSymbolicLink(at("link.txt")))
+        assertEquals("second", files.readText(at("link.txt")))
+        assertEquals("first", files.readText(at("target.txt")))
+    }
+
+    @Test
+    fun `writing through a path that isn't a link writes the file`() {
+        files.writeTextThroughLink(at("new/file.txt"), "first")
+        files.writeTextThroughLink(at("new/file.txt"), "second")
+        assertEquals("second", files.readText(at("new/file.txt")))
+    }
+
+    @Test
     fun `a missing path doesn't exist and reads as nothing`() {
         assertFalse(files.exists(at("missing")))
         assertNull(files.readText(at("missing")))

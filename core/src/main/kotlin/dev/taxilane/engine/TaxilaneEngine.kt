@@ -1,6 +1,9 @@
 package dev.taxilane.engine
 
+import dev.taxilane.domain.usecase.isInHerdrAppFolder
+import dev.taxilane.domain.usecase.DependencyFolders
 import dev.taxilane.domain.usecase.recordTaxilaneRemoval
+import dev.taxilane.domain.usecase.unrecordedRemoval
 import dev.taxilane.domain.usecase.HerdrAppWorktreeGitActions
 import dev.taxilane.domain.usecase.SyncHerdrAppWorktreesUseCase
 import dev.taxilane.domain.model.runSuspendCatching
@@ -178,13 +181,14 @@ class TaxilaneEngine(
         clock = options.clock,
         sleep = options.pauseWhileWaiting,
     )
+    private val dependencyFolders = DependencyFolders(fileManager, ports.provisioningRecords)
     val prepareEnvironment = PrepareWorktreeEnvironmentUseCase(
         resolveEnvironment,
         writeEnvironmentFile,
-        PrepareCocoaPodsUseCase(executor, fileManager, provisioningSource, isMacOs = isMac),
+        PrepareCocoaPodsUseCase(executor, fileManager, provisioningSource, isMacOs = isMac, dependencyFolders),
         ResolveFlutterPackagesUseCase(executor, fileManager, provisioningSource),
-        PrepareNodeDependenciesUseCase(executor, fileManager, provisioningSource, isMacOs = isMac),
-        PreparePythonEnvironmentUseCase(executor, fileManager, provisioningSource, windows = ports.hostOs.isWindows),
+        PrepareNodeDependenciesUseCase(executor, fileManager, provisioningSource, isMacOs = isMac, dependencyFolders),
+        PreparePythonEnvironmentUseCase(executor, fileManager, provisioningSource, windows = ports.hostOs.isWindows, dependencyFolders),
     )
 
     val startSimulator = StartWorktreeSimulatorUseCase(provisioningSource, ports.appleSimulators, acquireResource, resolveEnvironment)
@@ -293,7 +297,13 @@ class TaxilaneEngine(
     val orcaReader = OrcaWorktreeReader(ports.orca, ports.orcaWorkspaces, ports.userHome)
     val closeOrcaTerminals = CloseOrcaTerminalsUseCase(ports.orca)
     val herdrAppReader = HerdrAppAgentReader(ports.herdrApp)
-    val closeHerdrAppSpaces = CloseHerdrAppSpacesUseCase(ports.herdrApp, recordRemoval = { recordTaxilaneRemoval(ports.herdrAppWorktrees, it, options.clock()) })
+    val closeHerdrAppSpaces = CloseHerdrAppSpacesUseCase(
+        ports.herdrApp,
+        recordRemoval = { recordTaxilaneRemoval(ports.herdrAppWorktrees, it, options.clock()) },
+        onUnrecorded = { path, error ->
+            if (isInHerdrAppFolder(ports.herdrApp, ports.herdrAppConfig, path)) options.reportDiagnostic(unrecordedRemoval(path, error, options.clock()))
+        },
+    )
     val detectRunningAgents = DetectRunningAgentsUseCase(
         executor,
         ports.herdr,

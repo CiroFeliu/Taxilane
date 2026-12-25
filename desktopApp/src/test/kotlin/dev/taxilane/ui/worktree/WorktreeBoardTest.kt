@@ -1,5 +1,6 @@
 package dev.taxilane.ui.worktree
 
+import dev.taxilane.domain.usecase.AgentDetection
 import dev.taxilane.domain.model.HerdrAppError
 import dev.taxilane.domain.ScriptedShellCommandExecutor
 import dev.taxilane.domain.model.RefreshCadence
@@ -265,7 +266,7 @@ class WorktreeBoardTest {
             resolveMainBranch = ResolveMainBranchUseCase(config, executor),
             readStatus = ReadWorktreeStatusUseCase(executor, FakeFileManager()),
             cleanUp = CleanUpWorktreesUseCase(config, executor),
-            detectAgents = { worktrees -> DetectRunningAgentsUseCase(executor)(config, worktrees) },
+            detectAgents = { worktrees -> DetectRunningAgentsUseCase(executor).detectOnce(config, worktrees) },
             measureSize = MeasureWorktreeSizeUseCase(files, dispatcher),
             readFingerprint = ReadGitMetadataFingerprintUseCase(config, files, dispatcher),
             readPorts = { Result.success(emptyMap()) },
@@ -319,7 +320,7 @@ class WorktreeBoardTest {
         detectAgents = { searches ->
             agentSearches += searches
             agentGate?.await()
-            agentResult
+            agentResult.fold({ AgentDetection.of(it) }, { AgentDetection.of(emptyMap(), it) })
         },
         syncOrca = syncOrca,
         preferences = preferences,
@@ -962,7 +963,7 @@ class WorktreeBoardTest {
         val gates = listOf(api, mainRepo, web).onEach { it.listGate = CompletableDeferred() }
         val board = WorktreeBoard(
             useCasesFor = { config -> listOf(api, mainRepo, web).first { it.base == config.baseRepositoryPath }.useCases() },
-            detectAgents = { Result.success(emptyMap()) },
+            detectAgents = { AgentDetection.of(emptyMap()) },
             preferences = preferences,
         )
         board.syncCatalog(listOf(api.project, mainRepo.project, web.project))

@@ -9,6 +9,7 @@ data class BuildSlot(
     val command: String,
     val since: Long,
     val process: ProcessIdentity,
+    val size: BuildSize = BuildSize.FULL,
 ) {
     val displayName: String
         get() = poolDisplayName(adminDirectory, worktreePath)
@@ -51,9 +52,14 @@ sealed class BuildTurnError(override val message: String) : Exception(message) {
 }
 
 private fun buildSlotsSummary(limit: Int, running: List<BuildSlot>): String {
-    val slots = if (limit == 1) "The only build slot is" else "All $limit build slots are"
-    val holders = running.joinToString(", ") { it.displayName }
-    return if (running.isEmpty()) "Other builds are waiting for a slot first" else "$slots taken by $holders"
+    if (running.isEmpty()) return "Other builds are waiting for a slot first"
+    val inUse = running.slotsInUse
+    val slots = when {
+        !inUse.fills(limit) -> "${inUse.text()} of $limit build slots in use"
+        limit == 1 -> "The only build slot is taken"
+        else -> "All $limit build slots are taken"
+    }
+    return "$slots by ${running.joinToString(", ") { it.displayName }}"
 }
 
 private fun buildQueueNote(waiting: Int): String = when (waiting) {

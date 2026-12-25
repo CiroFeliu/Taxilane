@@ -365,12 +365,12 @@ class ReadWorktreeStatusUseCaseTest {
     }
 
     private fun forkPointCommand(target: String) = listOf("git", "merge-base", target, "HEAD")
-    private fun mergeTreeCommand(target: String) = listOf("git", "--attr-source=4b825dc642cb6eb9a060e54bf8d69288fbee4904", "-c", "core.attributesFile=", "-c", "merge.renormalize=false", "-c", "merge.default=", "merge-tree", "--write-tree", target, "HEAD")
+    private fun mergeTreeCommand(target: String) = listOf("git", "--git-dir=.", "--attr-source=4b825dc642cb6eb9a060e54bf8d69288fbee4904", "-c", "core.attributesFile=", "-c", "merge.renormalize=false", "-c", "merge.default=", "-c", "merge.union.driver=git merge-file -q --marker-size=%L %A %O %B || { test $? -lt 128 || cat %O > %A; exit 1; }", "-c", "merge.binary.driver=git merge-file -q --marker-size=%L %A %O %B || { test $? -lt 128 || cat %O > %A; exit 1; }", "merge-tree", "--write-tree", target, "HEAD")
 
     private fun holdsChanges(target: String): Map<List<String>, (List<String>) -> CommandResult> = mapOf(
         forkPointCommand(target) to { command -> success(command, stdout = "fork123\n") },
-        listOf("git", "rev-parse", "--show-object-format", "fork123^{tree}", "HEAD^{tree}", "$target^{tree}") to
-            { command -> success(command, stdout = "sha1\nforkTree\nbranchTree\ntargetTree\n") },
+        listOf("git", "rev-parse", "--show-object-format", "--absolute-git-dir", "fork123^{tree}", "HEAD^{tree}", "$target^{tree}") to
+            { command -> success(command, stdout = "sha1\n/home/dev/projects/main-repo/.git\nforkTree\nbranchTree\ntargetTree\n") },
         mergeTreeCommand(target) to { command -> success(command, stdout = "targetTree\n") },
     )
 

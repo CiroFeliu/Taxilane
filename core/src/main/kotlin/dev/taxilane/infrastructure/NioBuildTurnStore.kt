@@ -1,8 +1,11 @@
 package dev.taxilane.infrastructure
 
 import dev.taxilane.domain.io.BuildTurnStore
+import dev.taxilane.domain.model.BuildSize
 import dev.taxilane.domain.model.BuildSlot
 import dev.taxilane.domain.model.ProcessIdentity
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -43,6 +46,7 @@ class NioBuildTurnStore(
     @Serializable
     internal data class SlotsFile(val slots: List<SlotEntry>)
 
+    @OptIn(ExperimentalSerializationApi::class)
     @Serializable
     internal data class SlotEntry(
         val id: String,
@@ -52,11 +56,14 @@ class NioBuildTurnStore(
         val since: Long,
         val pid: Long,
         val processStartedAt: Long?,
+        @EncodeDefault(EncodeDefault.Mode.ALWAYS) val size: String? = null,
     ) {
-        fun toSlot() = BuildSlot(id, adminDirectory, worktreePath, command, since, ProcessIdentity(pid, processStartedAt))
+        fun toSlot() =
+            BuildSlot(id, adminDirectory, worktreePath, command, since, ProcessIdentity(pid, processStartedAt), BuildSize.of(size))
     }
 
-    private fun BuildSlot.toEntry() = SlotEntry(id, adminDirectory, worktreePath, command, since, process.pid, process.startedAt)
+    private fun BuildSlot.toEntry() =
+        SlotEntry(id, adminDirectory, worktreePath, command, since, process.pid, process.startedAt, size.key)
 
     companion object {
         const val SLOTS_FILE_NAME = "build-turns.json"
