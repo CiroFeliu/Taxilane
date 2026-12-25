@@ -15,6 +15,7 @@ internal object SessionStartDigest {
 
     private fun devicesText(context: WorkflowContext): String? {
         val androidCli = context.holds(WorkflowCondition.ANDROID_CLI)
+        val agentDevice = context.holds(WorkflowCondition.AGENT_DEVICE)
         val flutter = flutter(context).takeIf { context.flutterProvider }
         val starts = listOfNotNull(
             "`taxilane emulator start` before every use of the Android emulator, since it may have been released".takeIf { context.emulatorProvider },
@@ -27,6 +28,7 @@ internal object SessionStartDigest {
         val explicit = listOfNotNull(
             "`--device \"\$ANDROID_SERIAL\"` to `android`".takeIf { androidCli },
             "`-destination \"id=\$IOS_SIMULATOR_UDID\"` to xcodebuild".takeIf { context.simulatorProvider },
+            "${agentDeviceSelectors(context.emulatorProvider, context.simulatorProvider)} to `agent-device open`, never empty (`taxilane env` prints it)".takeIf { agentDevice },
             flutter?.takeIf { flutterDevices.isNotEmpty() }?.let { "${flutterDevices.joinToString(" or ")} to `$it`" },
         )
         val outsidePool = listOfNotNull("`android emulator`".takeIf { androidCli }, flutter?.let { "`$it emulators --launch`" })
@@ -35,6 +37,7 @@ internal object SessionStartDigest {
             explicit.takeIf { it.isNotEmpty() }?.let { "pass the device explicitly: ${it.joinToString(", ")}" },
             "pass `--no-metrics` to every `android` command".takeIf { androidCli && !context.androidCliMetrics },
             outsidePool.takeIf { it.isNotEmpty() }?.let { "never start emulators with ${it.joinToString(" or ")}" },
+            "never run `agent-device boot`, `agent-device shutdown` or `agent-device close --shutdown`".takeIf { agentDevice },
             "never run `adb kill-server` or `adb start-server`, and don't pass -s, -e or -d to adb".takeIf { context.emulatorProvider },
         )
         return parts.takeIf { it.isNotEmpty() }?.let { capitalized((it + GUIDE).joinToString("; ")) }

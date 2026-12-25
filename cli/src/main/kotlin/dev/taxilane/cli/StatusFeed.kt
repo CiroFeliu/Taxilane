@@ -4,6 +4,7 @@ import dev.taxilane.domain.io.FileManager
 import dev.taxilane.domain.model.Project
 import dev.taxilane.domain.model.ProjectConfig
 import kotlinx.coroutines.delay
+import kotlin.time.TimeSource
 
 internal class StatusFeed(
     private val reader: RepositoryStatusReader,
@@ -13,7 +14,7 @@ internal class StatusFeed(
     private val out: Appendable,
 ) {
     suspend fun run(command: CliCommand.Status, directory: String): Int = when {
-        command.watch -> StatusWatchCommand(reader, fileManager, out, System::currentTimeMillis, ::delay).run(watched(command.all, directory), command.intervalSeconds)
+        command.watch -> StatusWatchCommand(reader, fileManager, WatchOutput(out, ::delay), TimeSource.Monotonic).run(watched(command.all, directory), command.intervalSeconds)
         command.all -> StatusAllCommand(reader, listProjects, out).run(command.json)
         else -> printOne(command.json, reader.read(directory))
     }

@@ -45,13 +45,14 @@ class McpCommandsTest {
     }
 
     private val reader = object : HotMcpLaunchReader {
+        override val fingerprint = "reader"
         val modules = mutableListOf<String>()
 
         override suspend fun read(worktreePath: String, module: String, outputFile: String) {
             modules += module
             files.writeText(
                 outputFile,
-                """{"javaExecutable":"$java","classpath":["$jar"],"mainClass":"Main","jvmArguments":[],"buildFiles":[]}""",
+                """{"javaExecutable":"$java","classpath":["$jar"],"mainClass":"Main","jvmArguments":[],"buildFiles":[],"buildLogicFolders":[]}""",
             )
         }
     }
