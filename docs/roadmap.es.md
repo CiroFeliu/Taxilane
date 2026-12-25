@@ -162,7 +162,6 @@ Queda fuera:
 
 - Pasar los errores del turno de build a los que la app describe.
 - Mostrar el build en marcha de un worktree o su puesto en la cola de builds en su fila y en su detalle.
-- Dar peso a los builds según su tamaño, para que compilar un módulo no ocupe el mismo hueco que una ejecución completa de tests, y reconocer más invocaciones ligeras que `--version`, `--stop`, `help` y `tasks`.
 - Los builds que lanzan scripts o agentes sin los hooks de Claude Code, a los que hoy solo llega la guía.
 
 ### Provisionado y recursos de los stacks móviles

@@ -139,7 +139,7 @@ Agents that check something with computer use take turns to drive the desktop ([
 
 ## Build slots
 
-Heavy builds run through [`taxilane build run`](cli.md#build) take one of the machine's build slots, and the others wait in line. The Machine overview always lists **Builds** with the builds running against the slots, and while a build runs or waits the status bar shows it too, also when no project declares a provider. Its view says how many slots the capacity profile gives, lists each running build with its worktree, command and since when, then the builds waiting in order; activate a worktree to go to it. The number of slots comes from the profile in Preferences › Resources, and the Custom profile sets it with **Builds at once**.
+Heavy builds run through [`taxilane build run`](cli.md#build) take one of the machine's build slots, or half of one when they are [small](cli.md#build), and the others wait in line. The Machine overview always lists **Builds** with the slots in use against their number (`1.5 of 2`), and while a build runs or waits the status bar shows it too, also when no project declares a provider. Its view says how many slots the capacity profile gives, lists each running build with its worktree, command and since when, then the builds waiting in order, and marks the small ones; activate a worktree to go to it. The number of slots comes from the profile in Preferences › Resources, and the Custom profile sets it with **Builds at once**.
 
 ## Physical devices
 
