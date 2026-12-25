@@ -30,6 +30,23 @@ Dos pull requests pueden pasar sus checks por separado y romper `develop` juntas
 - La regla es un ruleset del repositorio solo sobre `develop`. Las pull requests hacia `epic/**`, `release/**` y `main` corren el mismo workflow `Tests`, pero la regla no las retiene; una épica queda retenida cuando vuelve a `develop`.
 - Un administrador puede saltarse la regla desde una pull request, nunca con un push directo. Es para cuando GitHub no da máquina a un job, no para saltarse un test que falla.
 
+## Actualizar una dependencia
+
+Una build solo usa los jars, la distribución de Gradle y los paquetes de la documentación cuyo checksum está en el repositorio. Una actualización que no registra sus checksums falla en sus checks.
+
+- **Dependencias y plugins de Gradle**: cambia la versión, ejecuta `scripts/update-dependency-checksums.py` e incluye `gradle/verification-metadata.xml` en el commit. Una ejecución en cualquier sistema registra los jars de todos. En el diff solo deberían aparecer las versiones que querías cambiar y las librerías que traen.
+- **Pull requests de Gradle de Dependabot**: Dependabot no actualiza ese fichero. Comenta `@dependabot rebase`, ejecuta el comando en su rama y sube el resultado. Si después avanza `develop`, usa **Update branch**; si el fichero tiene conflictos, comenta `@dependabot recreate` y ejecuta el comando otra vez.
+- **El wrapper de Gradle**: `distributionSha256Sum`, en `gradle/wrapper/gradle-wrapper.properties`, cambia con la versión. Dependabot actualiza los dos.
+- **Herramientas de la documentación**: cambia `requirements-docs.in` y vuelve a generar `requirements-docs.txt` con el comando de abajo. Dependabot actualiza los dos.
+
+```bash
+uvx --python 3.13 --from pip-tools pip-compile --generate-hashes --strip-extras --output-file=requirements-docs.txt requirements-docs.in
+```
+
+Cuando dos pull requests cambian `gradle/verification-metadata.xml`, quédate en la segunda con la versión de `develop` y ejecuta el comando otra vez. Nunca lo mergees a mano.
+
+Si una build dice que un checksum no coincide, o el comando dice que una versión ya registrada tiene otro checksum, no registres el nuevo: el fichero que se está sirviendo no es el que se usaba hasta ahora. Bórralo de la caché de Gradle y prueba otra vez; si sigue siendo distinto, averigua el motivo con los autores de la librería antes de seguir.
+
 ## Ramas de release
 
 Una rama de release se corta desde `develop` y va a `main` cuando se publica la versión (ver [Release](release.md)).

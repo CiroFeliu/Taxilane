@@ -15,7 +15,7 @@ class HotMcpLaunchTest {
 
     @Test
     fun `the classpath is joined with the platform's separator`() {
-        val launch = HotMcpLaunch("/bin/java", listOf("/a.jar", "/b.jar"), "Main", emptyList(), emptyList())
+        val launch = HotMcpLaunch("/bin/java", listOf("/a.jar", "/b.jar"), "Main", emptyList(), emptyList(), emptyList())
 
         assertEquals("\"-cp\"\n\"/a.jar;/b.jar\"\n\"Main\"\n", hotMcpArgumentFile(launch, ";"))
     }

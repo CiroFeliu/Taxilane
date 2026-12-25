@@ -13,8 +13,24 @@ import dev.taxilane.domain.usecase.ClaudeBackgroundShells
 import dev.taxilane.domain.usecase.HerdrAgentStateReporter
 import dev.taxilane.domain.usecase.HerdrHookReport
 import dev.taxilane.domain.usecase.HerdrSidebarColors
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
-data class HookHerdrState(val pane: String, val sequence: Long, val state: AgentState? = null, val claudePid: Long? = null, val session: String? = null) : CliCommand
+data class HookHerdrState(
+    val pane: String,
+    val sequence: Long,
+    val state: AgentState? = null,
+    val claudePid: Long? = null,
+    val session: String? = null,
+    val permissionPrompt: Boolean = false,
+    val backgroundAgents: Boolean = false,
+    val idlePrompt: Boolean = false,
+) : CliCommand
+
+private const val PERMISSION_PROMPT = "--permission-prompt"
+private const val BACKGROUND_AGENTS = "--background-agents"
+private const val IDLE_PROMPT = "--idle-prompt"
 
 internal fun parseHookHerdrState(rest: List<String>): HookHerdrState {
     val remaining = ArrayDeque(rest)
@@ -24,6 +40,9 @@ internal fun parseHookHerdrState(rest: List<String>): HookHerdrState {
     var pid: Long? = null
     var session: String? = null
     var clear = false
+    var permissionPrompt = false
+    var backgroundAgents = false
+    var idlePrompt = false
     while (remaining.isNotEmpty()) {
         when (val argument = remaining.removeFirst()) {
             "--seq" -> sequence = number(argument, remaining.valueOf(argument))
@@ -31,13 +50,16 @@ internal fun parseHookHerdrState(rest: List<String>): HookHerdrState {
             "--state" -> state = stateNamed(remaining.valueOf(argument))
             "--session" -> session = remaining.valueOf(argument)
             "--clear" -> clear = true
+            PERMISSION_PROMPT -> permissionPrompt = true
+            BACKGROUND_AGENTS -> backgroundAgents = true
+            IDLE_PROMPT -> idlePrompt = true
             else -> pane = onlyPane(pane, argument)
         }
     }
     if (pane == null || sequence == null || (state == null) == !clear) {
         throw UsageException("'hook herdr-state' needs a Herdr pane, --seq and either --state or --clear")
     }
-    return HookHerdrState(pane, sequence, state, pid, session)
+    return HookHerdrState(pane, sequence, state, pid, session, permissionPrompt, backgroundAgents, idlePrompt)
 }
 
 private fun onlyPane(pane: String?, argument: String): String {
@@ -69,18 +91,32 @@ internal class HerdrStateHook(
     private val nestedInClaude: (Long) -> Boolean = ::hasClaudeAncestor,
 ) {
 
-    fun start(state: AgentState?, sessionId: String, claudePid: () -> Long?, sequence: Long) {
+    fun start(state: AgentState?, sessionId: String, claudePid: () -> Long?, sequence: Long, input: JsonObject = JsonObject(emptyMap())) {
         val pane = variable(HERDR_PANE_ID)?.takeIf { it.isNotBlank() && variable(HERDR_ENV) == INSIDE_HERDR } ?: return
         val pid = claudePid()
-        val report = if (state == null) listOf(CLEAR) else listOf("--state", state.name.lowercase()) + pid?.let { listOf("--pid", it.toString()) }.orEmpty()
+        val report = if (state == null) listOf(CLEAR) else listOf("--state", state.name.lowercase()) + pid?.let { listOf("--pid", it.toString()) }.orEmpty() + waits(state, input)
         if (pid == null || !nestedInClaude(pid)) launcher?.startInBackground(listOf("hook", "herdr-state", pane, "--seq", sequence.toString(), "--session", sessionId) + report)
     }
 
     suspend fun run(command: HookHerdrState): Int {
         runSuspendCatching { colors.addOnce() }
-        runSuspendCatching { reporter.report(HerdrHookReport(command.pane, command.session, command.state, command.claudePid, command.sequence)) }
+        runSuspendCatching { reporter.report(command.report()) }
         return EXIT_OK
     }
+
+    private fun HookHerdrState.report() = HerdrHookReport(pane, session, state, claudePid, sequence, permissionPrompt, backgroundAgents, idlePrompt)
+
+    private fun waits(state: AgentState, input: JsonObject): List<String> = when {
+        state == AgentState.BLOCKED && input.text("notification_type") == "permission_prompt" -> listOf(PERMISSION_PROMPT)
+        state == AgentState.DONE && hasRunningSubagent(input) -> listOf(BACKGROUND_AGENTS)
+        state == AgentState.DONE && input.text("notification_type") == "idle_prompt" -> listOf(IDLE_PROMPT)
+        else -> emptyList()
+    }
+
+    private fun hasRunningSubagent(input: JsonObject): Boolean =
+        (input["background_tasks"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().any { it.text("type") == "subagent" && it.text("status") == "running" }
+
+    private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.content
 
     private companion object {
         const val EXIT_OK = 0

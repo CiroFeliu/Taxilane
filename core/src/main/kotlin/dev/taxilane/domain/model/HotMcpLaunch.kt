@@ -9,7 +9,11 @@ data class HotMcpLaunch(
     val mainClass: String,
     val jvmArguments: List<String>,
     val buildFiles: List<String>,
+    val buildLogicFolders: List<String>,
 )
+
+@Serializable
+data class KeptHotMcpLaunch(val fingerprint: String, val launch: HotMcpLaunch)
 
 data class PreparedHotMcpLaunch(val javaExecutable: String, val argumentFile: String)
 

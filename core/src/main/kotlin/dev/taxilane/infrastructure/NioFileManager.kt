@@ -83,6 +83,8 @@ class NioFileManager(
     override fun hasSameContent(first: String, second: String): Boolean =
         runCatching { Files.mismatch(Path.of(first), Path.of(second)) == -1L }.getOrDefault(false)
 
+    override fun createTemporaryDirectory(prefix: String): String = Files.createTempDirectory(prefix).toString()
+
     override fun deleteRecursively(path: String) {
         repeat(deleteAttempts - 1) {
             try {

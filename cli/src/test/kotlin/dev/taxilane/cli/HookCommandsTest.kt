@@ -1046,12 +1046,12 @@ class HookCommandsTest {
 
     private val insideHerdr = mapOf("HERDR_ENV" to "1", "HERDR_PANE_ID" to "w1:p2")
 
-    private fun runHerdrReportingState(event: String, cwd: String, environment: Map<String, String> = insideHerdr, launches: Boolean = true): List<List<String>> {
+    private fun runHerdrReportingState(event: String, cwd: String, environment: Map<String, String> = insideHerdr, launches: Boolean = true, extra: String = ""): List<List<String>> {
         val setup = FakeNotificationSetup(appRunning = true)
         val executor = Executor(porcelain(linkedPath to "feature/TASK-7")) { command ->
             CommandResult(command, 0, "$base/.git\n$base/.git\n", "").takeIf { "--git-dir" in command }
         }
-        val exitCode = cli(executor, stateInput(event, cwd = cwd), existing = listOf(base, linkedPath), environment = environment, notificationSetup = setup.takeIf { launches })
+        val exitCode = cli(executor, stateInput(event, extra, cwd), existing = listOf(base, linkedPath), environment = environment, notificationSetup = setup.takeIf { launches })
             .run(listOf("hook", "agent-state"))
         assertEquals(0, exitCode)
         return setup.started.map { arguments -> arguments.map { if (it.toLongOrNull()?.let { n -> n > 1_000_000L } == true) "<seq>" else it } }
@@ -1061,6 +1061,15 @@ class HookCommandsTest {
     fun `agent-state inside Herdr starts a background report of its pane's state, in any worktree`() {
         assertEquals(listOf(listOf("hook", "herdr-state", "w1:p2", "--seq", "<seq>", "--session", "963d9441", "--state", "done", "--pid", "4242")), runHerdrReportingState("Stop", linkedPath))
         assertEquals(listOf(listOf("hook", "herdr-state", "w1:p2", "--seq", "<seq>", "--session", "963d9441", "--state", "working", "--pid", "4242")), runHerdrReportingState("UserPromptSubmit", base))
+    }
+
+    @Test
+    fun `agent-state tells its Herdr report about a permission prompt and a subagent left running`() {
+        val prompt = runHerdrReportingState("Notification", linkedPath, extra = ""","notification_type":"permission_prompt"""")
+        val subagent = runHerdrReportingState("Stop", linkedPath, extra = ""","background_tasks":[{"id":"task-1","type":"subagent","status":"running"}]""")
+
+        assertEquals(listOf("blocked", "--pid", "4242", "--permission-prompt"), prompt.single().takeLast(4))
+        assertEquals(listOf("done", "--pid", "4242", "--background-agents"), subagent.single().takeLast(4))
     }
 
     @Test

@@ -31,6 +31,7 @@ internal data class GitRead(
     val mainBranch: MainBranch?,
     val statuses: List<Result<WorktreeStatus>?>,
     val bases: Map<String, String>,
+    val isComplete: Boolean,
 )
 
 internal data class MachineReads(
@@ -92,17 +93,20 @@ internal class RepositoryStatusReader(
     suspend fun readGit(config: ProjectConfig, worktrees: List<Worktree>, permits: Semaphore): GitRead {
         val project = engine.project(config)
         return coroutineScope {
-            val mainBranchRead = async { permits.withPermit { project.resolveMainBranch().getOrNull() } }
-            val basesRead = async { permits.withPermit { project.readBaseBranches().getOrElse { emptyMap() } } }
-            val resolvedBasesRead = async { permits.withPermit { project.resolveRecordedBases() } }
-            val mainBranch = mainBranchRead.await()
-            val resolvedBases = resolvedBasesRead.await()
+            val mainBranchRead = async { permits.withPermit { project.resolveMainBranch() } }
+            val basesRead = async { permits.withPermit { project.readBaseBranches() } }
+            val bases = basesRead.await()
+            val resolvedBasesResult = runSuspendCatching { permits.withPermit { project.resolveRecordedBases.resolve(bases.getOrElse { emptyMap() }) } }
+            val resolvedBases = resolvedBasesResult.getOrElse { emptyMap() }
+            val mainBranchResult = mainBranchRead.await()
+            val mainBranch = mainBranchResult.getOrNull()
             val reads = worktrees.map { worktree ->
                 async {
                     if (worktree.isPrunable) null else permits.withPermit { engine.readWorktreeStatus(worktree, mainBranch, worktree.branch?.let(resolvedBases::get) ?: mainBranch) }
                 }
             }.awaitAll()
-            GitRead(worktrees, mainBranch, reads, basesRead.await())
+            val isComplete = mainBranchResult.isSuccess && bases.isSuccess && resolvedBasesResult.isSuccess && reads.none { it?.isFailure == true }
+            GitRead(worktrees, mainBranch, reads, bases.getOrElse { emptyMap() }, isComplete)
         }
     }
 

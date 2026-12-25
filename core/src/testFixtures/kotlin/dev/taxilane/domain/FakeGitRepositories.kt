@@ -1,6 +1,8 @@
 package dev.taxilane.domain
 
+import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.executor.CommandResult
+import kotlin.time.Duration.Companion.seconds
 
 class FakeGitRepositories : ScriptedShellCommandExecutor() {
 
@@ -25,6 +27,8 @@ class FakeGitRepositories : ScriptedShellCommandExecutor() {
     val calls = mutableListOf<Pair<List<String>, String?>>()
     var lsof: String = ""
     var ps: String = ""
+    var failsPs = false
+    var timesOut: (List<String>, String?) -> Boolean = { _, _ -> false }
 
     fun repository(base: String, mainBranch: String = "develop", remote: Boolean = true): Repository =
         Repository(base, mainBranch).also {
@@ -47,14 +51,16 @@ class FakeGitRepositories : ScriptedShellCommandExecutor() {
 
     override suspend fun respond(command: List<String>, workingDirectory: String?): CommandResult {
         calls += command to workingDirectory
+        if (timesOut(command, workingDirectory)) throw CommandExecutionException.TimedOut(command, 30.seconds)
         if (command.firstOrNull() == "lsof") return ok(command, lsof)
-        if (command.firstOrNull() == "ps") return ok(command, ps)
+        if (command.firstOrNull() == "ps") return if (failsPs) fail(command) else ok(command, ps)
         if (command.firstOrNull() != "git") return ok(command)
         val args = command.drop(1).filterNot { it == "--no-optional-locks" }
         val directory = workingDirectory?.trimEnd('/') ?: return fail(command)
         val repository = owner(directory) ?: return fail(command, "fatal: not a git repository")
         return when {
             "--git-common-dir" in args -> ok(command, "${repository.base}/.git\nfalse\n")
+            args == listOf("rev-parse", "--show-prefix") -> ok(command, prefix(repository, directory))
             args.take(2) == listOf("worktree", "list") && repository.failList -> fail(command, "fatal: unable to read worktrees")
             args.take(2) == listOf("worktree", "list") -> ok(command, porcelain(repository))
             args.take(1) == listOf("show-ref") -> exists(command, repository, args.last())
@@ -100,6 +106,11 @@ class FakeGitRepositories : ScriptedShellCommandExecutor() {
 
     private fun readsAsMerged(repository: Repository, directory: String, range: String): Boolean =
         repository.mergedOnlyInto[directory]?.let { range.substringBefore("...") == it } ?: (directory in repository.merged)
+
+    private fun prefix(repository: Repository, directory: String): String {
+        val top = (listOf(repository.base) + repository.worktrees.keys).filter { directory == it || directory.startsWith("$it/") }.maxBy { it.length }
+        return if (directory == top) "\n" else "${directory.removePrefix("$top/")}/\n"
+    }
 
     private fun owner(directory: String): Repository? =
         repositories.flatMap { repository -> (listOf(repository.base) + repository.worktrees.keys).map { it to repository } }

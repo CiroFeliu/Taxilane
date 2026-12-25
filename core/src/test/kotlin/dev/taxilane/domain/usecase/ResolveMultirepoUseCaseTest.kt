@@ -3,6 +3,7 @@ package dev.taxilane.domain.usecase
 import dev.taxilane.domain.FakeFileManager
 import dev.taxilane.domain.FakeGitRepositories
 import dev.taxilane.domain.FakeMultirepoSource
+import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.model.AgentLaunchConfig
 import dev.taxilane.domain.model.MAX_MULTIREPO_NAME_LENGTH
 import dev.taxilane.domain.model.MultirepoDeclaration
@@ -57,6 +58,21 @@ class ResolveMultirepoUseCaseTest {
         val context = resolver("/home/dev/code/backend").getOrThrow()!!
 
         assertEquals("backend", context.alias)
+    }
+
+    @Test
+    fun `a repository that can't be read isn't taken as the multirepo folder`() = runTest {
+        world.git.timesOut = { command, directory -> "--git-common-dir" in command && directory == world.appBase }
+
+        assertIs<CommandExecutionException.TimedOut>(world.resolver(world.appBase).exceptionOrNull())
+    }
+
+    @Test
+    fun `a missing repository is only checked when the multirepo is validated`() = runTest {
+        world.git.repositories -= world.api
+
+        assertEquals("app", world.resolver.locate(world.appBase).getOrThrow()?.alias)
+        assertIs<WorktreeError.InvalidMultirepo>(world.resolver(world.appBase).exceptionOrNull())
     }
 
     @Test

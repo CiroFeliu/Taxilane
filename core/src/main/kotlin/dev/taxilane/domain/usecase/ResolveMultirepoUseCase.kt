@@ -48,12 +48,15 @@ class ResolveMultirepoUseCase(
     private val isValidPath: (String) -> Boolean = ::isValidMultirepoPath,
 ) {
     suspend operator fun invoke(directory: String): Result<MultirepoContext?> = runSuspendCatching {
+        locate(directory).getOrThrow()?.also { validate(it.multirepo) }
+    }
+
+    suspend fun locate(directory: String): Result<MultirepoContext?> = runSuspendCatching {
         val known = source.knownFolders().map(::normalizePath)
         if (known.isEmpty()) return@runSuspendCatching null
         val above = approvedAbove(directory, known)
-        val repository = ResolveRepositoryUseCase(executor)(directory).getOrNull()
+        val repository = ResolveRepositoryUseCase(executor)(directory).getOrElse { if (it is WorktreeError) null else throw it }
         val multirepo = above ?: repository?.let(::declaring) ?: return@runSuspendCatching null
-        validate(multirepo)
         MultirepoContext(multirepo, directory, repository)
     }
 
