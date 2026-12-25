@@ -1,6 +1,8 @@
 import kotlinx.kover.gradle.plugin.dsl.CoverageUnit
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractCheckNativeDistributionRuntime
 import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
+import org.jetbrains.compose.desktop.application.tasks.AbstractProguardTask
 
 plugins {
     alias(libs.plugins.kotlinJvm)
@@ -154,6 +156,36 @@ val exportBrandAssets by tasks.registering(JavaExec::class) {
         } else {
             logger.warn("icons/icon.icns was not regenerated: iconutil needs macOS, so run this task on a Mac before committing a change to the mark.")
         }
+    }
+}
+
+val resolveUndiscoveredDependencies by tasks.registering {
+    description = "Resolves the jars Gradle doesn't find by itself when it records the dependency checksums."
+    group = "verification"
+    val packagingTools = files(
+        provider { tasks.named<AbstractProguardTask>("proguardReleaseJars").get().proguardFiles },
+        provider { tasks.named<AbstractCheckNativeDistributionRuntime>("checkRuntime").get().jdkVersionProbeJar },
+    )
+    val hotReloadRuntimes = files(
+        provider {
+            val runtime = "skiko-awt-runtime-"
+            val versions = configurations["composeHotReloadDevTools"].incoming.resolutionResult.allComponents
+                .mapNotNull { it.moduleVersion }
+                .filter { it.name.startsWith(runtime) && it.name != "${runtime}all" }
+                .map { it.version }
+                .distinct()
+            val systems = listOf("macos-arm64", "macos-x64", "linux-arm64", "linux-x64", "windows-arm64", "windows-x64")
+            val runtimes = versions.flatMap { version ->
+                systems.map { dependencies.create("org.jetbrains.skiko:$runtime$it:$version") }
+            }
+            configurations.detachedConfiguration(*runtimes.toTypedArray()).apply {
+                isTransitive = false
+                attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+            }
+        },
+    )
+    doLast {
+        logger.lifecycle("Resolved ${packagingTools.files.size} packaging jars and ${hotReloadRuntimes.files.size} hot reload jars.")
     }
 }
 

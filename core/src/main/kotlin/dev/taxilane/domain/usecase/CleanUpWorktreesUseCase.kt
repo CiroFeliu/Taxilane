@@ -76,7 +76,7 @@ class CleanUpWorktreesUseCase(
     releasePhysicalDevices: ReleasePhysicalDeviceUseCase? = null,
     releaseCustomPools: ReleaseCustomPoolUseCase? = null,
     private val removeAvds: WorktreeAvdRemoval? = null,
-    private val closeHerdrAppSpaces: CloseHerdrAppSpacesUseCase = CloseHerdrAppSpacesUseCase(HerdrAppClient.NONE, recordRemoval = {}),
+    private val closeHerdrAppSpaces: CloseHerdrAppSpacesUseCase = CloseHerdrAppSpacesUseCase(HerdrAppClient.NONE, recordRemoval = {}, onUnrecorded = { _, _ -> }),
 ) {
     private val folderRemoval = WorktreeFolderRemoval(
         config, executor, fileManager, closeHerdrWorkspaces, stopHeadlessApp, releaseDesktopTurn, closeOrcaTerminals, releasePhysicalDevices, releaseCustomPools,

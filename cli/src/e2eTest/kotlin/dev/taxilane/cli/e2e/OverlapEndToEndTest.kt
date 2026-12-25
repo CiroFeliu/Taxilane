@@ -54,6 +54,7 @@ class OverlapEndToEndTest {
         val json = Json.parseToJsonElement(sandbox.taxilaneSucceeds(task2, "overlap", "--json").stdout).jsonObject
         val app = json.getValue("files").jsonArray.first().jsonObject
         assertEquals("src/App.kt", app.getValue("path").jsonPrimitive.content)
+        assertEquals(listOf("conflict", "clean"), json.getValue("files").jsonArray.map { it.jsonObject.getValue("merge").jsonPrimitive.content })
         assertEquals(
             listOf("feature/TASK-1" to "main", "feature/TASK-2" to "main"),
             app.getValue("worktrees").jsonArray.map { it.jsonObject.getValue("branch").jsonPrimitive.content to it.jsonObject.getValue("base").jsonPrimitive.content },

@@ -21,20 +21,20 @@ import kotlin.time.Duration.Companion.seconds
 class HerdrAgentLauncher(
     private val herdr: HerdrClient,
     private val timeout: Duration = AGENT_START_SECONDS.seconds,
-    private val pollInterval: Duration = 500.milliseconds,
     registry: ClaudeSessionRegistry? = null,
     isClaudeProcessAlive: (Long) -> Boolean = ::isLiveClaudeProcess,
     private val usesPowerShell: Boolean = HostOs.current().isWindows,
+    val takesFocus: Boolean = true,
 ) {
-    private val naming = ClaudeSessionNaming(registry, isClaudeProcessAlive, timeout, pollInterval)
+    private val naming = ClaudeSessionNaming(registry, isClaudeProcessAlive, timeout, POLL_INTERVAL)
 
-    suspend fun focusLiveAgent(workspaceId: String, folder: String? = null, expectedName: String? = null): HerdrOpening? {
+    suspend fun useLiveAgent(workspaceId: String, folder: String? = null, expectedName: String? = null): HerdrOpening? {
         val live = herdr.listPanes(workspaceId).filter { it.hasLiveAgent }
         val first = live.firstOrNull() ?: return null
         val claude = live.filter { it.agent == CLAUDE }
         val (pane, sessionName) = folder?.let { sessionPane(first, claude, it, expectedName) } ?: (first to null)
-        herdr.focusAgent(pane.paneId)
-        return HerdrOpening(HerdrOutcome.FOCUSED, pane.paneId, pane.agent, sessionName)
+        if (takesFocus) herdr.focusAgent(pane.paneId)
+        return HerdrOpening(if (takesFocus) HerdrOutcome.FOCUSED else HerdrOutcome.ALREADY_OPEN, pane.paneId, pane.agent, sessionName)
     }
 
     private suspend fun sessionPane(first: HerdrPane, claude: List<HerdrPane>, folder: String, expectedName: String?): Pair<HerdrPane, String?>? {
@@ -52,7 +52,7 @@ class HerdrAgentLauncher(
     suspend fun paneForAgent(workspaceId: String, folder: String): HerdrPaneChoice {
         val pane = herdr.listPanes(workspaceId).singleOrNull() ?: return HerdrPaneChoice.Split
         if (pane.hasLiveAgent || pane.directory?.let { sameDirectory(it, folder) } == false) return HerdrPaneChoice.Split
-        val processes = herdr.paneProcesses(pane.paneId)?.takeIf { it.atPrompt } ?: return HerdrPaneChoice.Split
+        val processes = herdr.paneProcesses(pane.paneId)?.takeIf { it.atPrompt && !personIsIn(workspaceId, pane.paneId) } ?: return HerdrPaneChoice.Split
         return when (val shell = processes.shellDirectory) {
             HerdrShellDirectory.Unknown -> if (pane.directory == null) HerdrPaneChoice.Split else HerdrPaneChoice.Reuse(pane.paneId)
             HerdrShellDirectory.Lost -> HerdrPaneChoice.Replace(pane.paneId)
@@ -60,6 +60,13 @@ class HerdrAgentLauncher(
                 if (sameDirectory(shell.path, folder)) HerdrPaneChoice.Reuse(pane.paneId) else HerdrPaneChoice.Replace(pane.paneId)
         }
     }
+
+    suspend fun closeReplacedPane(workspaceId: String, paneId: String) {
+        if (!personIsIn(workspaceId, paneId)) herdr.closePane(paneId)
+    }
+
+    private suspend fun personIsIn(workspaceId: String, paneId: String): Boolean =
+        !takesFocus && herdr.listPanes(workspaceId).any { it.paneId == paneId && it.focused }
 
     suspend fun launch(
         workspaceId: String,
@@ -74,7 +81,7 @@ class HerdrAgentLauncher(
         val named = naming.named(command, name)
         herdr.runInPane(paneId, if (folder == null) named else inFolder(folder, named))
         withTimeoutOrNull(timeout) {
-            while (!hasLiveAgent(workspaceId, paneId)) delay(pollInterval)
+            while (!hasLiveAgent(workspaceId, paneId)) delay(POLL_INTERVAL)
         } ?: throw WorktreeError.HerdrAgentNotStarted(paneId, named, folder?.takeIf { shellLostFolder(paneId) })
         val confirmed = if (name != null && folder != null) naming.awaitSession(name, folder) else null
         return HerdrOpening(outcome, paneId, agent, confirmed)
@@ -90,6 +97,7 @@ class HerdrAgentLauncher(
         herdr.listPanes(workspaceId).any { it.paneId == paneId && it.hasLiveAgent }
 
     private companion object {
+        val POLL_INTERVAL = 500.milliseconds
         const val CLAUDE = "claude"
         const val LOST_FOLDER_OUTPUT = "current directory no longer exists"
     }

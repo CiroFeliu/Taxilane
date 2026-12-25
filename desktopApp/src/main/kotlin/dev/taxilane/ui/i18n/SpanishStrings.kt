@@ -5,6 +5,7 @@ import dev.taxilane.domain.model.InstallationCheck
 import dev.taxilane.domain.model.InstallationReport
 import dev.taxilane.domain.model.AgentStateSource
 import dev.taxilane.domain.model.RunnerId
+import dev.taxilane.domain.model.SlotAmount
 import dev.taxilane.ui.components.AgentPhase
 import dev.taxilane.domain.model.ComposeResourceKind
 import dev.taxilane.domain.model.ResourceLimits
@@ -596,11 +597,13 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
     override val buildSlotsLabel = "Builds a la vez"
     override val buildSlotsTitle = "Builds"
     override val machineStatusBuilds = "Builds"
-    override fun buildSlotsSummary(running: Int, limit: Int?, waiting: Int) = listOfNotNull(
-        "${poolSummary(running, limit)} en marcha",
+    override fun slotsSummary(inUse: SlotAmount, limit: Int) = "${inUse.text(',')} de $limit"
+    override fun buildSlotsSummary(inUse: String, waiting: Int) = listOfNotNull(
+        "$inUse en marcha",
         "$waiting esperando".takeIf { waiting > 0 },
     ).joinToString(" · ")
-    override val buildSlotsExplanation = "Los builds pesados lanzados con taxilane build run ocupan uno de los huecos de build de la máquina, compartidos por todos los repositorios; los demás esperan en la cola hasta que se libera uno."
+    override val smallBuild = "build pequeño"
+    override val buildSlotsExplanation = "Los builds pesados lanzados con taxilane build run ocupan uno de los huecos de build de la máquina, compartidos por todos los repositorios; los demás esperan en la cola hasta que se libera uno. Un build pequeño, como compilar un solo módulo, ocupa medio hueco."
     override fun buildSlotsLimit(limit: Int?) = when (limit) {
         null -> "El perfil de capacidad de Preferencias no limita los builds."
         1 -> "El perfil de capacidad de Preferencias da 1 hueco de build."
@@ -879,6 +882,7 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
     override fun composeProjectsTakenDown(count: Int) = if (count == 1) "1 proyecto bajado" else "$count proyectos bajados"
     override fun composeProjectDownFailed(name: String, detail: String) = "No se pudo bajar $name: $detail"
     override val alsoTakeDownComposeProjects = "Bajar también los proyectos de Compose de los worktrees que se eliminan y eliminar sus redes e imágenes construidas"
+    override val cleanupAgentsUnchecked = "No se pudieron comprobar los agentes en ejecución antes de limpiar; solo se tuvieron en cuenta los últimos conocidos y los que informan Herdr, la app de Herdr u Orca"
     override fun cleanupComposeKept(reason: String?) =
         "Los proyectos de Compose se conservaron porque Docker no está disponible" + if (reason.isNullOrBlank()) "" else " ($reason)"
     override val composeSectionTitle = "Compose"
@@ -1101,7 +1105,8 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
     override fun multirepoFolderUnreachable(folder: String) =
         "No se puede acceder a la carpeta $folder. Si está en una unidad externa o de red, conéctala y vuelve a intentarlo."
     override fun multirepoDeclarationMissing(folder: String) = "La carpeta $folder ya no tiene un .taxilane-multirepo.json."
-    override fun multirepoDeclarationInvalid(detail: String) = "Su .taxilane-multirepo.json no se puede leer: $detail"
+    override fun multirepoDeclarationInvalid(detail: String) = "Su .taxilane-multirepo.json no es válido: $detail. Corrige el archivo y vuelve a intentarlo."
+    override fun multirepoReadFailed(detail: String) = "Taxilane no ha podido leerlo: $detail"
     override val removeMultirepoTitle = "¿Quitar multirepo?"
     override fun removeMultirepoMessage(name: String) =
         "Taxilane olvidará \"$name\", su aprobación y el agente fijado en este equipo. No se toca ningún archivo de su carpeta; si lo vuelves a añadir, tendrás que revisarlo."

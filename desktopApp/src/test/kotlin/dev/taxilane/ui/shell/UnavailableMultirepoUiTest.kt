@@ -120,6 +120,7 @@ class UnavailableMultirepoUiTest {
             assertTrue(language.unavailabilityOf(folder, MultirepoUnavailability.FolderUnreachable).contains(folder))
             assertTrue(language.unavailabilityOf(folder, MultirepoUnavailability.DeclarationMissing).contains(".taxilane-multirepo.json"))
             assertTrue(language.unavailabilityOf(folder, MultirepoUnavailability.InvalidDeclaration("unexpected end")).contains("unexpected end"))
+            assertTrue(language.unavailabilityOf(folder, MultirepoUnavailability.ReadFailed("permission denied")).contains("permission denied"))
             assertTrue(language.removeMultirepoMessage("main-multirepo").contains("main-multirepo"))
             assertTrue(language.removeMultirepoTitle.isNotBlank())
             assertTrue(language.multirepoUnavailable.isNotBlank())

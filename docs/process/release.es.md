@@ -18,7 +18,7 @@ Antes de crear la rama, se revisa el diseño de todo lo que entra en la release 
 
 1. **Crear la rama** `release/X.X.X` (donde `X.X.X` es la versión a publicar) desde `develop`. Primero, abrir un pull request a `develop` que ponga `version` en `integrations/herdr/herdr-plugin.toml` a `X.X.X`, y crear la rama cuando esté mergeado: Herdr instala y actualiza el plugin, y construye su tarjeta, desde la rama por defecto (`develop`), y la rama de release solo vuelve a `develop` cuando están dentro sus arreglos, así que una subida hecha solo en la rama de release llegaría tarde a los usuarios de Herdr. Después, en la rama, escribir la feature principal de la release en `.github/release-title` (ver [Título de la release](#titulo-de-la-release)) y sus notas en `.github/release-notes/X.X.X.md` y `X.X.X.es.md` (ver [Notas de la release](#notas-de-la-release)).
 2. **Validar** — cada push a `release/**` dispara dos workflows, que sirven para iterar y corregir antes de abrir la PR:
-      - `Tests` (`.github/workflows/tests.yml`), que corre `./gradlew test` en Linux y Windows y `./gradlew test koverVerify` en macOS, en una sola invocación de Gradle para calcular el grafo de tareas una vez. En paralelo, un job `Static analysis` en Linux corre `./gradlew detektAll detektBaselineCheck` y, en las pull requests, el ratchet contra el merge-base con la rama base (`RatchetTest`), y por eso ese job descarga el historial completo. Cuando falla `koverVerify`, el run sube los informes XML y HTML de Kover de todos los módulos como el artefacto `kover-reports-macos-latest` (se guarda 14 días), para encontrar las líneas sin cubrir. El mismo workflow corre también en cada pull request hacia `develop`, una rama `epic/**` o una rama `release/**`, y en cada push a `develop`, así que las regresiones se detectan antes de llegar a una rama de release, y un arreglo de una release se comprueba antes de entrar en ella. Las pull requests que solo cambian documentación (`docs/`, `openspec/`, `scripts/mkdocs/`, `.github/release-notes/`, `mkdocs.yml`, `requirements-docs.txt` y ficheros Markdown en cualquier sitio) se saltan la suite de tests, porque ningún test lee esos ficheros; los pushes, los runs manuales y las releases siempre la corren. En cada pull request, un último job `Tests verdict` pasa cuando la suite pasó o se saltó por ese motivo, y es el check que exige `develop` (ver [Ramas](branching.md#mergear-en-develop)). Los dos jobs conservan la caché de configuración de Gradle entre runs, cifrada con el secreto del repositorio `GRADLE_ENCRYPTION_KEY`: los pushes a `develop` la guardan y el resto de runs la restauran, y un run sin el secreto (un fork) simplemente calcula el grafo de tareas desde cero.
+      - `Tests` (`.github/workflows/tests.yml`), que corre `./gradlew test` en Linux y Windows y `./gradlew test koverVerify` en macOS, en una sola invocación de Gradle para calcular el grafo de tareas una vez. En paralelo, un job `Static analysis` en Linux corre `./gradlew detektAll detektBaselineCheck` y, en las pull requests, el ratchet contra el merge-base con la rama base (`RatchetTest`), y por eso ese job descarga el historial completo. Cuando falla `koverVerify`, el run sube los informes XML y HTML de Kover de todos los módulos como el artefacto `kover-reports-macos-latest` (se guarda 14 días), para encontrar las líneas sin cubrir. El mismo workflow corre también en cada pull request hacia `develop`, una rama `epic/**` o una rama `release/**`, y en cada push a `develop`, así que las regresiones se detectan antes de llegar a una rama de release, y un arreglo de una release se comprueba antes de entrar en ella. Las pull requests que solo cambian documentación (`docs/`, `openspec/`, `scripts/mkdocs/`, `.github/release-notes/`, `mkdocs.yml`, `requirements-docs.in`, `requirements-docs.txt` y ficheros Markdown en cualquier sitio) se saltan la suite de tests, porque ningún test lee esos ficheros; los pushes, los runs manuales y las releases siempre la corren. En cada pull request, un último job `Tests verdict` pasa cuando la suite pasó o se saltó por ese motivo, y es el check que exige `develop` (ver [Ramas](branching.md#mergear-en-develop)). Los dos jobs conservan la caché de configuración de Gradle entre runs, cifrada con el secreto del repositorio `GRADLE_ENCRYPTION_KEY`: los pushes a `develop` la guardan y el resto de runs la restauran, y un run sin el secreto (un fork) simplemente calcula el grafo de tareas desde cero.
       - `Release candidate` (`.github/workflows/release-candidate.yml`), que compila los instaladores de la versión del nombre de la rama y les pasa el [smoke test de la app empaquetada](#smoke-test-de-la-app-empaquetada). Nunca crea un tag, una release ni un manifiesto de paquete. En una rama `release/X.X.X` también falla cuando la `version` del manifiesto del plugin de Herdr no es `X.X.X`, indicando ambos valores. También se puede lanzar a mano desde la pestaña Actions en cualquier rama, indicando la versión a empaquetar; la comprobación de la versión del plugin solo corre en ramas `release/`.
 
       Un arreglo que necesita la release se hace en una rama desde `release/X.X.X` y vuelve a ella mediante una pull request; cuando están dentro los arreglos, la rama de release vuelve a `develop` con un merge (ver [Ramas de release](branching.md#ramas-de-release)).
@@ -33,7 +33,7 @@ Antes de crear la rama, se revisa el diseño de todo lo que entra en la release 
       7. con todas las atestaciones creadas, el único job con permiso de escritura en el repositorio genera `SHA256SUMS` con el checksum de cada asset, lo sube todo al draft y publica la release (saca el draft),
       8. regenera el Cask de Homebrew a partir de `.github/homebrew/taxilane.rb` con `.github/homebrew/render-cask.sh`, el mismo renderizado que instaló el smoke test, con la nueva versión y los checksums de los `.dmg` leídos de `SHA256SUMS`, y lo pushea al tap `CiroFeliu/homebrew-taxilane`. El Cask instala la app y enlaza su lanzador como el comando `taxilane`,
       9. regenera `bucket/taxilane.json` en el bucket `CiroFeliu/scoop-taxilane` a partir de `.github/scoop/taxilane.json` con `.github/scoop/render-manifest.sh`, el mismo renderizado que instaló el smoke test, con la nueva versión y el checksum del `.msi` leído de `SHA256SUMS`, y lo pushea,
-      10. abre un pull request a `microsoft/winget-pkgs` que actualiza `CiroFeliu.Taxilane` al nuevo `.msi` (acción `winget-releaser`). Mientras el paquete aún no está en `winget-pkgs`, el job deja un aviso y se lo salta en vez de fallar.
+      10. abre un pull request a `microsoft/winget-pkgs` que actualiza `CiroFeliu.Taxilane` al nuevo `.msi` con [`komac`](https://github.com/russellbanks/Komac), en una versión fija cuyo checksum verifica antes de ejecutarlo (ver [Actualizar komac](#actualizar-komac)). Mientras el paquete aún no está en `winget-pkgs`, el job deja un aviso y se lo salta en vez de fallar.
 
 Los pasos 8, 9 y 10 se ejecutan en paralelo y son independientes: si uno falla, la release sigue publicada y los demás se ejecutan igualmente.
 
@@ -103,7 +103,7 @@ Cada release tiene unas notas escritas a mano para quien la usa, en inglés y en
 
 Los mismos ficheros construyen el [Historial de cambios](../changelog.md) del sitio de documentación, de la release más nueva a la más antigua, en el idioma de quien lo lee (en inglés cuando una release no tiene fichero en español). Se regenera en cada `mkdocs build` y `mkdocs serve` con el hook de `scripts/mkdocs/changelog_hook.py`, así que no hay página que actualizar a mano: `docs/changelog.md` y `docs/changelog.es.md` son generados y Git los ignora. Sus tests se ejecutan con `python3 -m unittest discover -s scripts/mkdocs`.
 
-El workflow `Docs` (`.github/workflows/docs.yml`) ejecuta esos tests y `mkdocs build --strict` en cada pull request que toque `docs/`, `mkdocs.yml`, `requirements-docs.txt`, `scripts/mkdocs/` o `.github/release-notes/`, incluidas las de release, así que un hook roto o un enlace roto hace fallar el check.
+El workflow `Docs` (`.github/workflows/docs.yml`) ejecuta esos tests y `mkdocs build --strict` en cada pull request que toque `docs/`, `mkdocs.yml`, `requirements-docs.in`, `requirements-docs.txt`, `scripts/mkdocs/` o `.github/release-notes/`, incluidas las de release, así que un hook roto o un enlace roto hace fallar el check.
 
 Cómo escribirlas:
 
@@ -178,12 +178,18 @@ Preparación única por parte del mantenedor, antes de la primera release que ej
 
 1. Crear el repositorio público `CiroFeliu/scoop-taxilane` con una carpeta `bucket/` y un README con los comandos de instalación.
 2. Crear un token fine-grained con `Contents: read and write` solo sobre ese repositorio y guardarlo como secreto `SCOOP_BUCKET_TOKEN`.
-3. Enviar a mano la primera versión a winget con `wingetcreate new https://github.com/CiroFeliu/Taxilane/releases/download/v<versión>/Taxilane-<versión>.msi`, con el identificador `CiroFeliu.Taxilane` y `https://taxilane.dev/` como URL del paquete, y esperar a que se fusione (la acción solo puede actualizar un paquete existente; hasta entonces el job de la release se salta winget con un aviso).
-4. Crear un token clásico con `public_repo` en la cuenta `CiroFeliu`, dueña del fork de `winget-pkgs` al que sube la acción, y guardarlo como secreto `WINGET_TOKEN`.
+3. Enviar a mano la primera versión a winget con `wingetcreate new https://github.com/CiroFeliu/Taxilane/releases/download/v<versión>/Taxilane-<versión>.msi`, con el identificador `CiroFeliu.Taxilane` y `https://taxilane.dev/` como URL del paquete, y esperar a que se fusione (`komac update` solo puede actualizar un paquete existente; hasta entonces el job de la release se salta winget con un aviso).
+4. Crear un token clásico con `public_repo` en la cuenta `CiroFeliu`, dueña del fork de `winget-pkgs` al que sube `komac`, y guardarlo como secreto `WINGET_TOKEN`.
 
 El `.msi` declara un código de actualización fijo (`upgradeUuid` en `desktopApp/build.gradle.kts`), así que un `.msi` más nuevo reemplaza la versión instalada; no lo cambies. jpackage elimina `java.exe` del runtime incluido, así que `desktopApp/build.gradle.kts` lo copia de vuelta desde el JDK de la compilación tras `createRuntimeImage`: el comando `taxilane` de Scoop lo ejecuta.
 
 El job de Scoop del [smoke test de la app empaquetada](#smoke-test-de-la-app-empaquetada) comprueba en cada release candidate que la estructura del `.msi` sigue coincidiendo con el manifiesto, así que una actualización de Compose Desktop o jpackage que la cambie falla ahí.
+
+### Actualizar komac
+
+`.github/winget/komac.sha256` guarda la versión de `komac` que usa la release, en el nombre de su archivo, y el checksum de ese archivo. `.github/winget/install-komac.sh` rechaza cualquier otro, y solo el paso que abre el pull request recibe `WINGET_TOKEN`, cuando el archivo ya está verificado.
+
+Dependabot no lo actualiza. Para pasar a otra versión, lee sus [notas de versión e issues abiertas](https://github.com/russellbanks/Komac/releases), sustituye la línea por la que da su `SHA256SUMS` para `komac-X.Y.Z-x86_64-unknown-linux-gnu.tar.gz` (sin el `*` de delante del nombre) y abre un pull request. El job `winget tool` de `Release candidate` lo descarga y lo arranca antes de la siguiente release.
 
 ## Paquete de Linux
 
@@ -199,11 +205,16 @@ Cada instalador y el zip del CLI tienen una atestación de procedencia de build 
 
 ## Acciones fijadas
 
-Las acciones ajenas a `actions/*` y `gradle/*` se referencian por SHA de commit, porque reciben secretos. Dependabot (`.github/dependabot.yml`) propone actualizaciones cada semana.
+Todas las acciones de los workflows, incluidas las de GitHub, se referencian por el SHA completo de su commit, con su versión en un comentario en la misma línea (`uses: actions/checkout@<sha> # v7.0.1`), porque una etiqueta se puede mover a otro código. Todos los `curl` aceptan solo HTTPS, también en las redirecciones (`--proto '=https'`).
 
-| Acción | Tag | Commit |
-|---|---|---|
-| `vedantmgoyal9/winget-releaser` | `v2` | `b7370d4d152efdce803a26cc6ca9eee58cb2ad54` |
+Los workflows solo usan acciones de `actions/*` y `gradle/*`. Fijar una acción a un commit no fija lo que descarga ni las otras acciones que ejecuta, así que una herramienta de cualquier otro se descarga en una versión fija y se verifica con un checksum guardado en el repositorio, como hace el job de winget con `komac`.
+
+- `.github/tests/workflow-supply-chain.sh` comprueba los commits y las descargas por HTTPS en cada pull request, en el job `Scope` del workflow `Tests`, y nombra el archivo y la línea que fallan. También se puede ejecutar en local, desde la raíz del repositorio.
+- `.github/tests/action-publishers.sh` comprueba quién publica las acciones, en el mismo job. Aceptar a otro autor supone añadirlo ahí, con el motivo en el diseño del cambio.
+- Una acción local debe estar en `.github/`, donde también se comprueban las acciones que usa.
+- Para añadir una acción, lee el commit de su versión en su repositorio oficial con `git ls-remote --tags https://github.com/<owner>/<repo>`. Si la versión tiene una segunda línea terminada en `^{}`, el commit es ese.
+- Dependabot (`.github/dependabot.yml`) propone las actualizaciones de todas las acciones en una pull request semanal, y cambia a la vez el commit y el comentario.
+- Dependabot no da alertas de vulnerabilidad para las acciones fijadas por commit, así que no dejes esa pull request esperando.
 
 ## Versión del instalador
 

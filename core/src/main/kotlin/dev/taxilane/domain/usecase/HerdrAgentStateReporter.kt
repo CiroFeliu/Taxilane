@@ -10,7 +10,16 @@ import dev.taxilane.domain.model.runSuspendCatching
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
-data class HerdrHookReport(val paneId: String, val sessionId: String?, val state: AgentState?, val claudePid: Long?, val sequence: Long)
+data class HerdrHookReport(
+    val paneId: String,
+    val sessionId: String?,
+    val state: AgentState?,
+    val claudePid: Long?,
+    val sequence: Long,
+    val permissionPrompt: Boolean = false,
+    val backgroundAgents: Boolean = false,
+    val idlePrompt: Boolean = false,
+)
 
 class HerdrAgentStateReporter(
     private val herdr: HerdrClient,
@@ -20,19 +29,26 @@ class HerdrAgentStateReporter(
 
     suspend fun report(hook: HerdrHookReport) {
         if (!herdr.isInstalled()) return
-        val paneId = targetPane(read { herdr.listAgents() }.orEmpty(), hook) ?: return
+        val agents = read { herdr.listAgents() }.orEmpty()
+        val paneId = targetPane(agents, hook)?.takeUnless { hook.idlePrompt && showsBackground(agents, it) } ?: return
         val state = hook.state
         if (state == null) send { herdr.clearPaneMetadata(paneId, hook.sequence) } else show(paneId, state, hook)
     }
 
+    private fun showsBackground(agents: List<HerdrAgent>, paneId: String): Boolean {
+        val background = metadata(paneId, AgentState.BACKGROUND, sequence = 0).displayAgent
+        return agents.any { it.paneId == paneId && it.displayAgent == background }
+    }
+
     private suspend fun show(paneId: String, state: AgentState, hook: HerdrHookReport) {
-        val claudePid = hook.claudePid
-        val background = state == AgentState.DONE && claudePid != null && backgroundShells(claudePid) != false
+        val background = state == AgentState.DONE && (hook.backgroundAgents || !shellsEnded(hook.claudePid))
         val shown = if (background) AgentState.BACKGROUND else state
         val reported = metadata(paneId, shown, hook.sequence)
-        val watch = watchFor(shown, claudePid)
+        val watch = watchFor(shown, hook)
         if (send { herdr.reportPaneMetadata(reported) } && watch != null) settle(reported, hook.sessionId, watch)
     }
+
+    private suspend fun shellsEnded(claudePid: Long?): Boolean = claudePid == null || backgroundShells(claudePid) == false
 
     private fun targetPane(agents: List<HerdrAgent>, hook: HerdrHookReport): String? {
         val session = hook.sessionId
@@ -51,29 +67,33 @@ class HerdrAgentStateReporter(
         suspend fun ended(pane: HerdrAgent): Boolean
     }
 
-    private class AnswerWatch : Watch {
+    private class AnswerWatch(private val permissionPrompt: Boolean) : Watch {
         private var blocked = false
+        private var workingChecks = 0
         override val next: AgentState = AgentState.WORKING
 
         override suspend fun ended(pane: HerdrAgent): Boolean {
             blocked = blocked || pane.state == AgentState.BLOCKED
-            return pane.state != AgentState.BLOCKED && (pane.state != AgentState.WORKING || blocked)
+            workingChecks = if (pane.state == AgentState.WORKING) workingChecks + 1 else 0
+            val resolved = blocked || (permissionPrompt && workingChecks >= SETTLED_CHECKS)
+            return pane.state != AgentState.BLOCKED && (pane.state != AgentState.WORKING || resolved)
         }
     }
 
-    private inner class ShellsWatch(private val owner: Long) : Watch {
+    private inner class BackgroundWatch(private val claudePid: Long?, private val agents: Boolean) : Watch {
+        private var quietChecks = 0
         override val next: AgentState = AgentState.DONE
 
-        override suspend fun ended(pane: HerdrAgent): Boolean = backgroundShells(owner) == false
+        override suspend fun ended(pane: HerdrAgent): Boolean {
+            quietChecks = if (pane.state == AgentState.IDLE || pane.state == AgentState.DONE) quietChecks + 1 else 0
+            return (!agents || quietChecks >= SETTLED_CHECKS) && shellsEnded(claudePid)
+        }
     }
 
-    private fun watchFor(shown: AgentState, claudePid: Long?): Watch? {
-        val owner = claudePid?.takeIf { shown == AgentState.BACKGROUND }
-        return when {
-            shown == AgentState.BLOCKED -> AnswerWatch()
-            owner != null -> ShellsWatch(owner)
-            else -> null
-        }
+    private fun watchFor(shown: AgentState, hook: HerdrHookReport): Watch? = when (shown) {
+        AgentState.BLOCKED -> AnswerWatch(hook.permissionPrompt)
+        AgentState.BACKGROUND -> BackgroundWatch(hook.claudePid, hook.backgroundAgents)
+        else -> null
     }
 
     private suspend fun settle(reported: HerdrPaneMetadata, sessionId: String?, watch: Watch) {
@@ -107,9 +127,6 @@ class HerdrAgentStateReporter(
         data class Ended(val paneId: String) : Outcome
     }
 
-    private fun locate(agents: List<HerdrAgent>, paneId: String, sessionId: String?): HerdrAgent? =
-        agents.firstOrNull { sessionId != null && it.sessionId == sessionId } ?: agents.firstOrNull { it.paneId == paneId }
-
     private fun metadata(paneId: String, state: AgentState, sequence: Long) =
         if (state == AgentState.WORKING) {
             HerdrPaneMetadata.translated(paneId, CLAUDE, sequence, language())
@@ -127,5 +144,9 @@ class HerdrAgentStateReporter(
         const val TIMEOUT_MILLIS = 5_000L
         const val CHECK_INTERVAL_MILLIS = 5_000L
         const val MAX_CHECKS = 8_640
+        const val SETTLED_CHECKS = 2
     }
 }
+
+private fun locate(agents: List<HerdrAgent>, paneId: String, sessionId: String?): HerdrAgent? =
+    agents.firstOrNull { sessionId != null && it.sessionId == sessionId } ?: agents.firstOrNull { it.paneId == paneId }

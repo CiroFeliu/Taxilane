@@ -57,17 +57,18 @@ class OpenMultirepoAgentInHerdrUseCase(
         val agent = multirepo.agent
         val sessionName = multirepoSessionName(multirepo)
         if (open != null) {
-            launcher.focusLiveAgent(open.workspaceId, multirepo.folder, sessionName)?.let { return@runSuspendCatching it }
+            launcher.useLiveAgent(open.workspaceId, multirepo.folder, sessionName)?.let { return@runSuspendCatching it }
             val pane = when (val choice = launcher.paneForAgent(open.workspaceId, multirepo.folder)) {
                 is HerdrPaneChoice.Reuse -> choice.paneId
-                is HerdrPaneChoice.Replace -> herdr.splitPane(open.paneId, multirepo.folder, emptyList()).also { herdr.closePane(choice.paneId) }
-                HerdrPaneChoice.Split -> herdr.splitPane(open.paneId, multirepo.folder, emptyList())
+                is HerdrPaneChoice.Replace -> herdr.splitPane(open.paneId, multirepo.folder, emptyList(), launcher.takesFocus)
+                    .also { launcher.closeReplacedPane(open.workspaceId, choice.paneId) }
+                HerdrPaneChoice.Split -> herdr.splitPane(open.paneId, multirepo.folder, emptyList(), launcher.takesFocus)
             }
             return@runSuspendCatching launcher.launch(
                 open.workspaceId, pane, agent.resolvedCommand(), agent.displayName, HerdrOutcome.STARTED_AGENT, sessionName, multirepo.folder,
             )
         }
-        val opening = herdr.createWorkspace(multirepo.folder, multirepo.name)
+        val opening = herdr.createWorkspace(multirepo.folder, multirepo.name, launcher.takesFocus)
         launcher.launch(opening.workspaceId, opening.rootPaneId, agent.resolvedCommand(), agent.displayName, HerdrOutcome.OPENED, sessionName, multirepo.folder)
     }
 }

@@ -1,5 +1,6 @@
 package dev.taxilane.ui.worktree
 
+import dev.taxilane.domain.usecase.AgentDetection
 import dev.taxilane.domain.FakeHerdrAppClient
 import dev.taxilane.domain.model.HerdrAppError
 import dev.taxilane.domain.model.HerdrAppSpace
@@ -303,7 +304,7 @@ class ProjectWorktreesTest {
             resolveRecordedBases = { ResolveRecordedBasesUseCase(config, executor)() },
             readStatus = ReadWorktreeStatusUseCase(executor, FakeFileManager()),
             cleanUp = CleanUpWorktreesUseCase(config, executor),
-            detectAgents = { worktrees -> DetectRunningAgentsUseCase(executor)(config, worktrees) },
+            detectAgents = { worktrees -> DetectRunningAgentsUseCase(executor).detectOnce(config, worktrees) },
             measureSize = MeasureWorktreeSizeUseCase(fileManager, dispatcher),
             readFingerprint = ReadGitMetadataFingerprintUseCase(config, fileManager, dispatcher),
             readPorts = { worktree -> Result.success(portsByWorktree[worktree.path].orEmpty()) },
@@ -4001,7 +4002,7 @@ class ProjectWorktreesTest {
 
     private fun withHerdrApp(responder: (List<String>) -> CommandResult, app: FakeHerdrAppClient): WorktreeUseCases {
         val executor = FakeShellCommandExecutor(responder)
-        val close = CloseHerdrAppSpacesUseCase(app, {}) { path, root -> path == root || path.startsWith("$root/") }
+        val close = CloseHerdrAppSpacesUseCase(app, {}, { _, _ -> }) { path, root -> path == root || path.startsWith("$root/") }
         return useCasesWith(executor).copy(
             remove = RemoveWorktreeUseCase(config, executor, closeHerdrAppSpaces = close),
             cleanUp = CleanUpWorktreesUseCase(config, executor, closeHerdrAppSpaces = close),
@@ -4063,7 +4064,7 @@ class ProjectWorktreesTest {
             open = { target, _, terminal -> calls += target.path to terminal; Result.success(RunnerOpening(RunnerId.HERDR_APP, RunnerOutcome.FOCUSED, "t2", "codex")) },
         )
         val viewModel = projectWorktrees(
-            useCases(listingResponder()).copy(herdrApp = app, detectAgents = { Result.success(mapOf(worktreePath to herdrAppAgents())) }),
+            useCases(listingResponder()).copy(herdrApp = app, detectAgents = { AgentDetection.of(mapOf(worktreePath to herdrAppAgents())) }),
         )
         advanceUntilIdle()
 
@@ -4081,7 +4082,7 @@ class ProjectWorktreesTest {
         )
         var detected = herdrAppAgents()
         val viewModel = projectWorktrees(
-            useCases(listingResponder()).copy(herdrApp = app, detectAgents = { Result.success(mapOf(worktreePath to detected)) }),
+            useCases(listingResponder()).copy(herdrApp = app, detectAgents = { AgentDetection.of(mapOf(worktreePath to detected)) }),
         )
         advanceUntilIdle()
         val target = viewModel.worktrees.first { it.path == worktreePath }
@@ -4136,7 +4137,7 @@ class ProjectWorktreesTest {
             open = { _, _, terminal -> terminals += terminal; Result.success(RunnerOpening(RunnerId.HERDR_APP, RunnerOutcome.OPENED, "t1", "Claude")) },
         )
         val viewModel = projectWorktrees(
-            useCases(listingResponder()).copy(herdrApp = app, detectAgents = { Result.failure(IllegalStateException("ps failed")) }),
+            useCases(listingResponder()).copy(herdrApp = app, detectAgents = { AgentDetection.of(emptyMap(), IllegalStateException("ps failed")) }),
         )
         advanceUntilIdle()
 

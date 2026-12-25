@@ -29,7 +29,7 @@ class WorkflowRuleCommandsTest {
     fun `the commands named in the rules are the documented ones`() {
         val named = WorkflowRules.all.flatMap { commandsIn(it.text) }.toSet()
 
-        listOf("taxilane new <id> --from <ref>", "taxilane open <id> --herdr", "taxilane clean --yes", "taxilane gradle stop", "taxilane xcode clean")
+        listOf("taxilane new <id> --from <ref>", "taxilane open <id> --herdr --no-focus", "taxilane clean --yes", "taxilane gradle stop", "taxilane xcode clean")
             .forEach { assertTrue(it in named, it) }
         assertEquals(named.size, named.toList().size)
     }

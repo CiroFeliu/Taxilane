@@ -20,6 +20,7 @@ fun Strings.unavailabilityOf(folder: String, reason: MultirepoUnavailability): S
     MultirepoUnavailability.FolderUnreachable -> multirepoFolderUnreachable(folder)
     MultirepoUnavailability.DeclarationMissing -> multirepoDeclarationMissing(folder)
     is MultirepoUnavailability.InvalidDeclaration -> multirepoDeclarationInvalid(reason.detail)
+    is MultirepoUnavailability.ReadFailed -> multirepoReadFailed(reason.detail)
 }
 
 @Composable

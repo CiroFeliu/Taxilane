@@ -141,6 +141,7 @@ class InstallationCheckUiTest {
                 multirepo, "product", listOf("app", "api"), 1,
                 listOf(
                     MultirepoProblem.InvalidDeclaration("$multirepo/.taxilane-multirepo.json", "worktreesRoot is missing"),
+                    MultirepoProblem.ReadFailed("$multirepo/.taxilane-multirepo.json", "permission denied"),
                     MultirepoProblem.RepositoryMissing("api", "$multirepo/product-api"),
                     MultirepoProblem.NotTrusted,
                     MultirepoProblem.ListingFailed("app", null),

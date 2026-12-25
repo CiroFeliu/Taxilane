@@ -18,6 +18,7 @@ import dev.taxilane.domain.model.EnvironmentDeclaration
 import dev.taxilane.domain.model.ProvisionMode
 import dev.taxilane.domain.model.RepositoryApprovalSubject
 import dev.taxilane.domain.model.ProvisionedFile
+import dev.taxilane.domain.model.ProvisioningState
 import dev.taxilane.domain.model.RepositoryProvisioning
 import dev.taxilane.domain.model.PodsPreparation
 import dev.taxilane.domain.model.WorktreeError
@@ -472,6 +473,32 @@ class ProvisionWorktreeUseCaseTest {
 
         assertIs<WorktreeError.SecretCopyFailed>(error)
         assertEquals("failed to clear the mark of $linked", error.suppressed.single().message)
+    }
+
+    @Test
+    fun `a provisioning whose final marker can't be written fails`() = runTest {
+        val records = FakeProvisioningRecordStore()
+
+        val error = markerProvision(records, environment = { _, _ ->
+            records.failMarks = true
+            PreparedWorktree()
+        })(linked).exceptionOrNull()
+
+        assertIs<WorktreeError.SecretCopyFailed>(error)
+        assertFalse(records.isProvisioned(linked))
+    }
+
+    @Test
+    fun `the worktree is in progress while its environment is prepared`() = runTest {
+        val records = FakeProvisioningRecordStore()
+        val states = mutableListOf<ProvisioningState>()
+
+        markerProvision(records, environment = { _, _ ->
+            states += records.provisioningState(linked)
+            PreparedWorktree()
+        })(linked).getOrThrow()
+
+        assertEquals(listOf(ProvisioningState.IN_PROGRESS), states)
     }
 
     @Test

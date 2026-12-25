@@ -1,6 +1,7 @@
 package dev.taxilane.ui.machine
 
 import dev.taxilane.domain.model.ResourceKind
+import dev.taxilane.domain.model.SlotAmount
 import java.time.Instant
 
 enum class MachineResource { GRADLE_DAEMONS, ANDROID_EMULATORS, IOS_SIMULATORS, XCODE_DERIVED_DATA, MAVEN_DAEMONS, COMPOSE_PROJECTS, DESKTOP_TURN, PHYSICAL_DEVICES, BUILD_SLOTS }
@@ -10,6 +11,7 @@ data class MachineSummary(
     val bytes: Long? = null,
     val poolInUse: Int? = null,
     val poolLimit: Int? = null,
+    val slotsInUse: SlotAmount? = null,
     val poolHeldByBuilds: Boolean = false,
     val calculating: Boolean = false,
     val quotaBytes: Long? = null,

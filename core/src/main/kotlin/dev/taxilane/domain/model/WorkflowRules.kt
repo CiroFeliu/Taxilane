@@ -27,6 +27,7 @@ enum class WorkflowCondition(val label: String) {
     MOBILE_PROVIDER("when the repository declares the emulator or ios-simulator provider"),
     CUSTOM_POOLS("when the repository declares pools in .taxilane.json"),
     ANDROID_CLI("when the repository declares the emulator provider and Google's `android` CLI is installed"),
+    AGENT_DEVICE("when the repository declares the emulator or ios-simulator provider and `agent-device` is installed"),
 }
 
 data class WorkflowRule(
@@ -56,6 +57,7 @@ data class WorkflowContext(
     val pythonProject: PythonProject? = null,
     val androidCliInstalled: Boolean = false,
     val androidCliMetrics: Boolean = false,
+    val agentDeviceInstalled: Boolean = false,
 ) {
     fun holds(condition: WorkflowCondition): Boolean = when (condition) {
         WorkflowCondition.ALWAYS -> true
@@ -72,6 +74,7 @@ data class WorkflowContext(
         WorkflowCondition.MOBILE_PROVIDER -> emulatorProvider || simulatorProvider
         WorkflowCondition.CUSTOM_POOLS -> customPools.isNotEmpty()
         WorkflowCondition.ANDROID_CLI -> emulatorProvider && androidCliInstalled
+        WorkflowCondition.AGENT_DEVICE -> agentDeviceInstalled && (emulatorProvider || simulatorProvider)
     }
 }
 
@@ -85,19 +88,13 @@ object WorkflowRules {
     const val GUIDE_POINTER = "More detail: run 'taxilane guide'."
 
     private const val OPEN_SESSION_RULE = "parallel.open"
-
-    private fun openSessionText(runner: RunnerId): String = "Open another session with `taxilane open <id> --${runner.flag}`."
-
     private const val OPEN_NEW_SESSION_RULE = "parallel.open-new"
-
-    private fun openNewSessionText(runner: RunnerId): String =
-        "Open another session in a checkout that already has one (for example the main checkout, when a worktree doesn't fit) " +
-            "with `taxilane open <id | path> --${runner.flag} --new`; it reports the new pane or terminal and, for Claude, the new session's name to message it."
     private const val FLUTTER_RULE_ID = "resources.flutter"
     private const val CUSTOM_POOLS_RULE_ID = "resources.custom-pools"
     private const val NODE_RULE_ID = "resources.node"
     private const val PYTHON_RULE_ID = "resources.python"
     private const val ANDROID_CLI_RULE_ID = "resources.android-cli"
+    private const val AGENT_DEVICE_RULE_ID = "resources.agent-device"
 
     val all: List<WorkflowRule> = listOf(
         WorkflowRule(
@@ -137,7 +134,7 @@ object WorkflowRules {
             "worktrees.overlap",
             WorkflowTopic.WORKTREES,
             "Before opening a pull request, run `taxilane overlap`; if it lists files, tell the person which files " +
-                "and worktrees your change shares, since those pull requests may conflict.",
+                "and worktrees your change shares and which of them it says would conflict.",
         ),
         WorkflowRule(
             "worktrees.handoff",
@@ -148,9 +145,10 @@ object WorkflowRules {
         WorkflowRule(
             OPEN_SESSION_RULE,
             WorkflowTopic.PARALLEL,
-            openSessionText(RunnerId.HERDR),
+            openSessionGuideText(RunnerId.HERDR),
             WorkflowCondition.RUNNER,
             inSessionStart = true,
+            sessionStartText = openSessionText(RunnerId.HERDR),
         ),
         WorkflowRule(OPEN_NEW_SESSION_RULE, WorkflowTopic.PARALLEL, openNewSessionText(RunnerId.HERDR), WorkflowCondition.RUNNER),
         WorkflowRule(
@@ -199,6 +197,13 @@ object WorkflowRules {
                 "Pass the device explicitly: `adb -s \"\$TAXILANE_ANDROID_DEVICE_SERIAL\"` or xcodebuild -destination \"id=\$TAXILANE_IOS_DEVICE_UDID\", " +
                 "and read them again from `taxilane device status` after the device reconnects. Run `taxilane device release` when done.",
             WorkflowCondition.MOBILE_PROVIDER,
+            onlyWhenApplicable = true,
+        ),
+        WorkflowRule(
+            AGENT_DEVICE_RULE_ID,
+            WorkflowTopic.RESOURCES,
+            agentDeviceRuleText(android = true, ios = true),
+            WorkflowCondition.AGENT_DEVICE,
             onlyWhenApplicable = true,
         ),
         WorkflowRule(
@@ -277,7 +282,7 @@ object WorkflowRules {
     fun forRunner(runner: RunnerId): List<WorkflowRule> =
         all.map { rule ->
             when (rule.id) {
-                OPEN_SESSION_RULE -> rule.copy(text = openSessionText(runner))
+                OPEN_SESSION_RULE -> rule.copy(text = openSessionGuideText(runner), sessionStartText = openSessionText(runner))
                 OPEN_NEW_SESSION_RULE -> rule.copy(text = openNewSessionText(runner))
                 else -> rule
             }
@@ -296,6 +301,7 @@ object WorkflowRules {
         NODE_RULE_ID -> copy(text = nodeRuleText(context.nodeProject))
         PYTHON_RULE_ID -> copy(text = pythonRuleText(context.pythonProject))
         ANDROID_CLI_RULE_ID -> copy(text = androidCliRuleText(context.androidCliMetrics))
+        AGENT_DEVICE_RULE_ID -> copy(text = agentDeviceRuleText(context.emulatorProvider, context.simulatorProvider))
         else -> this
     }
 

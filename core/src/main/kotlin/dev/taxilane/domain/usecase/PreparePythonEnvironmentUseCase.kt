@@ -34,6 +34,7 @@ class PreparePythonEnvironmentUseCase(
     private val fileManager: FileManager,
     private val provisioningSource: RepositoryProvisioningSource,
     private val windows: Boolean,
+    private val dependencyFolders: DependencyFolders,
 ) : PythonEnvironmentPreparer {
 
     override suspend fun prepare(repositoryPath: String, worktreePath: String, approved: Boolean): PythonEnvironment? = try {
@@ -46,13 +47,20 @@ class PreparePythonEnvironmentUseCase(
 
     private suspend fun environment(worktreePath: String, approved: Boolean): PythonEnvironment {
         val virtualEnvironment = joinPath(worktreePath, VIRTUAL_ENVIRONMENT)
-        if (fileManager.exists(virtualEnvironment)) return PythonEnvironment.Present
+        if (dependencyFolders.isPresent(worktreePath, VIRTUAL_ENVIRONMENT)) return PythonEnvironment.Present
         val project = findPythonProject(fileManager, worktreePath, windows)
             ?: return PythonEnvironment.Needed(null, PythonEnvironmentFailure.NothingToInstall)
         if (!approved) return PythonEnvironment.Needed(project, PythonEnvironmentFailure.NotApproved)
+        val resuming = dependencyFolders.isInterrupted(worktreePath, VIRTUAL_ENVIRONMENT)
+        return dependencyFolders.creating(worktreePath, VIRTUAL_ENVIRONMENT, { it is PythonEnvironment.Created }) {
+            create(worktreePath, virtualEnvironment, project, resuming)
+        }
+    }
+
+    private suspend fun create(worktreePath: String, virtualEnvironment: String, project: PythonProject, resuming: Boolean): PythonEnvironment {
         val failure = install(worktreePath, project)
         if (failure != null) {
-            if (fileManager.exists(virtualEnvironment)) runSuspendCatching { fileManager.deleteRecursively(virtualEnvironment) }
+            if (!resuming && fileManager.exists(virtualEnvironment)) runSuspendCatching { fileManager.deleteRecursively(virtualEnvironment) }
             return PythonEnvironment.Needed(project, failure)
         }
         val gitignore = joinPath(virtualEnvironment, GITIGNORE)

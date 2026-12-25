@@ -275,6 +275,7 @@ private fun spanishProviderFix(tool: ProviderToolId, problem: ProviderToolProble
 private fun spanishMultirepoFix(finding: InstallationFinding.MultirepoCheck, problem: MultirepoProblem): String = when (problem) {
     MultirepoProblem.DeclarationMissing -> "Restaura ${finding.folder}; si no, Taxilane olvidará el multirepo la próxima vez que arranque."
     is MultirepoProblem.InvalidDeclaration -> "${problem.path}${problem.detail.asSuffix()}. Corrígelo."
+    is MultirepoProblem.ReadFailed -> "No se ha podido leer ${problem.path}${problem.detail.asSuffix()}. Comprueba que puedes leerlo y repite la comprobación."
     is MultirepoProblem.RepositoryMissing ->
         "${problem.alias}: ${problem.path} no es un repositorio Git. Restáuralo, o cambia su ruta en ${finding.folder}/$MULTIREPO_FILE_NAME."
     MultirepoProblem.NotTrusted -> "No es de confianza en este equipo. Revísalo y ejecuta taxilane multirepo trust ${finding.folder}."

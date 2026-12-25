@@ -1,12 +1,16 @@
 package dev.taxilane.domain.usecase
 
+import dev.taxilane.domain.model.insideFolder
 import dev.taxilane.domain.io.FileManager
 import dev.taxilane.domain.io.HerdrAppClient
 import dev.taxilane.domain.io.HerdrAppConfigSource
 import dev.taxilane.domain.io.HerdrAppWorktreeStore
+import dev.taxilane.domain.model.DiagnosticEntry
+import dev.taxilane.domain.model.DiagnosticKind
 import dev.taxilane.domain.model.HerdrAppCheckout
 import dev.taxilane.domain.model.HerdrAppWorktrees
 import dev.taxilane.domain.model.Project
+import dev.taxilane.domain.model.ProvisioningState
 import dev.taxilane.domain.model.TaxilaneRemoval
 import dev.taxilane.domain.model.canonicalDirectory
 import dev.taxilane.domain.model.canonicalKey
@@ -23,7 +27,7 @@ interface HerdrAppWorktreeActions {
 
     fun projects(): List<Project>
 
-    fun isProvisioned(path: String): Boolean
+    fun provisioningState(path: String): ProvisioningState
 
     suspend fun describe(path: String): HerdrAppCheckout
 
@@ -70,7 +74,7 @@ class SyncHerdrAppWorktreesUseCase(
     private suspend fun sync(state: HerdrAppWorktrees, listing: CheckoutListing): HerdrAppSync {
         val listed = listing.checkouts
         val known = state.checkouts.map { it.path }.toSet()
-        val (confirmed, waiting) = listed.filter { it !in known }.partition { it in state.pending && !isBeingCreated(it) }
+        val (confirmed, waiting) = listed.filter { it !in known }.partition { it in state.pending && !isBeingCreated(it) && !isBeingProvisioned(it) }
         val failures = mutableListOf<HerdrAppSyncFailure>()
         val added = confirmed.mapNotNull { path ->
             runSuspendCatching { actions.describe(path) }.onFailure { failures += HerdrAppSyncFailure(path, it) }.getOrNull()
@@ -80,9 +84,10 @@ class SyncHerdrAppWorktreesUseCase(
         val removedPaths = state.removedByTaxilane.map { canonicalKey(it.path) }.toSet()
         val removedElsewhere = gone.filter { canonicalKey(it.path) !in removedPaths }
         val projects = actions.projects()
+        val postponed = mutableSetOf<String>()
         val provisioned = added.filter { checkout ->
             val project = projectOf(checkout, projects) ?: return@filter false
-            runSuspendCatching { !actions.isProvisioned(checkout.path) && actions.provision(project, checkout.path).map { true }.getOrThrow() }
+            runSuspendCatching { provisionUnlessDone(project, checkout.path, postponed) }
                 .onFailure { failures += HerdrAppSyncFailure(checkout.path, it) }
                 .getOrDefault(false)
         }
@@ -94,16 +99,26 @@ class SyncHerdrAppWorktreesUseCase(
                 .onFailure { failures += HerdrAppSyncFailure(checkout.path, it) }
                 .getOrNull()?.let { HerdrAppBranchOutcome(checkout, it) }
         }
-        val stillThere = state.checkouts.filter { it.path in listed || listing.isUnknown(it.path) }.map { canonicalKey(it.path) }.toSet()
+        val stillThere = (listed + state.checkouts.map { it.path }.filter(listing::isUnknown)).map(::canonicalKey).toSet()
         store.update { current ->
             current.copy(
-                checkouts = current.checkouts.filter { it.path in listed || listing.isUnknown(it.path) } + added,
-                pending = waiting + retried,
-                removedByTaxilane = current.removedByTaxilane.filter { canonicalKey(it.path) in stillThere },
+                checkouts = current.checkouts.filter { it.path in listed || listing.isUnknown(it.path) } + added.filter { it.path !in postponed },
+                pending = waiting + retried + postponed,
+                removedByTaxilane = current.removedByTaxilane.filter { canonicalKey(it.path).let { key -> key in stillThere || key !in removedPaths } },
             )
         }
         return HerdrAppSync(provisioned.map { it.path }, branches, failures)
     }
+
+    private suspend fun provisionUnlessDone(project: Project, path: String, postponed: MutableSet<String>): Boolean =
+        when (actions.provisioningState(path)) {
+            ProvisioningState.DONE -> false
+            ProvisioningState.IN_PROGRESS -> {
+                postponed += path
+                false
+            }
+            ProvisioningState.NONE -> actions.provision(project, path).map { true }.getOrThrow()
+        }
 
     private fun projectOf(checkout: HerdrAppCheckout, projects: List<Project>): Project? {
         val repository = checkout.repository ?: return null
@@ -117,6 +132,9 @@ class SyncHerdrAppWorktreesUseCase(
             .filter { files.exists(joinPath(it, ".git")) && !files.isDirectory(joinPath(it, ".git")) }
         return CheckoutListing(checkouts, folders.filterValues { it == null }.keys)
     }
+
+    private fun isBeingProvisioned(path: String): Boolean =
+        runSuspendCatching { actions.provisioningState(path) == ProvisioningState.IN_PROGRESS }.getOrDefault(false)
 
     private fun isBeingCreated(path: String): Boolean {
         val gitDir = files.readText(joinPath(path, ".git")).orEmpty().lineSequence().firstOrNull { it.startsWith(GITDIR) } ?: return false
@@ -136,8 +154,20 @@ fun recordTaxilaneRemoval(store: HerdrAppWorktreeStore, path: String, at: Instan
     val removed = canonicalPath(path)
     val key = canonicalKey(removed)
     store.update { state ->
-        val tracked = state.checkouts.any { canonicalKey(it.path) == key }
+        val watched = state.folder != null && isInsideDirectory(key, canonicalKey(state.folder))
         val recorded = state.removedByTaxilane.any { canonicalKey(it.path) == key }
-        if (tracked && !recorded) state.copy(removedByTaxilane = state.removedByTaxilane + TaxilaneRemoval(removed, at.toEpochMilli())) else state
+        if (watched && !recorded) state.copy(removedByTaxilane = state.removedByTaxilane + TaxilaneRemoval(removed, at.toEpochMilli())) else state
     }
 }
+
+fun isInHerdrAppFolder(app: HerdrAppClient, config: HerdrAppConfigSource, path: String): Boolean {
+    val root = config.worktreesRoot() ?: return false
+    return app.isInstalled() && insideFolder(path, root)
+}
+
+fun unrecordedRemoval(path: String, error: Throwable, at: Instant) = DiagnosticEntry(
+    at,
+    DiagnosticKind.BACKGROUND_TASK,
+    "couldn't record that Taxilane removed $path, so its merged branch may be deleted as if the Herdr app had removed it: ${error.message}",
+    error.stackTraceToString(),
+)

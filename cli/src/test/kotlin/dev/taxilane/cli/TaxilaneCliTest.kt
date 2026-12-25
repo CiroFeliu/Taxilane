@@ -3045,7 +3045,7 @@ class TaxilaneCliTest {
 
                 assertEquals(1, cli(executor, herdr = herdr).run(arguments))
 
-                assertTrue(err.startsWith("taxilane: couldn't check for running agents, so nothing was cleaned up; try again, or remove a worktree with 'taxilane remove': "), err.toString())
+                assertTrue(err.startsWith("taxilane: couldn't check for running agents, so nothing was cleaned up; try again: "), err.toString())
                 assertEquals("", out.toString())
                 assertFalse(executor.calls.any { it.first.take(3) == listOf("git", "worktree", "remove") })
             }
@@ -4189,7 +4189,7 @@ class TaxilaneCliTest {
         val exitCode = cli(repositoryExecutor()).run(listOf("open", "--help"))
 
         assertEquals(0, exitCode)
-        assertTrue(out.contains("--herdr [--agent <name>] [--new] [--json]"), out.toString())
+        assertTrue(out.contains("--herdr [--agent <name>] [--new] [--no-focus] [--json]"), out.toString())
         assertTrue(out.contains("--orca [--agent <name>] [--new] [--json]"), out.toString())
         assertTrue(out.contains("--new starts another agent session in a new tab"), out.toString())
         assertTrue(out.contains("--new starts another agent session in a new terminal"), out.toString())
@@ -4205,6 +4205,67 @@ class TaxilaneCliTest {
         assertEquals("started Claude in $merged's open Herdr workspace (pane w1:p2)\n", out.toString())
         assertEquals(listOf(FakeHerdrClient.Tab("w1", merged, emptyList())), herdr.tabs)
         assertTrue(herdr.focusedAgents.isEmpty())
+    }
+
+    @Test
+    fun `open in herdr without focus starts the agent in the background`() {
+        listOf(listOf("--herdr", "--no-focus"), listOf("--no-focus")).forEach { options ->
+            val herdr = FakeHerdrClient()
+
+            val exitCode = cli(repositoryExecutor(), herdr = herdr).run(listOf("open", "TASK-1") + options)
+
+            assertEquals(0, exitCode, err.toString())
+            assertEquals(listOf("w1:p1"), herdr.ran.map { it.first })
+            assertEquals(listOf(false), herdr.focusRequests)
+        }
+        assertEquals("opened $merged in Herdr with Claude (pane w1:p1)\n".repeat(2), out.toString())
+    }
+
+    @Test
+    fun `open in herdr takes the focus unless told otherwise`() {
+        val herdr = FakeHerdrClient()
+
+        cli(repositoryExecutor(), herdr = herdr).run(listOf("open", "TASK-1", "--herdr"))
+
+        assertEquals(listOf(true), herdr.focusRequests)
+    }
+
+    @Test
+    fun `open in herdr without focus reports a live agent and leaves it alone`() {
+        val herdr = FakeHerdrClient(alreadyOpen = setOf(merged), panes = listOf(HerdrPane("w1:p3", "w1", merged, agent = "claude", agentStatus = "idle")))
+
+        assertEquals(0, cli(repositoryExecutor(), herdr = herdr).run(listOf("open", "TASK-1", "--herdr", "--no-focus")), err.toString())
+        assertEquals("$merged is already open in Herdr with its agent running (pane w1:p3)\n", out.toString())
+        out.clear()
+        cli(repositoryExecutor(), herdr = herdr).run(listOf("open", "TASK-1", "--herdr", "--no-focus", "--json"))
+
+        val result = Json.parseToJsonElement(out.toString()).jsonObject
+        assertEquals(JsonPrimitive("already-open"), result.getValue("herdr"))
+        assertEquals(JsonPrimitive("w1:p3"), result.getValue("pane_id"))
+        assertTrue(herdr.focusedAgents.isEmpty() && herdr.ran.isEmpty())
+    }
+
+    @Test
+    fun `open without focus is refused where Herdr wouldn't open it`() {
+        val cases = listOf(
+            Triple(listOf("--orca"), RunnerId.HERDR, "Orca"),
+            Triple(listOf("--herdr-app"), RunnerId.HERDR, "Herdr app"),
+            Triple(emptyList(), RunnerId.ORCA, "Orca"),
+            Triple(emptyList(), RunnerId.HERDR_APP, "Herdr app"),
+        )
+        cases.forEach { (options, inUse, name) ->
+            val orca = FakeOrcaClient()
+            val herdrApp = FakeHerdrAppClient()
+            val herdr = FakeHerdrClient()
+            err.clear()
+
+            val exitCode = cli(repositoryExecutor(), herdr = herdr, orca = orca, herdrApp = herdrApp, runner = FakeToolPreferenceRepository(runner = inUse))
+                .run(listOf("open", "TASK-1", "--no-focus") + options)
+
+            assertEquals(2, exitCode)
+            assertEquals("taxilane: --no-focus only works with Herdr, and this would open in $name\n", err.toString())
+            assertTrue(orca.created.isEmpty() && herdrApp.launched.isEmpty() && herdr.opened.isEmpty())
+        }
     }
 
     @Test
@@ -4567,6 +4628,34 @@ class TaxilaneCliTest {
 
         assertEquals(1, exitCode)
         assertEquals("taxilane: claude is running in $merged; use --force to remove it anyway\n", err.toString())
+    }
+
+    @Test
+    fun `remove keeps the worktree when listing the processes runs out of time, unless forced`() {
+        listOf(FakeHerdrClient(), codexInDirty()).forEach { herdr ->
+            err.setLength(0)
+            val executor = scanFailingWith { CommandExecutionException.TimedOut(it, 10.seconds) }
+
+            assertEquals(1, cli(executor, herdr = herdr).run(listOf("remove", "TASK-1")))
+
+            assertTrue(err.startsWith("taxilane: couldn't check for running agents, so $merged was kept; try again, or use --force to remove it anyway, even with uncommitted changes: "), err.toString())
+            assertEquals("", out.toString())
+            assertFalse(executor.calls.any { it.first.take(3) == listOf("git", "worktree", "remove") })
+        }
+        val forced = scanFailingWith { CommandExecutionException.TimedOut(it, 10.seconds) }
+        assertEquals(0, cli(forced).run(listOf("remove", "TASK-1", "--force")), err.toString())
+        assertTrue(forced.ran("git", "worktree", "remove", "--force", merged))
+    }
+
+    @Test
+    fun `remove refuses a worktree with an agent only a runner reports`() {
+        val executor = scanFailingWith { CommandExecutionException(it, java.io.IOException("No such file")) }
+        val herdr = FakeHerdrClient(agents = listOf(HerdrAgent("codex", AgentState.WORKING, merged, "w1:p1")))
+
+        assertEquals(1, cli(executor, herdr = herdr).run(listOf("remove", "TASK-1")))
+
+        assertEquals("taxilane: codex is running in $merged; use --force to remove it anyway\n", err.toString())
+        assertFalse(executor.calls.any { it.first.take(3) == listOf("git", "worktree", "remove") })
     }
 
     @Test

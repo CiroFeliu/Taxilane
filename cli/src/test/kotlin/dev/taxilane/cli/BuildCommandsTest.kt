@@ -21,6 +21,7 @@ import dev.taxilane.domain.FakeResourceLimitsRepository
 import dev.taxilane.domain.ScriptedShellCommandExecutor
 import dev.taxilane.domain.executor.CommandResult
 import dev.taxilane.domain.io.BuildTurnStore
+import dev.taxilane.domain.model.BuildSize
 import dev.taxilane.domain.model.BuildSlot
 import dev.taxilane.domain.model.CapacityProfile
 import dev.taxilane.domain.model.ProcessIdentity
@@ -139,8 +140,8 @@ class BuildCommandsTest {
         readInput = { input },
     )
 
-    private fun runningIn(admin: String, worktree: String, command: String = "./gradlew build") =
-        BuildSlot("slot-${worktree.substringAfterLast('/')}", admin, worktree, command, now.toEpochMilli(), ProcessIdentity(2000, 1))
+    private fun runningIn(admin: String, worktree: String, command: String = "./gradlew build", size: BuildSize = BuildSize.FULL) =
+        BuildSlot("slot-${worktree.substringAfterLast('/')}", admin, worktree, command, now.toEpochMilli(), ProcessIdentity(2000, 1), size)
             .also { slots.slots = slots.slots + it }
 
     private fun waiting(admin: String, worktree: String) = WaitTicket("t-$worktree", admin, worktree, ProcessIdentity(5, 1), now.toEpochMilli())
@@ -186,7 +187,7 @@ class BuildCommandsTest {
 
         assertEquals(0, cli().run(listOf("build", "run", "--", "./gradlew", "test")), err.toString())
 
-        assertEquals("waiting for a build slot: 2nd of 2 in line for 2 build slots, held by main-repo · TASK-2\n", err.toString())
+        assertEquals("waiting for a build slot: 2nd of 2 in line for 2 build slots, 1 in use by main-repo · TASK-2\n", err.toString())
     }
 
     @Test
@@ -262,6 +263,47 @@ class BuildCommandsTest {
     }
 
     @Test
+    fun `status shows half slots and marks the small builds`() {
+        settings = ResourceSettings(profile = CapacityProfile.BALANCED)
+        runningIn(admin1, task1, "./gradlew test")
+        runningIn(admin2, task2, "./gradlew :core:classes", BuildSize.SMALL)
+        queue.write(WaitQueueName.BUILD, listOf(waiting(admin1, task1), waiting(admin2, task2).copy(request = BuildSize.SMALL.key)))
+
+        assertEquals(0, cli().run(listOf("build", "status")), err.toString())
+
+        val since = now.toLocalClockTime()
+        assertEquals(
+            "build slots: 1.5 of 2 in use\n" +
+                "  main-repo · TASK-1 running `./gradlew test` since $since\n" +
+                "  main-repo · TASK-2 running `./gradlew :core:classes` since $since (small)\n" +
+                "  1. main-repo · TASK-1 waiting since $since\n" +
+                "  2. main-repo · TASK-2 waiting since $since (small)\n",
+            out.toString(),
+        )
+        out.clear()
+        assertEquals(0, cli().run(listOf("build", "status", "--json")), err.toString())
+        val status = json()
+        assertEquals("1.5", status["inUse"].toString())
+        assertEquals(listOf("full", "small"), status["running"]!!.jsonArray.map { it.jsonObject["size"]?.jsonPrimitive?.content })
+        assertEquals(listOf("full", "small"), status["waiting"]!!.jsonArray.map { it.jsonObject["size"]?.jsonPrimitive?.content })
+    }
+
+    @Test
+    fun `waiting with half a slot free says how much is in use`() {
+        settings = ResourceSettings(profile = CapacityProfile.BALANCED)
+        runningIn(common, base)
+        runningIn(admin2, task2, size = BuildSize.SMALL)
+        onPause += { slots.slots = emptyList() }
+
+        assertEquals(0, cli().run(listOf("build", "run", "--", "./gradlew", "test")), err.toString())
+
+        assertEquals(
+            "waiting for a build slot: 1st of 1 in line for 2 build slots, 1.5 in use by main-repo · main-repo, main-repo · TASK-2\n",
+            err.toString(),
+        )
+    }
+
+    @Test
     fun `status without a limit says so`() {
         settings = ResourceSettings(profile = CapacityProfile.PER_WORKTREE)
 
@@ -294,7 +336,7 @@ class BuildCommandsTest {
 
         assertEquals(0, cli().run(listOf("build", "status", "--json")), err.toString())
 
-        assertEquals("""{"limit":null,"running":[],"waiting":[]}""", out.toString().trim())
+        assertEquals("""{"limit":null,"inUse":0,"running":[],"waiting":[]}""", out.toString().trim())
     }
 
     @Test

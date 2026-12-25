@@ -72,6 +72,8 @@ sealed interface MultirepoProblem {
         override val blocking: Boolean get() = true
     }
 
+    data class ReadFailed(val path: String, val detail: String?) : MultirepoProblem
+
     data class RepositoryMissing(val alias: String, val path: String) : MultirepoProblem {
         override val blocking: Boolean get() = true
     }
