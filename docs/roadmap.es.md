@@ -269,6 +269,8 @@ La vista de Taxilane solo es neutral si ve a todos los agentes:
 
 - Estados de agente para agentes distintos de Claude Code (Codex, Gemini…), que hoy no tienen hooks equivalentes.
 - El estado «en segundo plano» para agentes distintos de Claude Code, cuando sus comandos en segundo plano tengan una firma de proceso reconocible; hoy solo se detectan los shells en segundo plano de Claude Code.
+- Contar como en segundo plano un turno de Claude que espera a un subagente en la app de escritorio, `taxilane status` y las notificaciones, como ya hace la barra de Herdr; hoy lo dan por terminado.
+- Comprobar qué avisos de Claude Code no te esperan (como `agent_completed`) y dejar de mostrarlos como «te necesita».
 - Un estado «sin cuota» para un agente parado porque ha agotado el límite de uso de su plan, distinto del de uno que espera o está inactivo, con la hora a la que se reinicia ese límite cuando el agente la informa, en `taxilane status` (y su `--json`) y en la torre de control; hoy Taxilane no tiene ese estado.
   Taxilane solo da la señal: retomar el trabajo sigue siendo cosa del agente o de su runner, porque Taxilane no ejecuta agentes.
 - Notificar en la app de escritorio los turnos más cortos que su lectura de agentes (hasta un minuto con la ventana oculta), que pasan de inactivo a terminado sin verse trabajando, leyendo el contador de turnos completados de Herdr.
