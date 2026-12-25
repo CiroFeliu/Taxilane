@@ -1106,7 +1106,8 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
     override fun multirepoFolderUnreachable(folder: String) =
         "The folder $folder can't be reached. If it's on an external or network drive, connect it and try again."
     override fun multirepoDeclarationMissing(folder: String) = "The folder $folder no longer has a .taxilane-multirepo.json."
-    override fun multirepoDeclarationInvalid(detail: String) = "Its .taxilane-multirepo.json can't be read: $detail"
+    override fun multirepoDeclarationInvalid(detail: String) = "Its .taxilane-multirepo.json isn't valid: $detail. Correct the file and try again."
+    override fun multirepoReadFailed(detail: String) = "Taxilane couldn't read it: $detail"
     override val removeMultirepoTitle = "Remove multirepo?"
     override fun removeMultirepoMessage(name: String) =
         "Taxilane will forget \"$name\", its approval and the agent set on this machine. No file in its folder is touched; adding it again asks you to review it."

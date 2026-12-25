@@ -48,6 +48,7 @@ private fun ProviderToolProblem.paths(): List<String> = when (this) {
 
 private fun MultirepoProblem.paths(): List<String> = when (this) {
     is MultirepoProblem.InvalidDeclaration -> listOf(path)
+    is MultirepoProblem.ReadFailed -> listOf(path)
     is MultirepoProblem.RepositoryMissing -> listOf(path)
     is MultirepoProblem.GroupWorktreeMissing -> listOf(path)
     MultirepoProblem.DeclarationMissing, MultirepoProblem.NotTrusted, is MultirepoProblem.ListingFailed -> emptyList()

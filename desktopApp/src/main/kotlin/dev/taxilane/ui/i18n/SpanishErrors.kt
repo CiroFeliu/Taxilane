@@ -15,6 +15,8 @@ import dev.taxilane.domain.model.ShellQuoting
 import dev.taxilane.domain.model.MacPermission
 import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.model.HerdrAppError
+import dev.taxilane.domain.model.LegacyNames
+import dev.taxilane.domain.model.MULTIREPO_FILE_NAME
 import dev.taxilane.domain.model.RunningAgentsUnchecked
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.UnavailableReason
@@ -91,6 +93,11 @@ private fun spanishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
             ErrorTexts(
                 "No se pudo leer el archivo de ajustes ${error.path}, así que se usan los ajustes por defecto.",
                 "El archivo ilegible se conserva a su lado. Corrígelo o bórralo para quitar este aviso.",
+            )
+        } else if (error.path.endsWith(MULTIREPO_FILE_NAME) || error.path.endsWith(LegacyNames.MULTIREPO_DECLARATION)) {
+            ErrorTexts(
+                "No se pudo leer la declaración del multirepo ${error.path}.",
+                "Comprueba que tienes permiso para leerla y vuelve a intentarlo.",
             )
         } else {
             ErrorTexts(

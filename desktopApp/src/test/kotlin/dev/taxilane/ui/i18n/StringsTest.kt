@@ -214,6 +214,8 @@ class StringsTest {
         WorktreeError.NotAWorktree("~/projects/TASK-123"),
         WorktreeError.LocalFileUnreadable("~/.taxilane/projects.json", "unexpected token"),
         WorktreeError.LocalFileUnreadable("~/.taxilane/settings.json", null),
+        WorktreeError.LocalFileUnreadable("~/projects/product/.taxilane-multirepo.json", "permission denied"),
+        WorktreeError.LocalFileUnreadable("~/projects/product/.shogunai-multirepo.json", "permission denied"),
         WorktreeError.LocalFileFromNewerVersion("~/.taxilane/projects.json", 2, 1),
         WorktreeError.BareRepositoryNotSupported("~/projects/main-repo.git"),
         WorktreeError.RepositoryHasNoCommits,

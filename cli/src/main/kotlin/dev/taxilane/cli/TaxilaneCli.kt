@@ -46,7 +46,6 @@ import dev.taxilane.domain.model.runnerInUse
 import dev.taxilane.domain.model.FetchedStartPoint
 import dev.taxilane.domain.model.MainBranch
 import dev.taxilane.domain.model.Multirepo
-import dev.taxilane.domain.model.MultirepoUnavailability
 import dev.taxilane.domain.model.UnavailableMultirepo
 import dev.taxilane.domain.model.GradleDaemon
 import dev.taxilane.domain.model.HoldingBuild
@@ -669,13 +668,7 @@ class TaxilaneCli(
         if (json) {
             printJson(forgottenMultirepoJson(multirepo))
         } else {
-            val reason = when (val unavailability = multirepo.reason) {
-                MultirepoUnavailability.FolderUnreachable -> "its folder can't be reached"
-                MultirepoUnavailability.DeclarationMissing -> "its folder has no declaration"
-                is MultirepoUnavailability.InvalidDeclaration ->
-                    "its declaration is invalid" + unavailability.detail.takeIf { it.isNotBlank() }?.let { ": ${printable(it)}" }.orEmpty()
-            }
-            out.line("forgot ${printable(multirepo.declarationPath)}; $reason")
+            out.line("forgot ${printable(multirepo.declarationPath)}; ${multirepo.reason.explanation}")
         }
         return EXIT_OK
     }

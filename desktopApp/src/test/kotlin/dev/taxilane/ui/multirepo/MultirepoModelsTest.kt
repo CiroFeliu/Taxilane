@@ -15,6 +15,9 @@ import dev.taxilane.domain.usecase.GroupRepositoryResult
 import dev.taxilane.ui.i18n.EnglishStrings
 import kotlinx.coroutines.test.runTest
 import kotlin.io.path.createTempDirectory
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -56,6 +59,39 @@ class MultirepoModelsTest {
         assertNull(catalog.find(gone.folder))
         assertSame(gone, catalog.findUnavailable(gone.folder))
         assertNull(catalog.findUnavailable(beta.folder))
+    }
+
+    @Test
+    fun `a multirepo already loaded stays when a later read fails, and leaves when it's invalid`() {
+        val loaded = multirepo()
+        val neverLoaded = UnavailableMultirepo("/home/dev/projects/slow", MultirepoUnavailability.ReadFailed("timeout"))
+        var known = KnownMultirepos(listOf(loaded))
+        val catalog = MultirepoCatalog { known }
+        catalog.refresh()
+
+        known = KnownMultirepos(unavailable = listOf(UnavailableMultirepo(product, MultirepoUnavailability.ReadFailed("timeout")), neverLoaded))
+        catalog.refresh()
+        assertEquals(listOf(loaded), catalog.multirepos)
+        assertEquals(listOf(neverLoaded), catalog.unavailable)
+
+        val invalid = UnavailableMultirepo(product, MultirepoUnavailability.InvalidDeclaration("bad json"))
+        known = KnownMultirepos(unavailable = listOf(invalid))
+        catalog.refresh()
+        assertEquals(emptyList(), catalog.multirepos)
+        assertEquals(listOf(invalid), catalog.unavailable)
+    }
+
+    @Test
+    fun `reading ahead runs in the background and is discarded when the catalog was refreshed meanwhile`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val catalog = MultirepoCatalog(dispatcher) { KnownMultirepos(listOf(multirepo())) }
+
+        assertEquals(listOf(product), catalog.readAhead()?.available?.map { it.folder })
+        assertEquals(emptyList(), catalog.multirepos)
+
+        val stale = async(start = CoroutineStart.UNDISPATCHED) { catalog.readAhead() }
+        catalog.refresh()
+        assertNull(stale.await())
     }
 
     @Test

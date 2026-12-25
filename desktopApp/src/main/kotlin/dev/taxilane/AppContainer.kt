@@ -566,7 +566,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
     private val resolveMultirepo = engine.resolveMultirepo
     private val configureMultirepo = engine.configureMultirepo
 
-    fun knownMultirepos(): KnownMultirepos = resolveMultirepo.listing()
+    fun knownMultirepos(): KnownMultirepos = runBlocking { resolveMultirepo.listing() }
 
     fun registerWorkspaceProject(multirepo: Multirepo): Boolean {
         val workspace = multirepo.workspaceRepository ?: return false

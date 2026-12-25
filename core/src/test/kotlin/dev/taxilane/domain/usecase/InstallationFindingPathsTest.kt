@@ -32,6 +32,16 @@ class InstallationFindingPathsTest {
     }
 
     @Test
+    fun `a multirepo declaration that can't be read gives its path`() {
+        val problems = listOf(MultirepoProblem.ReadFailed("/x/My shop/.taxilane-multirepo.json", "permission denied"))
+
+        assertEquals(
+            listOf("/x/My shop/.taxilane-multirepo.json", "/x/My shop"),
+            InstallationFinding.MultirepoCheck("/x/My shop", "shop", listOf("api"), 0, problems).paths(),
+        )
+    }
+
+    @Test
     fun `problems without a path of their own add none`() {
         listOf(
             ProviderToolProblem.Unusable("broken"),
