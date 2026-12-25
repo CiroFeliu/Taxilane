@@ -2102,9 +2102,9 @@ class MultirepoCommandsTest {
         val repos = multirepo["repos"]!!.jsonArray.map { it.jsonObject }
         assertEquals(listOf("app", "api", "docs"), repos.map { it["alias"]!!.jsonPrimitive.content })
         assertEquals(appBase, repos[0]["path"]!!.jsonPrimitive.content)
-        assertEquals("app", repos[0]["project"]!!.jsonPrimitive.content)
-        assertEquals(JsonNull, repos[2]["project"])
-        assertEquals(JsonArray(emptyList()), json()["unavailable"])
+        assertEquals("app", repos[0]["projectId"]!!.jsonPrimitive.content)
+        assertEquals(JsonNull, repos[2]["projectId"])
+        assertEquals(JsonArray(emptyList()), json()["unavailableMultirepos"])
     }
 
     @Test
@@ -2134,7 +2134,7 @@ class MultirepoCommandsTest {
         source.unreadable[invalid] = IllegalStateException("permission denied")
 
         assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list", "--json")))
-        val unavailable = json()["unavailable"]!!.jsonArray.map { it.jsonObject }
+        val unavailable = json()["unavailableMultirepos"]!!.jsonArray.map { it.jsonObject }
         assertEquals(listOf(unreachable, nested, invalid), unavailable.map { it["path"]!!.jsonPrimitive.content })
         assertEquals(listOf("folder-unreachable", "declaration-missing", "read-failed"), unavailable.map { it["reason"]!!.jsonPrimitive.content })
         assertEquals(listOf(JsonNull, JsonNull), unavailable.take(2).map { it["detail"] })
@@ -2159,7 +2159,7 @@ class MultirepoCommandsTest {
 
         assertEquals(0, cli(workingDirectory = "/home/dev", executor = timingOut).run(listOf("multirepo", "list", "--json")))
 
-        val unavailable = json()["unavailable"]!!.jsonArray.single().jsonObject
+        val unavailable = json()["unavailableMultirepos"]!!.jsonArray.single().jsonObject
         assertEquals(folder, unavailable["path"]!!.jsonPrimitive.content)
         assertEquals("read-failed", unavailable["reason"]!!.jsonPrimitive.content)
         assertTrue(unavailable["detail"]!!.jsonPrimitive.content.startsWith("The command did not finish within"))
@@ -2170,7 +2170,7 @@ class MultirepoCommandsTest {
         val empty = FakeMultirepoSource()
 
         assertEquals(0, cli(workingDirectory = "/home/dev", multirepos = empty).run(listOf("multirepo", "list", "--json")))
-        assertEquals("{\"multirepos\":[],\"unavailable\":[]}", out.toString().trim())
+        assertEquals("{\"multirepos\":[],\"unavailableMultirepos\":[]}", out.toString().trim())
 
         out.clear()
         assertEquals(0, cli(workingDirectory = "/home/dev", multirepos = empty).run(listOf("multirepo", "list")))
@@ -2182,7 +2182,7 @@ class MultirepoCommandsTest {
         source.declarations[folder] = declaration.copy(repos = linkedMapOf("app" to "product-app\u001b]52;c;x\u0007"), defaultRepos = listOf("app"))
 
         assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list", "--json")))
-        val unavailable = json()["unavailable"]!!.jsonArray.single().jsonObject
+        val unavailable = json()["unavailableMultirepos"]!!.jsonArray.single().jsonObject
         assertEquals(JsonArray(emptyList()), json()["multirepos"])
         assertEquals("invalid-declaration", unavailable["reason"]!!.jsonPrimitive.content)
 
