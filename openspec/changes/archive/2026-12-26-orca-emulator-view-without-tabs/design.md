@@ -11,7 +11,7 @@ What is known about Orca 1.4.243, from issue #535 and the archived `orca-herdr-a
 
 - `emulator attach` answers `"attached": true` whether or not a tab was added.
 - The emulator's tab is only added when the worktree already has a tab group. Attaching again once it has a terminal adds it.
-- An attach without `--focus` adds the tab in the background.
+- An attach without `--focus` adds the tab in the background. The archived `orca-emulator-attach` design observed that nothing visible happened without `--focus`, so this was read again in Orca's source at `v1.4.243`: every attach sends the renderer the event that adds the tab when the worktree has a group and hands the new stream to a tab already there, and `--focus` only sends a second event that brings the tab to the front.
 
 `orca terminal list --worktree` is already parsed by `OrcaClient.terminals`. Nothing Taxilane reads lists the other kinds of tab (editor, emulator).
 
@@ -29,7 +29,7 @@ What is known about Orca 1.4.243, from issue #535 and the archived `orca-herdr-a
 
 ### A worktree without terminals gives `NoTerminals`
 
-`ShowEmulatorInOrcaUseCase` reads the worktree's terminals, attaches the device with the focus as today, and returns `OrcaEmulatorView.NoTerminals` when the list was empty, `Shown` otherwise. A failure to list them gives `Failed`, like any other Orca error.
+`ShowEmulatorInOrcaUseCase` reads the worktree's terminals, attaches the device with the focus as today, and returns `OrcaEmulatorView.NoTerminals` when the list was empty, `Shown` otherwise. A failure to list them gives `Failed`, like any other Orca error, but only after attaching the device: the list is only used for the report.
 
 The terminals are read before attaching: attaching a simulator that has just booted takes about 12 seconds, and a terminal opened meanwhile would give a false `shown`.
 
@@ -53,7 +53,7 @@ Tests of `OpenWorktreeInOrcaUseCase` check that the attach comes after the termi
 
 ## Risks / Trade-offs
 
-- [The behaviour in the real Orca after a *focused* terminal or a live agent is inferred, not checked, also when the view already shows another device] → Manual check by the maintainer before merging, listed in tasks.md. Agents don't run Orca commands that write.
+- [The behaviour in the real Orca after a *focused* terminal or a live agent is read in its source, not checked by running it, also when the view already shows another device or a frozen frame] → Manual check by the maintainer before merging, listed in tasks.md. Agents don't run Orca commands that write.
 - [A worktree with only editor or emulator tabs gives `no-terminals` although the device is shown] → The note says "may not be".
 - [A terminal that Orca lists without a tab would still give `shown`] → `terminal list` has an `orphaned` flag, never seen true in the fixtures. Accepted.
 - [If the agent doesn't start, `open` no longer attaches the device] → The open fails anyway, and `--no-focus` already works so.
