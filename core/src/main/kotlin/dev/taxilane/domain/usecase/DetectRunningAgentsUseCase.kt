@@ -96,16 +96,18 @@ class DetectRunningAgentsUseCase(
 
     private suspend fun runningAgents(searches: List<AgentSearch>): List<Pair<String, String>> {
         val agentNames = searches.flatMap(::agentNames).toSet()
-        return run("ps", "-A", "-o", "pid=,comm=")
+        return processes("-A").filter { (_, name) -> name in agentNames }
+    }
+
+    private suspend fun processes(scope: String): List<Pair<String, String>> =
+        run("ps", scope, "-o", "pid=,comm=")
             .let(::parsePsExecutables)
             .map { (pid, executable) -> pid to executable.substringAfterLast('/') }
-            .filter { (_, name) -> name in agentNames }
-    }
 
     private suspend fun locate(candidates: List<Pair<String, String>>, searches: List<AgentSearch>, worktrees: List<Worktree>, exact: Set<String>): AgentProcesses {
         if (candidates.isEmpty()) return AgentProcesses()
         val agentNamesByPath = searches.flatMap { search -> search.worktrees.map { it.path to agentNames(search) } }.toMap()
-        val worktreeByPid = workingDirectories(candidates.map { it.first })
+        val worktreeByPid = workingDirectories(candidates)
             .mapNotNull { (pid, cwd) -> attributedWorktree(cwd, worktrees, exact)?.let { pid to it.path } }
             .toMap()
         val agents = candidates
@@ -116,14 +118,19 @@ class DetectRunningAgentsUseCase(
         return AgentProcesses(agents)
     }
 
-    private suspend fun workingDirectories(pids: List<String>): List<Pair<String, String>> {
+    private suspend fun workingDirectories(candidates: List<Pair<String, String>>): List<Pair<String, String>> {
+        val pids = candidates.map { it.first }
         val command = listOf("lsof", "-a", "-d", "cwd", "-F", "pcn", "-p", pids.joinToString(","))
         val result = executor.executeWithin(command, CommandTimeouts.LISTING)
         if (!result.isSuccess && result.exitCode != LSOF_SOME_NOT_FOUND) {
             throw WorktreeError.ProcessListingFailed(result.command, result.exitCode)
         }
         val requested = pids.toSet()
-        return parseLsofWorkingDirectories(result.stdout).filter { (pid, _) -> pid in requested }
+        val found = parseLsofWorkingDirectories(result.stdout).filter { (pid, _) -> pid in requested }
+        if (found.isEmpty() && !result.isSuccess && processes("-x").any { it in candidates }) {
+            throw WorktreeError.ProcessListingFailed(result.command, result.exitCode)
+        }
+        return found
     }
 
     private fun withSessionStates(scan: AgentProcesses, worktrees: List<Worktree>, discardStale: Boolean): Detected {

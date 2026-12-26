@@ -123,6 +123,7 @@ internal object MultirepoJsonSamples {
                     listOf(worktree),
                     AgentDetection.NONE,
                 ),
+                agentsProblem = "ps failed",
             ),
         ),
         "groupCleanJson" to listOf(

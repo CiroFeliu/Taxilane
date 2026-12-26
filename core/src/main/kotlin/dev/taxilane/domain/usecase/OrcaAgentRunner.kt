@@ -29,7 +29,7 @@ class OrcaAgentRunner(
 
     override fun isInstalled(): Boolean = orca.isInstalled()
 
-    override suspend fun openWorktree(config: ProjectConfig, worktree: Worktree, agent: AgentLaunchConfig, newSession: Boolean): Result<RunnerOpening> =
+    suspend fun open(config: ProjectConfig, worktree: Worktree, agent: AgentLaunchConfig, newSession: Boolean): Result<OrcaOpening> =
         OpenWorktreeInOrcaUseCase(
             config,
             orca,
@@ -40,7 +40,9 @@ class OrcaAgentRunner(
             runningSimulator = { path -> runningSimulator(config, path) },
             heldPhysicalDevice = heldPhysicalDevice,
         )(worktree, agent, newSession = newSession)
-            .map { it.toRunnerOpening() }
+
+    override suspend fun openWorktree(config: ProjectConfig, worktree: Worktree, agent: AgentLaunchConfig, newSession: Boolean): Result<RunnerOpening> =
+        open(config, worktree, agent, newSession).map { it.toRunnerOpening() }
 
     override suspend fun openGroup(group: WorktreeGroup): Result<List<GroupRunnerOpening>> =
         OpenGroupInOrcaUseCase(orca, resolveEnvironment, launcher, usesPowerShell, runningEmulator, runningSimulator)(group).map { openings ->
