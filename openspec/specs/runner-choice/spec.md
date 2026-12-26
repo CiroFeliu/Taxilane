@@ -73,17 +73,13 @@ Opening a worktree, a group's worktrees or the multirepo agent in a runner SHALL
 - **WHEN** the user runs `taxilane open TASK-123 --herdr --json` on a worktree without a workspace
 - **THEN** the output reports `"herdr": "opened"` with its `pane_id`, as before
 
-### Requirement: Refuse to open without focus where it isn't supported
-`taxilane open --no-focus` SHALL be refused with a usage error (exit code 2) when it would open in Orca or in the Herdr app, whether the runner comes from its flag or is the runner in use. The error SHALL name that runner and say that `--no-focus` works with Herdr. Nothing SHALL be opened or started, for a worktree, a group or the multirepo's agent.
+### Requirement: Open without the focus in every runner
+`taxilane open --no-focus` SHALL be accepted whichever runner it opens in, whether the runner comes from its flag or is the runner in use, for a worktree, a group and the multirepo's agent.
 
-#### Scenario: Orca by flag
-- **WHEN** the user runs `taxilane open TASK-123 --orca --no-focus`
-- **THEN** the command exits with code 2 saying Orca doesn't support `--no-focus`, and Orca isn't started
+#### Scenario: Runner in use
+- **WHEN** Orca is the runner in use and running, and the user runs `taxilane open TASK-123 --no-focus`
+- **THEN** the worktree opens in Orca as with `taxilane open TASK-123 --orca --no-focus`
 
-#### Scenario: Herdr app in use
-- **WHEN** the Herdr app is the runner in use and the user runs `taxilane open TASK-123 --no-focus`
-- **THEN** the command exits with code 2 naming the Herdr app, and opens nothing
-
-#### Scenario: Multirepo folder
-- **WHEN** the user runs `taxilane open TASK-123 --orca --no-focus` in a multirepo folder
-- **THEN** the command exits with code 2 and opens none of the group's worktrees
+#### Scenario: Herdr app by flag
+- **WHEN** the Herdr app's window is open and the user runs `taxilane open TASK-123 --herdr-app --no-focus`
+- **THEN** the worktree opens in the Herdr app in the background and the command exits with code 0

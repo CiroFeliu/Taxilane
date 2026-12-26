@@ -34,7 +34,7 @@ The `parallel` topic SHALL tell agents, when the runner in use is available, tha
 - **THEN** the context doesn't mention `--new`
 
 ### Requirement: Agents open sessions without taking the focus
-Whichever the runner in use is, the `parallel` topic and the context injected at session start SHALL include `--no-focus` in the commands that open another session, and the topic SHALL say to leave it out when the person asks to be taken there.
+Whichever the runner in use is, the `parallel` topic and the context injected at session start SHALL include `--no-focus` in the commands that open another session, and the topic SHALL say to leave it out when the person asks to be taken there. When the runner is Orca or the Herdr app, the topic SHALL also say that it has to be open already, and to ask the person to open it when it's closed.
 
 #### Scenario: Session start with Herdr in use
 - **WHEN** the runner in use is Herdr, Herdr is installed, and a Claude Code session starts in a worktree
@@ -47,3 +47,7 @@ Whichever the runner in use is, the `parallel` topic and the context injected at
 #### Scenario: Session start with the Herdr app in use
 - **WHEN** the runner in use is the Herdr app, it's installed, and a Claude Code session starts in a worktree
 - **THEN** the context says to open another session with `taxilane open <id> --herdr-app --no-focus`
+
+#### Scenario: Guide with Orca in use
+- **WHEN** Orca is the runner in use and installed, and the user runs `taxilane guide parallel`
+- **THEN** the output says Orca has to be open already, and to ask the person to open it when it's closed

@@ -69,7 +69,7 @@ The `worktrees` topic SHALL tell agents that every change goes in its own worktr
 - **THEN** the output says to open a pull request against the branch `taxilane base` prints, passing it with `--base`, and what to do when `taxilane base` has none recorded
 
 ### Requirement: Rules for parallel sessions
-The `parallel` topic SHALL tell agents to open another session with `taxilane open <id> --<runner>`, naming the runner in use (`--herdr` or `--orca`), when that runner is available, or in the path `taxilane new` prints otherwise, and to talk to an open session with messages, never by typing into its terminal. The context injected at session start SHALL name the same runner.
+The `parallel` topic SHALL tell agents to open another session with `taxilane open <id> --<runner> --no-focus`, naming the runner in use (`--herdr`, `--orca` or `--herdr-app`), when that runner is available, or in the path `taxilane new` prints otherwise, and to talk to an open session with messages, never by typing into its terminal. The context injected at session start SHALL name the same runner.
 
 #### Scenario: Talking to another session
 - **WHEN** Herdr is the runner in use and available, and the user runs `taxilane guide parallel`
@@ -77,7 +77,7 @@ The `parallel` topic SHALL tell agents to open another session with `taxilane op
 
 #### Scenario: Session start with Orca in use
 - **WHEN** the runner in use is Orca, Orca is installed, and a Claude Code session starts in a worktree
-- **THEN** the context says to open another session with `taxilane open <id> --orca` and doesn't mention `--no-focus`
+- **THEN** the context says to open another session with `taxilane open <id> --orca --no-focus`
 
 ### Requirement: Rules for shared resources and cleanup
 The `resources` and `cleanup` topics SHALL tell agents that each worktree uses its own emulator and simulator and stops them when done, that a worktree's Compose services are started and built with `taxilane compose up` and `taxilane compose build` and taken down with `taxilane compose down <worktree>`, that `taxilane gradle stop` and `taxilane xcode clean` are run showing what they free and asking first, and that `taxilane clean --yes` is run only after asking.
@@ -277,7 +277,7 @@ The `resources` topic SHALL tell agents, in every repository and on every platfo
 - **THEN** the session-start context of a worktree that declares the emulator, simulator, docker-compose, desktop-app and flutter providers still fits twelve lines
 
 ### Requirement: Rule for another session in the same checkout
-The `parallel` topic SHALL tell agents, when the runner in use is available, that another session in a checkout that already has one (for example the main checkout, when a worktree doesn't fit) is opened with `taxilane open <id | path> --<runner> --new`, naming the runner in use and adding `--no-focus` when it's Herdr, and that it reports the new session's name to message it. The context injected at session start SHALL NOT carry this rule.
+The `parallel` topic SHALL tell agents, when the runner in use is available, that another session in a checkout that already has one (for example the main checkout, when a worktree doesn't fit) is opened with `taxilane open <id | path> --<runner> --new --no-focus`, naming the runner in use, and that it reports the new session's name to message it. The context injected at session start SHALL NOT carry this rule.
 
 #### Scenario: Herdr in use
 - **WHEN** Herdr is the runner in use and available, and the user runs `taxilane guide parallel`
@@ -326,13 +326,21 @@ The workflow rules the session-start context carries SHALL fit at most twelve li
 - **WHEN** the user runs `taxilane guide resources` in a repository that declares the emulator provider
 - **THEN** the output still includes the full emulator rule, with `adb start-server` and the `-s`, `-e` and `-d` flags
 
-### Requirement: Agents open sessions in Herdr without taking the focus
-When the runner in use is Herdr, the `parallel` topic and the context injected at session start SHALL include `--no-focus` in the commands that open another session, and the topic SHALL say to leave it out when the person asks to be taken there. With another runner they SHALL NOT mention it.
+### Requirement: Agents open sessions without taking the focus
+Whichever the runner in use is, the `parallel` topic and the context injected at session start SHALL include `--no-focus` in the commands that open another session, and the topic SHALL say to leave it out when the person asks to be taken there. When the runner is Orca or the Herdr app, the topic SHALL also say that it has to be open already, and to ask the person to open it when it's closed.
 
 #### Scenario: Session start with Herdr in use
 - **WHEN** the runner in use is Herdr, Herdr is installed, and a Claude Code session starts in a worktree
 - **THEN** the context says to open another session with `taxilane open <id> --herdr --no-focus`
 
 #### Scenario: The person wants to go there
-- **WHEN** Herdr is the runner in use and available, and the user runs `taxilane guide parallel`
+- **WHEN** the runner in use is available and the user runs `taxilane guide parallel`
 - **THEN** the output says to leave `--no-focus` out when the person asks to be taken to the session
+
+#### Scenario: Session start with the Herdr app in use
+- **WHEN** the runner in use is the Herdr app, it's installed, and a Claude Code session starts in a worktree
+- **THEN** the context says to open another session with `taxilane open <id> --herdr-app --no-focus`
+
+#### Scenario: Guide with Orca in use
+- **WHEN** Orca is the runner in use and installed, and the user runs `taxilane guide parallel`
+- **THEN** the output says Orca has to be open already, and to ask the person to open it when it's closed

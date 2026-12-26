@@ -68,7 +68,6 @@
     <ID>LongParameterList:LocalToolDetector.kt:LocalToolDetector</ID>
     <ID>LongParameterList:MigrateLegacyLeftoversUseCase.kt:LegacyMigrationSteps</ID>
     <ID>LongParameterList:NotificationPorts.kt:fun notificationPorts: NotificationPorts</ID>
-    <ID>LongParameterList:OpenGroupInOrcaUseCase.kt:OpenGroupInOrcaUseCase</ID>
     <ID>LongParameterList:OpenWorktreeInOrcaUseCase.kt:OpenWorktreeInOrcaUseCase</ID>
     <ID>LongParameterList:OrcaAgentLauncher.kt:OrcaAgentLauncher$suspend fun start: OrcaOpening</ID>
     <ID>LongParameterList:OrcaAgentRunner.kt:OrcaAgentRunner</ID>
@@ -217,7 +216,6 @@
     <ID>ReturnCount:NioDeviceWaitQueue.kt:ProcessHandleLiveness$internal fun isAlive: Boolean</ID>
     <ID>ReturnCount:NioFileManager.kt:NioFileManager$override fun readProperties: Map&lt;String, String&gt;</ID>
     <ID>ReturnCount:NioPhysicalDeviceStores.kt:NioPhysicalDeviceLeaseStore.LossEntry$fun toLoss: DeviceLoss?</ID>
-    <ID>ReturnCount:OrcaAgentLauncher.kt:OrcaAgentLauncher$private suspend fun focusUnreportedClaude: OrcaOpening?</ID>
     <ID>ReturnCount:OrcaAgentLauncher.kt:OrcaAgentLauncher$private suspend fun started: Boolean</ID>
     <ID>ReturnCount:OrcaComputerUse.kt:OrcaComputerUse$private fun segmentDrivesDesktop: Boolean</ID>
     <ID>ReturnCount:OrcaNotificationSettings.kt:OrcaNotificationSettings$suspend fun notifiedStates: Set&lt;AgentState&gt;</ID>

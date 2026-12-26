@@ -44,5 +44,5 @@ interface OrcaClient {
 
     suspend fun closeTerminals(workspace: OrcaWorkspace)
 
-    suspend fun attachEmulator(workspace: OrcaWorkspace, device: String)
+    suspend fun attachEmulator(workspace: OrcaWorkspace, device: String, focus: Boolean)
 }

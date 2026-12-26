@@ -68,11 +68,11 @@ class CliHerdrAppClient(
         return spaces.filterIsInstance<JsonObject>().mapNotNull(::space)
     }
 
-    override suspend fun newSpace(name: String, folder: String, argv: List<String>): HerdrAppLaunch =
-        launched(appCommand("space.new", "--name", name, "--folder", folder, "--argv", argvJson(argv), "--focus", "true"))
+    override suspend fun newSpace(name: String, folder: String, argv: List<String>, focus: Boolean): HerdrAppLaunch =
+        launched(appCommand("space.new", "--name", name, "--folder", folder, "--argv", argvJson(argv), "--focus", focus.toString()))
 
-    override suspend fun newTab(space: String, folder: String, argv: List<String>): HerdrAppLaunch =
-        launched(appCommand("tab.new", "--space", space, "--folder", folder, "--argv", argvJson(argv), "--focus", "true"))
+    override suspend fun newTab(space: String, folder: String, argv: List<String>, focus: Boolean): HerdrAppLaunch =
+        launched(appCommand("tab.new", "--space", space, "--folder", folder, "--argv", argvJson(argv), "--focus", focus.toString()))
 
     override suspend fun focusAgent(terminal: String) {
         run(appCommand("agent.focus", "--terminal", terminal))

@@ -13,13 +13,5 @@ internal class OpenRunners(
     fun inUse(): RunnerId =
         runnerInUse(runCatching { toolPreferences.loadRunner() }.getOrNull()) { factory.create(it, takesFocus = true).isInstalled() }
 
-    fun forCommand(command: CliCommand.Open): AgentRunner = factory.create(idFor(command), takesFocus = !command.noFocus)
-
-    fun focusRefusal(command: CliCommand.Open): String? {
-        if (!command.noFocus) return null
-        val runner = idFor(command)
-        return if (runner == RunnerId.HERDR) null else "taxilane: --no-focus only works with Herdr, and this would open in ${runner.displayName}"
-    }
-
-    private fun idFor(command: CliCommand.Open): RunnerId = command.runner ?: inUse()
+    fun forCommand(command: CliCommand.Open): AgentRunner = factory.create(command.runner ?: inUse(), takesFocus = !command.noFocus)
 }

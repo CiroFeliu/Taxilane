@@ -332,7 +332,7 @@ class GuideCommandsTest {
             .run(listOf("hook", "session-start"))
 
         assertEquals(0, exitCode, err.toString())
-        assertTrue(out.contains("Open another session with `taxilane open <id> --orca`."), out.toString())
+        assertTrue(out.contains("Open another session with `taxilane open <id> --orca --no-focus`."), out.toString())
         assertFalse(out.contains("--herdr"), out.toString())
     }
 

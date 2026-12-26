@@ -83,6 +83,24 @@ class RunnerEndToEndTest {
     }
 
     @Test
+    fun `open in Orca without focus never asks Orca for it`() {
+        repeat(2) { sandbox.taxilaneSucceeds(repository, "open", "TASK-1", "--orca", "--no-focus") }
+
+        val calls = FakeRunners.calls(sandbox, "orca")
+        assertEquals(1, calls.count { it.take(2) == listOf("terminal", "create") }, calls.toString())
+        assertTrue(calls.none { "--focus" in it || "switch" in it || it.first() == "open" }, calls.toString())
+    }
+
+    @Test
+    fun `open in the Herdr app without focus never asks the app for it`() {
+        repeat(2) { sandbox.taxilaneSucceeds(repository, "open", "TASK-1", "--herdr-app", "--no-focus") }
+
+        val calls = FakeRunners.calls(sandbox, "herdr-app")
+        assertEquals("false", calls.single { it.take(2) == listOf("do", "space.new") }.after("--focus"))
+        assertTrue(calls.none { "agent.focus" in it }, calls.toString())
+    }
+
+    @Test
     fun `hooks status notices a broken Herdr plugin and install --herdr reinstalls it`() {
         val before = sandbox.taxilaneSucceeds(repository, "hooks", "status").output
 

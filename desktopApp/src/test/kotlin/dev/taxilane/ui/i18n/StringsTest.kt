@@ -12,6 +12,8 @@ import dev.taxilane.domain.model.PoolHolderState
 import dev.taxilane.domain.model.RepositoryConfigIssue
 import dev.taxilane.domain.model.RepositoryConfigRules
 import dev.taxilane.domain.model.ResourceKind
+import dev.taxilane.domain.model.RunnerId
+import dev.taxilane.domain.model.RunnerClosed
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.LocalFileOrigin
 import dev.taxilane.domain.model.UnavailableLocalFile
@@ -259,6 +261,8 @@ class StringsTest {
         WorktreeError.HerdrAgentNotStarted("w1:p2", "claude", "~/projects/TASK-123"),
         WorktreeError.OrcaNotInstalled,
         WorktreeError.OrcaNotStarted,
+        RunnerClosed(RunnerId.ORCA),
+        RunnerClosed(RunnerId.HERDR_APP),
         WorktreeError.OrcaCommandFailed(listOf("orca", "repo", "list", "--json"), "runtime_unavailable"),
         WorktreeError.OrcaAgentNotStarted("term_1", "env 'PORT=4100' claude -n main-repo-task-1"),
         WorktreeError.OrcaMultirepoFolderNotOpen("~/projects/product"),

@@ -397,7 +397,7 @@ class CliOrcaClientTest {
     fun `an emulator is attached to a worktree by serial and focused`() = runTest {
         val executor = answering("emulator-attach.json")
 
-        client(executor).attachEmulator(OrcaWorkspace.Worktree(taxilane), "emulator-5556")
+        client(executor).attachEmulator(OrcaWorkspace.Worktree(taxilane), "emulator-5556", focus = true)
 
         assertEquals(
             listOf(orca, "emulator", "attach", "emulator-5556", "--worktree", "path:$taxilane", "--focus", "--json"),
@@ -406,10 +406,22 @@ class CliOrcaClientTest {
     }
 
     @Test
+    fun `an emulator attached without the focus doesn't ask for it`() = runTest {
+        val executor = answering("emulator-attach.json")
+
+        client(executor).attachEmulator(OrcaWorkspace.Worktree(taxilane), "emulator-5556", focus = false)
+
+        assertEquals(
+            listOf(orca, "emulator", "attach", "emulator-5556", "--worktree", "path:$taxilane", "--json"),
+            executor.executedCommands.single(),
+        )
+    }
+
+    @Test
     fun `a simulator is attached to a worktree by UDID and focused`() = runTest {
         val executor = answering("emulator-attach-ios.json")
 
-        client(executor).attachEmulator(OrcaWorkspace.Worktree(taxilane), SIMULATOR_UDID)
+        client(executor).attachEmulator(OrcaWorkspace.Worktree(taxilane), SIMULATOR_UDID, focus = true)
 
         assertEquals(
             listOf(orca, "emulator", "attach", SIMULATOR_UDID, "--worktree", "path:$taxilane", "--focus", "--json"),
@@ -422,7 +434,7 @@ class CliOrcaClientTest {
         val executor = FakeShellCommandExecutor { CommandResult(it, 1, fixture("emulator-attach-not-found.json"), "") }
 
         val error = assertFailsWith<WorktreeError.OrcaCommandFailed> {
-            client(executor).attachEmulator(OrcaWorkspace.Worktree(taxilane), "emulator-5590")
+            client(executor).attachEmulator(OrcaWorkspace.Worktree(taxilane), "emulator-5590", focus = true)
         }
 
         assertTrue("emulator-5590 not found" in error.detail)

@@ -4190,7 +4190,7 @@ class TaxilaneCliTest {
 
         assertEquals(0, exitCode)
         assertTrue(out.contains("--herdr [--agent <name>] [--new] [--no-focus] [--json]"), out.toString())
-        assertTrue(out.contains("--orca [--agent <name>] [--new] [--json]"), out.toString())
+        assertTrue(out.contains("--orca [--agent <name>] [--new] [--no-focus] [--json]"), out.toString())
         assertTrue(out.contains("--new starts another agent session in a new tab"), out.toString())
         assertTrue(out.contains("--new starts another agent session in a new terminal"), out.toString())
     }
@@ -4246,26 +4246,54 @@ class TaxilaneCliTest {
     }
 
     @Test
-    fun `open without focus is refused where Herdr wouldn't open it`() {
+    fun `open without focus works in the apps, by flag and as the runner in use`() {
         val cases = listOf(
-            Triple(listOf("--orca"), RunnerId.HERDR, "Orca"),
-            Triple(listOf("--herdr-app"), RunnerId.HERDR, "Herdr app"),
-            Triple(emptyList(), RunnerId.ORCA, "Orca"),
-            Triple(emptyList(), RunnerId.HERDR_APP, "Herdr app"),
+            listOf("--orca") to RunnerId.HERDR,
+            listOf("--herdr-app") to RunnerId.HERDR,
+            emptyList<String>() to RunnerId.ORCA,
+            emptyList<String>() to RunnerId.HERDR_APP,
         )
-        cases.forEach { (options, inUse, name) ->
+        cases.forEach { (options, inUse) ->
             val orca = FakeOrcaClient()
             val herdrApp = FakeHerdrAppClient()
-            val herdr = FakeHerdrClient()
-            err.clear()
 
-            val exitCode = cli(repositoryExecutor(), herdr = herdr, orca = orca, herdrApp = herdrApp, runner = FakeToolPreferenceRepository(runner = inUse))
+            val exitCode = cli(repositoryExecutor(), orca = orca, herdrApp = herdrApp, runner = FakeToolPreferenceRepository(runner = inUse))
                 .run(listOf("open", "TASK-1", "--no-focus") + options)
 
-            assertEquals(2, exitCode)
-            assertEquals("taxilane: --no-focus only works with Herdr, and this would open in $name\n", err.toString())
-            assertTrue(orca.created.isEmpty() && herdrApp.launched.isEmpty() && herdr.opened.isEmpty())
+            assertEquals(0, exitCode, err.toString())
+            assertEquals(1, orca.created.size + herdrApp.launched.size)
+            assertTrue(orca.created.none { it.focus } && orca.raised == 0)
+            assertTrue(herdrApp.focusRequests.none { it })
         }
+        assertEquals(2, out.lines().count { it.startsWith("opened $merged in Orca with Claude") }, out.toString())
+        assertEquals(2, out.lines().count { it.startsWith("opened $merged in the Herdr app with Claude") }, out.toString())
+    }
+
+    @Test
+    fun `open without focus reports a live agent in the apps as already open`() {
+        val orca = FakeOrcaClient(terminals = mapOf(merged to listOf(OrcaTerminal("term_1", merged))), agents = mapOf("term_1" to "claude"))
+        val herdrApp = FakeHerdrAppClient(terminals = listOf(HerdrAppTerminal("t7", merged, AgentState.IDLE, "TASK-1 / 1", "claude")))
+
+        listOf("--orca" to "orca", "--herdr-app" to "herdr_app").forEach { (option, key) ->
+            out.clear()
+            assertEquals(0, cli(repositoryExecutor(), orca = orca, herdrApp = herdrApp).run(listOf("open", "TASK-1", option, "--no-focus", "--json")), err.toString())
+            assertEquals(JsonPrimitive("already-open"), Json.parseToJsonElement(out.toString()).jsonObject.getValue(key))
+        }
+        assertTrue(orca.switched.isEmpty() && herdrApp.focused.isEmpty())
+    }
+
+    @Test
+    fun `open without focus fails when the app is closed and doesn't start it`() {
+        val orca = FakeOrcaClient(running = false)
+        val herdrApp = FakeHerdrAppClient(windowRunning = false)
+
+        listOf("--orca" to "Orca is closed", "--herdr-app" to "The Herdr app is closed").forEach { (option, message) ->
+            err.clear()
+            assertEquals(1, cli(repositoryExecutor(), orca = orca, herdrApp = herdrApp).run(listOf("open", "TASK-1", option, "--no-focus")))
+            assertTrue(err.contains(message) && err.contains("leave --no-focus out"), err.toString())
+        }
+        assertEquals(0, orca.starts + herdrApp.windowStarts)
+        assertTrue(orca.created.isEmpty() && herdrApp.launched.isEmpty())
     }
 
     @Test

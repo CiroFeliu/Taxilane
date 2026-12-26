@@ -7,10 +7,12 @@ import dev.taxilane.domain.model.HERDR_APP_START_SECONDS
 import dev.taxilane.domain.model.HerdrAppError
 import dev.taxilane.domain.model.HerdrAppTerminal
 import dev.taxilane.domain.model.HostOs
+import dev.taxilane.domain.model.RunnerClosed
 import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.RunnerOpening
 import dev.taxilane.domain.model.RunnerOutcome
 import dev.taxilane.domain.model.insideFolder
+import dev.taxilane.domain.model.runSuspendCatching
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
@@ -25,10 +27,18 @@ class HerdrAppAgentLauncher(
     private val timeout: Duration = AGENT_START_SECONDS.seconds,
     private val startTimeout: Duration = HERDR_APP_START_SECONDS.seconds,
     private val pollInterval: Duration = 500.milliseconds,
+    val takesFocus: Boolean = true,
 ) {
     suspend fun ensureWindow() {
         if (!app.isInstalled()) throw HerdrAppError.NotInstalled
-        if (app.windowRunning()) return
+        if (!app.windowRunning()) startWindow()
+    }
+
+    suspend fun closedFailure(): Throwable? =
+        if (takesFocus) null else runSuspendCatching { ensureWindow() }.exceptionOrNull()
+
+    private suspend fun startWindow() {
+        if (!takesFocus) throw RunnerClosed(RunnerId.HERDR_APP)
         app.startWindow()
         withTimeoutOrNull(startTimeout) {
             while (!app.windowRunning()) delay(pollInterval)
@@ -38,12 +48,12 @@ class HerdrAppAgentLauncher(
     suspend fun terminalsIn(folder: String, exact: Boolean): List<HerdrAppTerminal> =
         app.terminals().filter { it.shownInApp && matches(it.folder, folder, exact) }
 
-    suspend fun focusLiveAgent(terminals: List<HerdrAppTerminal>, folder: String, sessionName: String, preferred: String? = null): RunnerOpening? {
+    suspend fun useLiveAgent(terminals: List<HerdrAppTerminal>, folder: String, sessionName: String, preferred: String? = null): RunnerOpening? {
         val live = terminals.filter { it.hasLiveAgent }
         val terminal = live.firstOrNull { it.address == preferred } ?: live.firstOrNull() ?: return null
-        app.focusAgent(terminal.address)
+        if (takesFocus) app.focusAgent(terminal.address)
         val session = if (live.size == 1 && terminal.agent == CLAUDE) naming.preferredSessions(folder, sessionName).singleOrNull()?.second else null
-        return RunnerOpening(RunnerId.HERDR_APP, RunnerOutcome.FOCUSED, terminal.address, terminal.agent, session)
+        return RunnerOpening(RunnerId.HERDR_APP, if (takesFocus) RunnerOutcome.FOCUSED else RunnerOutcome.ALREADY_OPEN, terminal.address, terminal.agent, session)
     }
 
     suspend fun spaceOf(terminals: List<HerdrAppTerminal>, folder: String, exact: Boolean): String? {
@@ -70,7 +80,7 @@ class HerdrAppAgentLauncher(
         val earlier = naming.liveSessionsIn(folder).map { it.pid }.toSet()
         val line = if (usesPowerShell) EnvironmentCommand.powershell(variables, named) else EnvironmentCommand.posix(variables, named)
         val argv = if (usesPowerShell) listOf("powershell.exe", "-NoExit", "-Command", line) else listOf("/bin/sh", "-c", line)
-        val launch = if (space == null) app.newSpace(spaceName, folder, argv) else app.newTab(space, folder, argv)
+        val launch = if (space == null) app.newSpace(spaceName, folder, argv, takesFocus) else app.newTab(space, folder, argv, takesFocus)
         withTimeoutOrNull(timeout) {
             while (!started(launch.terminal, folder, name, earlier)) delay(pollInterval)
         } ?: throw HerdrAppError.AgentNotStarted(launch.terminal, line)

@@ -214,7 +214,7 @@ class CliHerdrAppClientTest {
     fun `a new space runs the agent focused in the folder and returns its ids`() = runTest {
         val executor = answering(fixture("do-space-new.json"))
 
-        val launch = client(executor).newSpace("TASK-123", worktree, listOf("/bin/sh", "-c", "A='1' claude"))
+        val launch = client(executor).newSpace("TASK-123", worktree, listOf("/bin/sh", "-c", "A='1' claude"), focus = true)
 
         assertEquals(HerdrAppLaunch("sp58714fe87cf321a72dd1cff86dda10b4", "tbe52f7b70fddc160bed4544dfe482a47b", "t1"), launch)
         assertEquals(
@@ -227,7 +227,7 @@ class CliHerdrAppClientTest {
     fun `a new tab runs the agent focused in the space`() = runTest {
         val executor = answering(fixture("do-tab-new.json"))
 
-        val launch = client(executor).newTab("sp58714fe87cf321a72dd1cff86dda10b4", worktree, listOf("claude"))
+        val launch = client(executor).newTab("sp58714fe87cf321a72dd1cff86dda10b4", worktree, listOf("claude"), focus = true)
 
         assertEquals("t2", launch.terminal)
         assertEquals(
@@ -237,9 +237,20 @@ class CliHerdrAppClientTest {
     }
 
     @Test
+    fun `without the focus a new space and a new tab say so`() = runTest {
+        val executor = answering(fixture("do-space-new.json"))
+
+        client(executor).newSpace("TASK-123", worktree, listOf("claude"), focus = false)
+        client(executor).newTab("sp1", worktree, listOf("claude"), focus = false)
+
+        assertEquals(listOf("space.new", "tab.new"), executor.executedCommands.map { it[2] })
+        assertTrue(executor.executedCommands.all { it.takeLast(2) == listOf("--focus", "false") }, executor.executedCommands.toString())
+    }
+
+    @Test
     fun `a launch answer without its ids is unexpected`() = runTest {
         listOf("""{"tab":"tb","terminal":"t1"}""", """{"space":"sp","terminal":"t1"}""", """{"space":"sp","tab":"tb"}""", "", "not json").forEach { answer ->
-            val error = assertFailsWith<HerdrAppError.CommandFailed> { client(answering(answer)).newSpace("x", worktree, listOf("claude")) }
+            val error = assertFailsWith<HerdrAppError.CommandFailed> { client(answering(answer)).newSpace("x", worktree, listOf("claude"), focus = true) }
             assertEquals("The Herdr app couldn't open the worktree: unexpected response from the Herdr app", error.message)
         }
     }

@@ -56,7 +56,7 @@ The error goes in its own file in `domain/model`, so `WorktreeError.kt` isn't to
 
 ### Devices are attached without focus, not skipped
 
-`emulator attach` runs without `--focus`. In both versions of the source it links the device to the worktree and leaves its tab in the background. The output keeps reporting the device.
+`emulator attach` runs without `--focus`. In both versions of the source it links the device to the worktree and leaves its tab in the background. The output keeps reporting the device. With a live agent nothing is attached, because Orca would swap the device the person may be looking at; the live agent is therefore looked for first.
 
 - Discarded: not attaching. The person would find the worktree without its emulator later.
 - `ShowEmulatorInOrcaUseCase` passes `focus = true`, as today.
@@ -76,5 +76,5 @@ The error goes in its own file in `domain/model`, so `WorktreeError.kt` isn't to
 - [Orca's sidebar may scroll to the worktree that opened] → Accepted: it moves neither the workspace shown nor the keyboard.
 - [An earlier check of Orca 1.4.243 saw nothing visible after attaching an emulator without `--focus`, while its source adds a background tab] → In the worst case the person opens the emulator's tab by hand.
 - [With no space shown in the Herdr app, a new one is shown even with `--focus false`] → There was nothing to interrupt.
-- [An agent following the guide finds the app closed] → The error tells it what to do, and nothing was opened.
+- [An agent following the guide finds the app closed] → The error tells it what to do, nothing was opened, and `taxilane guide parallel` says to ask the person to open the app.
 - [Conflicts in `TaxilaneCli.kt` with the change on multirepos] → Only four contiguous lines are removed.

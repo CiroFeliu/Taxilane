@@ -1166,10 +1166,6 @@ class TaxilaneCli(
     }
 
     private suspend fun open(command: CliCommand.Open): Int {
-        runners.focusRefusal(command)?.let { refusal ->
-            err.line(refusal)
-            return EXIT_USAGE
-        }
         multirepoContext()?.takeIf { it.atFolder }?.let { context ->
             return openInMultirepo(context, command)
         }

@@ -8,7 +8,10 @@ import dev.taxilane.domain.model.OrcaOutcome
 import dev.taxilane.domain.model.OrcaRepo
 import dev.taxilane.domain.model.OrcaTerminal
 import dev.taxilane.domain.model.OrcaWorkspace
+import dev.taxilane.domain.model.RunnerClosed
+import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.WorktreeError
+import dev.taxilane.domain.model.runSuspendCatching
 import dev.taxilane.domain.model.sameDirectory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -20,28 +23,34 @@ import kotlin.time.Duration.Companion.seconds
 class OrcaAgentLauncher(
     private val orca: OrcaClient,
     private val naming: ClaudeSessionNaming = ClaudeSessionNaming(),
-    private val samePath: (String, String) -> Boolean = ::sameDirectory,
+    val samePath: (String, String) -> Boolean = ::sameDirectory,
     private val timeout: Duration = AGENT_START_SECONDS.seconds,
     private val pollInterval: Duration = 500.milliseconds,
+    val takesFocus: Boolean = true,
 ) {
+    private val liveOutcome = if (takesFocus) OrcaOutcome.FOCUSED else OrcaOutcome.ALREADY_OPEN
+
     suspend fun ensureRunning() {
         if (orca.status().running) return
+        if (!takesFocus) throw RunnerClosed(RunnerId.ORCA)
         orca.start()
         if (!orca.status().running) throw WorktreeError.OrcaNotStarted
     }
 
+    suspend fun closedFailure(): Throwable? =
+        if (takesFocus) null else runSuspendCatching { ensureRunning() }.exceptionOrNull()
+
     suspend fun registeredRepo(path: String): OrcaRepo =
         orca.repos().firstOrNull { samePath(it.path, path) } ?: orca.addRepo(path)
 
-    suspend fun focusLiveAgent(workspace: OrcaWorkspace, folder: String, sessionName: String): OrcaOpening? {
+    suspend fun useLiveAgent(workspace: OrcaWorkspace, folder: String, sessionName: String): OrcaOpening? {
         val terminals = orca.terminals(workspace)
         val live = terminals.mapNotNull { terminal -> orca.terminalAgent(terminal.handle)?.let { terminal.handle to it } }
-        val (firstHandle, firstAgent) = live.firstOrNull() ?: return focusUnreportedClaude(terminals, folder, sessionName)
+        val (firstHandle, firstAgent) = live.firstOrNull() ?: return useUnreportedClaude(terminals, folder, sessionName)
         val claude = live.filter { it.second == CLAUDE }.map { it.first }
         val (handle, name) = sessionTerminal(firstHandle, firstAgent == CLAUDE, claude, folder, sessionName)
-        orca.switchTo(handle)
-        raiseWindow()
-        return OrcaOpening(OrcaOutcome.FOCUSED, handle, if (handle == firstHandle) firstAgent else CLAUDE, name)
+        bringForward(handle)
+        return OrcaOpening(liveOutcome, handle, if (handle == firstHandle) firstAgent else CLAUDE, name)
     }
 
     private suspend fun sessionTerminal(
@@ -58,17 +67,15 @@ class OrcaAgentLauncher(
         return tied ?: (firstHandle to sessions.singleOrNull()?.let { (_, name) -> name.takeIf { unchecked && firstIsClaude && claude.size == 1 } })
     }
 
-    private suspend fun focusUnreportedClaude(terminals: List<OrcaTerminal>, folder: String, sessionName: String): OrcaOpening? {
-        if (terminals.isEmpty()) return null
+    private suspend fun useUnreportedClaude(terminals: List<OrcaTerminal>, folder: String, sessionName: String): OrcaOpening? {
         val handles = terminals.map { it.handle }.toSet()
-        val sessions = naming.liveSessionsIn(folder)
+        val sessions = if (handles.isEmpty()) emptyList() else naming.liveSessionsIn(folder)
             .sortedWith(compareByDescending<ClaudeSession> { it.name == sessionName }.thenByDescending { it.startedAt ?: Long.MIN_VALUE })
         val (session, handle) = sessions.firstNotNullOfOrNull { session ->
             naming.terminalOf(session)?.takeIf { it in handles }?.let { session to it }
         } ?: return null
-        orca.switchTo(handle)
-        raiseWindow()
-        return OrcaOpening(OrcaOutcome.FOCUSED, handle, CLAUDE, session.name)
+        bringForward(handle)
+        return OrcaOpening(liveOutcome, handle, CLAUDE, session.name)
     }
 
     suspend fun start(
@@ -81,11 +88,11 @@ class OrcaAgentLauncher(
     ): OrcaOpening {
         val name = naming.freeName(command, sessionName)
         val commandLine = line(naming.named(command, name))
-        val terminal = orca.createTerminal(workspace, name ?: agentName, commandLine, focus = true)
+        val terminal = orca.createTerminal(workspace, name ?: agentName, commandLine, takesFocus)
         withTimeoutOrNull(timeout) {
             while (!started(terminal.handle, folder, name)) delay(pollInterval)
         } ?: throw WorktreeError.OrcaAgentNotStarted(terminal.handle, commandLine)
-        raiseWindow()
+        if (takesFocus) raiseWindow()
         val confirmed = name?.let { naming.awaitSession(it, folder) }
         return OrcaOpening(OrcaOutcome.STARTED_AGENT, terminal.handle, agentName, confirmed)
     }
@@ -95,6 +102,12 @@ class OrcaAgentLauncher(
         val sessions = naming.liveSessionsIn(folder)
         if (name != null && sessions.any { it.name == name }) return true
         return sessions.any { naming.terminalOf(it) == handle }
+    }
+
+    private suspend fun bringForward(handle: String) {
+        if (!takesFocus) return
+        orca.switchTo(handle)
+        raiseWindow()
     }
 
     private suspend fun raiseWindow() {

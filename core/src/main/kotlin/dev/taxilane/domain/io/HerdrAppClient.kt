@@ -21,9 +21,9 @@ interface HerdrAppClient {
 
     suspend fun spaces(): List<HerdrAppSpace>
 
-    suspend fun newSpace(name: String, folder: String, argv: List<String>): HerdrAppLaunch
+    suspend fun newSpace(name: String, folder: String, argv: List<String>, focus: Boolean): HerdrAppLaunch
 
-    suspend fun newTab(space: String, folder: String, argv: List<String>): HerdrAppLaunch
+    suspend fun newTab(space: String, folder: String, argv: List<String>, focus: Boolean): HerdrAppLaunch
 
     suspend fun focusAgent(terminal: String)
 
@@ -39,8 +39,8 @@ interface HerdrAppClient {
             override suspend fun startWindow(): Unit = throw HerdrAppError.NotInstalled
             override suspend fun terminals(): List<HerdrAppTerminal> = emptyList()
             override suspend fun spaces(): List<HerdrAppSpace> = emptyList()
-            override suspend fun newSpace(name: String, folder: String, argv: List<String>): HerdrAppLaunch = throw HerdrAppError.NotInstalled
-            override suspend fun newTab(space: String, folder: String, argv: List<String>): HerdrAppLaunch = throw HerdrAppError.NotInstalled
+            override suspend fun newSpace(name: String, folder: String, argv: List<String>, focus: Boolean): HerdrAppLaunch = throw HerdrAppError.NotInstalled
+            override suspend fun newTab(space: String, folder: String, argv: List<String>, focus: Boolean): HerdrAppLaunch = throw HerdrAppError.NotInstalled
             override suspend fun focusAgent(terminal: String): Unit = throw HerdrAppError.NotInstalled
             override suspend fun closeSpace(space: String): Unit = throw HerdrAppError.NotInstalled
             override suspend fun killTerminal(terminal: String): Unit = throw HerdrAppError.NotInstalled

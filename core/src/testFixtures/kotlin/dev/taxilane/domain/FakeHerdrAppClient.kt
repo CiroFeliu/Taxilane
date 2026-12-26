@@ -29,6 +29,7 @@ class FakeHerdrAppClient(
 
     val launched = mutableListOf<Launched>()
     val focused = mutableListOf<String>()
+    val focusRequests = mutableListOf<Boolean>()
     val closedSpaces = mutableListOf<String>()
     val killed = mutableListOf<String>()
     val events = mutableListOf<String>()
@@ -89,7 +90,8 @@ class FakeHerdrAppClient(
         return liveSpaces.toList()
     }
 
-    override suspend fun newSpace(name: String, folder: String, argv: List<String>): HerdrAppLaunch {
+    override suspend fun newSpace(name: String, folder: String, argv: List<String>, focus: Boolean): HerdrAppLaunch {
+        focusRequests += focus
         events += "newSpace $name"
         failure?.let { throw it }
         val launch = HerdrAppLaunch("sp${nextId}", "tb${nextId}", "t${100 + nextId}")
@@ -100,7 +102,8 @@ class FakeHerdrAppClient(
         return launch
     }
 
-    override suspend fun newTab(space: String, folder: String, argv: List<String>): HerdrAppLaunch {
+    override suspend fun newTab(space: String, folder: String, argv: List<String>, focus: Boolean): HerdrAppLaunch {
+        focusRequests += focus
         events += "newTab $space"
         failure?.let { throw it }
         val launch = HerdrAppLaunch(space, "tb${nextId}", "t${100 + nextId}")

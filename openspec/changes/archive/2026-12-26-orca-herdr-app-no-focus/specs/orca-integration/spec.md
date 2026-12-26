@@ -25,11 +25,15 @@ When one of the worktree's Orca terminals runs a live agent, `taxilane open --or
 - **THEN** the output has `"orca": "already-open"` and `"terminal": "term_1"`, and Orca shows what it showed
 
 ### Requirement: Attach the worktree's device without taking the focus
-With `--no-focus`, opening in Orca SHALL attach the device it would show in the worktree's emulator view, and report it, without bringing the emulator's tab to the front.
+With `--no-focus`, when opening in Orca starts an agent, it SHALL attach the device it would show in the worktree's emulator view, and report it, without bringing the emulator's tab to the front. When it only reports a live agent it SHALL attach no device.
 
 #### Scenario: Emulator running
-- **WHEN** the worktree's emulator `emulator-5556` is running and the user runs `taxilane open TASK-123 --orca --no-focus --json`
+- **WHEN** the worktree has no live agent, its emulator `emulator-5556` is running and the user runs `taxilane open TASK-123 --orca --no-focus --json`
 - **THEN** `emulator-5556` is attached to the worktree in Orca, the JSON has `"emulator": "emulator-5556"`, and the tab shown doesn't change
+
+#### Scenario: Live agent
+- **WHEN** the worktree has a live agent and its emulator running, and the user runs `taxilane open TASK-123 --orca --no-focus --json`
+- **THEN** the output has `"orca": "already-open"` and `"emulator": null`, and the device Orca shows for the worktree doesn't change
 
 ## MODIFIED Requirements
 

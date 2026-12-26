@@ -1,7 +1,6 @@
 package dev.taxilane.domain.usecase
 
 import dev.taxilane.domain.io.OrcaClient
-import dev.taxilane.domain.model.AGENT_START_SECONDS
 import dev.taxilane.domain.model.AgentLaunchConfig
 import dev.taxilane.domain.model.EnvironmentCommand
 import dev.taxilane.domain.model.HostOs
@@ -10,28 +9,19 @@ import dev.taxilane.domain.model.OrcaWorkspace
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.model.projectDefaultsFor
-import dev.taxilane.domain.model.sameDirectory
 import dev.taxilane.domain.model.worktreeSessionName
 import dev.taxilane.domain.model.runSuspendCatching
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 
 class OpenWorktreeInOrcaUseCase(
     private val config: ProjectConfig,
     private val orca: OrcaClient,
     private val resolveEnvironment: ResolveWorktreeEnvironmentUseCase,
-    naming: ClaudeSessionNaming = ClaudeSessionNaming(),
+    private val launcher: OrcaAgentLauncher,
     private val usesPowerShell: Boolean = HostOs.current().isWindows,
-    private val samePath: (String, String) -> Boolean = ::sameDirectory,
-    timeout: Duration = AGENT_START_SECONDS.seconds,
-    pollInterval: Duration = 500.milliseconds,
     private val runningEmulator: suspend (String) -> String? = { null },
     private val runningSimulator: suspend (String) -> String? = { null },
     private val heldPhysicalDevice: suspend (String) -> String? = { null },
 ) {
-    private val launcher = OrcaAgentLauncher(orca, naming, samePath, timeout, pollInterval)
-
     suspend operator fun invoke(
         worktree: Worktree,
         agent: AgentLaunchConfig = config.agentLaunchConfig,
@@ -40,10 +30,12 @@ class OpenWorktreeInOrcaUseCase(
     ): Result<OrcaOpening> = runSuspendCatching {
         launcher.ensureRunning()
         val repo = launcher.registeredRepo(config.baseRepositoryPath)
-        if (orca.worktrees(repo.id).none { samePath(it.path, worktree.path) }) orca.showExternalWorktrees(repo.id)
+        if (orca.worktrees(repo.id).none { launcher.samePath(it.path, worktree.path) }) orca.showExternalWorktrees(repo.id)
         val workspace = OrcaWorkspace.Worktree(worktree.path)
+        val live: suspend () -> OrcaOpening? = { if (newSession) null else launcher.useLiveAgent(workspace, worktree.path, sessionName) }
+        if (!launcher.takesFocus) live()?.let { return@runSuspendCatching it }
         val devices = showRunningDevice(workspace, worktree.path)
-        if (!newSession) launcher.focusLiveAgent(workspace, worktree.path, sessionName)?.let { return@runSuspendCatching devices.applyTo(it) }
+        if (launcher.takesFocus) live()?.let { return@runSuspendCatching devices.applyTo(it) }
 
         val variables = resolveEnvironment(config.baseRepositoryPath, worktree.path).getOrThrow().variables
         launcher.start(workspace, worktree.path, agent.resolvedCommand(), agent.displayName, sessionName) { named ->
@@ -65,7 +57,7 @@ class OpenWorktreeInOrcaUseCase(
     }
 
     private suspend fun attached(workspace: OrcaWorkspace, device: String): String? =
-        runSuspendCatching { orca.attachEmulator(workspace, device) }.map { device }.getOrNull()
+        runSuspendCatching { orca.attachEmulator(workspace, device, launcher.takesFocus) }.map { device }.getOrNull()
 
     private data class ShownDevices(
         val emulator: String? = null,

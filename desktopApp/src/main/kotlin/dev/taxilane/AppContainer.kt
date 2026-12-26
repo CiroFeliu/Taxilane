@@ -14,6 +14,7 @@ import dev.taxilane.domain.usecase.HerdrAgentRunner
 import dev.taxilane.engine.EngineOptions
 import dev.taxilane.engine.TaxilaneEngine
 import dev.taxilane.infrastructure.hostEnginePorts
+import dev.taxilane.domain.usecase.OrcaAgentLauncher
 import dev.taxilane.domain.usecase.OrcaAgentRunner
 import dev.taxilane.domain.usecase.HerdrAppAgentLauncher
 import dev.taxilane.domain.usecase.HerdrAppAgentRunner
@@ -427,6 +428,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
     private val processEnvironment = SystemProcessEnvironmentReader(shellCommandExecutor)
 
     private fun orcaSessionNaming() = ClaudeSessionNaming(claudeSessions, processEnvironment = processEnvironment)
+    private val orcaLauncher by lazy { OrcaAgentLauncher(orcaClient, orcaSessionNaming()) }
     private val herdrAppLauncher by lazy { HerdrAppAgentLauncher(herdrAppClient, orcaSessionNaming(), hostEnvironment.os.isWindows) }
 
     private val agentRunners: Map<RunnerId, AgentRunner> = listOf(
@@ -434,7 +436,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         OrcaAgentRunner(
             orcaClient,
             resolveEnvironment,
-            orcaSessionNaming(),
+            orcaLauncher,
             runningEmulator = { config, path -> readEmulatorStates.runningSerial(config, path) },
             runningSimulator = { config, path -> readSimulatorStates.runningUdid(config, path) },
             heldPhysicalDevice = { path -> physicalDeviceLedger.connectedAndroidSerial(path) },
@@ -764,7 +766,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
                 config,
                 orcaClient,
                 resolveEnvironment,
-                orcaSessionNaming(),
+                orcaLauncher,
                 runningEmulator = { path -> readEmulatorStates.runningSerial(config, path) },
                 runningSimulator = { path -> readSimulatorStates.runningUdid(config, path) },
             )::invoke,
