@@ -50,6 +50,7 @@ The rule alone wouldn't have caught this bug, since `openWorktreeInOrca` constru
 ## Risks / Trade-offs
 
 - [Visible change: "Open in Orca" from the app now shows the held phone instead of the emulator] → It is what the spec asks and what the command line does. The pull request says so, since the issue doesn't.
+- [With the simulator booted and a phone held, the app used to show the simulator and now shows neither, without saying why] → It is the rule the command line already follows: Orca shuts down the simulator it was showing when another device is shown. The app is already silent when an emulator and a simulator both run; telling the user there is a change of its own.
 - [The new check goes by name, so a use case named otherwise escapes it] → Every current one follows the pattern, and the check of the runners themselves goes by type.
 - [Only tests with fakes check it; Orca isn't run] → The command sent to Orca is the one the command line already sends.
 - [Conflicts in `AppContainer.kt` with the changes in progress] → The edit is limited to the runners' wiring.

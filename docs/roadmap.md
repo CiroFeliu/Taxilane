@@ -202,7 +202,7 @@ Provisioning and bounded resources for the stacks where a fresh worktree is furt
 - Moving the other files in `~/.taxilane` (`compose-projects.json`, `orca.json`, `derived-data-sizes.json`, environment state, device queue, desktop turn, agent sessions, provisioning records and physical devices) to the versioned machine file that `projects.json`, `settings.json`, `trust.json` and `multirepos.json` use.
 - Removing Cmd/Ctrl+E, kept for one release as an alias of Cmd/Ctrl+O when the shortcut moved to the default runner.
 - Taking the system out of the domain: the 13 domain files on the architecture tests' exception list still use `java.io.File`, `java.nio.file` or `System.getProperty` directly, instead of a port or an `osName` parameter.
-- Emptying the exception lists of the design rules: runners wired once in the engine, worktree results that don't grow a field per runner or platform, use case constructors without defaults, and use cases that throw only typed errors.
+- Emptying the exception lists of the design rules: worktree results that don't grow a field per runner or platform, use case constructors without defaults, and use cases that throw only typed errors.
 - Teaching `FakeGitRepositories` the ignore patterns of `git ls-files`, with their scenarios in the git contract battery, and moving the tests that use `FakeFileManager` to `InMemoryFileManager`.
 - Paying down the detekt baselines module by module.
 - Emptying the list of use cases that discard a failure without reporting it.

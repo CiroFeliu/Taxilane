@@ -61,8 +61,8 @@ class RepositoryArchitectureTest {
     }
 
     @Test
-    fun `runners are constructed only in the engine`() {
-        assertEquals(emptyList(), RunnerConstruction.violations(tree, RUNNER_CONSTRUCTION_EXCEPTIONS))
+    fun `runners are constructed only in the engine and assembled only in core`() {
+        assertEquals(emptyList(), RunnerConstruction.violations(tree))
     }
 
     @Test

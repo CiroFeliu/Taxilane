@@ -16,3 +16,7 @@ Opening a worktree in Orca SHALL show the connected Android physical device the 
 #### Scenario: Opened from the desktop app
 - **WHEN** the user picks "Open in Orca" in the desktop app on a worktree that holds the connected Pixel 8 and whose emulator runs
 - **THEN** Orca's emulator view shows the Pixel 8, as when the worktree is opened from the command line
+
+#### Scenario: Opened from the desktop app with the simulator booted
+- **WHEN** the user picks "Open in Orca" in the desktop app on a worktree that holds the connected Pixel 8 and whose simulator is booted
+- **THEN** the worktree opens, neither device is shown in Orca's emulator view and the simulator stays booted, as when the worktree is opened from the command line
