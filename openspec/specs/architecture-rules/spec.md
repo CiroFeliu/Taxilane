@@ -238,17 +238,6 @@ The domain's worktree models (a worktree, the results of removing and cleaning u
 - **WHEN** a change removes a property that is on the exception list
 - **THEN** the tests fail asking to remove its entry
 
-### Requirement: Runners are constructed only in the engine
-An agent runner (any production class implementing the domain's agent runner port) SHALL be constructed only in `core`'s engine package, except in the files on an exception list.
-
-#### Scenario: Runner built in a composition root
-- **WHEN** a file of `cli` or `desktopApp` that is not on the exception list constructs a runner
-- **THEN** the tests fail naming the file, the line and the runner
-
-#### Scenario: Wiring moved to the engine
-- **WHEN** a listed file no longer constructs any runner
-- **THEN** the tests fail asking to remove its entry
-
 ### Requirement: Use case constructors have no defaults
 No constructor parameter of a use case (a class of the domain's use case package whose name ends in `UseCase`) SHALL have a default value, except for the use cases on an exception list, each listed with how many of its parameters have one, a number that SHALL NOT grow.
 
@@ -408,3 +397,25 @@ In the CLI and the desktop app, no text SHALL include the name, the folder, the 
 #### Scenario: Escaped name
 - **WHEN** the same text includes the name escaped
 - **THEN** the tests pass
+
+### Requirement: Only the engine constructs runners
+An agent runner (any production class implementing the domain's agent runner port) SHALL be constructed only in `core`'s engine package, with no exception list.
+
+#### Scenario: Runner built in a composition root
+- **WHEN** a file of `cli` or `desktopApp` constructs a runner
+- **THEN** the tests fail naming the file, the line and the runner
+
+### Requirement: Runners are not assembled from their pieces outside core
+No production file outside `core` SHALL construct an agent launcher or a use case that opens a worktree, a group or a multirepo's agent in a runner; it opens them through a runner the engine built.
+
+#### Scenario: Open use case built in the desktop app
+- **WHEN** a file of `desktopApp` constructs the use case that opens a worktree in Orca
+- **THEN** the tests fail naming the file, the line and the use case
+
+#### Scenario: Launcher built in a composition root
+- **WHEN** a file of `cli` or `desktopApp` constructs a runner's agent launcher
+- **THEN** the tests fail naming the file, the line and the launcher
+
+#### Scenario: Opening in a terminal
+- **WHEN** a file of `desktopApp` constructs the use case that opens a worktree in a terminal, which is not a runner
+- **THEN** the rule reports nothing for it

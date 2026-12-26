@@ -203,7 +203,7 @@ Provisionado y recursos acotados para los stacks en los que un worktree recién 
 - Pasar el resto de ficheros de `~/.taxilane` (`compose-projects.json`, `orca.json`, `derived-data-sizes.json`, estado del entorno, cola de dispositivos, turno de escritorio, sesiones de agentes, registros de aprovisionamiento y dispositivos físicos) al fichero versionado de la máquina que usan `projects.json`, `settings.json`, `trust.json` y `multirepos.json`.
 - Quitar Cmd/Ctrl+E, que se mantiene una versión como alias de Cmd/Ctrl+O desde que el atajo pasó al runner por defecto.
 - Sacar el sistema del dominio: los 13 ficheros del dominio de la lista de excepciones de los tests de arquitectura aún usan `java.io.File`, `java.nio.file` o `System.getProperty` directamente, en vez de un puerto o un parámetro `osName`.
-- Vaciar las listas de excepciones de las reglas de diseño: runners montados una sola vez en el motor, resultados de worktree que no ganan un campo por cada runner o plataforma, constructores de casos de uso sin valores por defecto y casos de uso que solo lanzan errores tipados.
+- Vaciar las listas de excepciones de las reglas de diseño: resultados de worktree que no ganan un campo por cada runner o plataforma, constructores de casos de uso sin valores por defecto y casos de uso que solo lanzan errores tipados.
 - Enseñar a `FakeGitRepositories` los patrones de ignorados de `git ls-files`, con sus escenarios en la batería de contrato de git, y pasar los tests que usan `FakeFileManager` a `InMemoryFileManager`.
 - Ir pagando las baselines de detekt módulo a módulo.
 - Vaciar la lista de casos de uso que descartan un fallo sin avisar de él.

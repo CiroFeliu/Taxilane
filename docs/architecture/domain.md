@@ -562,7 +562,7 @@ interface AgentRunner {
 }
 ```
 
-One port for opening agents in a runner, whichever it is. `HerdrAgentRunner`, `OrcaAgentRunner` and `HerdrAppAgentRunner` implement it over each runner's own open use cases, which keep speaking their client's vocabulary, and map their outcome to `RunnerOpening` (`runner`, `outcome` `OPENED`, `STARTED_AGENT`, `FOCUSED` or `ALREADY_OPEN`, `handle`, the Herdr pane or the Orca terminal, `agent` and `sessionName`, plus Orca's `emulator`, `simulator` and `devicesSkipped`). The CLI's `open` and the desktop app's multirepo actions and "New change" go through it. Closing workspaces and terminals on removal and reading agent states stay per runner, since they run for every installed runner whatever the choice.
+One port for opening agents in a runner, whichever it is. `HerdrAgentRunner`, `OrcaAgentRunner` and `HerdrAppAgentRunner` implement it over each runner's own open use cases, which keep speaking their client's vocabulary, and map their outcome to `RunnerOpening` (`runner`, `outcome` `OPENED`, `STARTED_AGENT`, `FOCUSED` or `ALREADY_OPEN`, `handle`, the Herdr pane or the Orca terminal, `agent` and `sessionName`, plus Orca's `emulator`, `simulator` and `devicesSkipped`). The CLI's `open` and the desktop app's multirepo actions and "New change" go through it. The app's "Open in…" on a worktree uses each runner's own `open`, which keeps the runner's vocabulary (`HerdrOpening`, `OrcaOpening`, or the terminal to focus in the Herdr app). `AgentRunnerFactory`, in the engine, builds the runners for both surfaces. Closing workspaces and terminals on removal and reading agent states stay per runner, since they run for every installed runner whatever the choice.
 
 ### Runner choice
 

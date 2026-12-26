@@ -551,6 +551,14 @@ Opening a worktree in Orca SHALL show the connected Android physical device the 
 - **WHEN** the worktree holds the connected Pixel 8 and its emulator runs
 - **THEN** the Pixel 8 is shown, the emulator keeps running, and `--json` has `"emulator": null`
 
+#### Scenario: Opened from the desktop app
+- **WHEN** the user picks "Open in Orca" in the desktop app on a worktree that holds the connected Pixel 8 and whose emulator runs
+- **THEN** Orca's emulator view shows the Pixel 8, as when the worktree is opened from the command line
+
+#### Scenario: Opened from the desktop app with the simulator booted
+- **WHEN** the user picks "Open in Orca" in the desktop app on a worktree that holds the connected Pixel 8 and whose simulator is booted
+- **THEN** the worktree opens, neither device is shown in Orca's emulator view and the simulator stays booted, as when the worktree is opened from the command line
+
 ### Requirement: Sync Orca's board from Claude Code's hooks
 After `taxilane hook agent-state` records a Claude Code session's state, when the session runs in a non-main worktree of a repository and Orca is installed, Taxilane SHALL sync that worktree's board status, comment and links in Orca in a separate process, and the hook SHALL return without waiting for it. A sync that fails SHALL NOT change the hook's output or exit code.
 
