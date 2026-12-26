@@ -28,7 +28,7 @@ class FakeOrcaClient(
     private val psFailure: Throwable? = null,
     var listeningPorts: List<OrcaPort> = emptyList(),
     var portsFailure: Throwable? = null,
-    private val terminalsFailure: Throwable? = null,
+    var terminalsFailure: Throwable? = null,
     private val closeFailures: Map<String, Throwable> = emptyMap(),
     private val folderPaths: Map<String, String> = emptyMap(),
     private val updateFailures: Map<String, Throwable> = emptyMap(),

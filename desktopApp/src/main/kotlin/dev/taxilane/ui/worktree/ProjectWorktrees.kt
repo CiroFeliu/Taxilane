@@ -30,7 +30,6 @@ import dev.taxilane.ui.actions.WorktreeActionContext
 import dev.taxilane.ui.actions.WorktreeCatalog
 import dev.taxilane.ui.actions.worktreeCatalog
 import dev.taxilane.ui.i18n.Strings
-import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.model.SimulatorDevice
 import dev.taxilane.domain.model.WorktreeEmulator
@@ -60,13 +59,13 @@ import kotlinx.coroutines.withContext
 import java.time.Instant
 
 class ProjectWorktrees(
-    private val useCases: WorktreeUseCases,
+    internal val useCases: WorktreeUseCases,
     private val scope: CoroutineScope,
     private val listPermits: Semaphore = Semaphore(1),
     private val sizeQueue: SizeQueue = SizeQueue(scope),
     private val clock: () -> Instant = Instant::now,
     private val onRemoved: (String) -> Unit = {},
-    private val onUsed: (String) -> Unit = {},
+    internal val onUsed: (String) -> Unit = {},
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private var lastFingerprint: List<Pair<String, Long>>? = null
@@ -137,7 +136,7 @@ class ProjectWorktrees(
         private set
     var herdrCloseFailures by mutableStateOf<List<CleanupFailure>>(emptyList())
         private set
-    private val openings = RunnerOpenings(scope, { path, opened -> clearActionError(path); success = opened }, { path, failure -> recordActionError(path, failure) })
+    internal val openings = RunnerOpenings(scope, { path, opened -> clearActionError(path); success = opened }, { path, failure -> recordActionError(path, failure) })
     val openingInOrca: Set<String> get() = openings.of(OpenTarget.ORCA)
     val herdrApp = HerdrAppRemovals(scope, useCases.herdrApp)
     val resourceReleases = ResourceReleases(scope, useCases.releaseResources)
@@ -920,22 +919,10 @@ class ProjectWorktrees(
         }
     }
 
-    fun focusAgent(worktree: Worktree): Boolean {
-        val target = agentFocusTarget(agents.orEmpty()[worktree.path].orEmpty()) ?: return false
-        val pane = target.herdrPaneId
-        if (pane == null) {
-            if (target.runner == RunnerId.HERDR_APP) openInHerdrApp(worktree, terminal = target.herdrAppTerminal) else openInOrca(worktree)
-        } else if (worktree.path !in openingInHerdr) {
-            onUsed(worktree.path)
-            inHerdr(worktree) { focusHerdrPane(target.agent, pane) }
-        }
-        return true
-    }
-
-    private suspend fun focusHerdrPane(agent: String, pane: String): Result<HerdrOpening> =
+    internal suspend fun focusHerdrPane(agent: String, pane: String): Result<HerdrOpening> =
         useCases.herdr.focusAgent(pane).map { HerdrOpening(HerdrOutcome.FOCUSED, pane, agent) }
 
-    private fun inHerdr(worktree: Worktree, open: suspend () -> Result<HerdrOpening>) {
+    internal fun inHerdr(worktree: Worktree, open: suspend () -> Result<HerdrOpening>) {
         openingInHerdr = openingInHerdr + worktree.path
         scope.launch {
             try {

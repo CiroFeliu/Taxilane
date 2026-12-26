@@ -8,7 +8,13 @@ data class OrcaStatus(val running: Boolean, val version: String? = null)
 
 data class OrcaRepo(val id: String, val path: String, val externalWorktreeVisibility: String? = null)
 
-data class OrcaAgent(val agent: String, val state: AgentState?, val activity: AgentActivity? = null)
+data class OrcaAgent(
+    val agent: String,
+    val state: AgentState?,
+    val activity: AgentActivity? = null,
+    val paneKey: String? = null,
+    val stateStartedAt: Long? = null,
+)
 
 data class OrcaPort(val port: Int, val worktreePath: String, val process: String? = null, val url: String? = null)
 
@@ -46,7 +52,7 @@ data class OrcaWorktreeUpdate(
     val isEmpty: Boolean get() = comment == null && workspaceStatus == null && pullRequest == null && issue == null
 }
 
-data class OrcaTerminal(val handle: String, val worktreePath: String, val title: String? = null)
+data class OrcaTerminal(val handle: String, val worktreePath: String, val title: String? = null, val paneKey: String? = null)
 
 enum class OrcaOutcome { STARTED_AGENT, FOCUSED }
 
