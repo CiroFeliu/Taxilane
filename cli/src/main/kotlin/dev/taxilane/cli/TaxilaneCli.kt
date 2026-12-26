@@ -1046,7 +1046,7 @@ class TaxilaneCli(
             resolveMultirepo.validate(context.multirepo)
             return GroupStatusCommand(readGroups, fileManager, out, err).run(command, context.multirepo, members(context))
         }
-        return StatusFeed(statusReader, fileManager, projectRepository::list, { configFor(it) }, out).run(command, directory)
+        return StatusFeed(statusReader, fileManager, projectRepository::list, { configFor(it) }, out, err).run(command, directory)
     }
 
     private suspend fun base(command: CliCommand.Base): Int {

@@ -35,4 +35,5 @@
 
 - [An agent of another user is still not reported] → As today. Its folder can't be read without permissions.
 - [`remove` and `clean` now warn in the empty `lsof` case, and refuse if the second listing times out] → It's what they already do with any other failed scan.
+- [On Windows the scan always fails, since there is no `ps` or `lsof`, so every `status` there has the note and `agentsProblem`] → It's true on every run: only what the runners report is known. `clean` and `remove` already warn on each run there. Leaving it out on Windows would bring back the bug this change fixes; the guide says it. Reading the processes on Windows is a separate change.
 - [A script that treats any standard error output as a failure will notice the note] → Only when agents couldn't be checked, which is what it needs to know.
