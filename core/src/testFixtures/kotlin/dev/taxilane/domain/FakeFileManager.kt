@@ -29,6 +29,8 @@ class FakeFileManager(
 
     override fun writeTextThroughLink(path: String, text: String) = writeText(path, text)
 
+    override fun canWriteThroughLink(path: String): Boolean = !failWrites
+
     val unreadableTexts = mutableSetOf<String>()
 
     override fun readText(path: String): String? = if (path in unreadableTexts) null else writtenTexts[path]

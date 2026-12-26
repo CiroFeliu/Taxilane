@@ -14,21 +14,48 @@ class HerdrSidebarColors(
     private val herdrConfig: HerdrConfigSource,
     private val files: FileManager,
     home: String,
+    private val onReadOnly: (String) -> Unit,
 ) {
     private val marker = joinPath(home, ".taxilane", MARKER)
 
     suspend fun addOnce() {
         val path = herdrConfig.configPath()
-        if (files.exists(marker) || (files.readText(path) == null && !isMissing(path))) return
+        val text = files.readText(path)
+        when {
+            isSettled() || (text == null && !isMissing(path)) -> return
+            files.canWriteThroughLink(path) -> tryOut(path)
+            else -> leaveReadOnly(path, text.orEmpty())
+        }
+    }
+
+    private suspend fun tryOut(path: String) {
         val asItIs = reload()
         val original = files.readText(path)
         if (asItIs == Reload.UNANSWERED || (original == null && !isMissing(path))) return
-        val outcome = when {
-            HerdrSidebarLayout.block in original.orEmpty() -> settle(path, asItIs) { withoutLayout(it) }
-            original.orEmpty().customizesSidebar() -> SKIPPED
-            else -> add(path, original)
+        when {
+            HerdrSidebarLayout.block in original.orEmpty() -> mark(settle(path, asItIs) { withoutLayout(it) })
+            original.orEmpty().customizesSidebar() -> mark(SKIPPED)
+            asItIs == Reload.APPLIED -> mark(add(path, original))
         }
+    }
+
+    private fun mark(outcome: String?) {
         if (outcome == null) files.deleteFile(marker) else files.writeText(marker, outcome)
+    }
+
+    private fun isSettled(): Boolean = files.exists(marker) && !isMarkedReadOnly()
+
+    private fun isMarkedReadOnly(): Boolean = files.readText(marker) == READ_ONLY
+
+    private fun leaveReadOnly(path: String, text: String) {
+        val hasLayout = HerdrSidebarLayout.block in text
+        when {
+            !hasLayout && text.customizesSidebar() -> mark(SKIPPED)
+            !isMarkedReadOnly() -> {
+                mark(READ_ONLY)
+                if (!hasLayout) onReadOnly(path)
+            }
+        }
     }
 
     private fun isMissing(path: String): Boolean = files.unavailableReason(path) == UnavailableReason.Missing
@@ -47,11 +74,9 @@ class HerdrSidebarColors(
             val text = restored(current)
             if (text == null) files.deleteFile(path) else files.writeTextThroughLink(path, text)
         }
-        reload()
-        return if (reloaded == Reload.REJECTED) REJECTED else null
+        val withoutLayout = reload()
+        return if (reloaded == Reload.REJECTED && withoutLayout != Reload.REJECTED) REJECTED else null
     }
-
-    private fun withoutLayout(text: String): String = text.replace(HerdrSidebarLayout.block + "\n", "").replace(HerdrSidebarLayout.block, "")
 
     private suspend fun reload(): Reload =
         when (runSuspendCatching { withTimeoutOrNull(TIMEOUT_MILLIS) { herdr.reloadConfig() } }.getOrNull()) {
@@ -59,9 +84,6 @@ class HerdrSidebarColors(
             false -> Reload.REJECTED
             null -> Reload.UNANSWERED
         }
-
-    private fun String.customizesSidebar(): Boolean =
-        lineSequence().map { it.trim() }.any { !it.startsWith("#") && "sidebar" in it }
 
     private enum class Reload { APPLIED, REJECTED, UNANSWERED }
 
@@ -71,5 +93,11 @@ class HerdrSidebarColors(
         const val ADDED = "added"
         const val SKIPPED = "skipped"
         const val REJECTED = "rejected"
+        const val READ_ONLY = "read-only"
     }
 }
+
+private fun withoutLayout(text: String): String = text.replace(HerdrSidebarLayout.block + "\n", "").replace(HerdrSidebarLayout.block, "")
+
+private fun String.customizesSidebar(): Boolean =
+    lineSequence().map { it.trim() }.any { !it.startsWith("#") && "sidebar" in it }

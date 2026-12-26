@@ -2,11 +2,11 @@ package dev.taxilane.contract
 
 import dev.taxilane.domain.io.FileManager
 import dev.taxilane.infrastructure.NioFileManager
+import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
+import org.junit.Assume.assumeTrue
 import kotlin.io.path.createTempDirectory
-import kotlin.io.path.deleteRecursively
-import kotlin.io.path.ExperimentalPathApi
 import kotlin.test.AfterTest
 
 class NioFileManagerContractTest : FileManagerContract() {
@@ -20,9 +20,13 @@ class NioFileManagerContractTest : FileManagerContract() {
         Files.createDirectories(Path.of(path))
     }
 
-    @OptIn(ExperimentalPathApi::class)
+    override fun makeReadOnly(path: String) {
+        val file = File(path)
+        assumeTrue(file.setWritable(false) && !file.canWrite())
+    }
+
     @AfterTest
     fun deleteFolder() {
-        folder.deleteRecursively()
+        files.deleteRecursively(root)
     }
 }

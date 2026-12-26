@@ -1,6 +1,7 @@
 package dev.taxilane.infrastructure
 
 import dev.taxilane.domain.executor.ShellCommandExecutor
+import dev.taxilane.domain.io.DiagnosticsLog
 import dev.taxilane.domain.io.HostEnvironment
 import dev.taxilane.domain.io.LanguagePreferenceRepository
 import dev.taxilane.domain.io.NotificationImages
@@ -18,7 +19,7 @@ class HostNotificationSetup(
     private val executor: ShellCommandExecutor,
     private val process: OwnProcess = OwnProcess.current(),
 ) : NotificationSetup {
-    private val diagnostics by lazy {
+    override val diagnostics: DiagnosticsLog by lazy {
         val redactor = Redactor(environment.home, System.getProperty("user.name", ""), projectNames = { emptyList() }, branchNames = { emptyList() }, folders = { emptyList() })
         RotatingFileDiagnosticsLog(files.logs, redact = redactor::redact)
     }

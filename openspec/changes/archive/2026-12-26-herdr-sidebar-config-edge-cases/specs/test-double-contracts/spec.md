@@ -12,3 +12,7 @@ The file manager battery SHALL check, against the real file manager and the in-m
 #### Scenario: File that doesn't exist yet
 - **WHEN** the battery asks whether it can write a missing file whose parent folders don't exist, under a writable folder
 - **THEN** both implementations answer yes
+
+#### Scenario: File whose folder can't be created
+- **WHEN** the battery asks whether it can write a missing file under a regular file or under a link to a folder that is gone
+- **THEN** both implementations answer no

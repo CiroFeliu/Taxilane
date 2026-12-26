@@ -25,17 +25,17 @@ Reproduced with tests on a copy of the repository at 1.5.0's code:
 
 ## Decisions
 
-**The file manager answers whether a path can be written.** `FileManager` gains `canWriteThroughLink(path)`, the question that goes with `writeTextThroughLink`. The real one follows the link and needs both the file and its folder to be writable, since the write is an atomic replacement, or the nearest existing folder when the file is missing. Discarded: catching the failure of the write, which comes after the reload and can't tell a read-only file from one held open for a moment.
+**The file manager answers whether a path can be written.** `FileManager` gains `canWriteThroughLink(path)`, the question that goes with `writeTextThroughLink`. The real one follows the link and needs both the file and its folder to be writable, since the write is an atomic replacement, or the nearest existing ancestor to be a writable folder when the file is missing. Discarded: catching the failure of the write, which comes after the reload and can't tell a read-only file from one held open for a moment.
 
 **`read-only` is a mark that doesn't close the matter.** The first report writes it and records the entry. Later reports find it, check the file again without any Herdr command, and go on as usual once it can be written. Discarded: a final mark, which would repeat the second bug with another cause; and a mark in memory, since each report is a new process.
 
 **The mark is written before the log entry.** If the mark can't be written either, nothing is recorded, instead of one entry per report.
 
-**A read-only config that already lays out the sidebar is `skipped`,** without a log entry: there is nothing to add. That covers a user who put Taxilane's block in their Nix configuration.
+**A read-only config that already lays out the sidebar is `skipped`,** without a log entry: there is nothing to add. When what it has is Taxilane's own block, left by an interrupted trial or put there by the user, the mark is `read-only`, also without an entry, so the trial can still be concluded if the file becomes writable.
 
 **The entry goes to the diagnostics log as `BACKGROUND_TASK`.** The hook has no terminal to write to. `NotificationSetup` exposes the log `HostNotificationSetup` already creates, with its redaction, and `HerdrSidebarColors` takes a function to call, so it doesn't know about logs. Discarded: a new kind, which earlier versions would drop when reading the log.
 
-**A rejection before adding the layout ends the report without a mark.** The first reload already tells it. A config that customizes the sidebar is still `skipped`, whatever Herdr answers.
+**A rejection before adding the layout ends the report without touching the mark.** The first reload already tells it. It may have seen the layout another session had on trial, so deleting the mark could erase that session's `rejected`. A config that customizes the sidebar is still `skipped`, whatever Herdr answers.
 
 **After taking the layout back, the last reload decides whose fault it was.** If Herdr still rejects the config, the error isn't the layout's and there is no mark. This covers an interrupted trial and an error the user saves meanwhile. If it applies the config or doesn't answer, `rejected` stays final, as today.
 

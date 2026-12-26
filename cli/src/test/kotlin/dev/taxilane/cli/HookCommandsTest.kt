@@ -13,7 +13,9 @@ import dev.taxilane.domain.model.FlutterProvider
 import dev.taxilane.domain.model.NodeProvider
 import dev.taxilane.domain.model.PythonProvider
 import dev.taxilane.domain.FakeAgentSessionStore
+import dev.taxilane.domain.io.DiagnosticsLog
 import dev.taxilane.domain.io.NotificationSetup
+import dev.taxilane.domain.model.DiagnosticEntry
 import dev.taxilane.domain.usecase.AgentNotificationTracker
 import dev.taxilane.domain.model.PendingSession
 import dev.taxilane.domain.model.NotifiedWorktree
@@ -954,6 +956,10 @@ class HookCommandsTest {
         val started = mutableListOf<List<String>>()
         val pauses = mutableListOf<Long>()
         var onPause: () -> Unit = {}
+        override val diagnostics = object : DiagnosticsLog {
+            override fun record(entry: DiagnosticEntry) = Unit
+            override fun recent(limit: Int) = emptyList<DiagnosticEntry>()
+        }
         override val runners = FakeRunnerNotificationSource()
         override val images = NoNotificationImages
         override val preferences = FakeNotificationPreferenceRepository()
