@@ -11,6 +11,7 @@ import dev.taxilane.domain.model.HerdrPaneProcesses
 import dev.taxilane.domain.model.HerdrPlugin
 import dev.taxilane.domain.model.HerdrPluginStep
 import dev.taxilane.domain.model.HerdrShellDirectory
+import dev.taxilane.domain.model.HerdrTab
 import dev.taxilane.domain.model.HerdrWorkspace
 import dev.taxilane.domain.model.AgentState
 import dev.taxilane.domain.model.HerdrWorktreeOpening
@@ -88,10 +89,29 @@ class CliHerdrClient(
             val directory = agent.string("foreground_cwd") ?: agent.string("cwd")
             val paneId = agent.string("pane_id")
             if (name != null && directory != null && paneId != null) {
-                HerdrAgent(name, agentState(agent.string("agent_status")), directory, paneId, agent.flag("focused"), agent.string("display_agent"), sessionId(agent))
+                HerdrAgent(
+                    name,
+                    agentState(agent.string("agent_status")),
+                    directory,
+                    paneId,
+                    agent.flag("focused"),
+                    agent.string("display_agent"),
+                    sessionId(agent),
+                    agent.string("tab_id"),
+                    agent.string("terminal_title_stripped").orEmpty().trim().ifEmpty { null },
+                )
             } else {
                 null
             }
+        }
+    }
+
+    override suspend fun listTabs(): List<HerdrTab> {
+        val arguments = listOf("tab", "list")
+        val tabs = run(arguments).field("tabs") as? JsonArray ?: throw unexpectedResponse(arguments)
+        return tabs.filterIsInstance<JsonObject>().mapNotNull { tab ->
+            val id = tab.string("tab_id") ?: return@mapNotNull null
+            HerdrTab(id, tab.string("label").orEmpty().trim())
         }
     }
 

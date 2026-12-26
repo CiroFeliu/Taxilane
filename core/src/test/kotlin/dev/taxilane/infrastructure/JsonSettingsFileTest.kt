@@ -202,6 +202,15 @@ class JsonSettingsFileTest {
     }
 
     @Test
+    fun `the worktrees with their sessions expanded are remembered`() {
+        assertEquals(emptySet(), shellRepository.loadExpandedSessions())
+
+        shellRepository.saveExpandedSessions(setOf("/projects/main-repo", "/projects/api"))
+
+        assertEquals(setOf("/projects/api", "/projects/main-repo"), JsonShellPreferenceRepository(JsonSettingsFile(storagePath)).loadExpandedSessions())
+    }
+
+    @Test
     fun `collapsed projects and the last create project are remembered with the other keys`() {
         shellRepository.saveLastDestination("all")
 

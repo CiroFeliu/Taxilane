@@ -10,7 +10,6 @@ import dev.taxilane.domain.model.OrcaTerminal
 import dev.taxilane.domain.model.OrcaWorkspace
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.sameDirectory
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
@@ -40,7 +39,7 @@ class OrcaAgentLauncher(
         val claude = live.filter { it.second == CLAUDE }.map { it.first }
         val (handle, name) = sessionTerminal(firstHandle, firstAgent == CLAUDE, claude, folder, sessionName)
         orca.switchTo(handle)
-        raiseWindow()
+        orca.raiseWindow()
         return OrcaOpening(OrcaOutcome.FOCUSED, handle, if (handle == firstHandle) firstAgent else CLAUDE, name)
     }
 
@@ -67,7 +66,7 @@ class OrcaAgentLauncher(
             naming.terminalOf(session)?.takeIf { it in handles }?.let { session to it }
         } ?: return null
         orca.switchTo(handle)
-        raiseWindow()
+        orca.raiseWindow()
         return OrcaOpening(OrcaOutcome.FOCUSED, handle, CLAUDE, session.name)
     }
 
@@ -85,7 +84,7 @@ class OrcaAgentLauncher(
         withTimeoutOrNull(timeout) {
             while (!started(terminal.handle, folder, name)) delay(pollInterval)
         } ?: throw WorktreeError.OrcaAgentNotStarted(terminal.handle, commandLine)
-        raiseWindow()
+        orca.raiseWindow()
         val confirmed = name?.let { naming.awaitSession(it, folder) }
         return OrcaOpening(OrcaOutcome.STARTED_AGENT, terminal.handle, agentName, confirmed)
     }
@@ -95,16 +94,6 @@ class OrcaAgentLauncher(
         val sessions = naming.liveSessionsIn(folder)
         if (name != null && sessions.any { it.name == name }) return true
         return sessions.any { naming.terminalOf(it) == handle }
-    }
-
-    private suspend fun raiseWindow() {
-        try {
-            orca.bringToFront()
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            return
-        }
     }
 
     private companion object {

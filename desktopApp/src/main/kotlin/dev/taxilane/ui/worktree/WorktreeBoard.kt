@@ -129,6 +129,7 @@ class WorktreeBoard(
         private set
     var multirepoAgentsReadAt by mutableStateOf<Instant?>(null)
         private set
+    val expandedSessions = ExpandedSessions(preferences)
     private var collapsedChanges by mutableStateOf<Set<String>>(emptySet())
     private var expandedChanges by mutableStateOf<Set<ChangeKey>>(emptySet())
     private var collapsedStates by mutableStateOf(mapOf(GroupedView.ACTIVE to setOf(StateGroupKind.STOPPED)))
@@ -1265,11 +1266,3 @@ internal fun isCreateEnabled(
 
 private const val MAX_PARALLEL_LISTS = 2
 private val FOCUS_REFRESH_MIN_INTERVAL = 5.seconds
-
-sealed interface CleanupBlock {
-    data object Running : CleanupBlock
-    data object NothingToCleanUp : CleanupBlock
-    data object NeedsReview : CleanupBlock
-    data class KeptForRunningAgent(val worktrees: List<String>, val agents: List<String>) : CleanupBlock
-    data class Kept(val kept: GroupKept) : CleanupBlock
-}

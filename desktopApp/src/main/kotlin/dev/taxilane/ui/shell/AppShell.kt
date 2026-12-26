@@ -98,7 +98,7 @@ fun AppShell(
     val board = viewModel {
         WorktreeBoard(
             useCasesFor = appContainer::worktreeUseCases,
-            detectAgents = appContainer.detectRunningAgents::detectOnce,
+            detectAgents = appContainer::detectSessions,
             syncOrca = appContainer::syncOrca,
             preferences = appContainer.shellPreferenceRepository,
             approval = appContainer.repositoryApproval,

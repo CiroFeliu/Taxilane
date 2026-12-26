@@ -319,7 +319,6 @@
     <ID>SwallowedException:NioEnvironmentStateStore.kt:SocketPortProbe$error: IOException</ID>
     <ID>SwallowedException:NioFileManager.kt:NioFileManager$error: AccessDeniedException</ID>
     <ID>SwallowedException:NioFileManager.kt:NioFileManager$error: IOException</ID>
-    <ID>SwallowedException:OrcaAgentLauncher.kt:OrcaAgentLauncher$error: Exception</ID>
     <ID>SwallowedException:OrcaWorktreeReader.kt:OrcaWorktreeReader$error: Exception</ID>
     <ID>SwallowedException:PrepareNodeDependenciesUseCase.kt:PrepareNodeDependenciesUseCase$error: CommandExecutionException</ID>
     <ID>SwallowedException:PreparePythonEnvironmentUseCase.kt:PreparePythonEnvironmentUseCase$error: CommandExecutionException</ID>
@@ -374,7 +373,6 @@
     <ID>TooGenericExceptionCaught:HerdrPluginHealth.kt:HerdrPluginHealth$error: Exception</ID>
     <ID>TooGenericExceptionCaught:MeasureDerivedDataUseCase.kt:MeasureDerivedDataUseCase$error: Exception</ID>
     <ID>TooGenericExceptionCaught:MigrateUserFolderUseCase.kt:MigrateUserFolderUseCase$error: Exception</ID>
-    <ID>TooGenericExceptionCaught:OrcaAgentLauncher.kt:OrcaAgentLauncher$error: Exception</ID>
     <ID>TooGenericExceptionCaught:OrcaWorktreeReader.kt:OrcaWorktreeReader$error: Exception</ID>
     <ID>TooGenericExceptionCaught:OrcaWorktreeSync.kt:OrcaWorktreeSync$error: Exception</ID>
     <ID>TooGenericExceptionCaught:PrepareCocoaPodsUseCase.kt:PrepareCocoaPodsUseCase$error: Exception</ID>

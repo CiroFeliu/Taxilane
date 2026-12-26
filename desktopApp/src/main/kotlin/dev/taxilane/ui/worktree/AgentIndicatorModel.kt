@@ -2,6 +2,7 @@ package dev.taxilane.ui.worktree
 
 import dev.taxilane.domain.model.AgentState
 import dev.taxilane.domain.model.AgentStateSource
+import dev.taxilane.domain.model.OrcaPane
 import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.RunningAgent
 import dev.taxilane.ui.components.AgentIndicatorModel
@@ -9,7 +10,13 @@ import dev.taxilane.ui.components.AgentPhase
 import dev.taxilane.ui.i18n.Strings
 import java.time.Instant
 
-data class AgentFocusTarget(val agent: String, val runner: RunnerId, val herdrPaneId: String? = null, val herdrAppTerminal: String? = null)
+data class AgentFocusTarget(
+    val agent: String,
+    val runner: RunnerId,
+    val herdrPaneId: String? = null,
+    val herdrAppTerminal: String? = null,
+    val orcaPane: OrcaPane? = null,
+)
 
 fun AgentState?.phase(): AgentPhase = if (this == null) AgentPhase.RUNNING else knownPhase(this)
 
@@ -23,7 +30,7 @@ private fun knownPhase(state: AgentState): AgentPhase = when (state) {
 
 fun RunningAgent.runner(): RunnerId? = when {
     herdrPaneId != null -> RunnerId.HERDR
-    stateSource == AgentStateSource.ORCA -> RunnerId.ORCA
+    stateSource == AgentStateSource.ORCA || details.orcaPane != null -> RunnerId.ORCA
     herdrAppTerminal != null -> RunnerId.HERDR_APP
     else -> null
 }
@@ -43,7 +50,7 @@ fun agentIndicator(
     val sorted = byUrgency(agents)
     val urgent = sorted.firstOrNull() ?: return null
     val target = sorted.firstOrNull { it.runner() != null }?.takeIf { clickToFocus }
-    val lines = sorted.flatMap { listOf(agentLine(it, it === target, strings)) + backgroundCommands(it) } +
+    val lines = sorted.flatMap { listOf(agentLine(it, distinctSessionName(it, sorted), it === target, strings)) + backgroundCommands(it) } +
         stateSource(urgent, strings) +
         listOfNotNull(readAt?.let { strings.agentsUpdated(relativeTime(it, now, strings)) })
     return AgentIndicatorModel(
@@ -56,10 +63,10 @@ fun agentIndicator(
     )
 }
 
-private fun byUrgency(agents: List<RunningAgent>): List<RunningAgent> = agents.sortedBy { it.state.phase().ordinal }
+internal fun byUrgency(agents: List<RunningAgent>): List<RunningAgent> = agents.sortedBy { it.state.phase().ordinal }
 
-private fun agentLine(agent: RunningAgent, focusTarget: Boolean, strings: Strings): String {
-    val label = strings.agentLabel(displayName(agent.name), agent.state.phase())
+private fun agentLine(agent: RunningAgent, session: String?, focusTarget: Boolean, strings: Strings): String {
+    val label = session?.let { "$it: " }.orEmpty() + strings.agentLabel(displayName(agent.name), agent.state.phase())
     val runner = agent.runner()
     val located = if (runner == null) label else "$label · ${strings.agentInRunner(runner)}"
     return if (focusTarget) "$located — ${strings.clickToFocus}" else located
@@ -76,4 +83,4 @@ private fun shortCommand(command: String): String =
 
 private const val MAX_COMMAND_LENGTH = 80
 
-private fun displayName(name: String): String = name.take(1).uppercase() + name.drop(1)
+internal fun displayName(name: String): String = name.take(1).uppercase() + name.drop(1)

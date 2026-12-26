@@ -66,6 +66,7 @@ class JsonSettingsFile(
         val sidebarCollapsed: Boolean = false,
         val collapsedProjects: List<String> = emptyList(),
         val collapsedMultirepos: List<String> = emptyList(),
+        val expandedSessions: List<String> = emptyList(),
         val sidebarOrder: SidebarOrder = SidebarOrder(),
         val lastCreateProject: String? = null,
         val recentPaletteItems: List<String> = emptyList(),
