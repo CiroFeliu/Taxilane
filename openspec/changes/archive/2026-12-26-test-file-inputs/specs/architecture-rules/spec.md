@@ -21,6 +21,14 @@ Every file of the repository that a test source names and opens through a relati
 - **WHEN** a test reads a Kotlin source that its task declares through a pattern such as `cli/src/**/*.kt`
 - **THEN** no violation is reported for it
 
+#### Scenario: Pattern that Gradle doesn't expand
+- **WHEN** a task declares its files with a wildcard in a place where Gradle takes it as a literal name, such as `files("desktopApp/icons/*.png")`
+- **THEN** the tests fail naming each file read through it
+
+#### Scenario: Shared fixture
+- **WHEN** a shared test fixture names and opens a file of the repository
+- **THEN** the tests fail asking to open it in the test that needs it
+
 #### Scenario: Sample path
 - **WHEN** a test that stays in its module uses `"gradle.properties"` as the name of a temporary file and the repository's root has a file with that name
 - **THEN** no violation is reported for it

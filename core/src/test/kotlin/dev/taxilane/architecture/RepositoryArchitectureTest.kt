@@ -10,6 +10,8 @@ class RepositoryArchitectureTest {
 
     private val tree = SourceTree.repository
 
+    private val repository = Path.of("").toAbsolutePath().parent
+
     @Test
     fun `core layers depend only on the layers below them`() {
         assertEquals(emptyList(), CoreLayers.violations(tree))
@@ -117,9 +119,13 @@ class RepositoryArchitectureTest {
 
     @Test
     fun `a pull request that edits a page a test reads runs the test suite`() {
-        val repository = Path.of("").toAbsolutePath().parent
         val scope = DocumentationScope.of(repository.resolve(DocumentationScope.SCRIPT).readText())
 
         assertEquals(emptyList(), scope.violations(tree) { repository.resolve(it).isRegularFile() })
+    }
+
+    @Test
+    fun `every repository file a test names is an input of its task`() {
+        assertEquals(emptyList(), TestInputs.violations(tree) { repository.resolve(it).isRegularFile() })
     }
 }

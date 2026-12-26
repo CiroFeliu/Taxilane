@@ -32,7 +32,11 @@ Discarded: declaring the whole repository as an input of every test task. Nothin
 
 `TestInputs` takes each test source that opens a relative path, resolves its string literals and its calls in pieces (`Path.of("..", "a", "b")`) against the module's folder, and keeps the ones that are files. Literals are also resolved against the repository's root when the source reaches it (`".."`, the parent of the working directory, `user.dir`). Without that condition, `NioFileManagerTest` would fail for naming a temporary file `gradle.properties`.
 
-Each file has to match a literal or a pattern inside the block of the task named like the source set, written from the repository's root. Looking only inside that block is what tells an input from the package's icon.
+Each file has to match a file, a folder that holds it or an `include` pattern inside the block of the task named like the source set, written from the repository's root. A pattern anywhere else doesn't count, because `files(...)` doesn't expand it. Looking only inside that block is what tells an input from the package's icon.
+
+### Shared fixtures leave the file to the test
+
+`testFixtures` has no test task: its code runs in the tasks of the modules that use it, which the rule can't tell from the source. A fixture that names a repository file fails with a message that asks to open it in the test and pass it in. No fixture does it today.
 
 ### It lives beside the documentation rule
 
@@ -46,7 +50,8 @@ The rule is run before the build scripts change and has to report exactly the ma
 
 ## Risks / Trade-offs
 
-- [Some reads aren't detected: folders that are listed or walked, templates, chained `resolve` calls with one piece each, and paths that come from a variable, a constant of another file or a helper] → Accepted. The rule covers the ways tests name files today.
+- [Some reads aren't detected: folders that are listed or walked, templates, chained `resolve` calls with one piece each, the parent of the working directory taken in a later statement, and paths that come from a variable, a constant of another file or a helper] → Accepted. The rule covers the ways tests name files today.
+- [In a source that opens a relative path, a sample name that matches a real file is reported as a read, since the rule doesn't follow which literal reaches which call] → Accepted. It fails instead of passing, no test does it today, and moving the sample to another file or renaming it is enough.
 - [`files("integrations/…")` without `rootProject` satisfies the rule but points to a folder that doesn't exist, which Gradle ignores] → The rule can't see it; the manual check covers this change.
 - [The rule finds the task's block by its opening line and its closing brace in the first column] → Another format makes the rule fail, not pass.
 - [Editing the manifest, version bumps included, runs `cli`'s tests, and editing an icon runs the desktop app's] → Intended.
