@@ -72,6 +72,7 @@ tasks.named<Test>("test") {
             include("core/src/**/*.kt", "cli/src/**/*.kt", "desktopApp/src/**/*.kt")
             include("*.gradle.kts", "core/*.gradle.kts", "cli/*.gradle.kts", "desktopApp/*.gradle.kts")
             include("core/detekt-baseline-*.xml", "cli/detekt-baseline-*.xml", "desktopApp/detekt-baseline-*.xml")
+            include(".github/tests/docs-only.sh")
         },
     )
         .withPathSensitivity(PathSensitivity.RELATIVE)
