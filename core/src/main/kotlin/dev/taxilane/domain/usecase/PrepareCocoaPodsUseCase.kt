@@ -75,11 +75,11 @@ class PrepareCocoaPodsUseCase(
         val worktreePods = podsPath(worktreePath, folder)
         val clone = dependencyFolders.creating(worktreePath, podsIn(folder), { it.isSuccess }) {
             if (fileManager.exists(worktreePods)) fileManager.deleteRecursively(worktreePods)
-            executor.executeWithin(command = listOf("cp", "-c", "-R", basePods, worktreePods), timeout = CommandTimeouts.LOCAL_WORK)
+            val result = executor.executeWithin(command = listOf("cp", "-c", "-R", basePods, worktreePods), timeout = CommandTimeouts.LOCAL_WORK)
+            if (!result.isSuccess) runSuspendCatching { fileManager.deleteRecursively(worktreePods) }
+            result
         }
-        if (clone.isSuccess) return null
-        runSuspendCatching { fileManager.deleteRecursively(worktreePods) }
-        return PodsInstallReason.CLONE_FAILED
+        return if (clone.isSuccess) null else PodsInstallReason.CLONE_FAILED
     }
 
     private fun folderPath(root: String, folder: String): String =

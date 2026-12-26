@@ -211,6 +211,7 @@ Provisionado y recursos acotados para los stacks en los que un worktree recién 
 - Vaciar la lista de casos de uso que descartan un fallo sin avisar de él.
 - Un bloqueo de estado de la máquina que se pueda esperar sin ocupar un hilo, para que cancelar la adquisición de un dispositivo llegue al trabajo hecho con el bloqueo tomado.
 - Reconocer un instalador de dependencias que sobrevive a un Taxilane cerrado a la fuerza, para que el siguiente provisionado lo espere en vez de lanzar otro en la misma carpeta.
+- Reconocer una carpeta de dependencias que el usuario reparó a mano tras una instalación fallida, para que el siguiente provisionado la respete en vez de instalar encima.
 - Dejar pasar las cancelaciones en la herramienta de línea de comandos y en la app de escritorio como ya hace `core`, donde `runCatching` aún convierte una en un fallo corriente.
 - Importar los informes de detekt al [panel de calidad](process/quality-dashboard.md) cuando detekt esté en `develop`: ejecutar sus tareas antes de `sonar` en el workflow `Quality` y pasar los informes de cada módulo en `sonar.kotlin.detekt.reportPaths`.
 - Ejecutar el job de Linux del workflow `Tests` con una pantalla virtual (`xvfb-run`), para que las pruebas de escritorio que necesitan pantalla también se ejecuten en Linux en las pull requests y no solo en el análisis de `Quality` en `develop`.

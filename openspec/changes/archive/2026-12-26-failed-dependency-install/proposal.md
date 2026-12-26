@@ -22,6 +22,6 @@ None.
 
 ## Impact
 
-- `core`: `DependencyFolders` and the clone step of `PrepareNodeDependenciesUseCase`. The Python and CocoaPods providers change through `DependencyFolders` only.
+- `core`: `DependencyFolders` and the clone steps of `PrepareNodeDependenciesUseCase` and `PrepareCocoaPodsUseCase`. The Python provider changes through `DependencyFolders` only.
 - Docs: `docs/architecture/domain.md` and `docs/guide/providers.md`, with their translations.
 - No setting, command, output or file format changes.

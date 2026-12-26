@@ -320,4 +320,35 @@ class PrepareNodeDependenciesUseCaseTest {
         assertIs<NodeDependencies.Needed>(prepare(executor, fileManager))
         assertEquals(NodeDependencies.Installed(NodePackageManager.NPM), prepare(executor, fileManager))
     }
+
+    @Test
+    fun `a failed first install doesn't count as present`() = runTest {
+        val fileManager = installedBase()
+        val failing = FakeShellCommandExecutor { command ->
+            fileManager.writeText("$worktree/node_modules", "")
+            failure(command)
+        }
+
+        assertIs<NodeDependencies.Needed>(prepare(failing, fileManager, isMacOs = false))
+
+        assertEquals(NodeDependencies.Installed(NodePackageManager.NPM), prepare(FakeShellCommandExecutor(), fileManager, isMacOs = false))
+        assertEquals(NodeDependencies.Present, prepare(FakeShellCommandExecutor(), fileManager, isMacOs = false))
+    }
+
+    @Test
+    fun `a failed first clone that can't be removed doesn't count as present`() = runTest {
+        val fileManager = installedBase().apply { lockedFolders = setOf("$worktree/node_modules") }
+        val failing = FakeShellCommandExecutor { command ->
+            if (command.first() == "cp") {
+                fileManager.writeText("$worktree/node_modules", "")
+                failure(command)
+            } else {
+                ignoredFolders("node_modules/")(command)
+            }
+        }
+
+        assertEquals(NodeDependencies.Needed(npm, NodeDependenciesFailure.NotApproved), prepare(failing, fileManager, approved = false))
+
+        assertEquals(NodeDependencies.Installed(NodePackageManager.NPM), prepare(failing, fileManager))
+    }
 }

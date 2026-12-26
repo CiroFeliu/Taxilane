@@ -286,4 +286,18 @@ class PreparePythonEnvironmentUseCaseTest {
         repeat(2) { assertIs<PythonEnvironment.Needed>(prepare(failing, fileManager)) }
         assertTrue(fileManager.deletedRecursively.isEmpty())
     }
+
+    @Test
+    fun `a failed first install doesn't count as present`() = runTest {
+        val fileManager = worktreeWith("uv.lock").apply { lockedFolders = setOf(venv) }
+        val failing = FakeShellCommandExecutor { command ->
+            fileManager.writeText(venv, "")
+            failure(command)
+        }
+
+        assertIs<PythonEnvironment.Needed>(prepare(failing, fileManager))
+
+        assertIs<PythonEnvironment.Created>(prepare(FakeShellCommandExecutor(creatingEnvironment(fileManager)), fileManager))
+        assertEquals(PythonEnvironment.Present, prepare(FakeShellCommandExecutor(), fileManager))
+    }
 }
