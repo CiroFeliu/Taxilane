@@ -1,6 +1,7 @@
 package dev.taxilane.cli
 
 import dev.taxilane.BuildInfo
+import dev.taxilane.domain.usecase.baseFor
 import dev.taxilane.engine.AgentRunnerFactory
 import dev.taxilane.engine.TaxilaneEngine
 import dev.taxilane.infrastructure.SystemProcessEnvironmentReader
@@ -1228,7 +1229,7 @@ class TaxilaneCli(
         val bases = engine.project(config).resolveRecordedBases()
         val statusReads = worktrees
             .filterNot { it.isMain || it.isPrunable || it.isLocked }
-            .associateWith { worktree -> readStatus(worktree, mainBranch, worktree.branch?.let(bases::get) ?: mainBranch) }
+            .associateWith { worktree -> bases.baseFor(worktree.branch, mainBranch).fold({ readStatus(worktree, mainBranch, it) }, { Result.failure(it) }) }
         val statuses = statusReads.mapNotNull { (worktree, read) -> read.getOrNull()?.let { worktree.path to it } }.toMap()
         val detection = engine.agentsForCleanup(config, worktrees)
         if (!canCleanUp(detection, ::warn)) return EXIT_FAILURE

@@ -86,7 +86,7 @@ internal class OrcaBoardCommands(
         val rows = engine.orcaReader.lastRows() ?: return null
         val project = engine.project(config)
         val mainBranch = project.resolveMainBranch().getOrNull()
-        val bases = project.resolveRecordedBases()
+        val bases = project.resolveRecordedBases().getOrThrow()
         val items = worktrees.map { worktree ->
             val base = worktree.branch?.let(bases::get) ?: mainBranch
             val status = engine.readWorktreeStatus(worktree, mainBranch, base).getOrNull()

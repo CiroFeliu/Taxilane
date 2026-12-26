@@ -45,6 +45,18 @@ Discarded: a result per base. It would limit the failure to the branches of one 
 
 `WorktreeStatusState` moves to its own file, which makes the room `ProjectWorktrees.kt` needs under its cap.
 
+### A missing folder has its own reason
+
+Git can't start in a folder that no longer exists, so the general text would blame Git. `ReadWorktreeStatusUseCase` checks the folder when a command couldn't run and fails with `WorktreeFolderMissing`.
+
+Discarded: relying on what Git lists as prunable, because the folder can be deleted after the list was read.
+
+### The newest read of the bases wins
+
+Refreshing the statuses doesn't start a new list, so two reads of the bases can overlap, and one that runs out of time ends last. `RecordedBases` numbers the reads and keeps the answer of the newest one. An older read still reads the statuses, with that answer, so no row is left without one.
+
+Discarded: cancelling the older read, which on a slow machine with frequent changes could leave the rows without any answer.
+
 ### What each command does
 
 - `clean` skips each affected worktree through its existing `skipped … (status unavailable: <reason>)`. Worktrees whose folder is missing are still offered.

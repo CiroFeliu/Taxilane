@@ -11,6 +11,9 @@ sealed class WorktreeError(override val message: String, cause: Throwable? = nul
     class WorktreeAlreadyExists(val path: String) :
         WorktreeError("Worktree directory already exists: $path")
 
+    class WorktreeFolderMissing(val worktreePath: String) :
+        WorktreeError("The worktree's folder no longer exists: $worktreePath")
+
     class InvalidTaskId(val rawInput: String) :
         WorktreeError("Invalid task id: \"$rawInput\"")
 

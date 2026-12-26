@@ -119,6 +119,14 @@ class ReadWorktreeOverlapUseCaseTest {
     }
 
     @Test
+    fun `recorded bases that can't be read fail the overlap`() = runTest {
+        val git = RepositoryGit(failures = mapOf((repository to "config") to CommandResult(emptyList(), 128, "", "fatal: bad config")))
+
+        assertIs<WorktreeError.GitCommandFailed>(useCase(git)(listOf(task1, task2)).exceptionOrNull())
+        assertEquals(emptyList(), git.commandsIn(task1.path))
+    }
+
+    @Test
     fun `a detached worktree is compared with the main branch`() = runTest {
         val detached = Worktree("/home/dev/projects/review", null)
         val git = RepositoryGit(tracked = mapOf(task1.path to nul("a.kt"), detached.path to nul("a.kt")))

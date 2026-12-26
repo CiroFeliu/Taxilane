@@ -45,6 +45,8 @@ fun Strings.describe(error: Throwable): UserFacingError {
     )
 }
 
+fun Strings.statusUnavailable(reason: Throwable): String = "$statusUnavailable · ${describe(reason).summary}"
+
 private fun fixOf(error: Throwable, gitCause: GitFailureCause): ErrorFix? = when (error) {
     is WorktreeError.BaseRepositoryNotFound,
     is WorktreeError.RepositoryNotFound,

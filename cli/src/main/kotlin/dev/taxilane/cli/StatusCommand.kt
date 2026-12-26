@@ -97,7 +97,7 @@ internal class RepositoryStatusReader(
             val mainBranchRead = async { permits.withPermit { project.resolveMainBranch() } }
             val basesRead = async { permits.withPermit { project.readBaseBranches() } }
             val bases = basesRead.await()
-            val resolvedBasesResult = runSuspendCatching { permits.withPermit { project.resolveRecordedBases.resolve(bases.getOrElse { emptyMap() }) } }
+            val resolvedBasesResult = permits.withPermit { project.resolveRecordedBases.resolve(bases.getOrElse { emptyMap() }) }
             val resolvedBases = resolvedBasesResult.getOrElse { emptyMap() }
             val mainBranchResult = mainBranchRead.await()
             val mainBranch = mainBranchResult.getOrNull()

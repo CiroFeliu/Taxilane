@@ -1,5 +1,6 @@
 package dev.taxilane.ui.worktree
 
+import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.model.Divergence
 import dev.taxilane.domain.model.EMULATOR_PORT_KEY
 import dev.taxilane.domain.model.ObservedPort
@@ -27,6 +28,7 @@ import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.seconds
 
 class InspectorModelsTest {
 
@@ -130,10 +132,12 @@ class InspectorModelsTest {
         assertEquals(listOf("Changes", "vs develop"), statusProperties(fresh, "develop", now, EnglishStrings).map { it.key }.take(2))
     }
 
+    private val gitTimedOut = CommandExecutionException.TimedOut(listOf("git", "rev-parse"), 10.seconds)
+
     @Test
     fun `section states distinguish loading, empty and not applicable`() {
         assertEquals(SectionState.Loading, statusSectionState(null, EnglishStrings))
-        assertEquals(SectionState.Empty("Status unavailable"), statusSectionState(WorktreeStatusState.Unavailable, EnglishStrings))
+        assertEquals(SectionState.Empty("Status unavailable · git didn't answer within 10s."), statusSectionState(WorktreeStatusState.Unavailable(gitTimedOut), EnglishStrings))
         assertEquals(SectionState.Content, statusSectionState(WorktreeStatusState.Loaded(status), EnglishStrings))
         assertEquals(SectionState.Loading, agentSectionState(null, worktree, runsWith, EnglishStrings))
         assertEquals(

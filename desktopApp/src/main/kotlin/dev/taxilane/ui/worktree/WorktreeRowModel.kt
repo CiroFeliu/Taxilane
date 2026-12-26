@@ -20,6 +20,7 @@ import dev.taxilane.domain.usecase.isUnpushedBranch
 import dev.taxilane.domain.usecase.worktreeActivity
 import dev.taxilane.ui.components.AgentIndicatorModel
 import dev.taxilane.ui.i18n.Strings
+import dev.taxilane.ui.i18n.statusUnavailable
 import dev.taxilane.ui.theme.Status
 import java.time.Duration
 import java.time.Instant
@@ -274,10 +275,9 @@ private fun gitCell(
 ): GitCell {
     if (state == WorktreeStatusState.Loading) return GitCell(GitCellState.LOADING, null, null, null, null, null)
     if (status == null) {
-        val unavailable = state == WorktreeStatusState.Unavailable
         return GitCell(
             GitCellState.UNAVAILABLE, null, null, null, null,
-            unavailableTooltip = strings.statusUnavailable.takeIf { unavailable },
+            unavailableTooltip = (state as? WorktreeStatusState.Unavailable)?.let { strings.statusUnavailable(it.reason) },
         )
     }
     val mergedInto = status.mergedInto(mainBranchName)

@@ -106,10 +106,9 @@ class ProjectWorktrees(
         private set
     var mainBranch by mutableStateOf<MainBranch?>(null)
         private set
-    var recordedBases by mutableStateOf<Map<String, MainBranch>>(emptyMap())
-        private set
+    private val recordedBases = RecordedBases { useCases.resolveRecordedBases() }
 
-    fun baseOf(worktree: Worktree): MainBranch? = worktree.branch?.let(recordedBases::get) ?: mainBranch
+    fun baseOf(worktree: Worktree): Result<MainBranch?> = recordedBases.baseOf(worktree.branch, mainBranch)
     private val statusReadPermits = Semaphore(MAX_PARALLEL_STATUS_READS)
 
     var agents by mutableStateOf<Map<String, List<RunningAgent>>?>(null)
@@ -453,10 +452,8 @@ class ProjectWorktrees(
     private fun readStatuses(generation: Int, listed: List<Worktree>, knownMainBranch: MainBranch?) {
         scope.launch {
             val resolved = knownMainBranch ?: useCases.resolveMainBranch().getOrNull()
-            val bases = useCases.resolveRecordedBases()
-            if (generation != listGeneration) return@launch
+            if (!recordedBases.read { generation == listGeneration }) return@launch
             mainBranch = resolved
-            recordedBases = bases
             listed.forEach { worktree -> launch { readStatus(generation, worktree, resolved) } }
         }
     }
@@ -691,16 +688,17 @@ class ProjectWorktrees(
         val generation = listGeneration
         statuses = statuses + (worktree.path to WorktreeStatusState.Loading)
         scope.launch {
-            val bases = useCases.resolveRecordedBases()
-            if (generation != listGeneration) return@launch
-            recordedBases = bases
+            if (!recordedBases.read { generation == listGeneration }) return@launch
             readStatus(generation, worktree, mainBranch)
         }
     }
 
     private suspend fun readStatus(generation: Int, worktree: Worktree, mainBranch: MainBranch?) {
-        val state = statusReadPermits.withPermit { useCases.readStatus(worktree, mainBranch, baseOf(worktree)) }
-            .fold(onSuccess = { WorktreeStatusState.Loaded(it) }, onFailure = { WorktreeStatusState.Unavailable })
+        val read = baseOf(worktree).fold(
+            onSuccess = { base -> statusReadPermits.withPermit { useCases.readStatus(worktree, mainBranch, base) } },
+            onFailure = { Result.failure(it) },
+        )
+        val state = read.fold(onSuccess = { WorktreeStatusState.Loaded(it) }, onFailure = { WorktreeStatusState.Unavailable(it) })
         if (generation == listGeneration) statuses = statuses + (worktree.path to state)
     }
 
@@ -1273,10 +1271,4 @@ sealed interface ProjectLoadState {
     data object Loading : ProjectLoadState
     data object Loaded : ProjectLoadState
     data class Failed(val error: Throwable) : ProjectLoadState
-}
-
-sealed interface WorktreeStatusState {
-    data object Loading : WorktreeStatusState
-    data class Loaded(val status: WorktreeStatus) : WorktreeStatusState
-    data object Unavailable : WorktreeStatusState
 }
