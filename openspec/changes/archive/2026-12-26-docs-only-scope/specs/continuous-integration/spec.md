@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: A page a test reads doesn't count as documentation
-The system SHALL run the full test suite for a pull request that changes a documentation file a test of the suite reads, which today are `docs/guide/cli.md` and `docs/guide/cli.es.md`. The test suite SHALL fail, naming the file, when a test reads a documentation file that would skip the suite, or when a file is kept as an exception and no test reads it.
+The system SHALL run the full test suite for a pull request that changes a documentation file a test of the suite reads, which today are `docs/guide/cli.md` and `docs/guide/cli.es.md`. The test suite SHALL fail, naming the file, when a test reads a documentation file that would skip the suite or whose edits wouldn't run that test again, or when a file is kept as an exception and no test reads it.
 
 #### Scenario: Pull request that only changes a page a test reads
 - **WHEN** a pull request targeting `develop` changes only `docs/guide/cli.es.md`

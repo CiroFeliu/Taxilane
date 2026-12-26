@@ -24,7 +24,9 @@ Discarded: counting all of `docs/guide/` as code. It would run the suite for pag
 
 ### An architecture test keeps the list true
 
-The list of pages in the script has to follow the tests. An architecture test in `core` compares it with the documentation files named in test sources that read from the repository's root (those that contain `Path.of("")`), and fails naming what is missing or left over. Requiring that expression leaves out the tests that only use such a path as sample data, like `OverlapDeclarationTest`.
+The list of pages in the script has to follow the tests. An architecture test in `core` compares it with the documentation files named in test sources that read from the repository's root (those that open a path from the working directory or its parent, such as `Path.of("")` or `File("..")`), and fails naming what is missing or left over. Requiring that leaves out the tests that only use such a path as sample data, like `OverlapDeclarationTest`.
+
+It also fails when the page isn't an input of the `test` task of the module that reads it: the suite would run, but Gradle would restore the cached result of `develop` and the test wouldn't. And it fails when a literal isn't a file (a folder, a template, the last piece of a path), because the script couldn't match it.
 
 `docs-only.sh` becomes an input of `core`'s `test` task, so editing the list alone doesn't leave the test up to date.
 
@@ -34,5 +36,5 @@ The list of pages in the script has to follow the tests. An architecture test in
 
 ## Risks / Trade-offs
 
-- [A test that builds the path from pieces, or finds the root another way, escapes the architecture test] → Every test that reads the repository today uses `Path.of("")` and whole paths. The rule covers the way it is done here, not every possible one.
+- [A test that takes the root from a shared helper escapes the architecture test] → No test does it today. If the readers of a listed page move to a helper, the rule fails for that page, and its message warns not to remove it while a test reads it.
 - [A typo fixed in the guide now waits for the whole suite] → Accepted, given how rarely those pages change alone.
