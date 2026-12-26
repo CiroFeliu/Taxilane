@@ -164,18 +164,21 @@ as_user bash -l -c 'taxilane doctor --json' > "$WORK/out/doctor.json" || true
 "$SOURCE_SCRIPTS/check-doctor.sh" "$WORK/out/doctor.json"
 
 WINDOW="$SMOKE_HOME/window.txt"
-as_user "$SCRIPTS/check-window.sh" "$VERSION" "$WINDOW" \
+as_user "$SCRIPTS/open-window.sh" "$WINDOW" \
   env "TAXILANE_SMOKE_TEST_WINDOW=$WINDOW" xvfb-run --auto-servernum "$APP"
+as_user "$SCRIPTS/check-window.sh" "$VERSION" "$WINDOW"
 
 echo "Running taxilane new from a new login shell of $SMOKE_USER."
 CREATED="$(as_user bash -l -c "cd '$SMOKE_HOME/main-repo' && command -v taxilane >&2 && taxilane new smoke-cli --json")"
 echo "$CREATED"
 as_user "$SCRIPTS/check-worktree.sh" "$SMOKE_HOME/main-repo" "$(echo "$CREATED" | jq -r '.path')"
 
-as_user "$SCRIPTS/check-hooks.sh" "$SMOKE_HOME/.local/bin/taxilane" "$SMOKE_HOME/main-repo" "$SMOKE_HOME/hooks"
+as_user "$SCRIPTS/prepare-herdr.sh" "$SMOKE_HOME/herdr"
+as_user PATH="$SMOKE_HOME/herdr:$SMOKE_HOME/.local/bin:$SESSION_PATH" \
+  "$SCRIPTS/check-hooks.sh" "$SMOKE_HOME/main-repo" "$SMOKE_HOME/hooks"
 
 collect_logs
-as_user "$SCRIPTS/check-uninstall.sh" "$SMOKE_HOME/.local/bin/taxilane" "$APP"
+as_user "$SCRIPTS/run-uninstall.sh" "$SMOKE_HOME/.local/bin/taxilane" "$APP"
 
 echo "Removing the package from the machine without $MENUS."
 remove_deb apt-remove.log
