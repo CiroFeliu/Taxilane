@@ -1,6 +1,6 @@
 package dev.taxilane.cli
 
-import dev.taxilane.engine.TaxilaneEngine
+import dev.taxilane.engine.fakeEngine
 import dev.taxilane.domain.FakeAndroidSdk
 import dev.taxilane.domain.FakeAppleSimulators
 import dev.taxilane.domain.FakeDerivedDataSource
@@ -104,7 +104,7 @@ class ProjectAndAppCommandsTest {
         files: FakeFileManager = FakeFileManager(existing = listOf(base, other)),
         multirepos: dev.taxilane.domain.io.MultirepoSource = dev.taxilane.domain.FakeMultirepoSource(),
     ) = TaxilaneCli(
-        engine = TaxilaneEngine(
+        engine = fakeEngine(
             cliEnginePorts(
                 executor = executor,
                 fileManager = files,

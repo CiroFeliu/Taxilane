@@ -45,7 +45,7 @@ class OpenWithoutFocusTest {
     }
 
     private fun launcher(herdr: FakeHerdrClient, takesFocus: Boolean = false) =
-        HerdrAgentLauncher(herdr, usesPowerShell = false, takesFocus = takesFocus)
+        herdrLauncher(herdr, usesPowerShell = false, takesFocus = takesFocus)
 
     private fun environment(declared: Boolean): ResolveWorktreeEnvironmentUseCase {
         val variables = if (declared) listOf(parseEnvironmentVariable("PORT", "\${port}")) else emptyList()

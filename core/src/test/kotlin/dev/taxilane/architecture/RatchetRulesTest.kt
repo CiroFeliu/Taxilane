@@ -79,6 +79,23 @@ class RatchetRulesTest {
     }
 
     @Test
+    fun `engine default counts never grow and are adopted when missing in the base`() {
+        val useCases = "val USE_CASE_DEFAULT_EXCEPTIONS: Map<String, Int> = mapOf(\n    \"AUseCase\" to 2,\n)\n"
+        fun text(vararg entries: String) = "$useCases\nval ENGINE_DEFAULT_EXCEPTIONS: Map<String, Int> = mapOf(\n${entries.joinToString("\n") { "    $it," }}\n)\n"
+        val base = text("\"HerdrAppAgentLauncher\" to 3", "\"EngineOptions\" to 4")
+        val head = text("\"HerdrAppAgentLauncher\" to 4", "\"EngineOptions\" to 3", "\"ZellijAgentRunner\" to 1")
+
+        assertEquals(
+            listOf(
+                "ENGINE_DEFAULT_EXCEPTIONS[HerdrAppAgentLauncher]: raised from 3 to 4; exception counts never grow",
+                "ENGINE_DEFAULT_EXCEPTIONS[ZellijAgentRunner]: added with 1; exception counts never grow",
+            ),
+            Ratchet.loosenedCounts(Ratchet.counts(base), Ratchet.counts(head)),
+        )
+        assertEquals(emptyList(), Ratchet.loosenedCounts(Ratchet.counts(useCases), Ratchet.counts(head)))
+    }
+
+    @Test
     fun `discarded failure counts never grow`() {
         fun text(vararg entries: String) = "val DISCARDED_FAILURE_EXCEPTIONS: Map<String, Int> = mapOf(\n${entries.joinToString("\n") { "    $it," }}\n)\n"
         val base = text("domain(\"usecase/A.kt\") to 1", "domain(\"usecase/B.kt\") to 2")

@@ -73,7 +73,7 @@ class OpenWorktreeInOrcaUseCaseTest {
         config,
         orca,
         ResolveWorktreeEnvironmentUseCase(gitExecutor, source, FakeEnvironmentStateStore(), FakePortProbe(), trust = FakeRepositoryTrust(approvesEverything = true)),
-        OrcaAgentLauncher(orca, ClaudeSessionNaming(registry, isClaudeProcessAlive = { true }, processEnvironment = environment), samePath),
+        orcaLauncher(orca, ClaudeSessionNaming(registry, isClaudeProcessAlive = { true }, processEnvironment = environment), samePath = samePath),
         usesPowerShell = usesPowerShell,
         runningEmulator = runningEmulator,
         runningSimulator = runningSimulator,
@@ -324,7 +324,7 @@ class OpenWorktreeInOrcaUseCaseTest {
             tmpConfig,
             orca,
             ResolveWorktreeEnvironmentUseCase(gitExecutor, provisioning(), FakeEnvironmentStateStore(), FakePortProbe(), trust = FakeRepositoryTrust(approvesEverything = true)),
-            OrcaAgentLauncher(orca, samePath = { first, second -> canonical(first) == canonical(second) }),
+            orcaLauncher(orca, samePath = { first, second -> canonical(first) == canonical(second) }),
             usesPowerShell = false,
         )(tmpTask, sessionName = "main-repo-task-8").getOrThrow()
 
@@ -665,7 +665,7 @@ class OpenWorktreeInOrcaUseCaseTest {
             override suspend fun start() = Unit
         }
 
-        val error = runCatching { OrcaAgentLauncher(orca).ensureRunning() }.exceptionOrNull()
+        val error = runCatching { orcaLauncher(orca).ensureRunning() }.exceptionOrNull()
 
         assertIs<WorktreeError.OrcaNotStarted>(error)
     }

@@ -1,5 +1,6 @@
 package dev.taxilane.cli
 
+import dev.taxilane.engine.fakeEngine
 import dev.taxilane.domain.FakeAgentSessionStore
 import dev.taxilane.domain.FakeAndroidSdk
 import dev.taxilane.domain.FakeAppleSimulators
@@ -30,7 +31,6 @@ import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.ResourceSettings
 import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.WorktreeError
-import dev.taxilane.engine.TaxilaneEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -139,7 +139,7 @@ class StatusAllCommandsTest {
     }
     private var herdr = FakeHerdrClient()
 
-    private fun engine(projects: ProjectRepository) = TaxilaneEngine(
+    private fun engine(projects: ProjectRepository) = fakeEngine(
         cliEnginePorts(
             executor = git,
             fileManager = files,

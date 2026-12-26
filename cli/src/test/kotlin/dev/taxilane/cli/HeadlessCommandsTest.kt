@@ -1,6 +1,7 @@
 package dev.taxilane.cli
 
-import dev.taxilane.engine.EngineOptions
+import dev.taxilane.engine.fakeEngineOptions
+import dev.taxilane.engine.fakeEngine
 import dev.taxilane.engine.TaxilaneEngine
 import dev.taxilane.domain.FakeAndroidSdk
 import dev.taxilane.domain.FakeAppWindowService
@@ -107,7 +108,7 @@ class HeadlessCommandsTest {
                 headlessLauncher = launcher,
                 appWindows = windows,
             ),
-            EngineOptions(
+            fakeEngineOptions(
                 pauseWhileStartingApp = {},
             ),
         ),
@@ -248,7 +249,7 @@ class HeadlessCommandsTest {
         appWindow()
         windows.windowAfterPolls = 1
         val realPauses = TaxilaneCli(
-            engine = TaxilaneEngine(
+            engine = fakeEngine(
                 cliEnginePorts(
                     executor = executor,
                     fileManager = files,

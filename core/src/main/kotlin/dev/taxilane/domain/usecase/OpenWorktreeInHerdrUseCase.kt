@@ -16,7 +16,7 @@ class OpenWorktreeInHerdrUseCase(
     private val config: ProjectConfig,
     private val herdr: HerdrClient,
     private val resolveEnvironment: ResolveWorktreeEnvironmentUseCase,
-    private val launcher: HerdrAgentLauncher = HerdrAgentLauncher(herdr),
+    private val launcher: HerdrAgentLauncher,
 ) {
     suspend operator fun invoke(
         worktree: Worktree,

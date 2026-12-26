@@ -1,5 +1,7 @@
 package dev.taxilane.cli
 
+import dev.taxilane.engine.fakeEngineOptions
+import dev.taxilane.engine.fakeEngine
 import dev.taxilane.domain.FakeAndroidSdk
 import dev.taxilane.domain.FakeAppleSimulators
 import dev.taxilane.domain.FakeBuildTurnStore
@@ -29,7 +31,6 @@ import dev.taxilane.domain.model.ResourceSettings
 import dev.taxilane.domain.model.WaitQueueName
 import dev.taxilane.domain.model.WaitTicket
 import dev.taxilane.domain.model.toLocalClockTime
-import dev.taxilane.engine.EngineOptions
 import dev.taxilane.engine.TaxilaneEngine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -124,7 +125,7 @@ class BuildCommandsTest {
                 buildTurns = store,
                 foregroundCommands = runner,
             ),
-            EngineOptions(
+            fakeEngineOptions(
                 clock = { now },
                 pauseWhileWaiting = { pause ->
                     now += pause
@@ -459,7 +460,7 @@ class BuildCommandsTest {
         val dead = ProcessIdentity(9, 9)
         slots.slots = listOf(BuildSlot("old", admin2, task2, "./gradlew test", now.toEpochMilli() - Duration.ofHours(1).toMillis(), dead))
         val liveness = FakeProcessLiveness().apply { this.dead += dead }
-        val engine = TaxilaneEngine(
+        val engine = fakeEngine(
             cliEnginePorts(
                 executor = executor,
                 fileManager = FakeFileManager(existing = listOf(base, task1, task2)),

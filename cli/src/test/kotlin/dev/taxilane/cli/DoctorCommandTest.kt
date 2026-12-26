@@ -1,6 +1,6 @@
 package dev.taxilane.cli
 
-import dev.taxilane.engine.TaxilaneEngine
+import dev.taxilane.engine.fakeEngine
 import dev.taxilane.domain.FakeAndroidSdk
 import dev.taxilane.domain.FakeAppleSimulators
 import dev.taxilane.domain.FakeDerivedDataSource
@@ -92,7 +92,7 @@ class DoctorCommandTest {
         val environment = SystemHostEnvironment(HostOs.LINUX, mapOf("PATH" to "/usr/bin", "SHELL" to "/bin/bash") + variables, home, loginShell = null)
         val locator = ExecutableLocator(HostOs.LINUX, home, { listOf("/usr/bin") }, isFile = { it in executables })
         return TaxilaneCli(
-            engine = TaxilaneEngine(
+            engine = fakeEngine(
                 cliEnginePorts(
                     executor = executor,
                     fileManager = fileManager,

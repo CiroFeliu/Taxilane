@@ -1,5 +1,6 @@
 package dev.taxilane.cli
 
+import dev.taxilane.engine.fakeEngine
 import dev.taxilane.domain.usecase.worktreeComposeProjectName
 import dev.taxilane.domain.model.DockerComposeProvider
 import dev.taxilane.domain.model.ComposeProject
@@ -7,7 +8,6 @@ import dev.taxilane.domain.FakeComposeProjectSource
 import dev.taxilane.domain.model.EmulatorProvider
 import dev.taxilane.domain.model.AvdProblem
 import dev.taxilane.domain.model.AvdFailure
-import dev.taxilane.engine.TaxilaneEngine
 import dev.taxilane.domain.ScriptedShellCommandExecutor
 import dev.taxilane.domain.model.FlutterProvider
 import dev.taxilane.domain.model.NodeProvider
@@ -145,7 +145,7 @@ class HookCommandsTest {
         composeProjects: FakeComposeProjectSource = FakeComposeProjectSource(),
         herdrApp: FakeHerdrAppClient = FakeHerdrAppClient(installed = false),
     ) = TaxilaneCli(
-        engine = TaxilaneEngine(
+        engine = fakeEngine(
             cliEnginePorts(
                 executor = executor,
                 fileManager = FakeFileManager(existing = existing),

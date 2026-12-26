@@ -45,10 +45,10 @@ class OpenGroupInOrcaUseCaseTest {
 
     private suspend fun group() = DetectGroupsUseCase(world.git)(world.members()).groups.single()
 
-    private suspend fun openGroup(orca: FakeOrcaClient) = OpenGroupInOrcaUseCase(orca, resolveEnvironment, OrcaAgentLauncher(orca), usesPowerShell = false)(group())
+    private suspend fun openGroup(orca: FakeOrcaClient) = OpenGroupInOrcaUseCase(orca, resolveEnvironment, orcaLauncher(orca), usesPowerShell = false)(group())
 
     private fun openAgent(orca: FakeOrcaClient) =
-        OpenMultirepoAgentInOrcaUseCase(orca, OrcaAgentLauncher(orca, samePath = samePath))
+        OpenMultirepoAgentInOrcaUseCase(orca, orcaLauncher(orca, samePath = samePath))
 
     @Test
     fun `a group opens each worktree under its own repository with its group session name`() = runTest {
@@ -73,7 +73,7 @@ class OpenGroupInOrcaUseCaseTest {
         val open = OpenGroupInOrcaUseCase(
             orca,
             resolveEnvironment,
-            OrcaAgentLauncher(orca),
+            orcaLauncher(orca),
             usesPowerShell = false,
             runningEmulator = { config, path ->
                 lookups += config.baseRepositoryPath to path
@@ -94,7 +94,7 @@ class OpenGroupInOrcaUseCaseTest {
         val open = OpenGroupInOrcaUseCase(
             orca,
             resolveEnvironment,
-            OrcaAgentLauncher(orca),
+            orcaLauncher(orca),
             usesPowerShell = false,
             runningSimulator = { config, _ -> SIMULATOR_UDID.takeIf { config.baseRepositoryPath == world.apiBase } },
         )
@@ -190,7 +190,7 @@ class OpenGroupInOrcaUseCaseTest {
             processEnvironment = FakeProcessEnvironmentReader(mapOf(42L to mapOf("ORCA_TERMINAL_HANDLE" to "term_lost"))),
         )
 
-        val opening = OpenMultirepoAgentInOrcaUseCase(orca, OrcaAgentLauncher(orca, naming, samePath))(multirepo).getOrThrow()
+        val opening = OpenMultirepoAgentInOrcaUseCase(orca, orcaLauncher(orca, naming, samePath = samePath))(multirepo).getOrThrow()
 
         assertEquals(OrcaOpening(OrcaOutcome.FOCUSED, "term_lost", "claude", "product"), opening)
         assertEquals(listOf("term_lost"), orca.switched)

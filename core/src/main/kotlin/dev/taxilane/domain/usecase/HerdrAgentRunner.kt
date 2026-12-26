@@ -17,7 +17,7 @@ import dev.taxilane.domain.model.WorktreeGroup
 class HerdrAgentRunner(
     private val herdr: HerdrClient,
     private val resolveEnvironment: ResolveWorktreeEnvironmentUseCase,
-    private val launcher: HerdrAgentLauncher = HerdrAgentLauncher(herdr),
+    private val launcher: HerdrAgentLauncher,
 ) : AgentRunner {
 
     override val id: RunnerId = RunnerId.HERDR

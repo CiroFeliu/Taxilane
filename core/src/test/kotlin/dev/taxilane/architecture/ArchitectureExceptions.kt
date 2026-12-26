@@ -95,10 +95,7 @@ val USE_CASE_DEFAULT_EXCEPTIONS: Map<String, Int> = mapOf(
     "ListWorktreesUseCase" to 1,
     "MeasureDerivedDataUseCase" to 3,
     "MeasureWorktreeSizeUseCase" to 1,
-    "OpenGroupInHerdrUseCase" to 1,
     "OpenGroupInOrcaUseCase" to 3,
-    "OpenMultirepoAgentInHerdrUseCase" to 1,
-    "OpenWorktreeInHerdrUseCase" to 1,
     "OpenWorktreeInOrcaUseCase" to 4,
     "PrepareWorktreeEnvironmentUseCase" to 4,
     "ProvisionWorktreeUseCase" to 4,
@@ -118,6 +115,12 @@ val USE_CASE_DEFAULT_EXCEPTIONS: Map<String, Int> = mapOf(
     "StartWorktreeEmulatorUseCase" to 3,
     "StartWorktreeSimulatorUseCase" to 3,
     "TrimDerivedDataUseCase" to 2,
+)
+
+val ENGINE_DEFAULT_EXCEPTIONS: Map<String, Int> = mapOf(
+    "EngineOptions" to 4,
+    "HerdrAppAgentLauncher" to 3,
+    "OrcaAgentLauncher" to 2,
 )
 
 val TYPED_THROW_EXCEPTIONS: Set<String> = setOf(

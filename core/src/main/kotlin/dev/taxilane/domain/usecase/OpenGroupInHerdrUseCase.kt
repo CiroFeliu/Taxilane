@@ -32,7 +32,7 @@ data class GroupOpening(val alias: String, val path: String, val result: Result<
 class OpenGroupInHerdrUseCase(
     private val herdr: HerdrClient,
     private val resolveEnvironment: ResolveWorktreeEnvironmentUseCase,
-    private val launcher: HerdrAgentLauncher = HerdrAgentLauncher(herdr),
+    private val launcher: HerdrAgentLauncher,
 ) {
     suspend operator fun invoke(group: WorktreeGroup): List<GroupOpening> =
         group.worktrees.map { member ->
@@ -47,7 +47,7 @@ class OpenGroupInHerdrUseCase(
 
 class OpenMultirepoAgentInHerdrUseCase(
     private val herdr: HerdrClient,
-    private val launcher: HerdrAgentLauncher = HerdrAgentLauncher(herdr),
+    private val launcher: HerdrAgentLauncher,
 ) {
     suspend operator fun invoke(multirepo: Multirepo): Result<HerdrOpening> = runSuspendCatching {
         val plain = herdr.listWorkspaces().filter { it.worktreePath == null }.map { it.workspaceId }.toSet()

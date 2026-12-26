@@ -1,5 +1,6 @@
 package dev.taxilane.cli
 
+import dev.taxilane.engine.fakeEngine
 import dev.taxilane.domain.FakeFileManager
 import dev.taxilane.domain.FakeHerdrClient
 import dev.taxilane.domain.FakeLauncherFiles
@@ -13,7 +14,6 @@ import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.usecase.CommandLineTool
 import dev.taxilane.domain.usecase.DetectInstallChannelUseCase
 import dev.taxilane.engine.LegacyLeftovers
-import dev.taxilane.engine.TaxilaneEngine
 import dev.taxilane.engine.fakeEnginePorts
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -41,7 +41,7 @@ class LegacyCliTest {
             moveToTrash = {},
         )
         return TaxilaneCli(
-            engine = TaxilaneEngine(ports),
+            engine = fakeEngine(ports),
             workingDirectory = repository,
             out = out,
             err = err,
@@ -167,7 +167,7 @@ class LegacyCliTest {
         legacyConfig()
 
         val cli = TaxilaneCli(
-            engine = TaxilaneEngine(fakeEnginePorts(fileManager = files)),
+            engine = fakeEngine(fakeEnginePorts(fileManager = files)),
             workingDirectory = repository,
             out = out,
             err = err,

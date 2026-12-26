@@ -1,6 +1,7 @@
 package dev.taxilane.cli
 
-import dev.taxilane.engine.EngineOptions
+import dev.taxilane.engine.fakeEngineOptions
+import dev.taxilane.engine.fakeEngine
 import dev.taxilane.engine.TaxilaneEngine
 import dev.taxilane.domain.FakeAndroidSdk
 import dev.taxilane.domain.FakeAppleSimulators
@@ -122,7 +123,7 @@ class DesktopCommandsTest {
                 processLiveness = FakeProcessLiveness(),
                 desktopTurns = store,
             ),
-            EngineOptions(
+            fakeEngineOptions(
                 clock = { now },
                 pauseWhileWaiting = { pause ->
             now += pause
@@ -571,7 +572,7 @@ class DesktopCommandsTest {
         val start = Instant.now()
         turnStore.turn = DesktopTurn(admin2, task2, start.toEpochMilli(), (start + Duration.ofMillis(100)).toEpochMilli())
         val realTime = TaxilaneCli(
-            engine = TaxilaneEngine(
+            engine = fakeEngine(
                 cliEnginePorts(
                     executor = executor,
                     fileManager = FakeFileManager(existing = listOf(base, task1, task2)),

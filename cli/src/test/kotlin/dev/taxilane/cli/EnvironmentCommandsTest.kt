@@ -1,7 +1,7 @@
 package dev.taxilane.cli
 
+import dev.taxilane.engine.fakeEngineOptions
 import dev.taxilane.domain.cloneName
-import dev.taxilane.engine.EngineOptions
 import dev.taxilane.engine.TaxilaneEngine
 import dev.taxilane.domain.ScriptedShellCommandExecutor
 import dev.taxilane.domain.model.WorktreeError
@@ -151,7 +151,7 @@ class EnvironmentCommandsTest {
                 deviceWaitQueue = waitQueue,
                 processLiveness = FakeProcessLiveness(),
             ),
-            EngineOptions(
+            fakeEngineOptions(
                 clock = { clock },
                 pauseWhileWaiting = { pause ->
             clock = clock.plus(pause)

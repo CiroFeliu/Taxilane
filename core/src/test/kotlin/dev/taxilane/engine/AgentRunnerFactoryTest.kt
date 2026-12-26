@@ -26,9 +26,16 @@ import dev.taxilane.domain.model.PhysicalDeviceListing
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.Worktree
+import dev.taxilane.domain.FakeRepositoryProvisioningSource
+import dev.taxilane.domain.model.EnvironmentDeclaration
+import dev.taxilane.domain.model.RepositoryProvisioning
+import dev.taxilane.domain.model.WorktreeError
+import dev.taxilane.domain.model.parseEnvironmentVariable
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.time.Duration.Companion.seconds
 
 class AgentRunnerFactoryTest {
@@ -48,8 +55,8 @@ class AgentRunnerFactoryTest {
         agentLaunchConfig = codex,
     )
 
-    private fun factoryOver(ports: EnginePorts) =
-        AgentRunnerFactory(TaxilaneEngine(ports), noEnvironment, agentStartTimeout = 1.seconds, isClaudeProcessAlive = { true }, isWindows = false)
+    private fun factoryOver(ports: EnginePorts, isWindows: Boolean = false) =
+        AgentRunnerFactory(fakeEngine(ports), noEnvironment, agentStartTimeout = 1.seconds, isClaudeProcessAlive = { true }, isWindows = isWindows)
 
     @Test
     fun `each runner is created over its own client`() {
@@ -99,6 +106,35 @@ class AgentRunnerFactoryTest {
 
         assertEquals("R5CT10ABCDE", opening.physicalDevice)
         assertEquals(listOf(task.path to "R5CT10ABCDE"), orca.attachedEmulators)
+    }
+
+    @Test
+    fun `the Orca runner waits for the agent as long as the factory says`() = runTest {
+        val orca = FakeOrcaClient(startsAgents = false)
+
+        val error = factoryOver(fakeEnginePorts(orca = orca)).orca(takesFocus = true).open(config, task, codex, newSession = false).exceptionOrNull()
+
+        assertIs<WorktreeError.OrcaAgentNotStarted>(error)
+        assertEquals(1.seconds.inWholeMilliseconds, currentTime)
+    }
+
+    @Test
+    fun `the Orca runner writes its command for the factory's shell`() = runTest {
+        val variables = listOf(parseEnvironmentVariable("GREETING", "hello"))
+        val provisioning = FakeRepositoryProvisioningSource(mapOf(repository to RepositoryProvisioning(environment = EnvironmentDeclaration(variables))))
+        val git = object : ScriptedShellCommandExecutor() {
+            override suspend fun respond(command: List<String>, workingDirectory: String?) =
+                FakeShellCommandExecutor.success(command, "$repository/.git/worktrees/TASK-8\n$repository/.git\n")
+        }
+
+        val commands = listOf(true, false).map { isWindows ->
+            val orca = FakeOrcaClient()
+            val ports = fakeEnginePorts(executor = git, provisioningSource = provisioning, trust = FakeRepositoryTrust(approvesEverything = true), orca = orca)
+            factoryOver(ports, isWindows).orca(takesFocus = true).open(config, task, codex, newSession = false).getOrThrow()
+            orca.created.single().command
+        }
+
+        assertEquals(listOf(true, false), commands.map { "\$env:GREETING" in it })
     }
 
     @Test

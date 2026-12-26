@@ -1,12 +1,10 @@
 package dev.taxilane.domain.usecase
 
 import dev.taxilane.domain.io.HerdrAppClient
-import dev.taxilane.domain.model.AGENT_START_SECONDS
 import dev.taxilane.domain.model.EnvironmentCommand
 import dev.taxilane.domain.model.HERDR_APP_START_SECONDS
 import dev.taxilane.domain.model.HerdrAppError
 import dev.taxilane.domain.model.HerdrAppTerminal
-import dev.taxilane.domain.model.HostOs
 import dev.taxilane.domain.model.RunnerClosed
 import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.RunnerOpening
@@ -21,13 +19,13 @@ import kotlin.time.Duration.Companion.seconds
 
 class HerdrAppAgentLauncher(
     private val app: HerdrAppClient,
-    private val naming: ClaudeSessionNaming = ClaudeSessionNaming(),
-    private val usesPowerShell: Boolean = HostOs.current().isWindows,
+    private val naming: ClaudeSessionNaming,
+    private val usesPowerShell: Boolean,
+    private val timeout: Duration,
+    val takesFocus: Boolean,
     private val inside: (String, String) -> Boolean = ::insideFolder,
-    private val timeout: Duration = AGENT_START_SECONDS.seconds,
     private val startTimeout: Duration = HERDR_APP_START_SECONDS.seconds,
     private val pollInterval: Duration = 500.milliseconds,
-    val takesFocus: Boolean = true,
 ) {
     suspend fun ensureWindow() {
         if (!app.isInstalled()) throw HerdrAppError.NotInstalled

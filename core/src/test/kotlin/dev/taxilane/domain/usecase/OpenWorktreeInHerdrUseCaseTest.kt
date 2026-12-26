@@ -64,7 +64,7 @@ class OpenWorktreeInHerdrUseCaseTest {
         config,
         herdr,
         ResolveWorktreeEnvironmentUseCase(gitExecutor, source, store, FakePortProbe(), trust = FakeRepositoryTrust(approvesEverything = true)),
-        HerdrAgentLauncher(herdr, registry = registry, isClaudeProcessAlive = { true }, usesPowerShell = false),
+        herdrLauncher(herdr, registry = registry, isClaudeProcessAlive = { true }, usesPowerShell = false),
     )
 
     private val inTask = "cd -- '/home/dev/projects/worktrees/TASK-8' && "
