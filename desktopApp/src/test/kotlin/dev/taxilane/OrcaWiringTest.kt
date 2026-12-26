@@ -64,6 +64,6 @@ class OrcaWiringTest {
         val opening = orcaUseCases(config, engine, factory.orca(takesFocus = true)).open(task, codex).getOrThrow()
 
         assertEquals("R5CT10ABCDE", opening.physicalDevice)
-        assertEquals(listOf("attach:${task.path}:R5CT10ABCDE", "create:${task.path}"), orca.events)
+        assertEquals(listOf("create:${task.path}", "attach:${task.path}:R5CT10ABCDE"), orca.events)
     }
 }

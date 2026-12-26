@@ -368,10 +368,10 @@ When none of a workspace's Orca terminals reports an agent, opening it in Orca S
 - **THEN** that terminal is focused and no other agent is started
 
 ### Requirement: Show a started emulator in Orca's emulator view
-When Taxilane starts a worktree's emulator, from the command line or the desktop app, and that worktree is open in a running Orca, Taxilane SHALL show the emulator in the worktree's emulator view in Orca, with that emulator selected, unless the worktree's iOS simulator is running too. It SHALL do so whether the start launched the emulator or found it already running.
+When Taxilane starts a worktree's emulator, from the command line or the desktop app, and that worktree is open in a running Orca with at least one terminal, Taxilane SHALL show the emulator in the worktree's emulator view in Orca, with that emulator selected, unless the worktree's iOS simulator is running too. It SHALL do so whether the start launched the emulator or found it already running.
 
 #### Scenario: Worktree open in Orca
-- **WHEN** the user runs `taxilane emulator start` in a worktree that Orca lists, and its emulator `emulator-5556` boots
+- **WHEN** the user runs `taxilane emulator start` in a worktree that Orca lists with a terminal, and its emulator `emulator-5556` boots
 - **THEN** the worktree's emulator view in Orca shows `emulator-5556` with live video
 
 #### Scenario: Already running
@@ -402,7 +402,7 @@ Showing an emulator in Orca SHALL be best effort: Taxilane SHALL NOT start Orca 
 - **THEN** the start still succeeds and the emulator keeps running
 
 ### Requirement: Report whether the emulator was shown in Orca
-`taxilane emulator start` SHALL say on standard error, after the start, when the emulator was shown in Orca, when showing it was skipped because the worktree's simulator is running too, and when showing it failed, with Orca's message, and say nothing about Orca otherwise. Its standard output SHALL stay unchanged. With `--json`, the start SHALL report `orcaView` as `shown`, `not-open`, `skipped` or `failed`.
+`taxilane emulator start` SHALL say on standard error, after the start, when the emulator was shown in Orca, when showing it was skipped because the worktree's simulator is running too, and when showing it failed, with Orca's message, and say nothing about Orca when the worktree isn't open in it. Its standard output SHALL stay unchanged. With `--json`, the start SHALL report `orcaView` as `shown`, `not-open`, `skipped`, `no-terminals` or `failed`.
 
 #### Scenario: Shown
 - **WHEN** the start shows `emulator-5556` in Orca
@@ -417,7 +417,7 @@ Showing an emulator in Orca SHALL be best effort: Taxilane SHALL NOT start Orca 
 - **THEN** the JSON has `"orcaView": "not-open"`
 
 ### Requirement: Show the running emulator when opening a worktree in Orca
-Opening a worktree in Orca, from the command line, the desktop app or a group, SHALL show the worktree's running emulator or booted simulator in its emulator view, when its repository declares that device's provider, before the agent's terminal is started or focused. When both run it SHALL show neither. It SHALL NOT start a stopped device, and failing to show one SHALL NOT fail the open.
+Opening a worktree in Orca, from the command line, the desktop app or a group, SHALL show the worktree's running emulator or booted simulator in its emulator view, when its repository declares that device's provider, after the agent's terminal is started or focused and without taking the focus from it. When both run it SHALL show neither. It SHALL NOT start a stopped device, and failing to show one SHALL NOT fail the open.
 
 #### Scenario: Emulator running
 - **WHEN** the user opens in Orca a worktree whose emulator `emulator-5556` is running
@@ -435,6 +435,14 @@ Opening a worktree in Orca, from the command line, the desktop app or a group, S
 - **WHEN** `taxilane open TASK-123 --orca --json` shows `emulator-5556`
 - **THEN** the JSON has `"emulator": "emulator-5556"`, `"simulator": null` and `"devicesSkipped": false`; `emulator` or `simulator` is `null` when that device wasn't shown
 
+#### Scenario: Worktree without tabs
+- **WHEN** the user runs `taxilane open TASK-123 --orca` for a worktree that has no tabs in Orca and whose simulator is booted
+- **THEN** the worktree has the agent's terminal in front and a tab with that simulator
+
+#### Scenario: Live agent
+- **WHEN** the user opens in Orca a worktree with a live agent and its emulator running
+- **THEN** the agent's terminal is focused, and the emulator is then shown in the worktree's emulator view without coming to the front
+
 ### Requirement: Stopping the emulator needs nothing from Orca
 Stopping or releasing a worktree's emulator SHALL NOT run any Orca command. Orca's stream of that emulator ends when the emulator exits, and starting the emulator again SHALL show it live in the same view.
 
@@ -447,10 +455,10 @@ Stopping or releasing a worktree's emulator SHALL NOT run any Orca command. Orca
 - **THEN** Orca's emulator view shows it live again
 
 ### Requirement: Show a started simulator in Orca's emulator view
-When Taxilane starts a worktree's iOS simulator, from the command line or the desktop app, and that worktree is open in a running Orca, Taxilane SHALL show the simulator in the worktree's emulator view in Orca, with that simulator selected. It SHALL do so whether the start booted the simulator or found it already booted. It SHALL be best effort, as for the emulator: it never starts Orca, and a failure never fails the start nor changes the simulator.
+When Taxilane starts a worktree's iOS simulator, from the command line or the desktop app, and that worktree is open in a running Orca with at least one terminal, Taxilane SHALL show the simulator in the worktree's emulator view in Orca, with that simulator selected. It SHALL do so whether the start booted the simulator or found it already booted. It SHALL be best effort, as for the emulator: it never starts Orca, and a failure never fails the start nor changes the simulator.
 
 #### Scenario: Worktree open in Orca
-- **WHEN** the user runs `taxilane simulator start` in a worktree that Orca lists, and its simulator boots
+- **WHEN** the user runs `taxilane simulator start` in a worktree that Orca lists with a terminal, and its simulator boots
 - **THEN** the worktree's emulator view in Orca shows that simulator with live video
 
 #### Scenario: Already booted
@@ -470,7 +478,7 @@ When Taxilane starts a worktree's iOS simulator, from the command line or the de
 - **THEN** the start still succeeds and the simulator stays booted
 
 ### Requirement: Report whether the simulator was shown in Orca
-`taxilane simulator start` SHALL say on standard error, after the start, when the simulator was shown in Orca, when showing it was skipped because the worktree's emulator is running too, and when showing it failed, with Orca's message, and say nothing about Orca otherwise. Its standard output SHALL stay unchanged. With `--json`, the start SHALL report `orcaView` as `shown`, `not-open`, `skipped` or `failed`.
+`taxilane simulator start` SHALL say on standard error, after the start, when the simulator was shown in Orca, when showing it was skipped because the worktree's emulator is running too, and when showing it failed, with Orca's message, and say nothing about Orca when the worktree isn't open in it. Its standard output SHALL stay unchanged. With `--json`, the start SHALL report `orcaView` as `shown`, `not-open`, `skipped`, `no-terminals` or `failed`.
 
 #### Scenario: Shown
 - **WHEN** the start shows the simulator in Orca
@@ -515,10 +523,10 @@ Stopping or releasing a worktree's simulator SHALL NOT run any Orca command. Orc
 - **THEN** Orca's emulator view shows it live again
 
 ### Requirement: Show an acquired Android physical device in Orca's emulator view
-When a worktree acquires an Android physical device that is connected, and the worktree is open in a running Orca, Taxilane SHALL show that device in the worktree's emulator view in Orca, with it selected, unless the worktree's iOS simulator is booted. It SHALL be best effort, as for the emulator: it never starts Orca, and a failure never fails the acquisition nor changes the device.
+When a worktree acquires an Android physical device that is connected, and the worktree is open in a running Orca with at least one terminal, Taxilane SHALL show that device in the worktree's emulator view in Orca, with it selected, unless the worktree's iOS simulator is booted. It SHALL be best effort, as for the emulator: it never starts Orca, and a failure never fails the acquisition nor changes the device.
 
 #### Scenario: Worktree open in Orca
-- **WHEN** an agent runs `taxilane device acquire --android` in a worktree that Orca lists, and gets the Pixel 8
+- **WHEN** an agent runs `taxilane device acquire --android` in a worktree that Orca lists with a terminal, and gets the Pixel 8
 - **THEN** the worktree's emulator view in Orca shows the Pixel 8 with live video
 
 #### Scenario: Simulator booted
@@ -530,7 +538,7 @@ When a worktree acquires an Android physical device that is connected, and the w
 - **THEN** the acquisition succeeds and no Orca command runs besides its status
 
 ### Requirement: Report whether the physical device was shown in Orca
-`taxilane device acquire` SHALL say on standard error when the device was shown in Orca, when it was skipped because the worktree's simulator is booted, when it isn't shown because Orca can't show an iOS physical device, and when showing it failed, with Orca's message. Its standard output SHALL stay unchanged. With `--json`, it SHALL report `orcaView` as `shown`, `not-open`, `skipped`, `unsupported` or `failed`.
+`taxilane device acquire` SHALL say on standard error when the device was shown in Orca, when it was skipped because the worktree's simulator is booted, when it isn't shown because Orca can't show an iOS physical device, and when showing it failed, with Orca's message. Its standard output SHALL stay unchanged. With `--json`, it SHALL report `orcaView` as `shown`, `not-open`, `skipped`, `unsupported`, `no-terminals` or `failed`.
 
 #### Scenario: iOS device
 - **WHEN** a worktree open in Orca acquires an iPhone
@@ -671,3 +679,22 @@ Focusing a session that runs in Orca from its line SHALL show the terminal Orca 
 #### Scenario: Closed terminal
 - **WHEN** the session's terminal was closed after the last check
 - **THEN** the worktree shows an error saying the session's terminal is no longer open in Orca
+
+### Requirement: Don't claim a device is shown in a worktree without terminals in Orca
+Orca only adds the emulator's tab to a worktree that already has a tab. So, when `taxilane emulator start`, `taxilane simulator start` or `taxilane device acquire` would show a device in a worktree that Orca lists without any terminal, Taxilane SHALL attach it all the same, SHALL say on standard error that it may not be shown and what to do, instead of saying that it's shown, and SHALL report `"orcaView": "no-terminals"` with `--json`. The exit code and standard output SHALL stay unchanged.
+
+#### Scenario: Simulator
+- **WHEN** the user runs `taxilane simulator start --json` in a worktree that Orca lists without any terminal
+- **THEN** the simulator is attached to the worktree in Orca, standard error says it may not be in Orca's emulator view and to open a terminal there and run the command again, the JSON has `"orcaView": "no-terminals"`, and the command exits with code 0
+
+#### Scenario: Emulator
+- **WHEN** the user runs `taxilane emulator start --json` in a worktree that Orca lists without any terminal
+- **THEN** standard error says the emulator may not be in Orca's emulator view, and the JSON has `"orcaView": "no-terminals"`
+
+#### Scenario: Android physical device
+- **WHEN** an agent runs `taxilane device acquire --android --json` in a worktree that Orca lists without any terminal
+- **THEN** standard error says the device may not be in Orca's emulator view, and the JSON has `"orcaView": "no-terminals"`
+
+#### Scenario: Run again with a terminal
+- **WHEN** the user opens a terminal in that worktree in Orca and runs the start again
+- **THEN** the device is shown in the worktree's emulator view and reported as `shown`

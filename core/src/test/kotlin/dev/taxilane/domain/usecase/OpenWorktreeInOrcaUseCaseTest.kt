@@ -89,7 +89,7 @@ class OpenWorktreeInOrcaUseCaseTest {
 
         assertEquals("R5CT10ABCDE", opening.physicalDevice)
         assertNull(opening.emulator)
-        assertEquals(listOf("attach:${task.path}:R5CT10ABCDE", "create:${task.path}"), orca.events)
+        assertEquals(listOf("create:${task.path}", "attach:${task.path}:R5CT10ABCDE"), orca.events)
     }
 
     @Test
@@ -128,17 +128,17 @@ class OpenWorktreeInOrcaUseCaseTest {
     }
 
     @Test
-    fun `a running emulator is shown before the agent's terminal is created`() = runTest {
+    fun `a running emulator is shown after the agent's terminal is created`() = runTest {
         val orca = FakeOrcaClient(repos = listOf(known), visibleWorktrees = visible)
 
         val opening = useCase(orca, runningEmulator = { path -> "emulator-5556".takeIf { path == task.path } })(task).getOrThrow()
 
         assertEquals("emulator-5556", opening.emulator)
-        assertEquals(listOf("attach:${task.path}:emulator-5556", "create:${task.path}"), orca.events)
+        assertEquals(listOf("create:${task.path}", "attach:${task.path}:emulator-5556"), orca.events)
     }
 
     @Test
-    fun `a running emulator is shown before the live agent is focused`() = runTest {
+    fun `a running emulator is shown after the live agent is focused`() = runTest {
         val orca = FakeOrcaClient(
             repos = listOf(known),
             visibleWorktrees = visible,
@@ -149,11 +149,11 @@ class OpenWorktreeInOrcaUseCaseTest {
         val opening = useCase(orca, runningEmulator = { "emulator-5556" })(task).getOrThrow()
 
         assertEquals(OrcaOpening(OrcaOutcome.FOCUSED, "term_agent", "claude", emulator = "emulator-5556"), opening)
-        assertEquals(listOf("attach:${task.path}:emulator-5556", "switch:term_agent"), orca.events)
+        assertEquals(listOf("switch:term_agent", "attach:${task.path}:emulator-5556"), orca.events)
     }
 
     @Test
-    fun `a booted simulator is shown before the agent's terminal is created`() = runTest {
+    fun `a booted simulator is shown after the agent's terminal is created`() = runTest {
         val orca = FakeOrcaClient(repos = listOf(known), visibleWorktrees = visible)
 
         val opening = useCase(orca, runningSimulator = { path -> SIMULATOR_UDID.takeIf { path == task.path } })(task).getOrThrow()
@@ -161,7 +161,24 @@ class OpenWorktreeInOrcaUseCaseTest {
         assertEquals(SIMULATOR_UDID, opening.simulator)
         assertNull(opening.emulator)
         assertFalse(opening.devicesSkipped)
-        assertEquals(listOf("attach:${task.path}:$SIMULATOR_UDID", "create:${task.path}"), orca.events)
+        assertEquals(listOf("create:${task.path}", "attach:${task.path}:$SIMULATOR_UDID"), orca.events)
+    }
+
+    @Test
+    fun `a device shown when opening never takes the focus from the agent's terminal`() = runTest {
+        val started = FakeOrcaClient(repos = listOf(known), visibleWorktrees = visible)
+        val live = FakeOrcaClient(
+            repos = listOf(known),
+            visibleWorktrees = visible,
+            terminals = mapOf(task.path to listOf(OrcaTerminal("term_agent", task.path))),
+            agents = mapOf("term_agent" to "claude"),
+        )
+
+        useCase(started, runningSimulator = { SIMULATOR_UDID })(task).getOrThrow()
+        useCase(live, runningSimulator = { SIMULATOR_UDID })(task).getOrThrow()
+
+        assertEquals(listOf(false), started.attachFocusRequests)
+        assertEquals(listOf(false), live.attachFocusRequests)
     }
 
     @Test
