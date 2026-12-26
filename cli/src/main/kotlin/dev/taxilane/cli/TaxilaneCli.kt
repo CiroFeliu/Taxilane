@@ -53,7 +53,6 @@ import dev.taxilane.domain.model.GradleDaemon
 import dev.taxilane.domain.model.HoldingBuild
 import dev.taxilane.domain.model.IOS_SIMULATOR_UDID
 import dev.taxilane.domain.model.PoolHolder
-import dev.taxilane.domain.model.PoolRelease
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.ReleaseRecord
 import dev.taxilane.domain.model.ResourceKind
@@ -1455,8 +1454,6 @@ class TaxilaneCli(
         return EXIT_OK
     }
 
-    private fun releasedName(release: PoolRelease): String = release.holderName.ifEmpty { "another worktree" }
-
     private fun printKmpWiring(config: ProjectConfig) {
         if (!kmpTestWiring.usesKotlinMultiplatform(config.baseRepositoryPath)) return
         if (kmpTestWiring.isWiredInRepository(config.baseRepositoryPath) || kmpTestWiring.isInitScriptInstalled()) {
@@ -1646,8 +1643,6 @@ class TaxilaneCli(
         out.line("gradle daemons ${trim.remaining}/$limit")
         return EXIT_OK
     }
-
-    private fun limitText(limit: Int?): String = if (limit == null) "no limit" else limit.toString()
 
     private fun holderLine(holder: PoolHolder): String {
         val state = holder.state.name.lowercase()
