@@ -282,7 +282,11 @@ While a worktree's status is loading, the Git cell SHALL show a loading indicato
 
 #### Scenario: Unreadable
 - **WHEN** a worktree's status can't be read
-- **THEN** the Git cell shows a muted dash, and hovering it says the status is unavailable
+- **THEN** the Git cell shows a muted dash, and hovering it says the status is unavailable and why, for example that Git didn't answer in time
+
+#### Scenario: Folder deleted
+- **WHEN** a worktree's status can't be read because its folder no longer exists
+- **THEN** hovering the dash says that the folder no longer exists, not that Git couldn't start
 
 ### Requirement: State label when the view isn't grouped by state
 When a worktree view isn't grouped by state, each worktree row SHALL show its state's name as text right after the state badge, centred with it, in the state's color. The label SHALL use singular per-row names, separate from the plural group headings. The label SHALL sit between the badge and the execution cell, in a fixed width shared by every row of the view. When the view is grouped by state, rows SHALL NOT show it, since the group heading names it.

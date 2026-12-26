@@ -42,16 +42,19 @@ class ResolveRecordedBasesUseCase(
     private val config: ProjectConfig,
     private val executor: ShellCommandExecutor,
 ) {
-    suspend operator fun invoke(): Map<String, MainBranch> =
-        resolve(ReadBaseBranchesUseCase(config, executor)().getOrElse { emptyMap() })
+    suspend operator fun invoke(): Result<Map<String, MainBranch>> =
+        ReadBaseBranchesUseCase(config, executor)().fold({ resolve(it) }, { Result.failure(it) })
 
-    suspend fun resolve(recorded: Map<String, String>): Map<String, MainBranch> {
+    suspend fun resolve(recorded: Map<String, String>): Result<Map<String, MainBranch>> = runSuspendCatching {
         val resolved = recorded.values.distinct()
             .mapNotNull { base -> resolveBranchRef(executor, config.baseRepositoryPath, base)?.let { base to it } }
             .toMap()
-        return recorded.mapNotNull { (branch, base) -> resolved[base]?.let { branch to it } }.toMap()
+        recorded.mapNotNull { (branch, base) -> resolved[base]?.let { branch to it } }.toMap()
     }
 }
+
+fun Result<Map<String, MainBranch>>.baseFor(branch: String?, mainBranch: MainBranch?): Result<MainBranch?> =
+    if (branch == null) Result.success(mainBranch) else map { it[branch] ?: mainBranch }
 
 internal suspend fun recordedBaseRef(executor: ShellCommandExecutor, config: ProjectConfig, branch: String): MainBranch? {
     val result = executor.executeWithin(

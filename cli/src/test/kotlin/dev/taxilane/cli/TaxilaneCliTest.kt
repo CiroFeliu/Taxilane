@@ -2547,6 +2547,25 @@ class TaxilaneCliTest {
     }
 
     @Test
+    fun `clean skips the worktrees whose base can't be read`() {
+        val exitCode = cli(recordedBases(output = null)).run(listOf("clean"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals("skipped $merged (status unavailable: fatal: bad config)\nNothing to clean up.\n", out.toString())
+    }
+
+    @Test
+    fun `orca sync updates nothing and fails when the bases can't be read`() {
+        val orca = FakeOrcaClient(psRows = listOf(OrcaWorktree(merged, false, comment = "", workspaceStatus = "in-review")))
+
+        val exitCode = cli(recordedBases(output = null), orca = orca).run(listOf("orca", "sync"))
+
+        assertEquals(1, exitCode)
+        assertTrue(err.contains("fatal: bad config"), err.toString())
+        assertTrue(orca.updates.isEmpty())
+    }
+
+    @Test
     fun `base prints the recorded base of the current worktree`() {
         val exitCode = cli(recordedBases(), workingDirectory = "$merged/src").run(listOf("base"))
 

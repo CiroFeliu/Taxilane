@@ -191,3 +191,15 @@ The worktree list SHALL appear without waiting for the statuses, each row SHALL 
 #### Scenario: One status unreadable
 - **WHEN** reading a worktree's status fails, for example because its folder no longer exists
 - **THEN** that row shows that its status is unavailable, and the other rows show their statuses
+
+#### Scenario: Base unreadable on the first load
+- **WHEN** the worktree view loads a project for the first time and Git runs out of time resolving a recorded base
+- **THEN** the affected rows show that their status is unavailable instead of staying in the loading state
+
+#### Scenario: Base unreadable on a reload
+- **WHEN** a project whose statuses were already read is reloaded and its recorded bases can't be read
+- **THEN** the affected rows show that their status is unavailable instead of the previous one, and show their status again once a later refresh can read the bases
+
+#### Scenario: Older read of the bases that fails late
+- **WHEN** a read of the recorded bases runs out of time after a newer one of the same project has answered
+- **THEN** the rows keep the statuses compared with what the newer read answered

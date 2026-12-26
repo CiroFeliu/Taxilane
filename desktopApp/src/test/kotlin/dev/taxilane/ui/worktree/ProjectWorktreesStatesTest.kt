@@ -210,7 +210,7 @@ class ProjectWorktreesStatesTest {
         get() = useCases().copy(
             readPorts = { pass(); Result.success(mapOf("PORT" to 4123)) },
             detectAgents = { pass(); AgentDetection.of(emptyMap()) },
-            resolveRecordedBases = { pass(); emptyMap() },
+            resolveRecordedBases = { pass(); Result.success(emptyMap()) },
             emulator = EmulatorUseCases.NONE.copy(
                 declared = { true },
                 readStates = { pass(); Result.success(mapOf(path to WorktreeEmulator("emulator-5554", EmulatorState.RUNNING))) },
@@ -277,7 +277,7 @@ class ProjectWorktreesStatesTest {
         val holder = holder()
         advanceUntilIdle()
         gate = CompletableDeferred()
-        val gated = holder(useCases().copy(resolveRecordedBases = { pass(); emptyMap() }))
+        val gated = holder(useCases().copy(resolveRecordedBases = { pass(); Result.success(emptyMap()) }))
         advanceUntilIdle()
 
         gated.create("TASK-9", BranchType.FEATURE)

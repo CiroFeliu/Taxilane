@@ -1,6 +1,7 @@
 package dev.taxilane.cli
 
 import dev.taxilane.BuildInfo
+import dev.taxilane.domain.usecase.baseFor
 import dev.taxilane.engine.AgentRunnerFactory
 import dev.taxilane.engine.TaxilaneEngine
 import dev.taxilane.infrastructure.SystemProcessEnvironmentReader
@@ -52,7 +53,6 @@ import dev.taxilane.domain.model.GradleDaemon
 import dev.taxilane.domain.model.HoldingBuild
 import dev.taxilane.domain.model.IOS_SIMULATOR_UDID
 import dev.taxilane.domain.model.PoolHolder
-import dev.taxilane.domain.model.PoolRelease
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.ReleaseRecord
 import dev.taxilane.domain.model.ResourceKind
@@ -1210,7 +1210,7 @@ class TaxilaneCli(
         val bases = engine.project(config).resolveRecordedBases()
         val statusReads = worktrees
             .filterNot { it.isMain || it.isPrunable || it.isLocked }
-            .associateWith { worktree -> readStatus(worktree, mainBranch, worktree.branch?.let(bases::get) ?: mainBranch) }
+            .associateWith { worktree -> bases.baseFor(worktree.branch, mainBranch).fold({ readStatus(worktree, mainBranch, it) }, { Result.failure(it) }) }
         val statuses = statusReads.mapNotNull { (worktree, read) -> read.getOrNull()?.let { worktree.path to it } }.toMap()
         val detection = engine.agentsForCleanup(config, worktrees)
         if (!canCleanUp(detection, ::warn)) return EXIT_FAILURE
@@ -1454,8 +1454,6 @@ class TaxilaneCli(
         return EXIT_OK
     }
 
-    private fun releasedName(release: PoolRelease): String = release.holderName.ifEmpty { "another worktree" }
-
     private fun printKmpWiring(config: ProjectConfig) {
         if (!kmpTestWiring.usesKotlinMultiplatform(config.baseRepositoryPath)) return
         if (kmpTestWiring.isWiredInRepository(config.baseRepositoryPath) || kmpTestWiring.isInitScriptInstalled()) {
@@ -1645,8 +1643,6 @@ class TaxilaneCli(
         out.line("gradle daemons ${trim.remaining}/$limit")
         return EXIT_OK
     }
-
-    private fun limitText(limit: Int?): String = if (limit == null) "no limit" else limit.toString()
 
     private fun holderLine(holder: PoolHolder): String {
         val state = holder.state.name.lowercase()

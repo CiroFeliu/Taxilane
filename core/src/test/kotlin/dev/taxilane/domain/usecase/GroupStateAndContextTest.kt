@@ -50,7 +50,7 @@ class GroupStateAndContextTest {
 
     private fun readGroups(agents: Map<String, List<RunningAgent>> = emptyMap()) = ReadGroupsUseCase(
         DetectGroupsUseCase(world.git),
-        resolveBases = { RepositoryBases(ResolveMainBranchUseCase(it.config, world.git)().getOrNull(), ResolveRecordedBasesUseCase(it.config, world.git)()) },
+        resolveBases = { RepositoryBases(ResolveMainBranchUseCase(it.config, world.git)().getOrNull(), ResolveRecordedBasesUseCase(it.config, world.git)().getOrThrow()) },
         readStatus = { member, mainBranch, base -> ReadWorktreeStatusUseCase(world.git, FakeFileManager())(member.worktree, mainBranch, base) },
         detectAgents = { _, _ -> Result.success(AgentDetection(agents, AgentProcesses(), null)) },
     )

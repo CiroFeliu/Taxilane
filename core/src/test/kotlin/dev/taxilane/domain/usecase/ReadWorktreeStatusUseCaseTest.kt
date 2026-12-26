@@ -4,6 +4,7 @@ import dev.taxilane.domain.FakeFileManager
 import dev.taxilane.domain.FakeShellCommandExecutor
 import dev.taxilane.domain.FakeShellCommandExecutor.Companion.failure
 import dev.taxilane.domain.FakeShellCommandExecutor.Companion.success
+import dev.taxilane.domain.InMemoryFileManager
 import dev.taxilane.domain.ScriptedShellCommandExecutor
 import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.executor.CommandResult
@@ -13,6 +14,7 @@ import dev.taxilane.domain.model.Divergence
 import dev.taxilane.domain.model.MainBranch
 import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.model.WorktreeError
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import java.time.Instant
@@ -63,6 +65,27 @@ class ReadWorktreeStatusUseCaseTest {
         assertEquals(Instant.ofEpochSecond(1760000000), status.lastCommitAt)
     }
 
+    private val gitNotStarted = object : ScriptedShellCommandExecutor() {
+        override suspend fun respond(command: List<String>, workingDirectory: String?): CommandResult =
+            throw CommandExecutionException(command, IOException("No such file or directory"))
+    }
+
+    @Test
+    fun `a worktree whose folder is gone says so instead of blaming Git`() = runTest {
+        val read = ReadWorktreeStatusUseCase(gitNotStarted, InMemoryFileManager())(worktree, mainBranch)
+
+        assertEquals(worktree.path, assertIs<WorktreeError.WorktreeFolderMissing>(read.exceptionOrNull()).worktreePath)
+    }
+
+    @Test
+    fun `Git that can't start in an existing folder is reported as such`() = runTest {
+        val files = InMemoryFileManager().apply { createDirectory(worktree.path) }
+
+        val read = ReadWorktreeStatusUseCase(gitNotStarted, files)(worktree, mainBranch)
+
+        assertIs<CommandExecutionException>(read.exceptionOrNull())
+    }
+
     @Test
     fun `reads state with a limit and reports a timeout as a failed read`() = runTest {
         val fake = executor()
@@ -73,7 +96,7 @@ class ReadWorktreeStatusUseCaseTest {
             override suspend fun respond(command: List<String>, workingDirectory: String?): CommandResult =
                 throw CommandExecutionException.TimedOut(command, CommandTimeouts.GIT_READ)
         }
-        val failure = ReadWorktreeStatusUseCase(hung, FakeFileManager())(worktree, mainBranch).exceptionOrNull()
+        val failure = ReadWorktreeStatusUseCase(hung, InMemoryFileManager().apply { createDirectory(worktree.path) })(worktree, mainBranch).exceptionOrNull()
 
         assertIs<CommandExecutionException.TimedOut>(failure)
     }

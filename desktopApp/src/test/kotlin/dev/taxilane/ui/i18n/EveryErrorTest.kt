@@ -10,6 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 class EveryErrorTest {
 
@@ -80,6 +81,14 @@ class EveryErrorTest {
             assertEquals(TechnicalDetails(listOf("docker", "compose", "up"), null, "No such file"), described.details)
             assertEquals("", strings.describe(CommandExecutionException(listOf("docker"), IOException())).details?.output)
         }
+    }
+
+    @Test
+    fun `a command that ran out of time isn't described as one that can't start`() {
+        val error = CommandExecutionException.TimedOut(listOf("git", "rev-parse"), 10.seconds)
+
+        assertEquals(ErrorTexts("git didn't answer within 10s.", "Try again in a moment."), EnglishStrings.errorTexts(error, GitFailureCause.Unknown))
+        assertEquals(ErrorTexts("git no respondió en 10s.", "Vuelve a intentarlo en un momento."), SpanishStrings.errorTexts(error, GitFailureCause.Unknown))
     }
 
     @Test
