@@ -244,6 +244,17 @@ The code of 1.0.0 already points to the new repository names, so they must exist
 
 Rollback: the previous ShogunAi release keeps working on its own, since its data is untouched until Taxilane first runs. A user who goes back after the move renames `~/.taxilane` to `~/.shogunai`.
 
+## Continuing a release that failed halfway
+
+When the `Release` workflow fails after creating the tag, run it again with "Re-run failed jobs". There is no need to delete the tag or the draft:
+
+- A `vX.X.X` tag that already points to the release commit is accepted. If it points to another commit, the job fails and leaves it where it is: find out which of the two is right before moving or deleting anything.
+- A draft release that already exists for the version is kept, with its title and notes. If you don't want it, delete it and re-run the `create-release` job itself, which also runs the ones after it: once that job has passed, "Re-run failed jobs" doesn't run it again, so nothing would create the draft.
+- If you move or delete the tag to release another commit, delete the draft too. A draft isn't tied to a commit, so the new run would keep the old title and notes.
+- If the version is already published or has several releases, the job fails without changing any of them.
+
+`.github/release/tag-release-commit.sh` and `.github/release/create-draft-release.sh` do this, and their tests in `.github/tests/` run on every pull request, in the `Scope` job of the `Tests` workflow.
+
 ## Manual path (escape hatch)
 
 The `Release` workflow is also triggered by a direct tag push (`git tag vX.X.X && git push origin vX.X.X`), without going through a `release/` branch. Useful for one-off hotfixes, but the normal flow is the `release/*` branch flow described above.

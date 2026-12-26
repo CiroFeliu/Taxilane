@@ -44,7 +44,7 @@ Discarded: `gh release view`, which returns a single release, so it hides duplic
 
 The same commit gives the same title and notes, so there is nothing to refresh, and a correction made by hand on the draft survives. The job log says the draft was kept.
 
-Discarded: deleting it and creating it again, which can lose that correction. A draft tied to the right commit needs no check of its own: the tag was checked in the previous step.
+Discarded: deleting it and creating it again, which can lose that correction. Also discarded: failing when its title or notes differ from the commit's, which would reject the same correction.
 
 ### The barrier
 
@@ -54,4 +54,5 @@ Discarded: deleting it and creating it again, which can lose that correction. A 
 
 - [The fake `gh` can differ from the real one] → It covers two calls, and the fixture has the fields GitHub documents. The first real run is the next release: a failure there creates nothing wrong, and today's manual way out still works.
 - [A draft created by hand for the version is adopted with its own notes] → The log says a draft was kept, and the documentation says to delete it first when it isn't wanted.
+- [A tag moved or deleted by hand to release another commit leaves the old draft, which the new run keeps with its old title and notes, because nothing ties a draft to a commit] → The documentation says to delete the draft whenever the tag is moved or deleted, and the log names the kept draft.
 - [A release that fails before this change reaches `main` can't use it, since a run uses the workflow of its own commit] → It only applies from the next release.
