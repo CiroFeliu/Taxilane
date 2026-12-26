@@ -244,6 +244,17 @@ El código de la 1.0.0 ya apunta a los nombres nuevos de los repositorios, así 
 
 Vuelta atrás: la release anterior de ShogunAi sigue funcionando por su cuenta, porque sus datos no se tocan hasta que Taxilane se ejecuta por primera vez. Quien vuelva atrás después del movimiento renombra `~/.taxilane` a `~/.shogunai`.
 
+## Continuar una release que falló a medias
+
+Cuando el workflow `Release` falla después de crear el tag, relánzalo con «Re-run failed jobs». No hace falta borrar el tag ni el borrador:
+
+- Un tag `vX.X.X` que ya apunta al commit de la release se acepta. Si apunta a otro commit, el job falla y lo deja donde está: averigua cuál de los dos es el correcto antes de mover o borrar nada.
+- Un borrador de release que ya existe para la versión se conserva, con su título y sus notas. Si no lo quieres, bórralo y relanza el propio job `create-release`, que también ejecuta los siguientes: si ese job ya pasó, «Re-run failed jobs» no lo vuelve a ejecutar y nada crearía el borrador.
+- Si mueves o borras el tag para publicar otro commit, borra también el borrador. Un borrador no está atado a un commit, así que el nuevo run conservaría el título y las notas antiguos.
+- Si la versión ya está publicada o tiene varias releases, el job falla sin cambiar ninguna.
+
+De esto se encargan `.github/release/tag-release-commit.sh` y `.github/release/create-draft-release.sh`, y sus tests de `.github/tests/` se ejecutan en cada pull request, en el job `Scope` del workflow `Tests`.
+
 ## Vía manual (escape hatch)
 
 El workflow `Release` también se dispara con un push de tag directo (`git tag vX.X.X && git push origin vX.X.X`), sin pasar por una rama `release/`. Útil para hotfixes puntuales, pero el flujo normal es el de ramas `release/*` descrito arriba.
