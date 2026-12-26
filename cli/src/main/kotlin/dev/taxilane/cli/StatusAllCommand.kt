@@ -13,6 +13,7 @@ internal class StatusAllCommand(
     private val reader: RepositoryStatusReader,
     private val listProjects: () -> List<Project>,
     private val out: Appendable,
+    private val err: Appendable,
 ) {
     suspend fun run(json: Boolean): Int {
         val projects = listProjects()
@@ -24,6 +25,7 @@ internal class StatusAllCommand(
             projects.isEmpty() -> out.append("No projects registered.\n")
             else -> out.append(projects.zip(reads).joinToString("\n") { (project, read) -> projectLines(project, read) })
         }
+        noteUncheckedAgents(err, reads.firstNotNullOfOrNull { it.getOrNull()?.agentsProblem })
         return TaxilaneCli.EXIT_OK
     }
 
@@ -44,6 +46,6 @@ internal fun projectStatusJson(project: Project, read: Result<RepositoryStatus>)
     val status = read.getOrNull() ?: RepositoryStatus(project.config.baseRepositoryPath, null, emptyList())
     put("name", project.name)
     put("id", project.id)
-    statusJson(status.repository, status.mainBranch, status.entries).forEach { (key, value) -> put(key, value) }
+    statusJson(status.repository, status.mainBranch, status.entries, status.agentsProblem).forEach { (key, value) -> put(key, value) }
     put("error", read.exceptionOrNull()?.let(::failureReason))
 }

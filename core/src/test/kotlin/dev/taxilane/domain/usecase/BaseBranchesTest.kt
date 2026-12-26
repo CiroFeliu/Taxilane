@@ -3,9 +3,14 @@ package dev.taxilane.domain.usecase
 import dev.taxilane.domain.FakeShellCommandExecutor
 import dev.taxilane.domain.FakeShellCommandExecutor.Companion.failure
 import dev.taxilane.domain.FakeShellCommandExecutor.Companion.success
+import dev.taxilane.domain.executor.CommandExecutionException
+import dev.taxilane.domain.executor.CommandResult
 import dev.taxilane.domain.model.MainBranch
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.WorktreeError
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.test.assertFailsWith
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -100,7 +105,7 @@ class BaseBranchesTest {
             }
         }
 
-        val bases = ResolveRecordedBasesUseCase(config, executor)()
+        val bases = ResolveRecordedBasesUseCase(config, executor)().getOrThrow()
 
         assertEquals(
             mapOf(
@@ -114,10 +119,43 @@ class BaseBranchesTest {
     }
 
     @Test
-    fun `a failed read resolves no base`() = runTest {
+    fun `a failed read of the records is a failure`() = runTest {
         val executor = FakeShellCommandExecutor { failure(it, exitCode = 128, stderr = "fatal: not a git repository") }
 
-        assertEquals(emptyMap(), ResolveRecordedBasesUseCase(config, executor)())
+        assertIs<WorktreeError.GitCommandFailed>(ResolveRecordedBasesUseCase(config, executor)().exceptionOrNull())
+    }
+
+    private fun recordedOn(resolveBase: (List<String>) -> CommandResult) = FakeShellCommandExecutor {
+        if ("--get-regexp" in it) success(it, "branch.feature/TASK-1.gh-merge-base epic/redesign\n") else resolveBase(it)
+    }
+
+    @Test
+    fun `a base that runs out of time is a failure`() = runTest {
+        val executor = recordedOn { throw CommandExecutionException.TimedOut(it, 10.seconds) }
+
+        assertIs<CommandExecutionException.TimedOut>(ResolveRecordedBasesUseCase(config, executor)().exceptionOrNull())
+    }
+
+    @Test
+    fun `cancelling the resolution of the bases isn't a failure`() = runTest {
+        val executor = recordedOn { throw CancellationException("cancelled") }
+
+        assertFailsWith<CancellationException> { ResolveRecordedBasesUseCase(config, executor)() }
+    }
+
+    @Test
+    fun `a worktree's base is its record, else the main branch, and unknown when the bases can't be read`() {
+        val main = MainBranch("develop", "origin/develop")
+        val epic = MainBranch("epic/redesign", "origin/epic/redesign")
+        val read = Result.success(mapOf("feature/TASK-1" to epic))
+        val error = IllegalStateException("unreadable")
+        val unread = Result.failure<Map<String, MainBranch>>(error)
+
+        assertEquals(Result.success(epic), read.baseFor("feature/TASK-1", main))
+        assertEquals(Result.success(main), read.baseFor("feature/TASK-2", main))
+        assertEquals(Result.success(main), read.baseFor(null, main))
+        assertEquals(error, unread.baseFor("feature/TASK-1", main).exceptionOrNull())
+        assertEquals(Result.success(main), unread.baseFor(null, main))
     }
 
     @Test

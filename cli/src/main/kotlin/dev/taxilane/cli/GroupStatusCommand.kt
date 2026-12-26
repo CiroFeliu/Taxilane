@@ -2,7 +2,6 @@ package dev.taxilane.cli
 
 import dev.taxilane.domain.io.FileManager
 import dev.taxilane.domain.model.Multirepo
-import dev.taxilane.domain.model.runSuspendCatching
 import dev.taxilane.domain.usecase.MultirepoMember
 import dev.taxilane.domain.usecase.MultirepoState
 import dev.taxilane.domain.usecase.ReadGroupsUseCase
@@ -17,7 +16,7 @@ internal fun groupsReader(engine: TaxilaneEngine) = ReadGroupsUseCase(
         val project = engine.project(member.config)
         val main = project.resolveMainBranch()
         val recorded = project.readBaseBranches()
-        val resolved = runSuspendCatching { project.resolveRecordedBases.resolve(recorded.getOrElse { emptyMap() }) }
+        val resolved = project.resolveRecordedBases.resolve(recorded.getOrElse { emptyMap() })
         RepositoryBases(main.getOrNull(), resolved.getOrElse { emptyMap() }, listOf(main, recorded, resolved).all { it.isSuccess })
     },
     readStatus = { member, mainBranch, base -> engine.readWorktreeStatus(member.worktree, mainBranch, base) },
@@ -36,7 +35,9 @@ internal class GroupStatusCommand(
     }
 
     private fun printOnce(multirepo: Multirepo, state: MultirepoState, json: Boolean): Int {
-        if (json) out.append(groupStatusJson(multirepo, state).compact()).append('\n') else printLines(state)
+        val problem = agentsProblem(state.detection)
+        if (json) out.append(groupStatusJson(multirepo, state, problem).compact()).append('\n') else printLines(state)
+        noteUncheckedAgents(err, problem)
         return TaxilaneCli.EXIT_OK
     }
 

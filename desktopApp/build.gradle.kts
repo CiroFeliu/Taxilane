@@ -84,6 +84,9 @@ val desktopE2eTest by tasks.registering(Test::class) {
 tasks.test {
     exclude(e2ePackage)
     dependsOn(desktopE2eTest)
+    inputs.files(rootProject.files("desktopApp/icons/icon.png", "desktopApp/icons/icon.ico"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("packagingIcons")
 }
 
 fun macBundleVersion(version: String): String {

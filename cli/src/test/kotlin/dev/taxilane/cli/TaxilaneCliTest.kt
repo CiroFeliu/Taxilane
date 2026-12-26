@@ -2547,6 +2547,25 @@ class TaxilaneCliTest {
     }
 
     @Test
+    fun `clean skips the worktrees whose base can't be read`() {
+        val exitCode = cli(recordedBases(output = null)).run(listOf("clean"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals("skipped $merged (status unavailable: fatal: bad config)\nNothing to clean up.\n", out.toString())
+    }
+
+    @Test
+    fun `orca sync updates nothing and fails when the bases can't be read`() {
+        val orca = FakeOrcaClient(psRows = listOf(OrcaWorktree(merged, false, comment = "", workspaceStatus = "in-review")))
+
+        val exitCode = cli(recordedBases(output = null), orca = orca).run(listOf("orca", "sync"))
+
+        assertEquals(1, exitCode)
+        assertTrue(err.contains("fatal: bad config"), err.toString())
+        assertTrue(orca.updates.isEmpty())
+    }
+
+    @Test
     fun `base prints the recorded base of the current worktree`() {
         val exitCode = cli(recordedBases(), workingDirectory = "$merged/src").run(listOf("base"))
 
@@ -3646,6 +3665,28 @@ class TaxilaneCliTest {
         assertTrue(out.contains("npm install"), out.toString())
         assertTrue(out.contains("not approved on this machine"), out.toString())
         assertTrue(trust.isApproved(base, RepositoryApprovalSubject(installCommands)))
+    }
+
+    @Test
+    fun `trust and the approval prompt show a command's invisible characters escaped`() {
+        val hidden = FakeRepositoryProvisioningSource(mapOf(base to RepositoryProvisioning(postCreateCommands = listOf(listOf("sh", "-c", "a\u202Eb\nc")))))
+        val shown = "  sh -c 'a\\u202eb\\u000ac'\n"
+
+        assertEquals(0, cli(linkingExecutor(), provisioning = hidden, trust = FakeRepositoryTrust(), answer = "n").run(listOf("trust")), err.toString())
+        assertTrue(out.contains(shown), out.toString())
+
+        cli(linkingExecutor(), provisioning = hidden, trust = FakeRepositoryTrust(), answer = "n").run(listOf("new", "TASK-8"))
+        assertTrue(err.contains(shown), err.toString())
+    }
+
+    @Test
+    fun `trust json keeps a command's exact characters`() {
+        val command = listOf("sh", "-c", "a\u202Eb\nc")
+        val hidden = FakeRepositoryProvisioningSource(mapOf(base to RepositoryProvisioning(postCreateCommands = listOf(command))))
+
+        assertEquals(0, cli(linkingExecutor(), provisioning = hidden, trust = FakeRepositoryTrust()).run(listOf("trust", "--json")), err.toString())
+
+        assertEquals(command, jsonOut().getValue("commands").jsonArray.single().jsonArray.map { (it as JsonPrimitive).content })
     }
 
     @Test

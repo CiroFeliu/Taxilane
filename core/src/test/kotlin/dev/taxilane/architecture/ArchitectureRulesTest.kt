@@ -203,6 +203,21 @@ class ArchitectureRulesTest {
     }
 
     @Test
+    fun `texts of the CLI and the app don't show a declared command as it is`() {
+        val command = main(
+            "cli/src/main/kotlin/A.kt",
+            "append(\"run \${pool.acquireSource}\")\nout.line(subject.commands.joinToString())\nval a = command.joinToString(\" \")\n" +
+                "append(\"run \${ShellQuoting.shownCommand(pool.acquireSource)}\")\nval b = names.joinToString()\n",
+        )
+        val view = main("desktopApp/src/main/kotlin/B.kt", "Text(\"\${pool.releaseSource}\")\nsubject.commands.forEach { Text(ShellQuoting.shownCommand(it)) }\n")
+        val message = "shows a declared command as it is; use ShellQuoting.shownCommand"
+        assertEquals(
+            listOf(1, 2, 3).map { "cli/src/main/kotlin/A.kt:$it: $message" } + "desktopApp/src/main/kotlin/B.kt:1: $message",
+            ShownCommands.violations(tree(command, view)),
+        )
+    }
+
+    @Test
     fun `files directly in an exempt folder have no length limit, and exemptions fail once stale`() {
         fun lines(count: Int) = "val a = 1\n".repeat(count)
         val i18n = "desktopApp/src/main/kotlin/dev/taxilane/ui/i18n"

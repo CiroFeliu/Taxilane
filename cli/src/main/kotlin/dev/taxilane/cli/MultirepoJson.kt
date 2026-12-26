@@ -141,8 +141,9 @@ fun skippedByLocalFiles(blockedBy: List<String>): String =
 private val GroupRepositoryOutcome.label: String
     get() = name.lowercase()
 
-fun groupStatusJson(multirepo: Multirepo, state: MultirepoState): JsonObject = buildJsonObject {
+fun groupStatusJson(multirepo: Multirepo, state: MultirepoState, agentsProblem: String? = null): JsonObject = buildJsonObject {
     put("path", multirepo.folder)
+    agentsProblem?.let { put("agentsProblem", it) }
     put("groups", buildJsonArray {
         state.groups.forEach { group ->
             add(buildJsonObject {

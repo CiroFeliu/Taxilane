@@ -61,6 +61,13 @@ class WorktreeErrorTest {
         assertEquals("45 s", Duration.ofSeconds(45).toWaitText())
     }
     @Test
+    fun `an invalid declaration can't forge lines of its error`() {
+        val error = WorktreeError.InvalidRepositoryConfig("/a\u202Eb", "unclosed placeholder in \"x\napproved on this machine\"")
+
+        assertEquals("Can't read /a\\u202eb: unclosed placeholder in \"x\\u000aapproved on this machine\"", error.message)
+    }
+
+    @Test
     fun `errors add their detail only when there is one`() {
         val command = listOf("git", "status")
         val withAndWithout = listOf(

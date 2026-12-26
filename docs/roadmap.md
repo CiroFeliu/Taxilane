@@ -150,6 +150,7 @@ Taxilane 1.0.0 keeps the ShogunAi names working until January 10, 2027, and the 
 - Keeping Claude Code's `settings.json` and the agents' instructions file linked when they are symbolic links, as Herdr's `config.toml` now is, once each write checks that a link in a repository can't lead it outside.
 - Matching the sessions Orca and the Herdr app report to their Claude processes by session id, once they report it, instead of in order of urgency.
 - Showing in the desktop app's Clean up the emulators it couldn't stop, as removing one worktree now does, and keeping a removal's resource release alive when its project's holder is replaced mid-release.
+- Finding running agents on Windows, which has no `ps` or `lsof`: today only the ones Herdr, its app and Orca report are known, and `status`, `clean` and `remove` say it on every run.
 
 ### The build turn everywhere
 
@@ -202,7 +203,7 @@ Provisioning and bounded resources for the stacks where a fresh worktree is furt
 - Moving the other files in `~/.taxilane` (`compose-projects.json`, `orca.json`, `derived-data-sizes.json`, environment state, device queue, desktop turn, agent sessions, provisioning records and physical devices) to the versioned machine file that `projects.json`, `settings.json`, `trust.json` and `multirepos.json` use.
 - Removing Cmd/Ctrl+E, kept for one release as an alias of Cmd/Ctrl+O when the shortcut moved to the default runner.
 - Taking the system out of the domain: the 13 domain files on the architecture tests' exception list still use `java.io.File`, `java.nio.file` or `System.getProperty` directly, instead of a port or an `osName` parameter.
-- Emptying the exception lists of the design rules: runners wired once in the engine, worktree results that don't grow a field per runner or platform, use case constructors without defaults, and use cases that throw only typed errors.
+- Emptying the exception lists of the design rules: worktree results that don't grow a field per runner or platform, use case constructors without defaults, and use cases that throw only typed errors.
 - Teaching `FakeGitRepositories` the ignore patterns of `git ls-files`, with their scenarios in the git contract battery, and moving the tests that use `FakeFileManager` to `InMemoryFileManager`.
 - Paying down the detekt baselines module by module.
 - Emptying the list of use cases that discard a failure without reporting it.

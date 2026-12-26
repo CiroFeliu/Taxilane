@@ -48,12 +48,12 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.unit.dp
 import dev.taxilane.domain.model.EditorId
 import dev.taxilane.domain.model.Project
-import dev.taxilane.ui.components.DialogSize
 import dev.taxilane.ui.components.Field
 import dev.taxilane.ui.components.PathField
 import dev.taxilane.ui.components.TaxilaneDialog
 import dev.taxilane.ui.LocalPathPicker
 import dev.taxilane.domain.model.AgentLaunchConfig
+import dev.taxilane.domain.model.printable
 import dev.taxilane.ui.components.DangerTextButton
 import dev.taxilane.ui.components.DropdownSelector
 import dev.taxilane.ui.components.IconAction
@@ -79,7 +79,6 @@ private val ContentMaxWidth = 720.dp
 private val IndexMinContentWidth = 1000.dp
 private val IndexWidth = 200.dp
 private val LocalFilesListMaxHeight = 160.dp
-private val PreviewMaxHeight = 280.dp
 private const val BasePathSettleDelayMillis = 400L
 private const val SaveBarAnimationMillis = 150
 private const val SectionActivationOffsetPx = 48
@@ -273,29 +272,6 @@ private fun Modifier.trackTop(
     section: SettingsSectionId,
     tops: MutableMap<SettingsSectionId, Int>,
 ): Modifier = onGloballyPositioned { tops[section] = it.positionInParent().y.toInt() }
-
-@Composable
-private fun RepositoryPreviewDialog(content: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    val strings = LocalStrings.current
-    TaxilaneDialog(
-        title = strings.repositoryPreviewTitle,
-        onDismissRequest = onDismiss,
-        size = DialogSize.Medium,
-        confirm = { PrimaryButton(onClick = onConfirm) { Text(strings.repositoryPreviewConfirm) } },
-        dismiss = { NeutralTextButton(onClick = onDismiss) { Text(strings.cancel) } },
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Text(strings.repositoryPreviewMessage)
-            Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth().heightIn(max = PreviewMaxHeight)) {
-                Text(
-                    content,
-                    style = TaxilaneTheme.typography.data,
-                    modifier = Modifier.verticalScroll(rememberScrollState()).padding(Spacing.sm),
-                )
-            }
-        }
-    }
-}
 
 @Composable
 private fun SectionIndex(
@@ -812,7 +788,7 @@ private fun RepositoryProvisioningList(
 
     when {
         state is RepositoryProvisioningState.Unreadable -> Text(
-            strings.repositoryConfigUnreadable(state.path) + (state.detail?.let { "\n$it" } ?: ""),
+            strings.repositoryConfigUnreadable(state.path) + state.detail?.let { "\n${printable(it)}" }.orEmpty(),
             color = TaxilaneTheme.status.danger.color,
         )
         rows.isEmpty() && commandCount == 0 -> Text(strings.repositoryProvisioningEmpty)

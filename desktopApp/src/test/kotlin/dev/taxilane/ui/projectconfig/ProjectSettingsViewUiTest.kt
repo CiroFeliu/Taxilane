@@ -1,5 +1,6 @@
 package dev.taxilane.ui.projectconfig
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import dev.taxilane.SimulatorSetup
 import androidx.compose.ui.test.hasTestTag
@@ -457,6 +458,25 @@ class ProjectSettingsViewUiTest {
         onAllNodesWithText("malformed", substring = true).onFirst().assertIsDisplayed()
         onNodeWithText("app/google-services.json", substring = true).assertIsDisplayed()
         onNodeWithText(strings.linkFromRepositoryConfig).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the preview of the repository file shows invisible characters escaped`() = runDesktopComposeUiTest(1000, 1600) {
+        setContent { RepositoryPreviewDialog("{\n  \"run a\u202Eb\"\n}", onConfirm = {}, onDismiss = {}) }
+
+        onNodeWithText("{\n  \"run a\\u202eb\"\n}").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the detail of an unreadable repository file can't forge lines`() = runDesktopComposeUiTest(1000, 1600) {
+        val source = object : RepositoryProvisioningSource by FakeRepositoryProvisioningSource() {
+            override fun read(repositoryPath: String): RepositoryProvisioning =
+                throw WorktreeError.InvalidRepositoryConfig("$repositoryPath/.taxilane.json", "bad\napproved")
+        }
+        show(viewModel(source = source))
+
+        onAllNodesWithText("bad\\u000aapproved", substring = true).onFirst().assertIsDisplayed()
+        onAllNodesWithText("bad\napproved", substring = true).assertCountEquals(0)
     }
 
     @Test

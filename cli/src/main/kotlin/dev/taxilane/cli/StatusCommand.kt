@@ -25,7 +25,12 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
-internal data class RepositoryStatus(val repository: String, val mainBranch: String?, val entries: List<WorktreeEntry>)
+internal data class RepositoryStatus(
+    val repository: String,
+    val mainBranch: String?,
+    val entries: List<WorktreeEntry>,
+    val agentsProblem: String? = null,
+)
 
 internal data class GitRead(
     val worktrees: List<Worktree>,
@@ -67,23 +72,26 @@ internal class RepositoryStatusReader(
     suspend fun read(config: ProjectConfig, machineRead: Deferred<MachineReads>, permits: Semaphore): RepositoryStatus {
         val worktrees = engine.project(config).listWorktrees().getOrThrow()
         return coroutineScope {
-            val agentsRead = async { detectAgents(listOf(config to worktrees), AgentDetection.NONE).agents }
+            val agentsRead = async { detectAgents(listOf(config to worktrees), AgentDetection.NONE) }
             val git = readGit(config, worktrees, permits)
-            assemble(config, git, agentsRead.await(), machineRead.await())
+            assembleOnce(config, git, agentsRead.await(), machineRead.await())
         }
     }
 
     suspend fun readAll(configs: List<ProjectConfig>, machineRead: Deferred<MachineReads>, permits: Semaphore): List<Result<RepositoryStatus>> = coroutineScope {
         val listed = configs.map { config -> async { permits.withPermit { listWorktrees(config) } } }.awaitAll()
         val readable = configs.zip(listed).mapNotNull { (config, worktrees) -> worktrees.getOrNull()?.let { config to it } }
-        val agentsRead = async { detectAgents(readable, AgentDetection.NONE).agents }
+        val agentsRead = async { detectAgents(readable, AgentDetection.NONE) }
         val gitReads = configs.zip(listed).map { (config, worktrees) ->
             async { worktrees.fold({ runSuspendCatching { readGit(config, it, permits) } }, { Result.failure(it) }) }
         }.awaitAll()
-        val agents = agentsRead.await()
+        val detection = agentsRead.await()
         val machine = machineRead.await()
-        configs.zip(gitReads).map { (config, git) -> git.map { assemble(config, it, agents, machine) } }
+        configs.zip(gitReads).map { (config, git) -> git.map { assembleOnce(config, it, detection, machine) } }
     }
+
+    private suspend fun assembleOnce(config: ProjectConfig, git: GitRead, detection: AgentDetection, machine: MachineReads): RepositoryStatus =
+        assemble(config, git, detection.agents, machine).copy(agentsProblem = agentsProblem(detection))
 
     suspend fun listWorktrees(config: ProjectConfig): Result<List<Worktree>> = runSuspendCatching {
         val repository = config.baseRepositoryPath
@@ -97,7 +105,7 @@ internal class RepositoryStatusReader(
             val mainBranchRead = async { permits.withPermit { project.resolveMainBranch() } }
             val basesRead = async { permits.withPermit { project.readBaseBranches() } }
             val bases = basesRead.await()
-            val resolvedBasesResult = runSuspendCatching { permits.withPermit { project.resolveRecordedBases.resolve(bases.getOrElse { emptyMap() }) } }
+            val resolvedBasesResult = permits.withPermit { project.resolveRecordedBases.resolve(bases.getOrElse { emptyMap() }) }
             val resolvedBases = resolvedBasesResult.getOrElse { emptyMap() }
             val mainBranchResult = mainBranchRead.await()
             val mainBranch = mainBranchResult.getOrNull()

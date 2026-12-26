@@ -7,20 +7,15 @@ import dev.taxilane.infrastructure.NotificationHelperLocator
 import dev.taxilane.ui.shell.LegacyLeftoversActions
 import dev.taxilane.ui.shell.LegacyLeftoversState
 import dev.taxilane.diagnostics.diagnosticsRedactor
-import dev.taxilane.domain.io.AgentRunner
 import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.usecase.DescribeAgentSessionsUseCase
-import dev.taxilane.domain.usecase.FocusOrcaTerminalUseCase
 import dev.taxilane.domain.usecase.HerdrAppFolder
-import dev.taxilane.domain.usecase.HerdrAgentRunner
+import dev.taxilane.domain.model.AGENT_START_SECONDS
+import dev.taxilane.domain.usecase.isLiveClaudeProcess
+import dev.taxilane.engine.AgentRunnerFactory
 import dev.taxilane.engine.EngineOptions
 import dev.taxilane.engine.TaxilaneEngine
 import dev.taxilane.infrastructure.hostEnginePorts
-import dev.taxilane.domain.usecase.OrcaAgentLauncher
-import dev.taxilane.domain.usecase.OrcaAgentRunner
-import dev.taxilane.domain.usecase.HerdrAppAgentLauncher
-import dev.taxilane.domain.usecase.HerdrAppAgentRunner
-import dev.taxilane.domain.usecase.OpenWorktreeInHerdrAppUseCase
 import dev.taxilane.domain.model.HerdrAppError
 import dev.taxilane.domain.model.RunnerOpening
 import dev.taxilane.domain.model.MainBranch
@@ -125,7 +120,6 @@ import dev.taxilane.domain.usecase.ListLocalFileCandidatesUseCase
 import dev.taxilane.domain.model.WorktreeComposeState
 import dev.taxilane.domain.usecase.COMPOSE_PROJECT_NAME
 import dev.taxilane.domain.usecase.worktreeComposeProjectName
-import dev.taxilane.domain.usecase.ClaudeSessionNaming
 import dev.taxilane.domain.usecase.OrcaSyncItem
 import dev.taxilane.domain.usecase.OrcaWorktreeSync
 import dev.taxilane.domain.usecase.CopyWorktreeLaunchCommandUseCase
@@ -144,8 +138,6 @@ import dev.taxilane.domain.usecase.FetchRemoteUseCase
 import dev.taxilane.domain.usecase.ListBranchesUseCase
 import dev.taxilane.domain.usecase.ListWorktreesUseCase
 import dev.taxilane.domain.usecase.MeasureWorktreeSizeUseCase
-import dev.taxilane.domain.usecase.OpenWorktreeInHerdrUseCase
-import dev.taxilane.domain.usecase.HerdrAgentLauncher
 import dev.taxilane.domain.usecase.ReadGitMetadataFingerprintUseCase
 import dev.taxilane.domain.usecase.ReadWorktreeStatusUseCase
 import dev.taxilane.domain.usecase.ProvisionResult
@@ -181,6 +173,7 @@ import kotlinx.coroutines.Dispatchers
 import dev.taxilane.infrastructure.desktopAgentNotifications
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.seconds
 
 class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvironment.forDesktopApp()) {
     init {
@@ -410,8 +403,6 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
     )
 
     suspend fun refreshCadence(): RefreshCadence = withContext(Dispatchers.IO) { resolveRefreshCadence() }
-    private val claudeSessions = ports.claudeSessions
-    private val herdrLauncher = HerdrAgentLauncher(herdrClient, registry = claudeSessions)
     val herdrPlugin = HerdrPluginSettings(HerdrPluginHealth(herdrClient))
     val machineUninstall = MachineUninstall(
         fileManager,
@@ -426,24 +417,17 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         HerdrPluginHealth(herdrClient),
         installChannel::invoke,
     )
-    private val processEnvironment = SystemProcessEnvironmentReader(shellCommandExecutor)
-
-    private fun orcaSessionNaming() = ClaudeSessionNaming(claudeSessions, processEnvironment = processEnvironment)
-    private val orcaLauncher by lazy { OrcaAgentLauncher(orcaClient, orcaSessionNaming()) }
-    private val herdrAppLauncher by lazy { HerdrAppAgentLauncher(herdrAppClient, orcaSessionNaming(), hostEnvironment.os.isWindows) }
-
-    private val agentRunners: Map<RunnerId, AgentRunner> = listOf(
-        HerdrAgentRunner(herdrClient, resolveEnvironment, herdrLauncher),
-        OrcaAgentRunner(
-            orcaClient,
-            resolveEnvironment,
-            orcaLauncher,
-            runningEmulator = { config, path -> readEmulatorStates.runningSerial(config, path) },
-            runningSimulator = { config, path -> readSimulatorStates.runningUdid(config, path) },
-            heldPhysicalDevice = { path -> physicalDeviceLedger.connectedAndroidSerial(path) },
-        ),
-        HerdrAppAgentRunner(herdrAppClient, resolveEnvironment, herdrAppLauncher),
-    ).associateBy { it.id }
+    private val runnerFactory = AgentRunnerFactory(
+        engine,
+        SystemProcessEnvironmentReader(shellCommandExecutor),
+        AGENT_START_SECONDS.seconds,
+        ::isLiveClaudeProcess,
+        hostEnvironment.os.isWindows,
+    )
+    private val herdrRunner = runnerFactory.herdr(takesFocus = true)
+    private val orcaRunner = runnerFactory.orca(takesFocus = true)
+    private val herdrAppRunner = runnerFactory.herdrApp(takesFocus = true)
+    private val agentRunners = listOf(herdrRunner, orcaRunner, herdrAppRunner).associateBy { it.id }
     private val readPool = engine.readPool
     private val trimGradleDaemons = engine.trimGradleDaemons
     val resources = ResourcePreferences(resourceLimitsRepository, resolveResourceLimits, showsSimulators = appleSimulators.isSupported(), showsDerivedDataQuota = derivedDataSource.isSupported())
@@ -460,7 +444,6 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         forceRelease = { withContext(Dispatchers.IO) { engine.releaseDesktopTurn.force() } },
     )
     val agentNotifications = desktopAgentNotifications(hostEnvironment, shellCommandExecutor, settingsFile, diagnosticsLog, languagePreferenceRepository::load)
-    private val physicalDeviceLedger = engine.physicalDeviceLedger
     private val readPhysicalDevices = engine.readPhysicalDevices
     private val releasePhysicalDevice = engine.releasePhysicalDevice
     private val managePhysicalDevices = engine.managePhysicalDevices
@@ -760,19 +743,13 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
 
         herdr = HerdrUseCases(
             worktreesRoot = { withContext(Dispatchers.IO) { runCatching { herdrConfig.worktreesRoot() }.getOrNull() } },
-            open = OpenWorktreeInHerdrUseCase(config, herdrClient, resolveEnvironment, herdrLauncher)::invoke,
+            open = { worktree, agent -> herdrRunner.open(config, worktree, agent, newSession = false) },
             openWorkspaces = project.closeHerdrWorkspaces::openWorkspaces,
             focusAgent = { paneId -> runCatching { herdrClient.focusAgent(paneId) } },
         ),
-        orca = OrcaUseCases(
-            open = openWorktreeInOrca(config, engine, orcaClient, orcaLauncher)::invoke,
-            withTerminals = { paths -> withContext(Dispatchers.IO) { engine.closeOrcaTerminals.withTerminals(paths) } },
-            origins = orcaReader::origins,
-            ports = orcaReader::ports,
-            focus = FocusOrcaTerminalUseCase(orcaClient)::invoke,
-        ),
+        orca = orcaUseCases(config, engine, orcaRunner),
         herdrApp = HerdrAppUseCases(
-            open = { worktree, agent, terminal -> OpenWorktreeInHerdrAppUseCase(config, resolveEnvironment, herdrAppLauncher)(worktree, agent, terminal = terminal) },
+            open = { worktree, agent, terminal -> herdrAppRunner.open(config, worktree, agent, newSession = false, terminal = terminal) },
             withHolders = { paths -> withContext(Dispatchers.IO) { engine.closeHerdrAppSpaces.holders(paths).keys } },
             folder = { herdrAppFolder(ports.herdrAppConfig, ports.herdrApp, tools.defaultRunner) },
         ),
@@ -859,7 +836,7 @@ data class WorktreeUseCases(
     val copyLaunchCommand: CopyWorktreeLaunchCommandUseCase,
     val repair: RepairWorktreesUseCase,
     val resolveMainBranch: ResolveMainBranchUseCase,
-    val resolveRecordedBases: suspend () -> Map<String, MainBranch> = { emptyMap() },
+    val resolveRecordedBases: suspend () -> Result<Map<String, MainBranch>> = { Result.success(emptyMap()) },
     val readStatus: ReadWorktreeStatusUseCase,
     val cleanUp: CleanUpWorktreesUseCase,
     val detectAgents: suspend (List<Worktree>) -> AgentDetection,
