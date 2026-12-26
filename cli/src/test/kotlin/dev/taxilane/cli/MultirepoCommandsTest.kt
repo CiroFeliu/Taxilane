@@ -39,6 +39,7 @@ import dev.taxilane.domain.model.XcodeProvider
 import dev.taxilane.domain.model.SharedVariablesDeclaration
 import dev.taxilane.domain.usecase.ResolveMultirepoUseCase
 import dev.taxilane.domain.model.approvalSubject
+import dev.taxilane.domain.model.hasInvisibleCharacters
 import dev.taxilane.domain.model.parseEnvironmentVariable
 import dev.taxilane.domain.model.HerdrWorkspace
 import dev.taxilane.domain.model.HerdrPane
@@ -1385,7 +1386,7 @@ class MultirepoCommandsTest {
         multirepos.declarations[folder] = declaration.copy(repos = declaration.repos + ("api" to "product-api\u001b[2K\r"))
         err.clear()
         assertEquals(1, cli(multirepos = multirepos).run(listOf("multirepo", "trust", "--yes")))
-        assertTrue(err.contains("control characters") && !err.contains("\u001b"))
+        assertTrue(err.contains("control or invisible characters") && !err.contains("\u001b"))
         assertTrue(multirepos.known.isEmpty())
 
         err.clear()
@@ -2188,7 +2189,7 @@ class MultirepoCommandsTest {
 
         out.clear()
         assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list")))
-        assertEquals("$folder  unavailable: invalid-declaration (the path of 'app' contains control characters)", out.toString().trim())
+        assertEquals("$folder  unavailable: invalid-declaration (the path of 'app' contains control or invisible characters)", out.toString().trim())
     }
 
     @Test
@@ -2209,5 +2210,92 @@ class MultirepoCommandsTest {
         assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list")))
 
         assertTrue(out.contains("  app  $appBase  project=product\\udb40\\udc67app"))
+    }
+
+    private val oddFolder = "/home/dev/projects/pro\u202Educt"
+    private val oddShown = "/home/dev/projects/pro\\u202educt"
+    private val oddDeclaration = MultirepoDeclaration(repos = linkedMapOf("app" to "app"), worktreesRoot = "/home/dev/worktrees")
+
+    private fun oddMultirepo(declared: MultirepoDeclaration = oddDeclaration): FakeMultirepoSource {
+        git.repository("$oddFolder/app")
+        fileManager.writeText("$oddFolder/app", "")
+        fileManager.writeText(oddFolder, "")
+        return FakeMultirepoSource(mapOf(oddFolder to declared))
+    }
+
+    private fun oddRun(vararg args: String, multirepos: FakeMultirepoSource, answer: String? = null, input: String = ""): String {
+        out.clear()
+        err.clear()
+        cli(workingDirectory = oddFolder, multirepos = multirepos, answer = answer, input = input).run(args.toList())
+        val printed = out.toString() + err
+        assertEquals(emptyList(), printed.lines().filter(::hasInvisibleCharacters))
+        return printed
+    }
+
+    @Test
+    fun `the multirepo commands escape the invisible characters of its name and paths`() {
+        val multirepos = oddMultirepo()
+
+        val shown = oddRun("multirepo", "show", multirepos = multirepos)
+        assertTrue("pro\\u202educt  $oddShown" in shown && "  app  $oddShown/app" in shown, shown)
+        assertEquals("pro\\u202educt shares no variables", oddRun("multirepo", "env", multirepos = multirepos).trim())
+        assertTrue("pro\\u202educt has no default repositories" in oddRun("new", "TASK-1", multirepos = multirepos))
+        assertTrue("no group matches 'TASK-9' in pro\\u202educt" in oddRun("open", "TASK-9", "--herdr", multirepos = multirepos))
+        assertTrue("opened $oddShown in Herdr" in oddRun("open", "--herdr", multirepos = multirepos))
+        assertEquals("deleted $oddShown/.taxilane-multirepo.json", oddRun("multirepo", "delete", multirepos = multirepos).trim())
+    }
+
+    @Test
+    fun `multirepo init and add-repo escape the paths they print and propose`() {
+        val multirepos = FakeMultirepoSource()
+        git.repository("$oddFolder/app")
+        fileManager.writeText("$oddFolder/app", "")
+
+        assertEquals("$oddShown/.taxilane-multirepo.json", oddRun("multirepo", "init", "--worktrees-root", "$oddFolder/w", multirepos = multirepos).trim())
+        multirepos.declarations[oddFolder] = oddDeclaration.copy(repos = emptyMap(), worktreesRoot = ".")
+        oddRun("multirepo", "trust", "--yes", multirepos = multirepos)
+        val added = oddRun("multirepo", "add-repo", "app", "$oddFolder/app", multirepos = multirepos, answer = "y")
+
+        assertTrue("added app ($oddShown/app), registered as a project" in added, added)
+        assertTrue("worktrees of app go to $oddShown/app" in added, added)
+        assertTrue("Keep the new worktrees of app in $oddShown/app?" in added, added)
+    }
+
+    @Test
+    fun `registering an existing multirepo escapes the folders of its projects`() {
+        val multirepos = FakeMultirepoSource(mapOf(oddFolder to oddDeclaration.copy(worktreesRoot = ".")), known = emptyList(), approveAll = false)
+        oddMultirepo()
+
+        val registered = oddRun("multirepo", "init", "--yes", "--use-worktrees-root", multirepos = multirepos)
+
+        assertTrue("registered app as a project; its worktrees go to $oddShown/app" in registered, registered)
+    }
+
+    @Test
+    fun `the errors and the agent's context about a multirepo escape its invisible characters`() {
+        assertTrue("No multirepo found at $oddShown" in oddRun("multirepo", "show", multirepos = FakeMultirepoSource()))
+        val invalid = oddRun("multirepo", "show", multirepos = oddMultirepo(oddDeclaration.copy(defaultRepos = listOf("web"))))
+        assertTrue("$oddShown/.taxilane-multirepo.json: 'web' isn't a declared repository" in invalid, invalid)
+        val context = oddRun("hook", "session-start", multirepos = oddMultirepo(), input = """{"cwd": "$oddFolder"}""")
+        assertTrue(context.startsWith("Taxilane multirepo pro\\u202educt at $oddShown"), context)
+    }
+
+    @Test
+    fun `the json output keeps the exact name and paths of a multirepo`() {
+        cli(workingDirectory = oddFolder, multirepos = oddMultirepo()).run(listOf("multirepo", "show", "--json"))
+
+        assertTrue(oddFolder in json().toString())
+    }
+
+    @Test
+    fun `the group commands escape the paths of the worktrees inside the multirepo`() {
+        val multirepos = oddMultirepo(oddDeclaration.copy(worktreesRoot = "."))
+        projects.save(Project("odd", "app", ProjectConfig("$oddFolder/app", oddFolder, emptyList())))
+
+        assertTrue("app: created $oddShown/TASK-1 on feature/TASK-1" in oddRun("new", "TASK-1", "--repos", "app", multirepos = multirepos))
+        assertTrue("already in the group at $oddShown/TASK-1" in oddRun("new", "TASK-1", "--repos", "app", multirepos = multirepos))
+        with(git) { repositories.first { it.base == "$oddFolder/app" }.worktree("$oddFolder/TASK-2", "feature/TASK-2", merged = true) }
+        assertTrue("$oddShown/TASK-1" in oddRun("status", multirepos = multirepos))
+        assertTrue("would remove app $oddShown/TASK-2" in oddRun("clean", multirepos = multirepos))
     }
 }

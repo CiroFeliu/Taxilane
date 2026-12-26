@@ -28,7 +28,7 @@ fun UnavailableMultirepoView(multirepo: UnavailableMultirepo, onTryAgain: () -> 
     val strings = LocalStrings.current
     EmptyState(
         icon = Icons.Default.FolderOff,
-        title = "${multirepo.name} · ${strings.multirepoUnavailable}",
+        title = "${multirepo.shownName} · ${strings.multirepoUnavailable}",
         message = strings.unavailabilityOf(multirepo.folder, multirepo.reason),
         action = StateAction(strings.tryAgain, onTryAgain),
         link = StateAction(strings.remove, onRemove),
@@ -45,6 +45,6 @@ fun RemoveMultirepoDialog(multirepo: UnavailableMultirepo, onConfirm: () -> Unit
         confirm = { DangerButton(onClick = onConfirm) { Text(strings.remove) } },
         dismiss = { NeutralTextButton(onClick = onDismiss) { Text(strings.cancel) } },
     ) {
-        Text(strings.removeMultirepoMessage(multirepo.name))
+        Text(strings.removeMultirepoMessage(multirepo.shownName))
     }
 }

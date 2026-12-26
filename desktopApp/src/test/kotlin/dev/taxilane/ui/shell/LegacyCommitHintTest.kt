@@ -35,4 +35,11 @@ class LegacyCommitHintTest {
         assertEquals(listOf("Reinicia el terminal y Claude Code para que vean el comando taxilane."), legacyMigrationNotes(report(emptyList(), emptyList()).copy(restartNeeded = true), SpanishStrings))
         assertEquals(emptyList(), legacyMigrationNotes(report(emptyList(), emptyList()), EnglishStrings))
     }
+
+    @Test
+    fun `the hint escapes the invisible characters of the files`() {
+        val odd = report(listOf("/r/a\u202Eb"), listOf("/r/c\u3164"))
+
+        assertEquals("Commit /r/a\\u202eb and the removal of /r/c\\u3164.", legacyCommitHint(odd, EnglishStrings))
+    }
 }

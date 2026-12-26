@@ -1,5 +1,7 @@
 package dev.taxilane.architecture
 
+import dev.taxilane.domain.model.invisibleCharacters
+
 private const val DOMAIN = "$PROJECT_PACKAGE.domain"
 private const val MODEL = "$DOMAIN.model"
 private const val EXECUTOR = "$DOMAIN.executor"
@@ -120,19 +122,41 @@ object NoComments {
 
 object InvisibleCharacters {
 
-    private val separators = setOf(0x2028, 0x2029)
-
-    private fun isInvisible(codePoint: Int): Boolean =
-        Character.getType(codePoint) == Character.FORMAT.toInt() || codePoint in separators
-
     fun violations(tree: SourceTree): List<String> = tree.allSources.flatMap { source ->
         source.text.split('\n').withIndex().flatMap { (index, line) ->
-            line.codePoints().toArray().filter(::isInvisible)
+            invisibleCharacters(line).filterNot(Character::isISOControl)
                 .map { source.violation(index + 1, "invisible character U+${it.hex()}; remove it, or escape it in a string literal") }
         }
     }
 
     private fun Int.hex(): String = toString(16).uppercase().padStart(4, '0')
+}
+
+object InvisibleCharacterDefinition {
+
+    const val HOME = "core/src/main/kotlin/dev/taxilane/domain/model/PrintableText.kt"
+
+    private val classification = Regex("""\b(Character|CharCategory)\.FORMAT\b""")
+    private val pattern = Regex("""\\p\{(Is)?Cf}""")
+
+    fun violations(tree: SourceTree): List<String> =
+        tree.kotlinSources.filter { it.isProduction && it.path != HOME }.flatMap { source ->
+            val lines = source.scanned.code.withIndex().filter { classification.containsMatchIn(it.value) }.map { it.index + 1 } +
+                source.scanned.literals.filter { pattern.containsMatchIn(it.text) }.map { it.line }
+            lines.map { source.violation(it, "decides what an invisible character is; use hasInvisibleCharacters or printable") }
+        }
+}
+
+object ShownMultirepos {
+
+    private const val VALUE = """(?:\w+\??\.)*\w*[mM]ultirepo\w*\??\.(?:name|folder|folderName|parentFolder|declarationPath|worktreesRoot)"""
+    private val shown = Regex("""\$\{$VALUE}|\b(?:line|append|Text)\((?:text = )?$VALUE\s*[,)]""")
+
+    fun violations(tree: SourceTree): List<String> =
+        (tree.production("cli") + tree.production("desktopApp")).flatMap { source ->
+            source.text.split('\n').withIndex().filter { shown.containsMatchIn(it.value) }
+                .map { source.violation(it.index + 1, "shows a multirepo's name or path as it is; use shownName or printable") }
+        }
 }
 
 object ArgvCommands {

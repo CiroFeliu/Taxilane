@@ -61,7 +61,7 @@ internal fun herdrAgentNotStartedMessage(paneId: String, command: String, lostFo
         "The agent `$command` didn't start in Herdr pane $paneId within $AGENT_START_SECONDS seconds; the pane is left open"
     } else {
         "The agent `$command` didn't start in Herdr pane $paneId: its shell's current directory no longer exists " +
-            "(the folder was deleted, or its disk was mounted again). Run `cd ${ShellQuoting.posix(lostFolder)}` in that pane " +
+            "(the folder was deleted, or its disk was mounted again). Run `cd ${ShellQuoting.posix(printable(lostFolder))}` in that pane " +
             "and start the agent, or close the pane and open the worktree in Herdr again"
     }
 

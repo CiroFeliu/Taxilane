@@ -75,23 +75,33 @@ enum class JavaSource { ENVIRONMENT, GRADLE_PROPERTY, DAEMON_CRITERIA }
 sealed interface MultirepoProblem {
     val blocking: Boolean get() = false
 
+    fun printable(): MultirepoProblem = this
+
     data object DeclarationMissing : MultirepoProblem
 
     data class InvalidDeclaration(val path: String, val detail: String?) : MultirepoProblem {
+        override fun printable() = copy(path = printable(path), detail = detail?.let(::printable))
         override val blocking: Boolean get() = true
     }
 
-    data class ReadFailed(val path: String, val detail: String?) : MultirepoProblem
+    data class ReadFailed(val path: String, val detail: String?) : MultirepoProblem {
+        override fun printable() = copy(path = printable(path), detail = detail?.let(::printableLines))
+    }
 
     data class RepositoryMissing(val alias: String, val path: String) : MultirepoProblem {
+        override fun printable() = copy(alias = printable(alias), path = printable(path))
         override val blocking: Boolean get() = true
     }
 
     data object NotTrusted : MultirepoProblem
 
-    data class ListingFailed(val alias: String, val detail: String?) : MultirepoProblem
+    data class ListingFailed(val alias: String, val detail: String?) : MultirepoProblem {
+        override fun printable() = copy(alias = printable(alias), detail = detail?.let(::printableLines))
+    }
 
-    data class GroupWorktreeMissing(val branch: String, val alias: String, val path: String) : MultirepoProblem
+    data class GroupWorktreeMissing(val branch: String, val alias: String, val path: String) : MultirepoProblem {
+        override fun printable() = copy(branch = printable(branch), alias = printable(alias), path = printable(path))
+    }
 }
 
 data class InstallationCheck(val state: CheckState, val finding: InstallationFinding)
@@ -178,5 +188,16 @@ sealed interface InstallationFinding {
         val problems: List<MultirepoProblem>,
     ) : InstallationFinding {
         override val id: String get() = "multirepo:$name"
+
+        val hasExactFolderShown: Boolean get() = !hasInvisibleCharacters(folder)
+
+        val trustCommand: String get() = "taxilane multirepo trust ${if (hasExactFolderShown) folder else "<folder>"}"
+
+        fun printable(): MultirepoCheck = copy(
+            folder = printable(folder),
+            name = printable(name),
+            repositories = repositories.map(::printable),
+            problems = problems.map(MultirepoProblem::printable),
+        )
     }
 }

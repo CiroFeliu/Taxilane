@@ -10,8 +10,9 @@ Issue: #492
 - Errors escape the name or the path they carry, not the whole message, so Git's line breaks are kept.
 - One definition of invisible character, used to escape and to validate. It adds the characters Unicode defines as invisible by default (variation selectors, Hangul fillers such as U+3164, the combining grapheme joiner) and the blank braille pattern U+2800.
 - U+FE0F stays allowed only where an emoji needs it, as in `❤️` or `1️⃣`. Anywhere else it's an invisible character.
-- A declaration, `env`, `envFile` or pool template that holds one of the added characters becomes invalid.
-- The diagnostic report and log keep hiding a path that is shown escaped.
+- A declaration, `env`, `envFile` or pool's variable that holds one of the added characters becomes invalid.
+- `multirepo init`, `add-repo` and `worktrees-root` fail instead of writing a path that would be rejected.
+- The diagnostic report and log keep hiding a path that is shown escaped, and the report hides the multirepo's name.
 
 ## Capabilities
 

@@ -33,6 +33,16 @@ class RepositoryArchitectureTest {
     }
 
     @Test
+    fun `one file decides what an invisible character is`() {
+        assertEquals(emptyList(), InvisibleCharacterDefinition.violations(tree))
+    }
+
+    @Test
+    fun `texts escape the names and paths of multirepos`() {
+        assertEquals(emptyList(), ShownMultirepos.violations(tree))
+    }
+
+    @Test
     fun `commands are run as argv`() {
         assertEquals(emptyList(), ArgvCommands.violations(tree, ARGV_EXCEPTIONS))
     }

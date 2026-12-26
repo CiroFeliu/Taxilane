@@ -22,6 +22,7 @@ import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.UnavailableReason
 import dev.taxilane.domain.model.UnavailableLocalFile
 import dev.taxilane.domain.model.LocalFileOrigin
+import dev.taxilane.domain.model.printable
 import dev.taxilane.domain.model.toLocalClockTime
 import dev.taxilane.domain.usecase.GitFailureCause
 import java.time.Instant
@@ -91,17 +92,17 @@ private fun spanishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
      is WorktreeError.LocalFileUnreadable ->
         if (error.path.endsWith("settings.json")) {
             ErrorTexts(
-                "No se pudo leer el archivo de ajustes ${error.path}, así que se usan los ajustes por defecto.",
+                "No se pudo leer el archivo de ajustes ${printable(error.path)}, así que se usan los ajustes por defecto.",
                 "El archivo ilegible se conserva a su lado. Corrígelo o bórralo para quitar este aviso.",
             )
         } else if (error.path.endsWith(MULTIREPO_FILE_NAME) || error.path.endsWith(LegacyNames.MULTIREPO_DECLARATION)) {
             ErrorTexts(
-                "No se pudo leer la declaración del multirepo ${error.path}.",
+                "No se pudo leer la declaración del multirepo ${printable(error.path)}.",
                 "Comprueba que tienes permiso para leerla y vuelve a intentarlo.",
             )
         } else {
             ErrorTexts(
-                "No se pudo leer el archivo de proyectos ${error.path}, así que no se muestra ningún proyecto.",
+                "No se pudo leer el archivo de proyectos ${printable(error.path)}, así que no se muestra ningún proyecto.",
                 "Corrige el archivo. Si añades o quitas un proyecto, el archivo ilegible se conserva antes a su lado.",
             )
         }
@@ -406,15 +407,15 @@ private fun spanishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
         "Páralo primero, o elimina el worktree forzándolo.",
     )
     is WorktreeError.InvalidMultirepo -> ErrorTexts(
-        "No se puede usar el multirepo ${error.path}: ${error.detail}.",
+        "No se puede usar el multirepo ${printable(error.path)}: ${printable(error.detail)}.",
         "Corrígelo con los comandos taxilane multirepo o en los ajustes del multirepo.",
     )
     is WorktreeError.MultirepoNotFound -> ErrorTexts(
-        "No se encontró ningún multirepo en ${error.path}.",
+        "No se encontró ningún multirepo en ${printable(error.path)}.",
         "Añade antes la carpeta como multirepo.",
     )
     is WorktreeError.MultirepoNeedsReview -> ErrorTexts(
-        "El multirepo ${error.path} no está aprobado en este equipo.",
+        "El multirepo ${printable(error.path)} no está aprobado en este equipo.",
         "Revisa sus repositorios y rutas y apruébalo desde la vista del multirepo o con taxilane multirepo trust.",
     )
     is WorktreeError.BaseBranchNotFound -> ErrorTexts(
@@ -445,7 +446,7 @@ private fun spanishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
         "Herdr no pudo abrir el worktree.",
         "Revisa los detalles técnicos.",
     )
-    is WorktreeError.HerdrAgentNotStarted -> error.lostFolder?.let { folder ->
+    is WorktreeError.HerdrAgentNotStarted -> error.lostFolder?.let(::printable)?.let { folder ->
         ErrorTexts(
             "El agente no arrancó en Herdr: el shell de su panel perdió la carpeta del worktree.",
             "La carpeta se borró o su disco se volvió a montar. Ejecuta cd ${ShellQuoting.posix(folder)} en ese panel y lanza el agente, o cierra el panel y vuelve a abrirlo en Herdr.",
@@ -472,7 +473,7 @@ private fun spanishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
         "Su terminal sigue abierta en Orca: revísala y lanza allí el agente, o vuelve a abrirlo en Orca.",
     )
     is WorktreeError.OrcaMultirepoFolderNotOpen -> ErrorTexts(
-        "Orca no tiene ningún espacio de trabajo para ${error.folder}.",
+        "Orca no tiene ningún espacio de trabajo para ${printable(error.folder)}.",
         "Solo la app de Orca puede añadir una carpeta que no es un repositorio Git. En Orca, añade la carpeta como proyecto e importa sus repositorios como grupo, y luego añade un espacio de trabajo de carpeta a ese grupo; o añádela y elige \"Abrir como carpeta\". Después vuelve a intentarlo.",
     )
     is WorktreeError.TerminalLaunchFailed -> ErrorTexts(

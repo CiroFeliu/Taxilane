@@ -85,8 +85,8 @@ class WorktreeEnvironmentTest {
     }
 
     @Test
-    fun `rejects templates with line breaks, control or invisible format characters`() {
-        listOf("demo\nexport OTHER=1", "a\u001b[31m", "a\rb", "a\u202Eb", "a\u200Bb", "a\u2028b", "a\tb").forEach { value ->
+    fun `rejects templates with line breaks, control or invisible characters`() {
+        listOf("demo\nexport OTHER=1", "a\u001b[31m", "a\rb", "a\u202Eb", "a\u200Bb", "a\u2028b", "a\tb", "a\u3164b").forEach { value ->
             val error = assertFailsWith<InvalidEnvironmentTemplate>(value) { parseEnvironmentVariable("APP_NAME", value) }
             assertEquals(RepositoryConfigIssue.InvalidVariableValue, error.issue)
             assertTrue(error.message.orEmpty().contains("APP_NAME"))

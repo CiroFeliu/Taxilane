@@ -6,7 +6,7 @@ Defines the per-worktree environment: the variables a repository declares for ea
 ## Requirements
 
 ### Requirement: Declare the worktree environment
-The system SHALL read the optional `env` field of `.taxilane.json` as an object whose keys are environment variable names and whose values are string templates. A repository without the field declares an empty environment. A non-object `env`, a non-string value, a key that isn't a valid variable name (letters, digits and `_`, not starting with a digit), or a template containing a line break, another control character or an invisible Unicode format character SHALL make the file invalid.
+The system SHALL read the optional `env` field of `.taxilane.json` as an object whose keys are environment variable names and whose values are string templates. A repository without the field declares an empty environment. A non-object `env`, a non-string value, a key that isn't a valid variable name (letters, digits and `_`, not starting with a digit), or a template containing a line break, another control character or an invisible character SHALL make the file invalid.
 
 #### Scenario: Variables declared
 - **WHEN** `.taxilane.json` contains `{ "env": { "PORT": "${port}", "APP_SUFFIX": "-${worktree}" } }`
@@ -41,7 +41,7 @@ The system SHALL read the optional `env` field of `.taxilane.json` as an object 
 - **THEN** the file is reported as invalid with an error that names `APP_NAME`
 
 #### Scenario: Invisible characters in a value
-- **WHEN** a template contains an escape character, a carriage return or a bidirectional override such as U+202E
+- **WHEN** a template contains an escape character, a carriage return a bidirectional override such as U+202E or a blank letter such as U+3164
 - **THEN** the file is reported as invalid with an error that names the variable
 
 ### Requirement: Resolve variable templates
@@ -209,7 +209,7 @@ A key of `env` that is a reserved name SHALL make `.taxilane.json` invalid. Rese
 - **THEN** the file is reported as invalid with an error that names the variable as reserved
 
 ### Requirement: Where the environment file is never written
-The system SHALL NOT write the environment file while the repository isn't approved, over a file tracked by Git, nor to a path whose real location, following symbolic links, is outside the worktree. A non-string or absolute `envFile`, or one containing a control or invisible format character, SHALL make `.taxilane.json` invalid.
+The system SHALL NOT write the environment file while the repository isn't approved, over a file tracked by Git, nor to a path whose real location, following symbolic links, is outside the worktree. A non-string or absolute `envFile`, or one containing a control or invisible character, SHALL make `.taxilane.json` invalid.
 
 #### Scenario: Unapproved repository
 - **WHEN** `envFile` is `.env.taxilane` and the repository isn't approved

@@ -9,6 +9,7 @@ import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.RunningAgent
 import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.model.WorktreeStatus
+import dev.taxilane.domain.model.printable
 import dev.taxilane.domain.model.runSuspendCatching
 import dev.taxilane.domain.usecase.AgentDetection
 import dev.taxilane.domain.usecase.AgentSearch
@@ -176,8 +177,8 @@ internal fun groupWorktreeLine(state: GroupWorktreeState, showBranch: Boolean): 
     val worktree = state.member.worktree
     val details = buildList {
         add(state.member.alias)
-        add(worktree.path)
-        if (showBranch) add(worktree.branch ?: "(detached)")
+        add(printable(worktree.path))
+        if (showBranch) add(printable(worktree.branch ?: "(detached)"))
         state.agents.takeIf { it.isNotEmpty() }?.let { agents -> add("agents=${agents.joinToString(",") { agentLabel(it) }}") }
         val read = state.status
         if (read == null) {

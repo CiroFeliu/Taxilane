@@ -6,7 +6,7 @@ import dev.taxilane.domain.model.InvalidPoolTemplate
 import dev.taxilane.domain.model.MAX_POOL_SLOTS
 import dev.taxilane.domain.model.PoolTemplate
 import dev.taxilane.domain.model.WorktreeError
-import dev.taxilane.domain.model.hasHiddenCharacters
+import dev.taxilane.domain.model.hasInvisibleCharacters
 import dev.taxilane.domain.model.isReservedVariableName
 import dev.taxilane.domain.model.isValidPoolName
 import dev.taxilane.domain.model.isValidVariableName
@@ -92,8 +92,8 @@ internal object CustomPoolDeclarations {
             if (isReservedVariableName(name)) throw invalid("\"$label\": \"$name\" is a reserved variable name because it changes how other tools behave")
             val primitive = template as? JsonPrimitive
             if (primitive == null || !primitive.isString) throw invalid("\"$label.$name\" must be a string")
-            if (hasHiddenCharacters(primitive.content)) {
-                throw invalid("\"$label.$name\" can't contain line breaks, control characters or invisible format characters")
+            if (hasInvisibleCharacters(primitive.content)) {
+                throw invalid("\"$label.$name\" can't contain line breaks, control or invisible characters")
             }
             CustomPoolVariable(name, templateOf(primitive.content, "$label.$name", invalid))
         }

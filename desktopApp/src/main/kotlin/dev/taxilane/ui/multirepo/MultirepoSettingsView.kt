@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import dev.taxilane.domain.model.Multirepo
 import dev.taxilane.domain.model.MultirepoRepository
 import dev.taxilane.domain.model.RepositoryConfigIssue
+import dev.taxilane.domain.model.printable
 import dev.taxilane.ui.components.ActionSlot
 import dev.taxilane.ui.components.ColumnSpec
 import dev.taxilane.ui.components.DataCell
@@ -92,7 +93,7 @@ fun MultirepoSettingsView(
             Column(modifier = Modifier.weight(1f)) {
                 ViewTitle(strings.multirepoSettingsTitle)
                 multirepo?.let {
-                    Text(it.folder, style = TaxilaneTheme.typography.dataSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(printable(it.folder), style = TaxilaneTheme.typography.dataSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (state.isBusy) InlineProgress()
@@ -125,7 +126,7 @@ fun MultirepoSettingsView(
                 Field(
                     value = state.name,
                     onValueChange = { state.name = it },
-                    placeholder = multirepo.folderName,
+                    placeholder = printable(multirepo.folderName),
                     modifier = Modifier.fillMaxWidth(),
                     inputModifier = Modifier.testTag("multirepo-name"),
                 )
@@ -185,7 +186,7 @@ fun MultirepoSettingsView(
     }
     if (state.isConfirmingDelete && multirepo != null) {
         TaxilaneDialog(
-            title = strings.deleteMultirepoTitle(multirepo.name),
+            title = strings.deleteMultirepoTitle(multirepo.shownName),
             onDismissRequest = state::cancelDelete,
             confirm = { DangerButton(onClick = { state.confirmDelete(onDeleted) }) { Text(strings.delete) } },
             dismiss = { NeutralTextButton(onClick = state::cancelDelete) { Text(strings.cancel) } },
@@ -319,7 +320,7 @@ private fun RepositoryRow(state: MultirepoSettingsState, repository: MultirepoRe
                 )
             },
             DataCell(RepositoryPathColumn) {
-                Text(repository.path, style = TaxilaneTheme.typography.dataSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(printable(repository.path), style = TaxilaneTheme.typography.dataSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             },
             DataCell(RepositoryRenameColumn) {
                 if (alias != repository.alias) {

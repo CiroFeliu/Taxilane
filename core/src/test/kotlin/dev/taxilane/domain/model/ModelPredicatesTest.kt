@@ -48,9 +48,9 @@ class ModelPredicatesTest {
     }
 
     @Test
-    fun `hidden characters are controls, formats and line or paragraph separators`() {
-        listOf("a\u0007", "a\u200B", "a\u2028", "a\u2029").forEach { assertTrue(hasHiddenCharacters(it), it) }
-        assertFalse(hasHiddenCharacters("plain text"))
+    fun `invisible characters are controls, formats, separators and blank letters`() {
+        listOf("a\u0007", "a\u200B", "a\u2028", "a\u2029", "a\u3164", "a\uFE0F").forEach { assertTrue(hasInvisibleCharacters(it), it) }
+        assertFalse(hasInvisibleCharacters("plain text"))
     }
 
     @Test

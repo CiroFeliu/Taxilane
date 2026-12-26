@@ -17,7 +17,8 @@ The places listed below were found by reading the code. Each one gets a test tha
 **Non-Goals:**
 - The JSON output, which programs read and need exact.
 - Editable fields, which must hold the real value to save it.
-- Names and paths outside multirepos (projects, worktrees, branches), except where they share a line with a multirepo's.
+- Names and paths outside multirepos (projects, worktrees, branches), except where a multirepo's command or context prints them: the group's worktrees and branch. `doctor` still prints a project's own path as it is.
+- The commands of pools and of `hooks.postCreate`, which the approval prompt prints as they are. It was so before this change and needs one of its own.
 - The title given to the multirepo's workspace in Herdr, which Herdr draws. Session names already keep only letters, digits and hyphens.
 - Visible look-alikes (a Cyrillic `а`) and spaces other than U+0020, such as U+00A0 or U+202F: they take up space, and macOS uses U+202F in the names of its screenshots.
 
@@ -27,7 +28,7 @@ The places listed below were found by reading the code. Each one gets a test tha
 
 **The set is Cc, Cf, Zl and Zp, plus Unicode's `Default_Ignorable_Code_Point`, plus U+2800.** The property is the standard's own list of what is invisible by default: variation selectors, U+034F, U+115F, U+1160, U+3164, U+FFA0 and others. Its ranges are written in the code. U+2800 isn't in it but is drawn blank. Discarded: listing only the characters named in the issue, which leaves the next one to be found.
 
-**U+FE0F is allowed only where an emoji needs it (to be confirmed by Ciro).** It's visible in effect after a character that is an emoji but is drawn as text by default (`❤`, `⚙`, `🏷`), and in keycaps (`1`, U+FE0F, U+20E3). There it isn't escaped or rejected; in any other position it is. `Character.isEmoji` and `isEmojiPresentation`, in JDK 21, decide it. Discarded:
+**U+FE0F is allowed only where an emoji needs it.** It's visible in effect after a character that is an emoji but is drawn as text by default (`❤`, `⚙`, `🏷`), and in keycaps (`1`, U+FE0F, U+20E3). There it isn't escaped or rejected; in any other position it is. `Character.isEmoji` and `isEmojiPresentation`, in JDK 21, decide it. Discarded:
 - Allowing it everywhere: `pro<U+FE0F>duct` would look the same as `product`, which is what the issue reports.
 - Rejecting it everywhere: a multirepo named `⚙️ tools`, valid today, would stop working in every command, and would be shown as `⚙\ufe0f tools`.
 
@@ -35,11 +36,15 @@ Emoji joined with U+200D (`👩‍💻`) are already rejected and escaped, since
 
 **Values are escaped where the text is built, and models keep the real ones.** Paths are compared, opened and written to JSON. `Multirepo` and `UnavailableMultirepo` get `shownName`, a member, so `Sidebar.kt` needs no import and stays within its cap; `MultirepoMembership.name`, which only the views read, returns it. Escaping twice changes nothing, since the result has only visible characters. Discarded: a `Printable` type for every name and path, which touches every signature that handles a path.
 
-**`WorktreeError` escapes the path and the detail inside its message.** This covers `InvalidMultirepo`, `MultirepoNotFound`, `MultirepoNeedsReview`, `LocalFileUnreadable` and `OrcaMultirepoFolderNotOpen`, and through the message, every client that prints it; their fields keep the real value. The app's texts, which are built from the fields, escape them too. A detail that can come from Git keeps its line breaks: `printableLines` escapes each line. The changes fit in the existing lines, so no cap is touched.
+**`WorktreeError` escapes the path and the detail inside its message.** This covers `InvalidMultirepo`, `MultirepoNotFound`, `MultirepoNeedsReview`, `LocalFileUnreadable`, `OrcaMultirepoFolderNotOpen` and the folder of `HerdrAgentNotStarted`, and through the message, every client that prints it; their fields keep the real value. The app's texts, which are built from the fields, escape them too. A detail that can come from Git keeps its line breaks: `printableLines` escapes each line. The detail of an invalid multirepo never comes from Git and can hold a path, so its line breaks are escaped too, and a folder can't forge a line of the error. The changes fit in the existing lines, so no cap is touched.
 
 **The installation check's texts are built from an escaped copy of the finding.** `MultirepoCheck.printable()` escapes the name, the folder and the problems, and the three texts (the CLI's and the app's two languages) start from it. Discarded: escaping in `CheckMultireposUseCase`, since the finding's paths are also compared and used to hide them in the report.
 
-**The redactor looks for each known path in both forms.** The report hides the paths the check found by searching for them as they are, so an escaped one would be published. `Redactor` adds `printable(path)` to the known paths and folders.
+**The redactor looks for each known path in both forms, and the report leaves out the multirepo's name.** The report hides the paths the check found by searching for them as they are, so an escaped one would be published. `Redactor` adds `printable(path)` to the known paths and folders. The name is the folder's when none is declared, so the report has `<multirepo>` in its place.
+
+**A command for a folder shown escaped has `<folder>` in its place.** `doctor` and the app suggest `taxilane multirepo trust <folder>`, and an escaped path there matches no folder. The text says that `taxilane multirepo list --json` gives the exact one.
+
+**Paths with invisible characters are never written to a declaration.** `init`, `add-repo` and `worktrees-root` fail before writing: otherwise `init` in a folder named `shop<U+3164>` would write a worktrees folder that the next command rejects. `init` says to choose another one with `--worktrees-root`.
 
 **Agents get escaped paths too.** An agent can't open an escaped path, but only the multirepo's own folder can have such characters, since the declared paths that do are rejected. Hidden text in what an agent reads is worse than a path that fails visibly.
 

@@ -23,9 +23,32 @@ Every text a command or a hook prints with a multirepo's name, its folder or one
 - **WHEN** the user runs `taxilane doctor` and that multirepo has a problem
 - **THEN** its check and its fix print the name and the folder with `\u202e`
 
+#### Scenario: Worktrees and branch of a group
+- **WHEN** the worktrees of a group are inside that multirepo's folder and the user runs `taxilane new`, `status` or `clean`
+- **THEN** their paths are printed with `\u202e`
+
+#### Scenario: Line break in the folder's name
+- **WHEN** the multirepo's folder has a line break in its name and an error names it
+- **THEN** the line break is printed as `\u000a`
+
+#### Scenario: Command for a folder shown escaped
+- **WHEN** `taxilane doctor` suggests to trust or forget that multirepo
+- **THEN** the command has `<folder>` as its argument, and the text says that `taxilane multirepo list --json` shows the exact folder
+
 #### Scenario: Git error with several lines
 - **WHEN** a multirepo command fails with a Git error of several lines
 - **THEN** its line breaks are printed as they are
+
+### Requirement: Never write a path that would be rejected
+A command that writes a multirepo's declaration SHALL fail, without writing it, when a path it would write has a control or invisible character.
+
+#### Scenario: New multirepo in a folder with an invisible character
+- **WHEN** the user runs `taxilane multirepo init` in a folder named `shop` followed by U+3164
+- **THEN** the command fails saying to choose the worktrees folder with `--worktrees-root`, and no declaration is written
+
+#### Scenario: Repository with an invisible character in its path
+- **WHEN** the user runs `taxilane multirepo add-repo shop <path>` with a path whose last name has a U+3164
+- **THEN** the command fails naming the alias, and neither the declaration nor the projects change
 
 ## MODIFIED Requirements
 

@@ -145,4 +145,38 @@ class WorktreeErrorTest {
             WorktreeError.WorktreeLocked("/w/TASK-1", null, command, 128, "locked").message,
         )
     }
+
+    @Test
+    fun `errors about a multirepo escape its path and their detail`() {
+        val folder = "/projects/pro\u202Educt\u3164"
+        val shown = "/projects/pro\\u202educt\\u3164"
+
+        assertEquals("$shown: the path $shown is taken", WorktreeError.InvalidMultirepo(folder, "the path $folder is taken").message)
+        assertEquals("No multirepo found at $shown", WorktreeError.MultirepoNotFound(folder).message)
+        assertTrue(WorktreeError.MultirepoNeedsReview(folder).message.startsWith("$shown isn't approved"))
+        assertEquals("Can't read $shown: denied\\u200b", WorktreeError.LocalFileUnreadable(folder, "denied\u200B").message)
+        assertEquals("Can't read $shown", WorktreeError.LocalFileUnreadable(folder, null).message)
+        val orca = WorktreeError.OrcaMultirepoFolderNotOpen(folder).message
+        assertTrue(shown in orca && !hasInvisibleCharacters(orca), orca)
+        assertEquals(folder, WorktreeError.MultirepoNotFound(folder).path)
+    }
+
+    @Test
+    fun `an error of Git keeps its line breaks`() {
+        assertEquals("Git command failed (exit code 128): git status\nfatal: a\nhint: b", WorktreeError.GitCommandFailed(listOf("git", "status"), 128, "fatal: a\nhint: b").message)
+    }
+
+    @Test
+    fun `a line break in a multirepo's folder can't forge a line of its error`() {
+        val folder = "/projects/shop\napproved on this machine"
+
+        assertEquals("/projects/shop\\u000aapproved on this machine: ${"/projects/shop\\u000aapproved on this machine"} isn't a Git repository", WorktreeError.InvalidMultirepo(folder, "$folder isn't a Git repository").message)
+    }
+
+    @Test
+    fun `the folder Herdr's shell lost is escaped`() {
+        val message = WorktreeError.HerdrAgentNotStarted("p1", "claude", "/projects/pro\u202Educt").message
+
+        assertTrue("cd '/projects/pro\\u202educt'" in message, message)
+    }
 }

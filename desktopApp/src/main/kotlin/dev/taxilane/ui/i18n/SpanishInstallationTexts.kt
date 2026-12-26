@@ -89,12 +89,7 @@ internal fun spanishInstallationSummary(check: InstallationCheck): String = when
     is InstallationFinding.AndroidSkill ->
         if (finding.folders.isEmpty()) "La skill android-cli de Google no está instalada"
         else "La skill android-cli de Google está instalada en ${finding.folders.joinToString()}; gestiona los emuladores fuera del pool de Taxilane"
-    is InstallationFinding.MultirepoCheck -> when {
-        finding.problems.isEmpty() ->
-            "Multirepo ${finding.name}: ${finding.repositories.joinToString()}; ${spanishCount(finding.groups, "grupo", "grupos")}"
-        finding.problems.singleOrNull() == MultirepoProblem.DeclarationMissing -> "Multirepo ${finding.name}: ${finding.folder} ya no tiene $MULTIREPO_FILE_NAME"
-        else -> "Multirepo ${finding.name}: ${spanishCount(finding.problems.size, "problema", "problemas")} en ${finding.folder}"
-    }
+    is InstallationFinding.MultirepoCheck -> spanishMultirepoSummary(finding.printable())
 }
 
 private fun spanishHerdrPluginSummary(status: HerdrPluginStatus): String {
@@ -138,7 +133,7 @@ internal fun spanishInstallationFix(check: InstallationCheck): String? {
             else "Ejecuta chmod +x \"${finding.executable}\" en una terminal, o reinstala Taxilane (brew reinstall --cask taxilane si lo instalaste con Homebrew)."
         is InstallationFinding.AndroidSkill ->
             "En los repositorios con el proveedor de emulador mandan las reglas de sesión de Taxilane. Para quitarla, ejecuta android --no-metrics skills remove android-cli."
-        is InstallationFinding.MultirepoCheck -> finding.problems.takeIf { it.isNotEmpty() }?.joinToString("\n") { spanishMultirepoFix(finding, it) }
+        is InstallationFinding.MultirepoCheck -> finding.printable().let { shown -> shown.problems.takeIf { it.isNotEmpty() }?.joinToString("\n") { spanishMultirepoFix(shown, it, finding) } }
     }
 }
 
@@ -274,13 +269,24 @@ private fun spanishProviderFix(tool: ProviderToolId, problem: ProviderToolProble
     }
 }
 
-private fun spanishMultirepoFix(finding: InstallationFinding.MultirepoCheck, problem: MultirepoProblem): String = when (problem) {
+private fun spanishMultirepoSummary(finding: InstallationFinding.MultirepoCheck): String = when {
+    finding.problems.isEmpty() ->
+        "Multirepo ${finding.name}: ${finding.repositories.joinToString()}; ${spanishCount(finding.groups, "grupo", "grupos")}"
+    finding.problems.singleOrNull() == MultirepoProblem.DeclarationMissing -> "Multirepo ${finding.name}: ${finding.folder} ya no tiene $MULTIREPO_FILE_NAME"
+    else -> "Multirepo ${finding.name}: ${spanishCount(finding.problems.size, "problema", "problemas")} en ${finding.folder}"
+}
+
+private fun spanishMultirepoFix(
+    finding: InstallationFinding.MultirepoCheck,
+    problem: MultirepoProblem,
+    exact: InstallationFinding.MultirepoCheck,
+): String = when (problem) {
     MultirepoProblem.DeclarationMissing -> "Restaura ${finding.folder}; si no, Taxilane olvidará el multirepo la próxima vez que arranque."
     is MultirepoProblem.InvalidDeclaration -> "${problem.path}${problem.detail.asSuffix()}. Corrígelo."
     is MultirepoProblem.ReadFailed -> "No se ha podido leer ${problem.path}${problem.detail.asSuffix()}. Comprueba que puedes leerlo y repite la comprobación."
     is MultirepoProblem.RepositoryMissing ->
         "${problem.alias}: ${problem.path} no es un repositorio Git. Restáuralo, o cambia su ruta en ${finding.folder}/$MULTIREPO_FILE_NAME."
-    MultirepoProblem.NotTrusted -> "No es de confianza en este equipo. Revísalo y ejecuta taxilane multirepo trust ${finding.folder}."
+    MultirepoProblem.NotTrusted -> "No es de confianza en este equipo. Revísalo y ejecuta ${exact.trustCommand}${if (exact.hasExactFolderShown) "" else ", con la carpeta exacta que muestra taxilane multirepo list --json"}."
     is MultirepoProblem.ListingFailed -> "No se han podido listar los worktrees de ${problem.alias}${problem.detail.asSuffix()}. Comprueba que es un repositorio Git que puedes leer."
     is MultirepoProblem.GroupWorktreeMissing ->
         "Grupo ${problem.branch}: la carpeta ${problem.path} de su worktree de ${problem.alias} no existe. Restáurala, o ejecuta git worktree prune en ${problem.alias}."

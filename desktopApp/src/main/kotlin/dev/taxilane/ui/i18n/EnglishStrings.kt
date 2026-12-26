@@ -6,6 +6,8 @@ import dev.taxilane.domain.model.InstallationReport
 import dev.taxilane.domain.model.AgentStateSource
 import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.SlotAmount
+import dev.taxilane.domain.model.printable
+import dev.taxilane.domain.model.printableLines
 import dev.taxilane.ui.components.AgentPhase
 import dev.taxilane.domain.model.ComposeResourceKind
 import dev.taxilane.domain.model.ResourceLimits
@@ -775,8 +777,8 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
     override val approvalPythonInstall = "Creates a Python virtual environment in .venv and installs its dependencies (uv sync, poetry install or pip)"
     override fun variablesAwaitingApproval(names: List<String>) =
         "Awaiting approval: ${names.joinToString(", ")}. Approve them in project settings or with taxilane trust."
-    override val templateInvalidCharacters = "Templates can't contain line breaks or control characters."
-    override val envFileInvalidCharacters = "The path can't contain line breaks or control characters."
+    override val templateInvalidCharacters = "Templates can't contain line breaks, control or invisible characters."
+    override val envFileInvalidCharacters = "The path can't contain line breaks, control or invisible characters."
     override val worktreesRepairedAfterMove = "Worktrees repaired after moving the repository"
     override val openInHerdr = "Open in Herdr"
     override fun openedInHerdr(name: String) = "Opened \"$name\" in Herdr with its agent"
@@ -1106,23 +1108,23 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
         "This multirepo isn't approved on this machine: its declaration is new here or changed outside Taxilane, for example with a pull. Taxilane creates branches and worktrees in the repositories it lists and runs their approved post-creation commands, so check them before trusting it."
     override val multirepoUnavailable = "Unavailable"
     override fun multirepoFolderUnreachable(folder: String) =
-        "The folder $folder can't be reached. If it's on an external or network drive, connect it and try again."
-    override fun multirepoDeclarationMissing(folder: String) = "The folder $folder no longer has a .taxilane-multirepo.json."
-    override fun multirepoDeclarationInvalid(detail: String) = "Its .taxilane-multirepo.json isn't valid: $detail. Correct the file and try again."
-    override fun multirepoReadFailed(detail: String) = "Taxilane couldn't read it: $detail"
+        "The folder ${printable(folder)} can't be reached. If it's on an external or network drive, connect it and try again."
+    override fun multirepoDeclarationMissing(folder: String) = "The folder ${printable(folder)} no longer has a .taxilane-multirepo.json."
+    override fun multirepoDeclarationInvalid(detail: String) = "Its .taxilane-multirepo.json isn't valid: ${printable(detail)}. Correct the file and try again."
+    override fun multirepoReadFailed(detail: String) = "Taxilane couldn't read it: ${printableLines(detail)}"
     override val removeMultirepoTitle = "Remove multirepo?"
     override fun removeMultirepoMessage(name: String) =
-        "Taxilane will forget \"$name\", its approval and the agent set on this machine. No file in its folder is touched; adding it again asks you to review it."
+        "Taxilane will forget \"${printable(name)}\", its approval and the agent set on this machine. No file in its folder is touched; adding it again asks you to review it."
     override val trustMultirepo = "Trust"
     override val declaredAgentIgnored = "The declaration's agent is ignored; the multirepo agent is set on this machine, in the multirepo's settings."
     override val existingDeclarationTitle = "This folder already declares a multirepo"
-    override fun outsideMultirepoParent(parent: String) = "outside $parent"
-    override fun multirepoInsideRepository(repository: String) = "This folder is inside the repository $repository. A multirepo can't be declared inside a repository."
-    override fun useWorktreesFolder(folder: String) = "Worktrees in $folder"
-    override fun notARepository(path: String) = "$path isn't the top level of a Git repository"
+    override fun outsideMultirepoParent(parent: String) = "outside ${printable(parent)}"
+    override fun multirepoInsideRepository(repository: String) = "This folder is inside the repository ${printable(repository)}. A multirepo can't be declared inside a repository."
+    override fun useWorktreesFolder(folder: String) = "Worktrees in ${printable(folder)}"
+    override fun notARepository(path: String) = "${printable(path)} isn't the top level of a Git repository"
     override fun folderIsMultirepoWorkspace(path: String, multirepo: String) =
-        "$path is the workspace repository of the multirepo $multirepo; it belongs to it and isn't added as a project of its own"
-    override fun deleteMultirepoTitle(name: String) = "Delete the multirepo $name?"
+        "${printable(path)} is the workspace repository of the multirepo ${printable(multirepo)}; it belongs to it and isn't added as a project of its own"
+    override fun deleteMultirepoTitle(name: String) = "Delete the multirepo ${printable(name)}?"
     override val tourMenuItem = "Taxilane Tour"
     override val tourTakeTour = "Take the tour"
     override val tourDialogTitle = "Taxilane tour"

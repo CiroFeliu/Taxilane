@@ -84,14 +84,6 @@ fun isReservedVariableName(name: String): Boolean {
         RESERVED_VARIABLE_SUFFIXES.any(upper::endsWith)
 }
 
-fun hasHiddenCharacters(text: String): Boolean =
-    text.codePoints().anyMatch { codePoint ->
-        when (Character.getType(codePoint).toByte()) {
-            Character.CONTROL, Character.FORMAT, Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR -> true
-            else -> false
-        }
-    }
-
 fun portKeyLabel(key: String): String = key.removePrefix(SHARED_PORT_PREFIX)
 
 fun parseEnvironmentVariable(name: String, value: String): EnvironmentVariable =
@@ -108,9 +100,9 @@ private fun parseTemplate(name: String, value: String, placeholder: (String) -> 
             RepositoryConfigIssue.ReservedVariableName,
         )
     }
-    if (hasHiddenCharacters(value)) {
+    if (hasInvisibleCharacters(value)) {
         throw InvalidEnvironmentTemplate(
-            "\"$name\" can't contain line breaks, control characters or invisible format characters",
+            "\"$name\" can't contain line breaks, control or invisible characters",
             RepositoryConfigIssue.InvalidVariableValue,
         )
     }
