@@ -15,6 +15,7 @@ import dev.taxilane.domain.usecase.isUnpushedBranch
 import dev.taxilane.ui.components.Property
 import dev.taxilane.ui.components.SectionState
 import dev.taxilane.ui.i18n.Strings
+import dev.taxilane.ui.i18n.statusUnavailable
 import dev.taxilane.ui.worktree.ProvisioningState
 import dev.taxilane.ui.worktree.WorktreeStatusState
 import dev.taxilane.ui.worktree.mergedInto
@@ -70,7 +71,7 @@ fun statusSummary(status: WorktreeStatus, strings: Strings): String? =
 
 fun statusSectionState(state: WorktreeStatusState?, strings: Strings): SectionState = when (state) {
     null, WorktreeStatusState.Loading -> SectionState.Loading
-    WorktreeStatusState.Unavailable -> SectionState.Empty(strings.statusUnavailable)
+    is WorktreeStatusState.Unavailable -> SectionState.Empty(strings.statusUnavailable(state.reason))
     is WorktreeStatusState.Loaded -> SectionState.Content
 }
 

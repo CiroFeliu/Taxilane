@@ -321,3 +321,10 @@ When several agents run in the worktree, the detail's Agent section SHALL show e
 #### Scenario: Single session
 - **WHEN** one Claude session runs in the selected worktree
 - **THEN** the Agent section looks the same as without session names
+
+### Requirement: Reason of an unavailable status in the Status section
+When the selected worktree's status can't be read, the detail's Status section SHALL say that it is unavailable and why, in the selected language.
+
+#### Scenario: Git runs out of time
+- **WHEN** the selected worktree's status couldn't be read because Git ran out of time
+- **THEN** the Status section says that the status is unavailable and that Git didn't answer in time

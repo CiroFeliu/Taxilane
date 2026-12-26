@@ -76,8 +76,19 @@ class ModelSummariesTest {
     }
 
     @Test
-    fun `posix command quotes only the words that need it`() {
-        assertEquals("git commit -m 'a message'", ShellQuoting.posixCommand(listOf("git", "commit", "-m", "a message")))
+    fun `a shown command quotes only the words that need it`() {
+        assertEquals("git commit -m 'a message'", ShellQuoting.shownCommand(listOf("git", "commit", "-m", "a message")))
+    }
+
+    @Test
+    fun `a shown command escapes its invisible characters`() {
+        assertEquals("sh -c 'a\\u202eb\\u000ac'", ShellQuoting.shownCommand(listOf("sh", "-c", "a\u202Eb\nc")))
+    }
+
+    @Test
+    fun `a shown command escapes the spaces that pass for a normal one`() {
+        assertEquals("sh -c './build\\u00a0--check all'", ShellQuoting.shownCommand(listOf("sh", "-c", "./build\u00A0--check all")))
+        assertEquals("'a\\u202fb\\u3000c'", ShellQuoting.shownCommand(listOf("a\u202Fb\u3000c")))
     }
 
     @Test

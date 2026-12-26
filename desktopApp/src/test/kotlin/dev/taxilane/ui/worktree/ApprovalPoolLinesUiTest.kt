@@ -44,6 +44,31 @@ class ApprovalPoolLinesUiTest {
     }
 
     @Test
+    fun `the approval shows invisible characters escaped`() = runComposeUiTest {
+        val hidden = "a\u202Eb\nc"
+        val shown = "a\\u202eb\\u000ac"
+        val template = parsePoolTemplate(hidden)
+        val subject = RepositoryApprovalSubject(
+            commands = listOf(listOf("run", hidden)),
+            variables = listOf("NAME" to hidden),
+            envFile = hidden,
+            pools = listOf(CustomPool("db", 1, listOf(parsePoolTemplate("up"), template), listOf(parsePoolTemplate("down"), template), listOf(CustomPoolVariable("URL", template)))),
+        )
+        setContent {
+            MaterialTheme {
+                Column { ApprovalSubjectLines(subject, EnglishStrings) }
+            }
+        }
+
+        onNodeWithText("run '$shown'").assertExists()
+        onNodeWithText("NAME = $shown").assertExists()
+        onNodeWithText(EnglishStrings.approvalEnvFile(shown)).assertExists()
+        onNodeWithText("acquire: up '$shown'").assertExists()
+        onNodeWithText("release: down '$shown'").assertExists()
+        onNodeWithText("URL = $shown").assertExists()
+    }
+
+    @Test
     fun `the pool texts read in Spanish`() {
         assertEquals("db, como máximo 3 a la vez", SpanishStrings.approvalPool("db", 3))
         assertEquals("Pools", SpanishStrings.approvalPoolsTitle)

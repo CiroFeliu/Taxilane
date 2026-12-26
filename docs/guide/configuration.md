@@ -62,6 +62,7 @@ A repository that declares the [`node` provider](providers.md#node) needs an app
 - The desktop app shows the commands, the variables with their templates and the environment file in the create dialog, before preparing the worktree's environment, and offers "Approve and remember" or "Skip". Skipping creates the worktree without running the commands, without the declared variables and without the environment file. Project settings lists what the repository declares, whether it is approved on this machine, and lets you approve or revoke it. Saving the environment from project settings approves what you saved, unless the repository has commands or pools you hadn't approved.
 - `taxilane new` and `taxilane provision` print the same and ask on a terminal. Where they can't ask, and always in the agent hooks, they skip them and print a note on standard error that names `taxilane trust`.
 - `taxilane trust` shows the commands, variables and environment file and approves them (`--yes` skips the question) or revokes the approval (`--revoke`); see [the CLI reference](cli.md#trust).
+- In all of them, a control or invisible character in what the repository declares is shown as its `\u` escape, and so are, in commands, the spaces that pass for a normal one. A `\u` escape can also be text written that way in the command; `taxilane trust --json` lets a program tell them apart.
 
 ### Reserved variable names
 

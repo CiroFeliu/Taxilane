@@ -731,10 +731,10 @@ class WorktreeBoard(
             val path = member.entry.worktree.path
             val status = when (val state = holder.statuses[path]) {
                 is WorktreeStatusState.Loaded -> Result.success(state.status)
-                WorktreeStatusState.Unavailable -> Result.failure(IllegalStateException(path))
+                is WorktreeStatusState.Unavailable -> Result.failure(state.reason)
                 else -> null
             }
-            GroupWorktreeState(worktree, holder.baseOf(member.entry.worktree), status, holder.agents.orEmpty()[path].orEmpty())
+            GroupWorktreeState(worktree, holder.baseOf(member.entry.worktree).getOrNull(), status, holder.agents.orEmpty()[path].orEmpty())
         }
         return selectGroupCleanup(listOf(BranchGroupState(branchGroup, states))).kept.firstOrNull()
     }

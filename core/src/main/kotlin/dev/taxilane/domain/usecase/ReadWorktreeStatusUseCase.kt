@@ -1,5 +1,6 @@
 package dev.taxilane.domain.usecase
 
+import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.executor.CommandTimeouts
 import dev.taxilane.domain.executor.ShellCommandExecutor
 import dev.taxilane.domain.io.FileManager
@@ -52,7 +53,14 @@ class ReadWorktreeStatusUseCase(
             mainBranchHoldsChanges = mainBranchHoldsChanges,
             baseHoldsChanges = baseHoldsChanges,
         )
-    }
+    }.explainingMissingFolder(worktree)
+
+    private fun Result<WorktreeStatus>.explainingMissingFolder(worktree: Worktree): Result<WorktreeStatus> =
+        if (exceptionOrNull() is CommandExecutionException && !fileManager.isDirectory(worktree.path)) {
+            Result.failure(WorktreeError.WorktreeFolderMissing(worktree.path))
+        } else {
+            this
+        }
 
     private suspend fun holdsChanges(worktree: Worktree, divergence: Divergence?, target: MainBranch?): Boolean =
         target != null && divergence != null && divergence.ahead > 0 && divergence.behind > 0 &&

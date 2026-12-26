@@ -836,7 +836,7 @@ data class WorktreeUseCases(
     val copyLaunchCommand: CopyWorktreeLaunchCommandUseCase,
     val repair: RepairWorktreesUseCase,
     val resolveMainBranch: ResolveMainBranchUseCase,
-    val resolveRecordedBases: suspend () -> Map<String, MainBranch> = { emptyMap() },
+    val resolveRecordedBases: suspend () -> Result<Map<String, MainBranch>> = { Result.success(emptyMap()) },
     val readStatus: ReadWorktreeStatusUseCase,
     val cleanUp: CleanUpWorktreesUseCase,
     val detectAgents: suspend (List<Worktree>) -> AgentDetection,

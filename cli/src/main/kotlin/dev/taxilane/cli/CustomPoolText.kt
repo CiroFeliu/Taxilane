@@ -7,6 +7,7 @@ import dev.taxilane.domain.model.CustomPoolRelease
 import dev.taxilane.domain.model.CustomPoolState
 import dev.taxilane.domain.model.CustomPoolWaitProgress
 import dev.taxilane.domain.model.ShellQuoting
+import dev.taxilane.domain.model.printable
 import dev.taxilane.domain.model.toLocalClockTime
 import java.time.Instant
 
@@ -55,10 +56,10 @@ internal fun poolDeclarationLines(repository: String, pools: List<CustomPool>): 
     if (pools.isEmpty()) return@buildString
     append("Pools declared by $repository:\n")
     pools.forEach { pool ->
-        append("  ${pool.name} (at most ${pool.max} at once)\n")
-        append("    acquire: ${ShellQuoting.posixCommand(pool.acquireSource)}\n")
-        pool.releaseSource?.let { append("    release: ${ShellQuoting.posixCommand(it)}\n") }
-        pool.variables.forEach { append("    ${it.name} = ${it.template.source}\n") }
+        append("  ${printable(pool.name)} (at most ${pool.max} at once)\n")
+        append("    acquire: ${ShellQuoting.shownCommand(pool.acquireSource)}\n")
+        pool.releaseSource?.let { append("    release: ${ShellQuoting.shownCommand(it)}\n") }
+        pool.variables.forEach { append("    ${printable(it.name)} = ${printable(it.template.source)}\n") }
     }
 }
 

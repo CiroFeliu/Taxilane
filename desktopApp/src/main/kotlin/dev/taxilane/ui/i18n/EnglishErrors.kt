@@ -30,6 +30,7 @@ import java.time.Instant
 
 internal fun englishErrorTexts(error: Throwable, gitCause: GitFailureCause): ErrorTexts = when (error) {
     is WorktreeError -> englishWorktreeTexts(error, gitCause)
+    is CommandExecutionException.TimedOut -> ErrorTexts("${error.command.first()} didn't answer within ${error.limit}.", "Try again in a moment.")
     is CommandExecutionException -> ErrorTexts(
         "Couldn't start ${error.command.first()}.",
         "Install ${error.command.first()} or add it to your PATH, then try again.",
@@ -65,6 +66,10 @@ private fun englishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
     is WorktreeError.BaseRepositoryNotFound -> ErrorTexts(
         "The project's repository wasn't found at ${error.path}.",
         "Update the repository path in the project's settings.",
+    )
+    is WorktreeError.WorktreeFolderMissing -> ErrorTexts(
+        "The worktree's folder no longer exists.",
+        "Clean up the worktrees to take it off the list.",
     )
     WorktreeError.AppNotAvailable -> ErrorTexts(
         "The Taxilane desktop app isn't available from this install.",

@@ -205,7 +205,7 @@ What the worktree overview shows about each worktree (`WorktreeOverview.kt`): `W
 
 `Tools.kt` describes what the desktop app can launch a worktree in: `HostOs` (`MACOS`, `WINDOWS`, `LINUX`), `TerminalId` (`TERMINAL`, `ITERM2`, `WINDOWS_TERMINAL`, which uses PowerShell, `TMUX`, `ZELLIJ`), `EditorId` (`VS_CODE`, `INTELLIJ_IDEA`, `ANDROID_STUDIO`, `XCODE`, the last only on macOS), `DetectedTools` (the terminals and IDEs found on the machine) and `TerminalLaunch` (the worktree path, its variables, the agent command and the full launch line a terminal runs).
 
-`ShellQuoting` quotes values for the shell they end up in: `posix` (single quotes, `'\''` for an embedded one), `posixCommand` (an argv list as a line, quoting only words that need it), `powershell` (single quotes, doubling every kind of single quote) and `windows` (double quotes).
+`ShellQuoting` quotes values for the shell they end up in: `posix` (single quotes, `'\''` for an embedded one), `shownCommand` (an argv list as a line to read, quoting only words that need it and escaping invisible characters and unusual spaces with `printableCommand`), `powershell` (single quotes, doubling every kind of single quote) and `windows` (double quotes).
 
 ### Updates
 
@@ -224,6 +224,7 @@ User preferences: `LIGHT` / `DARK` / `SYSTEM` and `ENGLISH` / `SPANISH`. They're
 `sealed class` of the flow's expected errors, so the UI decides what to show (and translates it) from structured data instead of parsing strings:
 
 - `BaseRepositoryNotFound` — the configured base repo doesn't exist on disk.
+- `WorktreeFolderMissing` — a worktree's status can't be read because its folder no longer exists.
 - `WorktreeAlreadyExists` — there's already a directory at the destination path.
 - `InvalidTaskId` — the task id isn't a valid Git ref segment once normalized.
 - `LocalFilesUnavailable` — local or repository files to copy or link aren't available in the base repo: missing, a symbolic link to nothing, or unreadable. It lists every such file with its full path, its reason and whether the project or the repository declares it, and it's raised before anything is created or changed.
@@ -881,7 +882,7 @@ The branch a new branch starts from is recorded in the repository's Git config a
 
 - `ResolveBaseBranchUseCase` turns a ref into that branch name with `git rev-parse --verify --quiet --symbolic-full-name <ref>`, run where the start point is resolved: `refs/heads/<b>` and `refs/remotes/<remote>/<b>` give `<b>`, and a tag, a commit, a detached `HEAD`, a remote's `HEAD` or an unknown ref give `null`, so nothing is recorded. The CLI calls it with the same ref as `ResolveStartPointUseCase`, the desktop app with its "Start from" ref or `HEAD`, and `CreateGroupUseCase` passes `MainBranch.name` directly. `CreateWorktreeFromBranchUseCase` records nothing.
 - `ReadBaseBranchesUseCase` reads every record with one `git config --get-regexp`, returning a map from branch to base (exit code 1 without output is an empty map).
-- `ResolveRecordedBasesUseCase` returns, per branch, the `MainBranch` of its recorded base: one `ReadBaseBranchesUseCase` read plus one `resolveBranchRef` per distinct base. Unresolvable bases are left out and a failed read gives an empty map, so callers fall back to the main branch (`recordedBases[branch] ?: mainBranch`). `taxilane status`, `taxilane clean`, the desktop app's list and each repository of a multirepo group (`RepositoryBases`) use it to pass each worktree's base to `ReadWorktreeStatusUseCase`.
+- `ResolveRecordedBasesUseCase` returns, per branch, the `MainBranch` of its recorded base: one `ReadBaseBranchesUseCase` read plus one `resolveBranchRef` per distinct base. It returns a `Result`: bases that no longer exist are left out, and a failed or timed out Git command is a failure each caller has to handle. `baseFor(branch, mainBranch)` picks a worktree's base from it: the recorded one, the main branch when there is no record or the worktree is detached, or the failure. The desktop app and `taxilane clean` in a repository use it to treat the status as unavailable, `taxilane overlap` and `taxilane orca sync` fail, and `taxilane status` and the groups of a multirepo fall back to the main branch. `taxilane status`, `taxilane clean`, the desktop app's list and each repository of a multirepo group (`RepositoryBases`) use it to pass each worktree's base to `ReadWorktreeStatusUseCase`.
 - `SetBaseBranchUseCase` validates a branch with `ResolveBaseBranchUseCase` in the base repository (`NotABranch` otherwise) and writes the same key.
 
 ### `ReadWorktreeOverlapUseCase`
