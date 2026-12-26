@@ -2,6 +2,7 @@ package dev.taxilane.domain.usecase
 
 import dev.taxilane.domain.io.DiagnosticsLog
 import dev.taxilane.domain.model.DiagnosticEntry
+import dev.taxilane.domain.model.InstallationFinding
 import dev.taxilane.domain.model.InstallationReport
 import kotlinx.coroutines.CancellationException
 
@@ -39,12 +40,19 @@ class DiagnosticReport(
     private suspend fun installationLines(check: suspend () -> InstallationReport): List<String> = try {
         val report = check()
         val paths = report.checks.flatMap { it.finding.paths() }
-        InstallationReportText.lines(report).map { redact(it, paths) }
+        InstallationReportText.lines(withoutMultirepoNames(report)).map { redact(it, paths) }
     } catch (error: CancellationException) {
         throw error
     } catch (error: Exception) {
         listOf(redact("The installation check couldn't run: ${error.message ?: error::class.simpleName}", emptyList()))
     }
+
+    private fun withoutMultirepoNames(report: InstallationReport): InstallationReport = InstallationReport(
+        report.checks.map { check ->
+            val finding = check.finding
+            if (finding is InstallationFinding.MultirepoCheck) check.copy(finding = finding.copy(name = MULTIREPO_PLACEHOLDER)) else check
+        },
+    )
 
     private fun property(name: String): String = systemProperty(name).orEmpty().ifBlank { "unknown" }
 
@@ -53,5 +61,6 @@ class DiagnosticReport(
 
     private companion object {
         const val ENTRY_LIMIT = 50
+        const val MULTIREPO_PLACEHOLDER = "<multirepo>"
     }
 }

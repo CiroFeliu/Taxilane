@@ -89,12 +89,7 @@ internal fun englishInstallationSummary(check: InstallationCheck): String = when
     is InstallationFinding.AndroidSkill ->
         if (finding.folders.isEmpty()) "Google's android-cli agent skill isn't installed"
         else "Google's android-cli agent skill is installed in ${finding.folders.joinToString()}; it manages emulators outside Taxilane's pool"
-    is InstallationFinding.MultirepoCheck -> when {
-        finding.problems.isEmpty() ->
-            "Multirepo ${finding.name}: ${finding.repositories.joinToString()}; ${englishCount(finding.groups, "group", "groups")}"
-        finding.problems.singleOrNull() == MultirepoProblem.DeclarationMissing -> "Multirepo ${finding.name}: ${finding.folder} no longer has $MULTIREPO_FILE_NAME"
-        else -> "Multirepo ${finding.name}: ${englishCount(finding.problems.size, "problem", "problems")} in ${finding.folder}"
-    }
+    is InstallationFinding.MultirepoCheck -> englishMultirepoSummary(finding.printable())
 }
 
 private fun englishHerdrPluginSummary(status: HerdrPluginStatus): String {
@@ -138,7 +133,7 @@ internal fun englishInstallationFix(check: InstallationCheck): String? {
             else "Run chmod +x \"${finding.executable}\" in a terminal, or reinstall Taxilane (brew reinstall --cask taxilane if you installed it with Homebrew)."
         is InstallationFinding.AndroidSkill ->
             "In repositories with the emulator provider, Taxilane's session rules take precedence over it. To remove it, run android --no-metrics skills remove android-cli."
-        is InstallationFinding.MultirepoCheck -> finding.problems.takeIf { it.isNotEmpty() }?.joinToString("\n") { englishMultirepoFix(finding, it) }
+        is InstallationFinding.MultirepoCheck -> finding.printable().let { shown -> shown.problems.takeIf { it.isNotEmpty() }?.joinToString("\n") { englishMultirepoFix(shown, it, finding) } }
     }
 }
 
@@ -263,13 +258,24 @@ private fun englishProviderFix(tool: ProviderToolId, problem: ProviderToolProble
     }
 }
 
-private fun englishMultirepoFix(finding: InstallationFinding.MultirepoCheck, problem: MultirepoProblem): String = when (problem) {
+private fun englishMultirepoSummary(finding: InstallationFinding.MultirepoCheck): String = when {
+    finding.problems.isEmpty() ->
+        "Multirepo ${finding.name}: ${finding.repositories.joinToString()}; ${englishCount(finding.groups, "group", "groups")}"
+    finding.problems.singleOrNull() == MultirepoProblem.DeclarationMissing -> "Multirepo ${finding.name}: ${finding.folder} no longer has $MULTIREPO_FILE_NAME"
+    else -> "Multirepo ${finding.name}: ${englishCount(finding.problems.size, "problem", "problems")} in ${finding.folder}"
+}
+
+private fun englishMultirepoFix(
+    finding: InstallationFinding.MultirepoCheck,
+    problem: MultirepoProblem,
+    exact: InstallationFinding.MultirepoCheck,
+): String = when (problem) {
     MultirepoProblem.DeclarationMissing -> "Restore ${finding.folder}; otherwise Taxilane forgets the multirepo the next time it starts."
     is MultirepoProblem.InvalidDeclaration -> "${problem.path}${problem.detail.asSuffix()}. Correct it."
     is MultirepoProblem.ReadFailed -> "Couldn't read ${problem.path}${problem.detail.asSuffix()}. Check you can read it and run the check again."
     is MultirepoProblem.RepositoryMissing ->
         "${problem.alias}: ${problem.path} isn't a Git repository. Restore it, or change its path in ${finding.folder}/$MULTIREPO_FILE_NAME."
-    MultirepoProblem.NotTrusted -> "It isn't trusted on this machine. Review it and run taxilane multirepo trust ${finding.folder}."
+    MultirepoProblem.NotTrusted -> "It isn't trusted on this machine. Review it and run ${exact.trustCommand}${if (exact.hasExactFolderShown) "" else ", with the exact folder that taxilane multirepo list --json shows"}."
     is MultirepoProblem.ListingFailed -> "Couldn't list the worktrees of ${problem.alias}${problem.detail.asSuffix()}. Check it's a Git repository you can read."
     is MultirepoProblem.GroupWorktreeMissing ->
         "Group ${problem.branch}: the folder ${problem.path} of its ${problem.alias} worktree doesn't exist. Restore it, or run git worktree prune in ${problem.alias}."

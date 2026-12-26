@@ -7,6 +7,7 @@ import dev.taxilane.domain.model.WorktreeGroup
 import dev.taxilane.domain.model.backgroundFlags
 import dev.taxilane.domain.model.flag
 import dev.taxilane.domain.model.joinPath
+import dev.taxilane.domain.model.printable
 import dev.taxilane.domain.model.sameDirectory
 
 class GroupContext(private val fileManager: FileManager) {
@@ -16,9 +17,9 @@ class GroupContext(private val fileManager: FileManager) {
         val others = group.worktrees.filterNot { it === own }
         val missing = multirepo.aliases.filterNot { it in group.aliases }
         return listOfNotNull(
-            "Taxilane multirepo ${multirepo.name}: this worktree is ${own.alias} in the group ${group.branch}.",
+            "Taxilane multirepo ${multirepo.shownName}: this worktree is ${own.alias} in the group ${printable(group.branch)}.",
             others.takeIf { it.isNotEmpty() }?.let { list ->
-                "Other repositories of the group: " + list.joinToString("; ") { "${it.alias} at ${it.worktree.path}" } + "."
+                "Other repositories of the group: " + list.joinToString("; ") { "${it.alias} at ${printable(it.worktree.path)}" } + "."
             },
             missing.takeIf { it.isNotEmpty() }?.let { "Not in the group: ${it.joinToString()}; ${addHint(multirepo, group, it.first())}." },
             openSpecLine(multirepo, group),
@@ -26,18 +27,18 @@ class GroupContext(private val fileManager: FileManager) {
     }
 
     fun multirepoLines(multirepo: Multirepo, runner: RunnerId = RunnerId.HERDR): List<String> = listOfNotNull(
-        "Taxilane multirepo ${multirepo.name} at ${multirepo.folder}, with the repositories " +
-            multirepo.repositories.joinToString { "${it.alias} (${it.path})" }.ifEmpty { "none yet" } + ".",
-        joinPath(multirepo.folder, AGENTS_FILE).takeIf(fileManager::exists)?.let { "Read $it for what all the repositories share." },
+        "Taxilane multirepo ${multirepo.shownName} at ${printable(multirepo.folder)}, with the repositories " +
+            multirepo.repositories.joinToString { "${it.alias} (${printable(it.path)})" }.ifEmpty { "none yet" } + ".",
+        joinPath(multirepo.folder, AGENTS_FILE).takeIf(fileManager::exists)?.let { "Read ${printable(it)} for what all the repositories share." },
         "Run `taxilane status` to list the groups, `taxilane new <id>` to create one" +
             (if (multirepo.defaultRepos.isNotEmpty()) " in ${multirepo.defaultRepos.joinToString()}" else " with --repos") +
             " and `taxilane open <id> --${runner.flag}${runner.backgroundFlags}` to open its worktrees, each with its own agent.",
     )
 
     private fun addHint(multirepo: Multirepo, group: WorktreeGroup, alias: String): String = when {
-        group.branch.startsWith("feature/") -> "add one with `taxilane new ${group.title} --repos $alias` from ${multirepo.folder}"
-        group.branch.startsWith("fix/") -> "add one with `taxilane new ${group.title} --fix --repos $alias` from ${multirepo.folder}"
-        else -> "add one by creating a worktree on ${group.branch} in it"
+        group.branch.startsWith("feature/") -> "add one with `taxilane new ${printable(group.title)} --repos $alias` from ${printable(multirepo.folder)}"
+        group.branch.startsWith("fix/") -> "add one with `taxilane new ${printable(group.title)} --fix --repos $alias` from ${printable(multirepo.folder)}"
+        else -> "add one by creating a worktree on ${printable(group.branch)} in it"
     }
 
     private fun openSpecLine(multirepo: Multirepo, group: WorktreeGroup): String? {
@@ -47,7 +48,7 @@ class GroupContext(private val fileManager: FileManager) {
             if (fileManager.exists(joinPath(folder, OPENSPEC_FOLDER))) joinPath(folder, AGENTS_FILE) else null
         }
         if (paths.isEmpty()) return null
-        return "OpenSpec changes are planned in " + paths.joinToString(" and ") + "; read it before planning."
+        return "OpenSpec changes are planned in " + paths.joinToString(" and ", transform = ::printable) + "; read it before planning."
     }
 
     private companion object {

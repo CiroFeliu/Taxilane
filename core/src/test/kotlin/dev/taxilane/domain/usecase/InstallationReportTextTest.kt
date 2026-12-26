@@ -1,5 +1,6 @@
 package dev.taxilane.domain.usecase
 
+import dev.taxilane.domain.model.hasInvisibleCharacters
 import dev.taxilane.domain.model.HostPathSource
 import dev.taxilane.domain.model.AgentToolId
 import dev.taxilane.domain.model.CheckState
@@ -489,5 +490,42 @@ class InstallationReportTextTest {
         val missing = InstallationFinding.NotificationHelper(null, runnable = false)
         assertEquals("Notification helper not found, so macOS notifications aren't shown", summary(CheckState.WARNING, missing))
         assertEquals("Install the Taxilane desktop app in /Applications or ~/Applications to get notifications", fix(CheckState.WARNING, missing))
+    }
+
+    @Test
+    fun `multirepo texts escape the invisible characters of names and paths`() {
+        val folder = "/home/dev/projects/pro\u202Educt"
+        val finding = InstallationFinding.MultirepoCheck(
+            folder, "pro\u202Educt", listOf("app\u3164"), 1,
+            listOf(
+                MultirepoProblem.DeclarationMissing,
+                MultirepoProblem.InvalidDeclaration("$folder/.taxilane-multirepo.json", "bad\u200B"),
+                MultirepoProblem.ReadFailed("$folder/.taxilane-multirepo.json", null),
+                MultirepoProblem.RepositoryMissing("api\u3164", "$folder/api"),
+                MultirepoProblem.NotTrusted,
+                MultirepoProblem.ListingFailed("app\u3164", "fatal: a\u200B\nhint: b"),
+                MultirepoProblem.ListingFailed("web\u3164", null),
+                MultirepoProblem.GroupWorktreeMissing("feature/a\u3164", "app\u3164", "$folder/wt"),
+            ),
+        )
+
+        val texts = listOf(summary(CheckState.PASSED, finding.copy(problems = emptyList())), summary(CheckState.WARNING, finding), fix(CheckState.WARNING, finding)!!)
+
+        assertEquals("Multirepo pro\\u202educt (/home/dev/projects/pro\\u202educt): app\\u3164; 1 group", texts[0])
+        assertEquals(emptyList(), texts.flatMap { it.lines() }.filter(::hasInvisibleCharacters))
+        assertTrue("fatal: a\\u200b\nhint: b" in texts[2], texts[2])
+    }
+
+    @Test
+    fun `a command for a multirepo whose folder is shown escaped says where its exact folder is`() {
+        val finding = InstallationFinding.MultirepoCheck("/projects/pro\u200Bduct", "product", listOf("api"), 1, listOf(MultirepoProblem.NotTrusted, MultirepoProblem.DeclarationMissing))
+
+        assertEquals(
+            listOf(
+                "It isn't trusted on this machine; review it and run 'taxilane multirepo trust <folder>', with the exact folder that 'taxilane multirepo list --json' shows",
+                "Restore /projects/pro\\u200bduct, or forget it with 'taxilane multirepo trust <folder> --revoke', with the exact folder that 'taxilane multirepo list --json' shows",
+            ),
+            fix(CheckState.WARNING, finding)!!.lines(),
+        )
     }
 }

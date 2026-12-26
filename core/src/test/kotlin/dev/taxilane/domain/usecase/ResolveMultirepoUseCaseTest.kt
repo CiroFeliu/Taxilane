@@ -249,14 +249,16 @@ class ResolveMultirepoUseCaseTest {
             world.declaration.copy(repos = world.declaration.repos + ("api" to "product-api\u0000")),
             world.declaration.copy(worktreesRoot = "../w\u0000"),
             world.declaration.copy(worktreesRoot = "../w\u202E"),
+            world.declaration.copy(worktreesRoot = "../w\u3164"),
+            world.declaration.copy(name = "pro\uFE0Fduct"),
             world.declaration.copy(repos = mapOf("app\u001b" to "product-app"), defaultRepos = emptyList()),
         ).forEach { declaration ->
             world.source.declarations[world.folder] = declaration
 
             val error = assertIs<WorktreeError.InvalidMultirepo>(world.resolver(world.folder).exceptionOrNull())
 
-            assertTrue(error.detail.contains("control characters"))
-            assertFalse(error.detail.any { it == '\u001b' || it == '\u202E' || it == '\u0000' })
+            assertTrue(error.detail.contains("control or invisible characters"))
+            assertFalse(error.detail.any { it == '\u001b' || it == '\u202E' || it == '\u0000' || it == '\u3164' || it == '\uFE0F' })
         }
     }
 
@@ -296,7 +298,7 @@ class ResolveMultirepoUseCaseTest {
         val pickyPaths = ResolveMultirepoUseCase(world.source, world.git, world.fileManager) { "<" !in it }
 
         assertEquals("worktreesRoot is missing", rejected(world.declaration.copy(worktreesRoot = " ")))
-        assertEquals("the workspace alias contains control characters", rejected(world.declaration.copy(workspace = WorkspaceSetting(alias = "hub\u0007"))))
+        assertEquals("the workspace alias contains control or invisible characters", rejected(world.declaration.copy(workspace = WorkspaceSetting(alias = "hub\u0007"))))
         assertTrue(rejected(world.declaration.copy(name = "x".repeat(MAX_MULTIREPO_NAME_LENGTH + 1))).startsWith("the name must have"))
         assertEquals("worktreesRoot isn't a valid path", rejected(world.declaration.copy(worktreesRoot = "../w<"), pickyPaths))
         assertEquals("the path of 'app' isn't a valid path", rejected(world.declaration.copy(repos = mapOf("app" to "product-app<"), defaultRepos = emptyList()), pickyPaths))

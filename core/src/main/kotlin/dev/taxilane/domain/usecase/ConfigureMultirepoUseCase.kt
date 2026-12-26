@@ -13,6 +13,7 @@ import dev.taxilane.domain.model.InvalidSharedEnvironment
 import dev.taxilane.domain.model.SharedVariablesDeclaration
 import dev.taxilane.domain.model.UnavailableMultirepo
 import dev.taxilane.domain.model.WorkspaceSetting
+import dev.taxilane.domain.model.hasInvisibleCharacters
 import dev.taxilane.domain.model.normalizePath
 import dev.taxilane.domain.model.parseSharedEnvironment
 import dev.taxilane.domain.model.WorktreeError
@@ -64,6 +65,12 @@ class ConfigureMultirepoUseCase(
         }
         val folderName = Multirepo(normalized, MultirepoDeclaration()).folderName
         val root = if (worktreesRoot != null) relativeMultirepoPath(normalized, worktreesRoot) else "../$folderName-worktrees"
+        if (hasInvisibleCharacters(root)) {
+            throw WorktreeError.InvalidMultirepo(
+                joinPath(normalized, MULTIREPO_FILE_NAME),
+                "its worktrees folder $root contains control or invisible characters; choose another one with --worktrees-root",
+            )
+        }
         val declaration = MultirepoDeclaration(worktreesRoot = root, name = displayName(normalized, name))
         source.write(normalized, declaration)
         source.remember(normalized)
@@ -109,10 +116,12 @@ class ConfigureMultirepoUseCase(
             reject("$repository is already declared as '${it.alias}'")
         }
         claimingMultirepo(multirepo, repository)?.let { reject("$repository already belongs to the multirepo ${it.folder}") }
+        val relative = relativeMultirepoPath(multirepo.folder, repository)
+        if (hasInvisibleCharacters(relative)) reject("the path of '$alias' contains control or invisible characters")
         val existing = projects.list().firstOrNull { sameDirectory(it.config.baseRepositoryPath, repository) }
         val (project, proposal) = registerProject(multirepo, alias, repository, decision)
         val declaration = multirepo.declaration.copy(
-            repos = multirepo.declaration.repos + (alias to relativeMultirepoPath(multirepo.folder, repository)),
+            repos = multirepo.declaration.repos + (alias to relative),
             agent = null,
         )
         source.write(multirepo.folder, declaration)
@@ -169,7 +178,9 @@ class ConfigureMultirepoUseCase(
     }
 
     fun setWorktreesRoot(multirepo: Multirepo, folder: String): Result<Multirepo> = update(multirepo) { declaration ->
-        declaration.copy(worktreesRoot = relativeMultirepoPath(multirepo.folder, normalizePath(folder)))
+        val root = relativeMultirepoPath(multirepo.folder, normalizePath(folder))
+        if (hasInvisibleCharacters(root)) throw WorktreeError.InvalidMultirepo(multirepo.declarationPath, "worktreesRoot contains control or invisible characters")
+        declaration.copy(worktreesRoot = root)
     }
 
     fun setWorkspace(multirepo: Multirepo, alias: String?, default: Boolean): Result<Multirepo> = update(multirepo) { declaration ->
@@ -296,7 +307,7 @@ class ConfigureMultirepoUseCase(
         if (!isValidMultirepoName(trimmed)) {
             throw WorktreeError.InvalidMultirepo(
                 joinPath(folder, MULTIREPO_FILE_NAME),
-                "the name must have at most $MAX_MULTIREPO_NAME_LENGTH characters and no control characters",
+                "the name must have at most $MAX_MULTIREPO_NAME_LENGTH characters and no control or invisible characters",
             )
         }
         return trimmed

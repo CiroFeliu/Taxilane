@@ -36,7 +36,7 @@ sealed class WorktreeError(override val message: String, cause: Throwable? = nul
         WorktreeError("The repository has no commits yet; make a first commit and try again")
 
     class LocalFileUnreadable(val path: String, val reason: String?) :
-        WorktreeError("Can't read $path" + if (reason.isNullOrBlank()) "" else ": $reason")
+        WorktreeError("Can't read ${printable(path)}" + if (reason.isNullOrBlank()) "" else ": ${printableLines(reason)}")
 
     class LocalFileFromNewerVersion(val path: String, val version: Int, val supportedVersion: Int) : WorktreeError(
         "$path was written by a newer version of Taxilane (schema $version; this version supports up to $supportedVersion); " +
@@ -314,8 +314,8 @@ sealed class WorktreeError(override val message: String, cause: Throwable? = nul
         WorktreeError("The agent `$command` didn't start in Orca terminal $terminalHandle within $AGENT_START_SECONDS seconds; the terminal is left open")
 
     class OrcaMultirepoFolderNotOpen(val folder: String) : WorktreeError(
-        "Orca has no workspace for $folder, and only Orca's app can add a folder that isn't a Git repository. " +
-            "In Orca, add $folder as a project and import its repositories as a group, then add a folder workspace to that group; " +
+        "Orca has no workspace for ${printable(folder)}, and only Orca's app can add a folder that isn't a Git repository. " +
+            "In Orca, add ${printable(folder)} as a project and import its repositories as a group, then add a folder workspace to that group; " +
             "or add it and choose \"Open as Folder\". Then try again",
     )
 
@@ -353,13 +353,13 @@ sealed class WorktreeError(override val message: String, cause: Throwable? = nul
         WorktreeError("${agents.joinToString()} is running in $path")
 
     class InvalidMultirepo(val path: String, val detail: String) :
-        WorktreeError("$path: $detail")
+        WorktreeError("${printable(path)}: ${printable(detail)}")
 
     class MultirepoNotFound(val path: String) :
-        WorktreeError("No multirepo found at $path")
+        WorktreeError("No multirepo found at ${printable(path)}")
 
     class MultirepoNeedsReview(val path: String) :
-        WorktreeError("$path isn't approved on this machine; review it with 'taxilane multirepo trust'")
+        WorktreeError("${printable(path)} isn't approved on this machine; review it with 'taxilane multirepo trust'")
 
     class WorktreeFolderInUse(
         val path: String,

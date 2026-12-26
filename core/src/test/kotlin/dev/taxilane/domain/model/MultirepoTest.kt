@@ -151,6 +151,9 @@ class MultirepoTest {
         assertTrue(isValidMultirepoPath("../api"))
         assertFalse(isValidMultirepoPath("api\u0000"))
         assertFalse(isValidMultirepoPath("api\u202E"))
+        assertFalse(isValidMultirepoPath("api\u3164"))
+        assertTrue(isValidMultirepoName("\u2699\uFE0F tools"))
+        assertFalse(isValidMultirepoName("pro\uFE0Fduct"))
     }
 
     @Test
@@ -166,5 +169,14 @@ class MultirepoTest {
         assertEquals("../api", relativeMultirepoPath("/projects/product", "/projects/api"))
         assertEquals("/elsewhere/api", relativeMultirepoPath("/projects/product", "/elsewhere/api"))
         assertEquals("api", relativeMultirepoPath("/", "api"))
+    }
+
+    @Test
+    fun `the shown name of a multirepo escapes its invisible characters`() {
+        val folder = "/projects/pro\u202Educt"
+
+        assertEquals("pro\\u202educt", Multirepo(folder, MultirepoDeclaration()).shownName)
+        assertEquals("pro\\u202educt", UnavailableMultirepo(folder, MultirepoUnavailability.FolderUnreachable).shownName)
+        assertEquals("Shop", Multirepo(folder, MultirepoDeclaration(name = "Shop")).shownName)
     }
 }

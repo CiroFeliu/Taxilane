@@ -1,5 +1,6 @@
 package dev.taxilane.domain.usecase
 
+import dev.taxilane.domain.model.hasInvisibleCharacters
 import dev.taxilane.domain.FakeClaudeSessionRegistry
 import dev.taxilane.domain.FakeRepositoryTrust
 import dev.taxilane.domain.FakeFileManager
@@ -527,5 +528,33 @@ class GroupStateAndContextTest {
         assertFalse(failing.readGit(world.members()).isComplete)
         assertTrue((state.groups.single().worktrees + state.ungrouped).all { it.base == null && it.agents.isEmpty() })
         assertEquals(null, state.groups.single().worktrees.single { it.member.alias == "api" }.status)
+    }
+
+    @Test
+    fun `the contexts escape the invisible characters of names and paths`() = runTest {
+        val multirepo = world.multirepo.copy(folder = "/projects/pro\u202Educt")
+        val everywhere = FakeFileManager(existing = listOf("/projects/pro\u202Educt/AGENTS.md", "${world.docsBase}/openspec"))
+        val group = DetectGroupsUseCase(world.git)(world.members()).groups.single()
+
+        val folderLines = GroupContext(everywhere).multirepoLines(multirepo)
+        val groupLines = GroupContext(everywhere).groupLines(multirepo, group, apiTask)
+
+        assertTrue(folderLines[0].startsWith("Taxilane multirepo pro\\u202educt at /projects/pro\\u202educt,"), folderLines[0])
+        assertEquals("Read /projects/pro\\u202educt/AGENTS.md for what all the repositories share.", folderLines[1])
+        assertTrue(groupLines[0].startsWith("Taxilane multirepo pro\\u202educt:"), groupLines[0])
+        assertEquals(emptyList(), (folderLines + groupLines).filter(::hasInvisibleCharacters))
+    }
+
+    @Test
+    fun `the context escapes the branch of the group`() = runTest {
+        with(world.git) { world.api.worktree("/w/api-odd", "feature/a\u202Eb") }
+        val group = DetectGroupsUseCase(world.git)(world.members()).let { detected ->
+            detected.groups.first().copy(branch = "feature/a\u202Eb")
+        }
+
+        val lines = GroupContext(FakeFileManager()).groupLines(world.multirepo, group, apiTask)
+
+        assertTrue("in the group feature/a\\u202eb." in lines[0], lines[0])
+        assertEquals(emptyList(), lines.filter(::hasInvisibleCharacters))
     }
 }

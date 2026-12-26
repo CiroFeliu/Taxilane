@@ -13,12 +13,11 @@ class DependencyFolders(private val fileManager: FileManager, private val record
         fileManager.exists(joinPath(worktreePath, folder)) && records.isInterrupted(worktreePath, folder)
 
     suspend fun <T> creating(worktreePath: String, folder: String, succeeded: (T) -> Boolean, create: suspend () -> T): T {
-        val resuming = isInterrupted(worktreePath, folder)
         var complete = false
         records.startFolder(worktreePath, folder)
         try {
             val result = create()
-            complete = !resuming || succeeded(result)
+            complete = succeeded(result) || !fileManager.exists(joinPath(worktreePath, folder))
             return result
         } finally {
             records.endFolder(worktreePath, folder, complete)

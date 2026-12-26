@@ -111,7 +111,7 @@ class ArchitectureRulesTest {
         val tag = String(Character.toChars(0xE0049))
         val separator = Char(0x2028)
         val test = KotlinSource("core/src/test/kotlin/ATest.kt", "core", "test", "val a = 1\nval name = \"product${override}ipa\"\n")
-        val production = main("cli/src/main/kotlin/A.kt", "val b = \"${isolate}x$zeroWidth$tag$separator\"\n")
+        val production = main("cli/src/main/kotlin/A.kt", "val b = \"${isolate}x$zeroWidth$tag$separator${Char(0x3164)}\"\n")
         val script = KotlinSource("build.gradle.kts", "root", "gradle", "${Char(0xFEFF)}val c = 1\n")
         val clean = main("core/src/main/kotlin/B.kt", "val name = \"product\\u202Eipa \u00f1 \uD83D\uDE80\"\n")
         val message = "; remove it, or escape it in a string literal"
@@ -122,6 +122,7 @@ class ArchitectureRulesTest {
                 "cli/src/main/kotlin/A.kt:1: invisible character U+200B$message",
                 "cli/src/main/kotlin/A.kt:1: invisible character U+E0049$message",
                 "cli/src/main/kotlin/A.kt:1: invisible character U+2028$message",
+                "cli/src/main/kotlin/A.kt:1: invisible character U+3164$message",
                 "build.gradle.kts:1: invisible character U+FEFF$message",
             ),
             InvisibleCharacters.violations(SourceTree(listOf(test, production, clean), listOf(script))),
@@ -174,6 +175,30 @@ class ArchitectureRulesTest {
         assertEquals(
             listOf("core/src/main/kotlin/Loose.kt: has 489 lines, more than 10 under its cap of 500; lower the cap to 489"),
             FileLength.violations(tree(loose, close), caps),
+        )
+    }
+
+    @Test
+    fun `only one file decides what an invisible character is`() {
+        val category = main("core/src/main/kotlin/A.kt", "val a = 1\nval b = Character.getType(c) == Character.FORMAT.toInt()\n")
+        val pattern = main("cli/src/main/kotlin/B.kt", "val a = Regex(\"[\\\\p{Cc}\\\\p{Cf}]\")\n")
+        val home = main(InvisibleCharacterDefinition.HOME, "val a = Character.FORMAT\n")
+        val other = main("core/src/main/kotlin/C.kt", "val a = OutputFormat.FORMAT\n")
+        val message = "decides what an invisible character is; use hasInvisibleCharacters or printable"
+        assertEquals(
+            listOf("core/src/main/kotlin/A.kt:2: $message", "cli/src/main/kotlin/B.kt:1: $message"),
+            InvisibleCharacterDefinition.violations(tree(category, pattern, home, other)),
+        )
+    }
+
+    @Test
+    fun `texts of the CLI and the app don't show a multirepo's name or path as it is`() {
+        val command = main("cli/src/main/kotlin/A.kt", "val a = \"in \${multirepo.name}\"\nout.line(multirepo.declarationPath)\nout.line(printable(multirepo.folder))\n")
+        val view = main("desktopApp/src/main/kotlin/B.kt", "Text(state.multirepo?.folder, style)\nText(multirepo.shownName)\nopen(multirepo.folder)\n")
+        val message = "shows a multirepo's name or path as it is; use shownName or printable"
+        assertEquals(
+            listOf("cli/src/main/kotlin/A.kt:1: $message", "cli/src/main/kotlin/A.kt:2: $message", "desktopApp/src/main/kotlin/B.kt:1: $message"),
+            ShownMultirepos.violations(tree(command, view)),
         )
     }
 

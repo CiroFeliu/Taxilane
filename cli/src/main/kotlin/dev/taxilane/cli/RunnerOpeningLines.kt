@@ -4,8 +4,10 @@ import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.RunnerOpening
 import dev.taxilane.domain.model.RunnerOutcome
 import dev.taxilane.domain.model.foundLiveAgent
+import dev.taxilane.domain.model.printable
 
-internal fun openingLine(path: String, opening: RunnerOpening): String {
+internal fun openingLine(target: String, opening: RunnerOpening): String {
+    val path = printable(target)
     val agent = opening.agent
     val handle = opening.handle
     val line = when (opening.runner) {

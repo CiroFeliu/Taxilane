@@ -50,7 +50,7 @@ object RepositoryConfigRules {
         }
 
     fun envFileIssue(value: String): RepositoryConfigIssue? = when {
-        hasHiddenCharacters(value) -> RepositoryConfigIssue.EnvFileInvalidCharacters
+        hasInvisibleCharacters(value) -> RepositoryConfigIssue.EnvFileInvalidCharacters
         !isInsideWorktree(value) -> RepositoryConfigIssue.EnvFileOutsideWorktree
         else -> null
     }

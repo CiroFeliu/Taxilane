@@ -178,4 +178,34 @@ class PrepareCocoaPodsUseCaseTest {
         assertEquals(PodsPreparation(installNeeded = listOf(PodsInstallNeeded("iosApp", PodsInstallReason.BASE_HAS_NO_PODS))), result)
         assertTrue(fileManager.deletedRecursively.isEmpty())
     }
+
+    @Test
+    fun `a failed first install doesn't count as present`() = runTest {
+        val pods = "$worktree/iosApp/Pods"
+        val fileManager = fileManager().apply { lockedFolders = setOf(pods) }
+        val failing = executor(clone = { command ->
+            fileManager.writeText(pods, "")
+            FakeShellCommandExecutor.failure(command)
+        })
+
+        assertEquals(listOf(PodsInstallNeeded("iosApp", PodsInstallReason.CLONE_FAILED)), prepare(failing, fileManager).installNeeded)
+        fileManager.lockedFolders = emptySet()
+
+        assertEquals(PodsPreparation(cloned = listOf("iosApp")), prepare(fileManager = fileManager))
+    }
+
+    @Test
+    fun `pods installed by hand after a failed clone are left alone`() = runTest {
+        val fileManager = fileManager()
+        val failing = executor(clone = { command ->
+            fileManager.writeText("$worktree/iosApp/Pods", "")
+            FakeShellCommandExecutor.failure(command)
+        })
+        prepare(failing, fileManager)
+        fileManager.deletedRecursively.clear()
+        fileManager.writeText("$worktree/iosApp/Pods", "")
+
+        assertEquals(PodsPreparation(), prepare(fileManager = fileManager))
+        assertTrue(fileManager.deletedRecursively.isEmpty())
+    }
 }

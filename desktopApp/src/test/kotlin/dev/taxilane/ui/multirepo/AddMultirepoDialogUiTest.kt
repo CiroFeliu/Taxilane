@@ -32,4 +32,19 @@ class AddMultirepoDialogUiTest {
         onNodeWithText(EnglishStrings.chooseFolder).assertIsNotEnabled()
         assertTrue(dismissed == 0)
     }
+
+    @Test
+    fun `the dialog escapes the invisible characters of the chosen folder and its repositories`() = runComposeUiTest {
+        val folder = "/home/dev/projects/pro\u202Educt"
+        val repository = "$folder/ap\u200Bi"
+        val inspecting = TestScope()
+        val state = AddMultirepoState(FakeMultirepoSetup(repositories = setOf(repository), folders = mapOf(folder to listOf(repository))), inspecting)
+        state.choose(folder)
+        inspecting.advanceUntilIdle()
+        setContent { MaterialTheme { AddMultirepoDialog(state, onDismiss = {}, onAdded = {}, pickFolder = { _, _ -> null }) } }
+
+        onNodeWithText("/home/dev/projects/pro\\u202educt").assertExists()
+        onNodeWithText("ap\\u200bi").assertExists()
+        onNodeWithText("/home/dev/projects/pro\\u202educt-worktrees/", substring = true).assertExists()
+    }
 }

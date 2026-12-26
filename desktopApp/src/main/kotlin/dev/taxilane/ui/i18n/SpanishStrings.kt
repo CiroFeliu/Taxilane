@@ -6,6 +6,8 @@ import dev.taxilane.domain.model.InstallationReport
 import dev.taxilane.domain.model.AgentStateSource
 import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.SlotAmount
+import dev.taxilane.domain.model.printable
+import dev.taxilane.domain.model.printableLines
 import dev.taxilane.ui.components.AgentPhase
 import dev.taxilane.domain.model.ComposeResourceKind
 import dev.taxilane.domain.model.ResourceLimits
@@ -777,8 +779,8 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
     override val approvalPythonInstall = "Crea un entorno virtual de Python en .venv e instala sus dependencias (uv sync, poetry install o pip)"
     override fun variablesAwaitingApproval(names: List<String>) =
         "Pendientes de aprobación: ${names.joinToString(", ")}. Apruébalas en los ajustes del proyecto o con taxilane trust."
-    override val templateInvalidCharacters = "Las plantillas no pueden contener saltos de línea ni caracteres de control."
-    override val envFileInvalidCharacters = "La ruta no puede contener saltos de línea ni caracteres de control."
+    override val templateInvalidCharacters = "Las plantillas no pueden contener saltos de línea ni caracteres de control o invisibles."
+    override val envFileInvalidCharacters = "La ruta no puede contener saltos de línea ni caracteres de control o invisibles."
     override val worktreesRepairedAfterMove = "Worktrees reparados tras mover el repositorio"
     override val openInHerdr = "Abrir en Herdr"
     override fun openedInHerdr(name: String) = "\"$name\" abierto en Herdr con su agente"
@@ -1107,23 +1109,23 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
         "Este multirepo no está aprobado en este equipo: su declaración es nueva aquí o ha cambiado fuera de Taxilane, por ejemplo con un pull. Taxilane crea ramas y worktrees en los repositorios que lista y ejecuta sus comandos post-creación aprobados, así que revísalos antes de confiar en él."
     override val multirepoUnavailable = "No disponible"
     override fun multirepoFolderUnreachable(folder: String) =
-        "No se puede acceder a la carpeta $folder. Si está en una unidad externa o de red, conéctala y vuelve a intentarlo."
-    override fun multirepoDeclarationMissing(folder: String) = "La carpeta $folder ya no tiene un .taxilane-multirepo.json."
-    override fun multirepoDeclarationInvalid(detail: String) = "Su .taxilane-multirepo.json no es válido: $detail. Corrige el archivo y vuelve a intentarlo."
-    override fun multirepoReadFailed(detail: String) = "Taxilane no ha podido leerlo: $detail"
+        "No se puede acceder a la carpeta ${printable(folder)}. Si está en una unidad externa o de red, conéctala y vuelve a intentarlo."
+    override fun multirepoDeclarationMissing(folder: String) = "La carpeta ${printable(folder)} ya no tiene un .taxilane-multirepo.json."
+    override fun multirepoDeclarationInvalid(detail: String) = "Su .taxilane-multirepo.json no es válido: ${printable(detail)}. Corrige el archivo y vuelve a intentarlo."
+    override fun multirepoReadFailed(detail: String) = "Taxilane no ha podido leerlo: ${printableLines(detail)}"
     override val removeMultirepoTitle = "¿Quitar multirepo?"
     override fun removeMultirepoMessage(name: String) =
-        "Taxilane olvidará \"$name\", su aprobación y el agente fijado en este equipo. No se toca ningún archivo de su carpeta; si lo vuelves a añadir, tendrás que revisarlo."
+        "Taxilane olvidará \"${printable(name)}\", su aprobación y el agente fijado en este equipo. No se toca ningún archivo de su carpeta; si lo vuelves a añadir, tendrás que revisarlo."
     override val trustMultirepo = "Confiar"
     override val declaredAgentIgnored = "El agente de la declaración se ignora; el agente del multirepo se fija en este equipo, en los ajustes del multirepo."
     override val existingDeclarationTitle = "Esta carpeta ya declara un multirepo"
-    override fun outsideMultirepoParent(parent: String) = "fuera de $parent"
-    override fun multirepoInsideRepository(repository: String) = "Esta carpeta está dentro del repositorio $repository. Un multirepo no puede declararse dentro de un repositorio."
-    override fun useWorktreesFolder(folder: String) = "Worktrees en $folder"
-    override fun notARepository(path: String) = "$path no es la raíz de un repositorio Git"
+    override fun outsideMultirepoParent(parent: String) = "fuera de ${printable(parent)}"
+    override fun multirepoInsideRepository(repository: String) = "Esta carpeta está dentro del repositorio ${printable(repository)}. Un multirepo no puede declararse dentro de un repositorio."
+    override fun useWorktreesFolder(folder: String) = "Worktrees en ${printable(folder)}"
+    override fun notARepository(path: String) = "${printable(path)} no es la raíz de un repositorio Git"
     override fun folderIsMultirepoWorkspace(path: String, multirepo: String) =
-        "$path es el repositorio workspace del multirepo $multirepo; pertenece a él y no se añade como proyecto propio"
-    override fun deleteMultirepoTitle(name: String) = "¿Eliminar el multirepo $name?"
+        "${printable(path)} es el repositorio workspace del multirepo ${printable(multirepo)}; pertenece a él y no se añade como proyecto propio"
+    override fun deleteMultirepoTitle(name: String) = "¿Eliminar el multirepo ${printable(name)}?"
     override val tourMenuItem = "Recorrido de Taxilane"
     override val tourTakeTour = "Hacer el recorrido"
     override val tourDialogTitle = "Recorrido de Taxilane"

@@ -73,7 +73,7 @@ class RepositoryConfigRulesTest {
 
     @Test
     fun `rejects env files and templates with hidden characters`() {
-        listOf(".env\nother", ".env\u202E").forEach {
+        listOf(".env\nother", ".env\u202E", ".env\u3164").forEach {
             assertEquals(RepositoryConfigIssue.EnvFileInvalidCharacters, RepositoryConfigRules.envFileIssue(it), it)
         }
         assertEquals(RepositoryConfigIssue.InvalidVariableValue, RepositoryConfigRules.templateIssue("VAR", "a\nb"))

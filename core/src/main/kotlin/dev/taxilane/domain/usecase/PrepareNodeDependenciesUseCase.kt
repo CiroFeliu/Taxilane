@@ -65,7 +65,7 @@ class PrepareNodeDependenciesUseCase(
         val folders = baseNodeModules(repositoryPath)
             .filter { fileManager.isDirectory(parentIn(worktreePath, it)) && !fileManager.exists(joinPath(worktreePath, it)) }
         if (folders.isEmpty()) return null
-        return dependencyFolders.creating(worktreePath, NODE_MODULES, { true }) { clone(repositoryPath, worktreePath, project, folders) }
+        return dependencyFolders.creating(worktreePath, NODE_MODULES, { it != null }) { clone(repositoryPath, worktreePath, project, folders) }
     }
 
     private suspend fun clone(repositoryPath: String, worktreePath: String, project: NodeProject, folders: List<String>): NodeDependencies? {
