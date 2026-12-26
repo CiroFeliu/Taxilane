@@ -2,8 +2,6 @@ package dev.taxilane.domain.model
 
 val RunnerId.flag: String get() = name.lowercase().replace('_', '-')
 
-val RunnerId.backgroundFlags: String get() = if (this == RunnerId.HERDR) " --no-focus" else ""
-
 val RunnerId.jsonKey: String get() = name.lowercase()
 
 enum class RunnerOutcome { OPENED, STARTED_AGENT, FOCUSED, ALREADY_OPEN }

@@ -1,6 +1,7 @@
 package dev.taxilane.cli
 
 import dev.taxilane.BuildInfo
+import dev.taxilane.domain.usecase.baseFor
 import dev.taxilane.engine.AgentRunnerFactory
 import dev.taxilane.engine.TaxilaneEngine
 import dev.taxilane.infrastructure.SystemProcessEnvironmentReader
@@ -52,13 +53,11 @@ import dev.taxilane.domain.model.GradleDaemon
 import dev.taxilane.domain.model.HoldingBuild
 import dev.taxilane.domain.model.IOS_SIMULATOR_UDID
 import dev.taxilane.domain.model.PoolHolder
-import dev.taxilane.domain.model.PoolRelease
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.ReleaseRecord
 import dev.taxilane.domain.model.ResourceKind
 import dev.taxilane.domain.model.SimulatorDevice
 import dev.taxilane.domain.model.SimulatorSettings
-import dev.taxilane.domain.model.ShellQuoting
 import dev.taxilane.domain.model.WorkflowContext
 import dev.taxilane.domain.model.WorkflowRules
 import dev.taxilane.domain.model.WorkflowTopic
@@ -244,7 +243,7 @@ class TaxilaneCli(
     private fun environmentVariable(name: String): String? = environment.variable(name)
 
     private val terminalApproval = RepositoryApproval { repository, subject ->
-        if (confirm("${subjectLines(repository, subject)}$APPROVAL_QUESTION")) ApprovalDecision.APPROVE else ApprovalDecision.SKIP
+        if (confirm("${approvalSubjectLines(repository, subject)}$APPROVAL_QUESTION")) ApprovalDecision.APPROVE else ApprovalDecision.SKIP
     }
 
     private val contributions = engine.contributions
@@ -905,23 +904,6 @@ class TaxilaneCli(
         }
     }
 
-    private fun subjectLines(repository: String, subject: RepositoryApprovalSubject): String = buildString {
-        if (subject.commands.isNotEmpty()) {
-            append("Post-creation commands declared by $repository:\n")
-            subject.commands.forEach { append("  ${shellLine(it)}\n") }
-        }
-        if (subject.variables.isNotEmpty()) {
-            append("Environment variables declared by $repository:\n")
-            subject.variables.forEach { (name, template) -> append("  $name = $template\n") }
-        }
-        subject.envFile?.let { append("Environment file: $it\n") }
-        append(poolDeclarationLines(repository, subject.pools))
-        if (subject.nodeInstall) append("$NODE_INSTALL_APPROVAL_LINE\n")
-        if (subject.pythonInstall) append("$PYTHON_INSTALL_APPROVAL_LINE\n")
-    }
-
-    private fun shellLine(command: List<String>): String = ShellQuoting.posixCommand(command)
-
     private fun confirm(question: String): Boolean {
         err.append(question)
         val answer = readAnswer() ?: return false.also { err.line("") }
@@ -942,7 +924,7 @@ class TaxilaneCli(
             return EXIT_OK
         }
         val approved = trust.isApproved(repository, subject)
-        out.append(subjectLines(repository, subject))
+        out.append(approvalSubjectLines(repository, subject))
         out.line(if (approved) "approved on this machine" else "not approved on this machine")
         if (approved) return EXIT_OK
         if (command.yes || confirm(APPROVAL_QUESTION)) {
@@ -1046,7 +1028,7 @@ class TaxilaneCli(
             resolveMultirepo.validate(context.multirepo)
             return GroupStatusCommand(readGroups, fileManager, out, err).run(command, context.multirepo, members(context))
         }
-        return StatusFeed(statusReader, fileManager, projectRepository::list, { configFor(it) }, out).run(command, directory)
+        return StatusFeed(statusReader, fileManager, projectRepository::list, { configFor(it) }, out, err).run(command, directory)
     }
 
     private suspend fun base(command: CliCommand.Base): Int {
@@ -1166,10 +1148,6 @@ class TaxilaneCli(
     }
 
     private suspend fun open(command: CliCommand.Open): Int {
-        runners.focusRefusal(command)?.let { refusal ->
-            err.line(refusal)
-            return EXIT_USAGE
-        }
         multirepoContext()?.takeIf { it.atFolder }?.let { context ->
             return openInMultirepo(context, command)
         }
@@ -1232,7 +1210,7 @@ class TaxilaneCli(
         val bases = engine.project(config).resolveRecordedBases()
         val statusReads = worktrees
             .filterNot { it.isMain || it.isPrunable || it.isLocked }
-            .associateWith { worktree -> readStatus(worktree, mainBranch, worktree.branch?.let(bases::get) ?: mainBranch) }
+            .associateWith { worktree -> bases.baseFor(worktree.branch, mainBranch).fold({ readStatus(worktree, mainBranch, it) }, { Result.failure(it) }) }
         val statuses = statusReads.mapNotNull { (worktree, read) -> read.getOrNull()?.let { worktree.path to it } }.toMap()
         val detection = engine.agentsForCleanup(config, worktrees)
         if (!canCleanUp(detection, ::warn)) return EXIT_FAILURE
@@ -1311,7 +1289,7 @@ class TaxilaneCli(
             removeComposeVolumes = downCompose && command.removeComposeVolumes,
         ).getOrThrow()
         report.removed.forEach { say("removed $it") }
-        report.keptBranches.forEach { say("kept branch $it (not merged)") }
+        report.keptBranches.forEach { say("kept branch ${it.name} (${it.outcome.keptReason()})") }
         report.failures.forEach { err.line("taxilane: couldn't remove ${it.path}: ${it.error.message}") }
         report.herdrFailures.forEach { err.line(herdrCloseFailure(it.path, it.error)) }
         report.orcaFailures.forEach { err.line(orcaCloseFailure(it.path, it.error)) }
@@ -1323,7 +1301,7 @@ class TaxilaneCli(
         val compose = ComposeTeardown(report.composeDown, report.composeUnavailable, report.composeResources)
         reportComposeTeardown(compose, "the Compose projects were kept", say, ::warn)
         val deletedBranches = if (command.deleteBranches) {
-            candidates.filter { it.path in report.removed }.mapNotNull { it.branch }.filterNot { it in report.keptBranches }
+            candidates.filter { it.path in report.removed }.mapNotNull { it.branch }.filterNot { branch -> report.keptBranches.any { it.name == branch } }
         } else {
             emptyList()
         }
@@ -1475,8 +1453,6 @@ class TaxilaneCli(
         if (command.action == SimulatorAction.STATUS) printKmpWiring(config)
         return EXIT_OK
     }
-
-    private fun releasedName(release: PoolRelease): String = release.holderName.ifEmpty { "another worktree" }
 
     private fun printKmpWiring(config: ProjectConfig) {
         if (!kmpTestWiring.usesKotlinMultiplatform(config.baseRepositoryPath)) return
@@ -1667,8 +1643,6 @@ class TaxilaneCli(
         out.line("gradle daemons ${trim.remaining}/$limit")
         return EXIT_OK
     }
-
-    private fun limitText(limit: Int?): String = if (limit == null) "no limit" else limit.toString()
 
     private fun holderLine(holder: PoolHolder): String {
         val state = holder.state.name.lowercase()

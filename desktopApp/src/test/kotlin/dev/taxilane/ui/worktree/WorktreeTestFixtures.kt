@@ -47,6 +47,7 @@ internal class FakeWorktreeRepository(
     var worktrees: List<Pair<String, String>> = listOf("/home/dev/projects/TASK-123" to "feature/TASK-123"),
     var respond: (List<String>) -> CommandResult? = { null },
 ) {
+    var locked: Set<String> = emptySet()
     val base = "/home/dev/projects/$id"
     val config = ProjectConfig(baseRepositoryPath = base, worktreesRoot = "/home/dev/projects", secretFiles = emptyList())
     val project = Project(id = id, name = id, config = config)
@@ -54,7 +55,8 @@ internal class FakeWorktreeRepository(
 
     val porcelain: String
         get() = (listOf(base to "main") + worktrees).joinToString("\n\n") { (path, branch) ->
-            if (branch.isEmpty()) "worktree $path\nHEAD abc\ndetached" else "worktree $path\nHEAD abc\nbranch refs/heads/$branch"
+            val head = if (branch.isEmpty()) "worktree $path\nHEAD abc\ndetached" else "worktree $path\nHEAD abc\nbranch refs/heads/$branch"
+            if (path in locked) "$head\nlocked" else head
         }
 
     val executor = object : ScriptedShellCommandExecutor() {

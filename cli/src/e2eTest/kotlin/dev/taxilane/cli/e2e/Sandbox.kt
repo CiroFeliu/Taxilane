@@ -95,13 +95,7 @@ class Sandbox : AutoCloseable {
         val stdin = input?.let { text -> root.resolve("process-${System.nanoTime()}.in").also { it.writeText(text) } }
         val stdout = root.resolve("process-${System.nanoTime()}.out")
         val stderr = root.resolve("process-${System.nanoTime()}.err")
-        val process = ProcessBuilder(command)
-            .directory(directory.toFile())
-            .redirectInput(ProcessBuilder.Redirect.from(stdin?.toFile() ?: nullDevice()))
-            .redirectOutput(stdout.toFile())
-            .redirectError(stderr.toFile())
-            .also { builder -> builder.environment().apply { clear(); putAll(environment() + environment) } }
-            .start()
+        val process = start(command, directory, ProcessFiles(stdout, stderr, stdin), environment)
         if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
             process.descendants().forEach { it.destroyForcibly() }
             process.destroyForcibly()
@@ -112,6 +106,24 @@ class Sandbox : AutoCloseable {
             Files.deleteIfExists(stderr)
         }
     }
+
+    fun startTaxilane(directory: Path, vararg arguments: String, environment: Map<String, String> = emptyMap()): Process =
+        start(listOf(launcher().toString()) + arguments, directory, ProcessFiles(root.resolve("started.out"), root.resolve("started.err")), environment)
+
+    private class ProcessFiles(val stdout: Path, val stderr: Path, val stdin: Path? = null)
+
+    private fun start(
+        command: List<String>,
+        directory: Path,
+        files: ProcessFiles,
+        environment: Map<String, String>,
+    ): Process = ProcessBuilder(command)
+        .directory(directory.toFile())
+        .redirectInput(ProcessBuilder.Redirect.from(files.stdin?.toFile() ?: nullDevice()))
+        .redirectOutput(files.stdout.toFile())
+        .redirectError(files.stderr.toFile())
+        .also { builder -> builder.environment().apply { clear(); putAll(environment() + environment) } }
+        .start()
 
     fun environment(): Map<String, String> {
         val inherited = System.getenv().filterKeys { name -> ISOLATED_PREFIXES.none { name.uppercase().startsWith(it) } }

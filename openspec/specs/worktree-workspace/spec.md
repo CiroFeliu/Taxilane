@@ -408,7 +408,7 @@ The "Existing branch" mode SHALL also list each `origin/` branch that has no loc
 - **THEN** the worktree is removed and the local `feature/TASK-9` the creation made is deleted
 
 ### Requirement: Branch deletion is a separate step of removal
-When the user chose to delete the local branch, the system SHALL delete it after the worktree is removed, as a step with its own result. The branch SHALL be deleted only if it is contained in the project's main branch at that moment; otherwise it SHALL be kept. A kept branch SHALL NOT make the removal fail.
+When the user chose to delete the local branch, the system SHALL delete it after the worktree is removed, as a step with its own result. The branch SHALL be deleted only if it is contained in the project's main branch at that moment; otherwise it SHALL be kept. A kept branch SHALL NOT make the removal fail. A branch whose check or deletion fails or runs out of time SHALL be kept, with that reason.
 
 #### Scenario: Merged branch
 - **WHEN** the user removes a worktree choosing to delete its branch and the branch is contained in the main branch
@@ -421,6 +421,14 @@ When the user chose to delete the local branch, the system SHALL delete it after
 #### Scenario: Branch deletion fails
 - **WHEN** the worktree is removed and Git then refuses to delete the merged branch
 - **THEN** the worktree is reported as removed and the branch as kept, with Git's reason
+
+#### Scenario: The branch can't be checked
+- **WHEN** the worktree is removed and checking whether its branch is merged runs out of time
+- **THEN** the worktree is reported as removed, its resources are released, and the branch is reported as kept with the reason
+
+#### Scenario: A forced deletion runs out of time
+- **WHEN** the user forces the deletion of the branch from the command line and Git runs out of time after the worktree is removed
+- **THEN** the worktree is reported as removed and the branch as kept with the reason
 
 ### Requirement: Force-delete a kept branch
 After a removal keeps an unmerged branch, the system SHALL offer to delete it anyway. The offer SHALL name the branch, warn that its commits may be lost, and run nothing until the user confirms.

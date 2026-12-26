@@ -4,7 +4,6 @@ import dev.taxilane.domain.io.FileManager
 import dev.taxilane.domain.model.Multirepo
 import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.WorktreeGroup
-import dev.taxilane.domain.model.backgroundFlags
 import dev.taxilane.domain.model.flag
 import dev.taxilane.domain.model.joinPath
 import dev.taxilane.domain.model.printable
@@ -32,7 +31,7 @@ class GroupContext(private val fileManager: FileManager) {
         joinPath(multirepo.folder, AGENTS_FILE).takeIf(fileManager::exists)?.let { "Read ${printable(it)} for what all the repositories share." },
         "Run `taxilane status` to list the groups, `taxilane new <id>` to create one" +
             (if (multirepo.defaultRepos.isNotEmpty()) " in ${multirepo.defaultRepos.joinToString()}" else " with --repos") +
-            " and `taxilane open <id> --${runner.flag}${runner.backgroundFlags}` to open its worktrees, each with its own agent.",
+            " and `taxilane open <id> --${runner.flag} --no-focus` to open its worktrees, each with its own agent.",
     )
 
     private fun addHint(multirepo: Multirepo, group: WorktreeGroup, alias: String): String = when {

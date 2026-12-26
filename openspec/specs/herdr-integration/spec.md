@@ -435,11 +435,15 @@ When the hooks record that the agent is working, Taxilane SHALL clear the visibl
 - **THEN** Herdr shows its own agent name and, with the app in Spanish, its own state as `trabajando` and then `inactivo`
 
 ### Requirement: Herdr's sidebar colours Taxilane's states
-The first time the background report runs, Taxilane SHALL add to the `config.toml` Herdr reads (`HERDR_CONFIG_PATH`, else `$XDG_CONFIG_HOME/herdr/`, else `%APPDATA%\herdr\` on Windows, else `~/.config/herdr/`) a sidebar layout that shows the `state_text` token coloured by Taxilane's labels in every language, and reload Herdr's config. It SHALL do it once per user, SHALL NOT touch a config that already lays out the sidebar, and SHALL restore the file when Herdr doesn't apply the layout cleanly.
+The first time the background report runs, Taxilane SHALL add to the `config.toml` Herdr reads a sidebar layout that shows the `state_text` token coloured by Taxilane's labels in every language, and reload Herdr's config. It SHALL do it once per user, SHALL NOT touch a config that already lays out the sidebar, and SHALL restore the file when Herdr doesn't apply the layout cleanly.
 
 #### Scenario: Update without configuring anything
 - **WHEN** a user whose Herdr config doesn't mention the sidebar updates Taxilane and a Claude session reports its first state
 - **THEN** Herdr's config gains the coloured layout, Herdr reloads it, and the sidebar shows `te necesita` in amber, `terminado` in green and `en segundo plano` in blue
+
+#### Scenario: Which config Herdr reads
+- **WHEN** the first state is reported
+- **THEN** the layout goes to the file in `HERDR_CONFIG_PATH`, else `$XDG_CONFIG_HOME/herdr/`, else `%APPDATA%\herdr\` on Windows, else `~/.config/herdr/`
 
 #### Scenario: Config under XDG_CONFIG_HOME
 - **WHEN** `XDG_CONFIG_HOME` is set and the first state is reported
@@ -454,7 +458,7 @@ The first time the background report runs, Taxilane SHALL add to the `config.tom
 - **THEN** Taxilane leaves the config unchanged
 
 #### Scenario: Herdr rejects the layout
-- **WHEN** Herdr answers the reload after Taxilane added the layout with diagnostics or without applying it
+- **WHEN** Herdr applies the config as it was but answers the reload with the layout with diagnostics or without applying it
 - **THEN** Taxilane restores the config as it was and doesn't try again
 
 ### Requirement: Herdr metadata is display-only
@@ -592,7 +596,7 @@ With `--no-focus`, Taxilane SHALL NOT run the agent command in a pane that has H
 - **THEN** the agent starts in that pane and no pane is created
 
 ### Requirement: The sidebar colours never damage Herdr's config
-When adding the sidebar layout, Taxilane SHALL keep a linked config a link, SHALL leave alone a config it can't read or write, and SHALL try again at a later report, without leaving the layout in the config, when Herdr doesn't answer the reload.
+When adding the sidebar layout, Taxilane SHALL keep a linked config a link, SHALL leave alone a config it can't read or write, SHALL detect a config it can't write before asking Herdr to reload and record it once in the diagnostics log, and SHALL try again at a later report, without leaving the layout in the config, when Herdr doesn't answer the reload.
 
 #### Scenario: Linked config
 - **WHEN** Herdr's `config.toml` is a symbolic link into a dotfiles repository
@@ -619,7 +623,15 @@ When adding the sidebar layout, Taxilane SHALL keep a linked config a link, SHAL
 - **THEN** Taxilane leaves it as it is
 
 #### Scenario: Config that can't be written
-- **WHEN** Herdr's `config.toml` can be read but not written
+- **WHEN** Herdr's `config.toml` can be read but not written, such as a link to a file managed by Nix, and several states are reported
+- **THEN** Taxilane leaves it as it is, records it once in the diagnostics log and doesn't ask Herdr to reload in any of the reports
+
+#### Scenario: Config that becomes writable
+- **WHEN** a config Taxilane recorded as impossible to write can be written at a later report
+- **THEN** that report adds the layout
+
+#### Scenario: Write that fails for a moment
+- **WHEN** the config can be written but the write fails, such as a file held open by an editor
 - **THEN** Taxilane leaves it as it is and tries again at the next report
 
 ### Requirement: A resolved permission prompt stops needing you
@@ -663,6 +675,17 @@ When Claude Code's `Stop` hook lists a running subagent among its background tas
 #### Scenario: Claude Code without the list
 - **WHEN** the `Stop` hook's input has no background tasks
 - **THEN** Taxilane reports `in background` or `done` from the background shells, as before
+
+### Requirement: An unrelated error doesn't cost the sidebar colours
+Taxilane SHALL give its sidebar layout up for good only when Herdr doesn't reject the config without it. When Herdr rejects the config for another reason, Taxilane SHALL leave it without the layout and try again at a later report.
+
+#### Scenario: Config Herdr already rejects
+- **WHEN** Herdr rejects the config for an unrelated error before Taxilane adds the layout
+- **THEN** Taxilane leaves the config as it is, and adds the layout at the first report after the user fixes the error
+
+#### Scenario: Unrelated error during the trial
+- **WHEN** Herdr rejects the config with the layout and still rejects it once Taxilane removed the layout
+- **THEN** Taxilane doesn't give the colours up, and adds the layout at the first report after the user fixes the error
 
 ### Requirement: Reading Herdr's tab titles doesn't slow the list
 The desktop app SHALL read the titles of Herdr's tabs at most once per check, and only when a place with several agents has one in Herdr. After a failed read it SHALL keep the titles it knew and wait at least 30 seconds before trying again. The command line SHALL NOT read them.

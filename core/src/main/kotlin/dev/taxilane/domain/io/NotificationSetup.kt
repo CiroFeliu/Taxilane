@@ -9,6 +9,7 @@ interface NotificationSetup : BackgroundCommandLauncher {
     val pending: PendingNotificationStore
     val preferences: NotificationPreferenceRepository
     val language: LanguagePreferenceRepository
+    val diagnostics: DiagnosticsLog
     suspend fun pause(millis: Long)
     fun notificationHelper(): InstallationFinding.NotificationHelper?
 }

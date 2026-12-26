@@ -461,7 +461,7 @@ class WorktreeRowUiTest {
                 Column {
                     WorktreeRow(row(simulator = WorktreeSimulator("SIM-1", "iPhone 16", SimulatorState.BOOTED)), selected = false, isCopied = true, onSelect = {}, onCopyLaunchCommand = {})
                     WorktreeRow(row(headlessApp = HeadlessAppProcess(HeadlessAppState.RUNNING, 4242, "/home/dev/state/launch.log")), selected = false, isCopied = false, onSelect = {}, onCopyLaunchCommand = {})
-                    WorktreeRow(row(state = WorktreeStatusState.Unavailable), selected = false, isCopied = false, onSelect = {}, onCopyLaunchCommand = {})
+                    WorktreeRow(row(state = WorktreeStatusState.Unavailable(IllegalStateException("unreadable"))), selected = false, isCopied = false, onSelect = {}, onCopyLaunchCommand = {})
                     WorktreeRow(row(state = null), selected = false, isCopied = false, onSelect = {}, onCopyLaunchCommand = {})
                 }
             }

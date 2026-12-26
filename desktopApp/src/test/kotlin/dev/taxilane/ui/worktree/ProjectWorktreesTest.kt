@@ -192,6 +192,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import dev.taxilane.domain.executor.CommandExecutionException
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -1770,9 +1771,122 @@ class ProjectWorktreesTest {
         )
         advanceUntilIdle()
 
-        assertEquals(WorktreeStatusState.Unavailable, viewModel.statuses[worktreePath])
+        assertIs<WorktreeError.GitCommandFailed>(assertIs<WorktreeStatusState.Unavailable>(viewModel.statuses[worktreePath]).reason)
         assertNull(viewModel.error)
         assertTrue(viewModel.worktrees.any { it.path == worktreePath })
+    }
+
+    private fun timedOut(command: List<String>): CommandResult = throw CommandExecutionException.TimedOut(command, 10.seconds)
+
+    private fun recordedBaseResponder(
+        executed: MutableList<List<String>> = mutableListOf(),
+        readRecords: (List<String>) -> CommandResult = { success(it, "branch.feature/TASK-123.gh-merge-base epic/redesign\n") },
+        resolveBase: (List<String>) -> CommandResult = { success(it) },
+    ): (List<String>) -> CommandResult = { command ->
+        executed += command
+        when {
+            command == listCommand -> success(command, porcelainOutput)
+            "--get-regexp" in command -> readRecords(command)
+            command.last() == "refs/remotes/origin/epic/redesign" -> resolveBase(command)
+            else -> success(command)
+        }
+    }
+
+    @Test
+    fun `a recorded base that runs out of time leaves the status unavailable instead of loading`() = runTest(dispatcher) {
+        val executed = mutableListOf<List<String>>()
+        val viewModel = projectWorktrees(useCases(recordedBaseResponder(executed, resolveBase = ::timedOut)))
+        advanceUntilIdle()
+
+        assertIs<CommandExecutionException.TimedOut>(assertIs<WorktreeStatusState.Unavailable>(viewModel.statuses[worktreePath]).reason)
+        assertNull(viewModel.error)
+        assertFalse(executed.any { "rev-list" in it }, executed.toString())
+    }
+
+    @Test
+    fun `records that can't be read leave the status unavailable instead of comparing with the main branch`() = runTest(dispatcher) {
+        val executed = mutableListOf<List<String>>()
+        val viewModel = projectWorktrees(
+            useCases(recordedBaseResponder(executed, readRecords = { failure(it, exitCode = 128, stderr = "fatal: bad config") })),
+        )
+        advanceUntilIdle()
+
+        assertIs<WorktreeStatusState.Unavailable>(viewModel.statuses[worktreePath])
+        assertFalse(executed.any { "rev-list" in it }, executed.toString())
+    }
+
+    @Test
+    fun `a known status isn't kept when its base can't be read and the next refresh recovers it`() = runTest(dispatcher) {
+        var answers = true
+        val viewModel = projectWorktrees(
+            useCases(recordedBaseResponder(resolveBase = { if (answers) success(it) else timedOut(it) })),
+        )
+        advanceUntilIdle()
+        assertIs<WorktreeStatusState.Loaded>(viewModel.statuses[worktreePath])
+
+        answers = false
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertIs<WorktreeStatusState.Unavailable>(viewModel.statuses[worktreePath])
+
+        answers = true
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertIs<WorktreeStatusState.Loaded>(viewModel.statuses[worktreePath])
+    }
+
+    @Test
+    fun `confirming a cleanup doesn't compare with the main branch when the bases can't be read`() = runTest(dispatcher) {
+        val executed = mutableListOf<List<String>>()
+        val viewModel = projectWorktrees(useCases(recordedBaseResponder(executed, resolveBase = ::timedOut)))
+        advanceUntilIdle()
+
+        viewModel.rereadStatuses(setOf(worktreePath))
+
+        assertIs<WorktreeStatusState.Unavailable>(viewModel.statuses[worktreePath])
+        assertFalse(executed.any { "rev-list" in it }, executed.toString())
+    }
+
+    @Test
+    fun `a created worktree is unavailable when the bases can't be read`() = runTest(dispatcher) {
+        var answers = true
+        val executor = FakeShellCommandExecutor(recordedBaseResponder(resolveBase = { if (answers) success(it) else timedOut(it) }))
+        val viewModel = projectWorktrees(useCasesWith(executor, createFiles = existingBase()))
+        advanceUntilIdle()
+
+        answers = false
+        viewModel.create("TASK-456", BranchType.FEATURE)
+        advanceUntilIdle()
+
+        assertIs<WorktreeStatusState.Unavailable>(viewModel.statuses["/home/dev/projects/TASK-456"])
+    }
+
+    @Test
+    fun `an older read of the bases that fails late doesn't replace what a newer one read`() = runTest(dispatcher) {
+        val olderRead = CompletableDeferred<Unit>()
+        var baseReads = 0
+        val responder = recordedBaseResponder()
+        val executor = object : ScriptedShellCommandExecutor() {
+            override suspend fun respond(command: List<String>, workingDirectory: String?): CommandResult {
+                if (command.last() == "refs/remotes/origin/epic/redesign" && ++baseReads == 2) {
+                    olderRead.await()
+                    timedOut(command)
+                }
+                return responder(command)
+            }
+        }
+        val viewModel = projectWorktrees(useCasesWith(executor))
+        advanceUntilIdle()
+        viewModel.refreshStatuses()
+        advanceUntilIdle()
+        viewModel.refreshStatuses()
+        advanceUntilIdle()
+
+        olderRead.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(3, baseReads)
+        assertIs<WorktreeStatusState.Loaded>(viewModel.statuses[worktreePath])
     }
 
     @Test

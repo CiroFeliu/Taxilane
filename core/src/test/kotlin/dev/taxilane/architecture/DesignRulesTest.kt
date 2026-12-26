@@ -57,7 +57,7 @@ class DesignRulesTest {
     }
 
     @Test
-    fun `a runner built outside the engine fails, and the engine and stale entries are handled`() {
+    fun `a runner built outside the engine fails`() {
         val runner = useCase("HerdrAgentRunner.kt", "class HerdrAgentRunner(", "    private val client: HerdrClient,", ") : AgentRunner {", "}")
         val cli = source("cli/src/main/kotlin/dev/taxilane/cli/Cli.kt", "main", "package dev.taxilane.cli", "val r = HerdrAgentRunner(client)")
         val engine = core("engine/TaxilaneEngine.kt", "dev.taxilane.engine", "val r = HerdrAgentRunner(client)")
@@ -68,15 +68,40 @@ class DesignRulesTest {
                 "cli/src/main/kotlin/dev/taxilane/cli/Cli.kt:2: constructs HerdrAgentRunner; runners are constructed only in the engine",
                 "desktopApp/src/main/kotlin/dev/taxilane/ui/Vm.kt:2: constructs HerdrAgentRunner; runners are constructed only in the engine",
                 "desktopApp/src/main/kotlin/dev/taxilane/ui/Vm.kt:3: constructs HerdrAgentRunner; runners are constructed only in the engine",
-                "desktopApp/src/main/kotlin/dev/taxilane/AppContainer.kt: no longer constructs a runner, remove it from the runner construction exceptions",
             ),
-            RunnerConstruction.violations(tree(runner, cli, engine, unrelated, qualified), setOf("desktopApp/src/main/kotlin/dev/taxilane/AppContainer.kt")),
+            RunnerConstruction.violations(tree(runner, cli, engine, unrelated, qualified)),
         )
     }
 
     @Test
-    fun `without runners every runner exception is stale`() {
-        assertEquals(1, RunnerConstruction.violations(tree(), setOf("cli/Gone.kt")).size)
+    fun `without runners nothing is reported`() {
+        assertEquals(emptyList(), RunnerConstruction.violations(tree()))
+    }
+
+    @Test
+    fun `a launcher or a runner's open use case built outside core fails`() {
+        val inCore = useCase("OrcaAgentRunner.kt", "val o = OpenWorktreeInOrcaUseCase(config, OrcaAgentLauncher(orca))")
+        val cli = source("cli/src/main/kotlin/dev/taxilane/cli/Cli.kt", "main", "package dev.taxilane.cli", "val l = HerdrAppAgentLauncher(app)")
+        val app = source(
+            "desktopApp/src/main/kotlin/dev/taxilane/Wiring.kt",
+            "main",
+            "package dev.taxilane",
+            "val o = OpenWorktreeInOrcaUseCase(config)",
+            "val g = ::OpenGroupInHerdrUseCase",
+            "val m = OpenMultirepoAgentInHerdrAppUseCase(launcher)",
+            "val t = OpenWorktreeInTerminalUseCase(config, terminals)",
+            "val f = FocusOrcaTerminalUseCase(orca)",
+        )
+        val advice = "open through a runner of the engine's AgentRunnerFactory"
+        assertEquals(
+            listOf(
+                "cli/src/main/kotlin/dev/taxilane/cli/Cli.kt:2: constructs HerdrAppAgentLauncher; $advice",
+                "desktopApp/src/main/kotlin/dev/taxilane/Wiring.kt:2: constructs OpenWorktreeInOrcaUseCase; $advice",
+                "desktopApp/src/main/kotlin/dev/taxilane/Wiring.kt:3: constructs OpenGroupInHerdrUseCase; $advice",
+                "desktopApp/src/main/kotlin/dev/taxilane/Wiring.kt:4: constructs OpenMultirepoAgentInHerdrAppUseCase; $advice",
+            ),
+            RunnerConstruction.violations(tree(inCore, cli, app)),
+        )
     }
 
     @Test

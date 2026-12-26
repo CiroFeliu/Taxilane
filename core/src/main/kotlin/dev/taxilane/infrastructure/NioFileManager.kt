@@ -160,6 +160,15 @@ class NioFileManager(
         }
     }
 
+    override fun canWriteThroughLink(path: String): Boolean {
+        val file = linkTargetOrSelf(Path.of(path).toAbsolutePath())
+        if (Files.exists(file)) return Files.isWritable(file) && Files.isWritable(file.parent)
+        return generateSequence(file.parent) { it.parent }
+            .filter { Files.exists(it, LinkOption.NOFOLLOW_LINKS) }
+            .take(1)
+            .any { Files.isDirectory(it) && Files.isWritable(it) }
+    }
+
     private fun linkTargetOrSelf(file: Path): Path = if (Files.isSymbolicLink(file) && Files.exists(file)) file.toRealPath() else file
 
     override fun readText(path: String): String? = runCatching {

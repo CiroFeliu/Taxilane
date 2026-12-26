@@ -8,6 +8,7 @@ import dev.taxilane.domain.usecase.HerdrAgentLauncher
 import dev.taxilane.domain.usecase.HerdrAgentRunner
 import dev.taxilane.domain.usecase.HerdrAppAgentLauncher
 import dev.taxilane.domain.usecase.HerdrAppAgentRunner
+import dev.taxilane.domain.usecase.OrcaAgentLauncher
 import dev.taxilane.domain.usecase.OrcaAgentRunner
 import kotlin.time.Duration
 
@@ -21,21 +22,27 @@ class AgentRunnerFactory(
     private val ports = engine.ports
 
     fun create(id: RunnerId, takesFocus: Boolean): AgentRunner = when (id) {
-        RunnerId.HERDR -> HerdrAgentRunner(ports.herdr, engine.resolveEnvironment, herdrLauncher(takesFocus))
-        RunnerId.ORCA -> OrcaAgentRunner(
-            ports.orca,
-            engine.resolveEnvironment,
-            sessionNaming(),
-            runningEmulator = engine.readEmulatorStates::runningSerial,
-            runningSimulator = engine.readSimulatorStates::runningUdid,
-            heldPhysicalDevice = engine.physicalDeviceLedger::connectedAndroidSerial,
-        )
-        RunnerId.HERDR_APP -> HerdrAppAgentRunner(
-            ports.herdrApp,
-            engine.resolveEnvironment,
-            HerdrAppAgentLauncher(ports.herdrApp, sessionNaming(), isWindows, timeout = agentStartTimeout),
-        )
+        RunnerId.HERDR -> herdr(takesFocus)
+        RunnerId.ORCA -> orca(takesFocus)
+        RunnerId.HERDR_APP -> herdrApp(takesFocus)
     }
+
+    fun herdr(takesFocus: Boolean): HerdrAgentRunner = HerdrAgentRunner(ports.herdr, engine.resolveEnvironment, herdrLauncher(takesFocus))
+
+    fun orca(takesFocus: Boolean): OrcaAgentRunner = OrcaAgentRunner(
+        ports.orca,
+        engine.resolveEnvironment,
+        OrcaAgentLauncher(ports.orca, sessionNaming(), takesFocus = takesFocus),
+        runningEmulator = engine.readEmulatorStates::runningSerial,
+        runningSimulator = engine.readSimulatorStates::runningUdid,
+        heldPhysicalDevice = engine.physicalDeviceLedger::connectedAndroidSerial,
+    )
+
+    fun herdrApp(takesFocus: Boolean): HerdrAppAgentRunner = HerdrAppAgentRunner(
+        ports.herdrApp,
+        engine.resolveEnvironment,
+        HerdrAppAgentLauncher(ports.herdrApp, sessionNaming(), isWindows, timeout = agentStartTimeout, takesFocus = takesFocus),
+    )
 
     private fun sessionNaming() =
         ClaudeSessionNaming(ports.claudeSessions, isClaudeProcessAlive, agentStartTimeout, processEnvironment = processEnvironment)

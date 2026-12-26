@@ -60,6 +60,7 @@ import dev.taxilane.GradleUseCases
 import dev.taxilane.domain.FakeFileManager
 import dev.taxilane.domain.FakeGradleDaemonSource
 import dev.taxilane.domain.FakeShellCommandExecutor.Companion.failure
+import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.FakeShellCommandExecutor.Companion.success
 import dev.taxilane.domain.model.GradleProvider
 import dev.taxilane.domain.model.GroupedView
@@ -82,6 +83,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalTestApi::class)
 class WorktreeListPaneUiTest {
@@ -463,6 +465,39 @@ class WorktreeListPaneUiTest {
 
         runOnIdle { holder.dismissCleanupIssues() }
         runOnIdle { assertFalse(listItems(board).any { it is ListItem.GroupState }) }
+    }
+
+    @Test
+    fun `a cleanup notice says why a branch was kept and a worktree wasn't removed`() = runComposeUiTest {
+        val reasons = mapOf(
+            listOf("git", "merge-base") to EnglishStrings.branchKept("feature/TASK-1"),
+            listOf("git", "branch") to EnglishStrings.worktreeRemovedBranchKeptFailed("feature/TASK-1", "is checked out"),
+            listOf("git", "worktree", "remove") to
+                EnglishStrings.cleanupFailed("/home/dev/projects/app-TASK-1", "The command did not finish within 10s: git worktree remove /home/dev/projects/app-TASK-1"),
+        )
+        var failing: List<String>? = null
+        app.worktrees = listOf("/home/dev/projects/app-TASK-1" to "feature/TASK-1")
+        app.respond = { command ->
+            when {
+                failing == null || command.take(failing!!.size) != failing -> null
+                failing!!.size == 3 -> throw CommandExecutionException.TimedOut(command, 10.seconds)
+                else -> failure(command, stderr = "is checked out")
+            }
+        }
+        val board = uiBoard(listOf(app))
+        val holder = board.holder("app")!!
+        show(board)
+
+        reasons.forEach { (command, notice) ->
+            runOnIdle {
+                failing = command
+                board.openCleanup()
+                board.cleanupDeleteBranches = true
+                board.confirmCleanup()
+            }
+            waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(notice).fetchSemanticsNodes().isNotEmpty() }
+            runOnIdle { holder.dismissCleanupIssues() }
+        }
     }
 
     @Test

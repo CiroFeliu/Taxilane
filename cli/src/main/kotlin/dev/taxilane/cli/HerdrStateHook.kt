@@ -6,11 +6,14 @@ import dev.taxilane.domain.io.HostEnvironment
 import dev.taxilane.domain.io.NotificationSetup
 import dev.taxilane.domain.model.AgentState
 import dev.taxilane.domain.model.AppLanguage
+import dev.taxilane.domain.model.DiagnosticEntry
+import dev.taxilane.domain.model.DiagnosticKind
 import dev.taxilane.domain.model.runSuspendCatching
 import dev.taxilane.domain.usecase.ClaudeBackgroundShells
 import dev.taxilane.domain.usecase.HerdrAgentStateReporter
 import dev.taxilane.domain.usecase.HerdrHookReport
 import dev.taxilane.domain.usecase.HerdrSidebarColors
+import java.time.Instant
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -76,10 +79,14 @@ private fun stateNamed(name: String): AgentState =
 internal fun herdrStateHook(ports: EnginePorts, environment: HostEnvironment, setup: NotificationSetup?) =
     HerdrStateHook(
         HerdrAgentStateReporter(ports.herdr, { if (setup == null) AppLanguage.ENGLISH else setup.language.load() }, ClaudeBackgroundShells(ports.executor)::runningFor),
-        HerdrSidebarColors(ports.herdr, ports.herdrConfig, ports.fileManager, environment.home),
+        HerdrSidebarColors(ports.herdr, ports.herdrConfig, ports.fileManager, environment.home) { path -> setup.recordReadOnlyConfig(path) },
         environment::variable,
         setup,
     )
+
+private fun NotificationSetup?.recordReadOnlyConfig(path: String) {
+    if (this != null) diagnostics.record(DiagnosticEntry(Instant.now(), DiagnosticKind.BACKGROUND_TASK, "Herdr's sidebar colours weren't added because its config can't be written: $path"))
+}
 
 internal class HerdrStateHook(
     private val reporter: HerdrAgentStateReporter,

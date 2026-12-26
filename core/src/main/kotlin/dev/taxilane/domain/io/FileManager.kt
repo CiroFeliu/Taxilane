@@ -36,6 +36,8 @@ interface FileManager {
 
     fun writeTextThroughLink(path: String, text: String)
 
+    fun canWriteThroughLink(path: String): Boolean
+
     fun readText(path: String): String?
 
     fun lastModifiedMillis(path: String): Long?

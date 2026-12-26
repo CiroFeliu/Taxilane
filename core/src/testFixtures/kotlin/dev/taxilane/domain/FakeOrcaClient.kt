@@ -57,6 +57,7 @@ class FakeOrcaClient(
     val closedWorktrees = mutableListOf<String>()
     val updates = mutableListOf<Pair<String, OrcaWorktreeUpdate>>()
     val attachedEmulators = mutableListOf<Pair<String, String>>()
+    val attachFocusRequests = mutableListOf<Boolean>()
     val events = mutableListOf<String>()
     val terminalLookups = mutableListOf<String>()
     var raised = 0
@@ -180,8 +181,9 @@ class FakeOrcaClient(
         terminalsByPath -= worktreePath
     }
 
-    override suspend fun attachEmulator(workspace: OrcaWorkspace, device: String) {
+    override suspend fun attachEmulator(workspace: OrcaWorkspace, device: String, focus: Boolean) {
         requireReady()
+        attachFocusRequests += focus
         attachFailure?.let { throw it }
         val worktreePath = keyOf(workspace)
         attachedEmulators += worktreePath to device

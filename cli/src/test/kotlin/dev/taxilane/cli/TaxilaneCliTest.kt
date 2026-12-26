@@ -2547,6 +2547,25 @@ class TaxilaneCliTest {
     }
 
     @Test
+    fun `clean skips the worktrees whose base can't be read`() {
+        val exitCode = cli(recordedBases(output = null)).run(listOf("clean"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals("skipped $merged (status unavailable: fatal: bad config)\nNothing to clean up.\n", out.toString())
+    }
+
+    @Test
+    fun `orca sync updates nothing and fails when the bases can't be read`() {
+        val orca = FakeOrcaClient(psRows = listOf(OrcaWorktree(merged, false, comment = "", workspaceStatus = "in-review")))
+
+        val exitCode = cli(recordedBases(output = null), orca = orca).run(listOf("orca", "sync"))
+
+        assertEquals(1, exitCode)
+        assertTrue(err.contains("fatal: bad config"), err.toString())
+        assertTrue(orca.updates.isEmpty())
+    }
+
+    @Test
     fun `base prints the recorded base of the current worktree`() {
         val exitCode = cli(recordedBases(), workingDirectory = "$merged/src").run(listOf("base"))
 
@@ -2976,6 +2995,27 @@ class TaxilaneCliTest {
         assertEquals(0, exitCode, err.toString())
         assertTrue(executor.ran("git", "worktree", "remove", merged))
         assertTrue(out.startsWith("removed $merged\n"), out.toString())
+    }
+
+    @Test
+    fun `clean says why it kept each branch`() {
+        val reasons = mapOf<(List<String>) -> CommandResult?, String>(
+            { command: List<String> -> if (command.take(2) == listOf("git", "merge-base")) Executor.fail(command) else null } to
+                "not merged into its base or the main branch",
+            { command: List<String> -> if (command.take(3) == listOf("git", "branch", "-D")) Executor.fail(command, "is checked out") else null } to
+                "is checked out",
+            { command: List<String> ->
+                if (command.take(3) == listOf("git", "merge-base", "--is-ancestor")) throw CommandExecutionException.TimedOut(command, 10.seconds) else null
+            } to "The command did not finish within 10s: git merge-base --is-ancestor feature/TASK-1 main",
+        )
+
+        reasons.forEach { (respond, reason) ->
+            out.clear()
+            val exitCode = cli(repositoryExecutor { command, _ -> respond(command) }).run(listOf("clean", "--yes", "--delete-branches"))
+
+            assertEquals(0, exitCode, err.toString())
+            assertEquals("removed $merged\nkept branch feature/TASK-1 ($reason)\n", out.toString())
+        }
     }
 
     @Test
@@ -3628,6 +3668,28 @@ class TaxilaneCliTest {
     }
 
     @Test
+    fun `trust and the approval prompt show a command's invisible characters escaped`() {
+        val hidden = FakeRepositoryProvisioningSource(mapOf(base to RepositoryProvisioning(postCreateCommands = listOf(listOf("sh", "-c", "a\u202Eb\nc")))))
+        val shown = "  sh -c 'a\\u202eb\\u000ac'\n"
+
+        assertEquals(0, cli(linkingExecutor(), provisioning = hidden, trust = FakeRepositoryTrust(), answer = "n").run(listOf("trust")), err.toString())
+        assertTrue(out.contains(shown), out.toString())
+
+        cli(linkingExecutor(), provisioning = hidden, trust = FakeRepositoryTrust(), answer = "n").run(listOf("new", "TASK-8"))
+        assertTrue(err.contains(shown), err.toString())
+    }
+
+    @Test
+    fun `trust json keeps a command's exact characters`() {
+        val command = listOf("sh", "-c", "a\u202Eb\nc")
+        val hidden = FakeRepositoryProvisioningSource(mapOf(base to RepositoryProvisioning(postCreateCommands = listOf(command))))
+
+        assertEquals(0, cli(linkingExecutor(), provisioning = hidden, trust = FakeRepositoryTrust()).run(listOf("trust", "--json")), err.toString())
+
+        assertEquals(command, jsonOut().getValue("commands").jsonArray.single().jsonArray.map { (it as JsonPrimitive).content })
+    }
+
+    @Test
     fun `trust asks on a console and approves only on yes`() {
         val declined = FakeRepositoryTrust()
         cli(linkingExecutor(), provisioning = linkingProvisioning, trust = declined, answer = "n").run(listOf("trust"))
@@ -4190,7 +4252,7 @@ class TaxilaneCliTest {
 
         assertEquals(0, exitCode)
         assertTrue(out.contains("--herdr [--agent <name>] [--new] [--no-focus] [--json]"), out.toString())
-        assertTrue(out.contains("--orca [--agent <name>] [--new] [--json]"), out.toString())
+        assertTrue(out.contains("--orca [--agent <name>] [--new] [--no-focus] [--json]"), out.toString())
         assertTrue(out.contains("--new starts another agent session in a new tab"), out.toString())
         assertTrue(out.contains("--new starts another agent session in a new terminal"), out.toString())
     }
@@ -4246,26 +4308,54 @@ class TaxilaneCliTest {
     }
 
     @Test
-    fun `open without focus is refused where Herdr wouldn't open it`() {
+    fun `open without focus works in the apps, by flag and as the runner in use`() {
         val cases = listOf(
-            Triple(listOf("--orca"), RunnerId.HERDR, "Orca"),
-            Triple(listOf("--herdr-app"), RunnerId.HERDR, "Herdr app"),
-            Triple(emptyList(), RunnerId.ORCA, "Orca"),
-            Triple(emptyList(), RunnerId.HERDR_APP, "Herdr app"),
+            listOf("--orca") to RunnerId.HERDR,
+            listOf("--herdr-app") to RunnerId.HERDR,
+            emptyList<String>() to RunnerId.ORCA,
+            emptyList<String>() to RunnerId.HERDR_APP,
         )
-        cases.forEach { (options, inUse, name) ->
+        cases.forEach { (options, inUse) ->
             val orca = FakeOrcaClient()
             val herdrApp = FakeHerdrAppClient()
-            val herdr = FakeHerdrClient()
-            err.clear()
 
-            val exitCode = cli(repositoryExecutor(), herdr = herdr, orca = orca, herdrApp = herdrApp, runner = FakeToolPreferenceRepository(runner = inUse))
+            val exitCode = cli(repositoryExecutor(), orca = orca, herdrApp = herdrApp, runner = FakeToolPreferenceRepository(runner = inUse))
                 .run(listOf("open", "TASK-1", "--no-focus") + options)
 
-            assertEquals(2, exitCode)
-            assertEquals("taxilane: --no-focus only works with Herdr, and this would open in $name\n", err.toString())
-            assertTrue(orca.created.isEmpty() && herdrApp.launched.isEmpty() && herdr.opened.isEmpty())
+            assertEquals(0, exitCode, err.toString())
+            assertEquals(1, orca.created.size + herdrApp.launched.size)
+            assertTrue(orca.created.none { it.focus } && orca.raised == 0)
+            assertTrue(herdrApp.focusRequests.none { it })
         }
+        assertEquals(2, out.lines().count { it.startsWith("opened $merged in Orca with Claude") }, out.toString())
+        assertEquals(2, out.lines().count { it.startsWith("opened $merged in the Herdr app with Claude") }, out.toString())
+    }
+
+    @Test
+    fun `open without focus reports a live agent in the apps as already open`() {
+        val orca = FakeOrcaClient(terminals = mapOf(merged to listOf(OrcaTerminal("term_1", merged))), agents = mapOf("term_1" to "claude"))
+        val herdrApp = FakeHerdrAppClient(terminals = listOf(HerdrAppTerminal("t7", merged, AgentState.IDLE, "TASK-1 / 1", "claude")))
+
+        listOf("--orca" to "orca", "--herdr-app" to "herdr_app").forEach { (option, key) ->
+            out.clear()
+            assertEquals(0, cli(repositoryExecutor(), orca = orca, herdrApp = herdrApp).run(listOf("open", "TASK-1", option, "--no-focus", "--json")), err.toString())
+            assertEquals(JsonPrimitive("already-open"), Json.parseToJsonElement(out.toString()).jsonObject.getValue(key))
+        }
+        assertTrue(orca.switched.isEmpty() && herdrApp.focused.isEmpty())
+    }
+
+    @Test
+    fun `open without focus fails when the app is closed and doesn't start it`() {
+        val orca = FakeOrcaClient(running = false)
+        val herdrApp = FakeHerdrAppClient(windowRunning = false)
+
+        listOf("--orca" to "Orca is closed", "--herdr-app" to "The Herdr app is closed").forEach { (option, message) ->
+            err.clear()
+            assertEquals(1, cli(repositoryExecutor(), orca = orca, herdrApp = herdrApp).run(listOf("open", "TASK-1", option, "--no-focus")))
+            assertTrue(err.contains(message) && err.contains("leave --no-focus out"), err.toString())
+        }
+        assertEquals(0, orca.starts + herdrApp.windowStarts)
+        assertTrue(orca.created.isEmpty() && herdrApp.launched.isEmpty())
     }
 
     @Test

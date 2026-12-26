@@ -48,12 +48,12 @@ class AgentRunnersTest {
 
     private fun herdr(client: FakeHerdrClient) = HerdrAgentRunner(client, resolveEnvironment)
 
-    private fun orca(client: FakeOrcaClient) = OrcaAgentRunner(client, resolveEnvironment, usesPowerShell = false, samePath = samePath)
+    private fun orca(client: FakeOrcaClient) = OrcaAgentRunner(client, resolveEnvironment, OrcaAgentLauncher(client, samePath = samePath), usesPowerShell = false)
 
     @Test
     fun `every Herdr and Orca outcome maps to the runner's outcome`() {
         assertEquals(listOf(RunnerOutcome.OPENED, RunnerOutcome.STARTED_AGENT, RunnerOutcome.FOCUSED, RunnerOutcome.ALREADY_OPEN), HerdrOutcome.entries.map { it.toRunnerOutcome() })
-        assertEquals(listOf(RunnerOutcome.STARTED_AGENT, RunnerOutcome.FOCUSED), OrcaOutcome.entries.map { it.toRunnerOutcome() })
+        assertEquals(listOf(RunnerOutcome.STARTED_AGENT, RunnerOutcome.FOCUSED, RunnerOutcome.ALREADY_OPEN), OrcaOutcome.entries.map { it.toRunnerOutcome() })
     }
 
     @Test
@@ -116,7 +116,7 @@ class AgentRunnersTest {
     @Test
     fun `a worktree opened in Orca reports the simulator it shows`() = runTest {
         val client = FakeOrcaClient()
-        val runner = OrcaAgentRunner(client, resolveEnvironment, usesPowerShell = false, samePath = samePath, runningSimulator = { _, _ -> "SIM-UDID-1" })
+        val runner = OrcaAgentRunner(client, resolveEnvironment, OrcaAgentLauncher(client, samePath = samePath), usesPowerShell = false, runningSimulator = { _, _ -> "SIM-UDID-1" })
 
         val opening = runner.openWorktree(world.appProject.config, Worktree(appTask, "feature/TASK-1")).getOrThrow()
 
@@ -131,8 +131,8 @@ class AgentRunnersTest {
         val runner = OrcaAgentRunner(
             client,
             resolveEnvironment,
+            OrcaAgentLauncher(client, samePath = samePath),
             usesPowerShell = false,
-            samePath = samePath,
             runningEmulator = { _, _ -> "emulator-5556" },
             runningSimulator = { _, _ -> "SIM-UDID-1" },
         )

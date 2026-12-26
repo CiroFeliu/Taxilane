@@ -26,7 +26,7 @@ internal fun Strings.successMessage(success: WorktreeSuccess): String = when (su
         val name = File(success.path).name
         when (success.outcome) {
             OrcaOutcome.STARTED_AGENT -> agentStartedInOrca(name)
-            OrcaOutcome.FOCUSED -> focusedInOrca(name)
+            OrcaOutcome.FOCUSED, OrcaOutcome.ALREADY_OPEN -> focusedInOrca(name)
         }
     }
     is WorktreeSuccess.OpenedInHerdrApp -> {

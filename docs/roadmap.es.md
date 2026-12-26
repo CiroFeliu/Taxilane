@@ -150,6 +150,7 @@ Taxilane 1.0.0 mantiene los nombres de ShogunAi hasta el 10 de enero de 2027, y 
 - Conservar el enlace del `settings.json` de Claude Code y del fichero de instrucciones de los agentes cuando son enlaces simbólicos, como ya se hace con el `config.toml` de Herdr, una vez que cada escritura compruebe que un enlace de un repositorio no la lleva fuera.
 - Emparejar las sesiones que informan Orca y la app Herdr con sus procesos de Claude por id de sesión, cuando lo informen, en vez de por orden de urgencia.
 - Mostrar en Limpiar de la app de escritorio los emuladores que no pudo parar, como ya hace eliminar un worktree, y que la liberación de recursos de un borrado siga viva cuando se sustituye el holder de su proyecto a mitad.
+- Encontrar los agentes en marcha en Windows, que no tiene `ps` ni `lsof`: hoy solo se conocen los que informan Herdr, su app y Orca, y `status`, `clean` y `remove` lo dicen en cada ejecución.
 
 ### El turno de build en todas partes
 
@@ -202,7 +203,7 @@ Provisionado y recursos acotados para los stacks en los que un worktree recién 
 - Pasar el resto de ficheros de `~/.taxilane` (`compose-projects.json`, `orca.json`, `derived-data-sizes.json`, estado del entorno, cola de dispositivos, turno de escritorio, sesiones de agentes, registros de aprovisionamiento y dispositivos físicos) al fichero versionado de la máquina que usan `projects.json`, `settings.json`, `trust.json` y `multirepos.json`.
 - Quitar Cmd/Ctrl+E, que se mantiene una versión como alias de Cmd/Ctrl+O desde que el atajo pasó al runner por defecto.
 - Sacar el sistema del dominio: los 13 ficheros del dominio de la lista de excepciones de los tests de arquitectura aún usan `java.io.File`, `java.nio.file` o `System.getProperty` directamente, en vez de un puerto o un parámetro `osName`.
-- Vaciar las listas de excepciones de las reglas de diseño: runners montados una sola vez en el motor, resultados de worktree que no ganan un campo por cada runner o plataforma, constructores de casos de uso sin valores por defecto y casos de uso que solo lanzan errores tipados.
+- Vaciar las listas de excepciones de las reglas de diseño: resultados de worktree que no ganan un campo por cada runner o plataforma, constructores de casos de uso sin valores por defecto y casos de uso que solo lanzan errores tipados.
 - Enseñar a `FakeGitRepositories` los patrones de ignorados de `git ls-files`, con sus escenarios en la batería de contrato de git, y pasar los tests que usan `FakeFileManager` a `InMemoryFileManager`.
 - Ir pagando las baselines de detekt módulo a módulo.
 - Vaciar la lista de casos de uso que descartan un fallo sin avisar de él.
@@ -228,7 +229,6 @@ Por orden:
   - Un worktree con su emulador y su simulador en marcha a la vez mostrado en la vista de emuladores de Orca.
     Orca 1.4.243 muestra un dispositivo por worktree y apaga el simulador al que sustituye, así que por ahora Taxilane no muestra ninguno.
   - Un iPhone o iPad físico mostrado en la vista de emulador de Orca, cuando Orca pueda emitir uno.
-- Abrir worktrees en Orca sin quitar el foco (`taxilane open --orca --no-focus`), como hace `--herdr`.
 - Comprobar:
   - Que Orca emite un dispositivo Android físico conectado por su serial de transporte, por USB y por depuración inalámbrica, y que el emulador del worktree sigue en marcha.
   - En Windows y en Linux (`orca-ide`), la ubicación de la CLI y la shell que ejecutan las terminales de Orca, que solo cubren pruebas con dobles.
@@ -241,7 +241,6 @@ Por orden:
 - Comprobar que desactivar las alertas de la app oculta también su aviso, como supone Taxilane cuando notifica por los agentes de la app.
 - Worktrees en las máquinas remotas de la app.
 - Mostrar el estado de los agentes de Taxilane en la lista de agentes de la app, como hace la barra de Herdr, si la app gana metadata de presentación para sus terminales.
-- Abrir worktrees en la app sin quitar el foco (`taxilane open --herdr-app --no-focus`), como hace `--herdr`.
 - Ejecutar la vigilancia de la carpeta de worktrees de la app fuera de los composables de la ventana, y avisar al usuario de sus fallos más allá del registro de diagnóstico.
 
 ### Stacks web

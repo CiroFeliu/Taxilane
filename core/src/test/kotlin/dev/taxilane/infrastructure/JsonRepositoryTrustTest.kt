@@ -53,6 +53,15 @@ class JsonRepositoryTrustTest {
     }
 
     @Test
+    fun `a command with an invisible character isn't approved by its escaped text`() {
+        val hidden = RepositoryApprovalSubject(commands = listOf(listOf("sh", "-c", "a\u202Eb")))
+        trust.approve(repository, hidden)
+
+        assertTrue(trust.isApproved(repository, hidden))
+        assertFalse(trust.isApproved(repository, RepositoryApprovalSubject(commands = listOf(listOf("sh", "-c", "a\\u202eb")))))
+    }
+
+    @Test
     fun `a reordered list is not approved`() {
         val two = RepositoryApprovalSubject(commands = listOf(listOf("npm", "install"), listOf("direnv", "allow")))
         trust.approve(repository, two)

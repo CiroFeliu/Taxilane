@@ -33,13 +33,13 @@ val ARGV_EXCEPTIONS: Set<String> = setOf(
 
 val FILE_LENGTH_CAPS: Map<String, Int> = mapOf(
     cli("CommandJson.kt") to 948,
-    cli("TaxilaneCli.kt") to 3112,
+    cli("TaxilaneCli.kt") to 3090,
     core("domain/model/WorktreeError.kt") to 456,
-    desktop("AppContainer.kt") to 1015,
+    desktop("AppContainer.kt") to 985,
     desktop("main.kt") to 453,
     desktop("ui/machine/MachineResources.kt") to 948,
     desktop("ui/projectconfig/ProjectConfigViewModel.kt") to 811,
-    desktop("ui/projectconfig/ProjectSettingsView.kt") to 841,
+    desktop("ui/projectconfig/ProjectSettingsView.kt") to 817,
     desktop("ui/shell/AppShell.kt") to 515,
     desktop("ui/shell/ShellViewModel.kt") to 414,
     desktop("ui/shell/Sidebar.kt") to 620,
@@ -73,10 +73,6 @@ val MODEL_VOCABULARY_EXCEPTIONS: Set<String> = setOf(
     "WorktreeRemoval.orcaFailure",
 )
 
-val RUNNER_CONSTRUCTION_EXCEPTIONS: Set<String> = setOf(
-    desktop("AppContainer.kt"),
-)
-
 val USE_CASE_DEFAULT_EXCEPTIONS: Map<String, Int> = mapOf(
     "AcquireWorktreeResourceUseCase" to 2,
     "CaptureHeadlessAppUseCase" to 1,
@@ -100,11 +96,10 @@ val USE_CASE_DEFAULT_EXCEPTIONS: Map<String, Int> = mapOf(
     "MeasureDerivedDataUseCase" to 3,
     "MeasureWorktreeSizeUseCase" to 1,
     "OpenGroupInHerdrUseCase" to 1,
-    "OpenGroupInOrcaUseCase" to 7,
+    "OpenGroupInOrcaUseCase" to 3,
     "OpenMultirepoAgentInHerdrUseCase" to 1,
-    "OpenMultirepoAgentInOrcaUseCase" to 4,
     "OpenWorktreeInHerdrUseCase" to 1,
-    "OpenWorktreeInOrcaUseCase" to 8,
+    "OpenWorktreeInOrcaUseCase" to 4,
     "PrepareWorktreeEnvironmentUseCase" to 4,
     "ProvisionWorktreeUseCase" to 4,
     "ReadAgentActivityUseCase" to 3,

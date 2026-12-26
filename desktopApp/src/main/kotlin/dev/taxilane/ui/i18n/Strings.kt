@@ -913,6 +913,8 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     fun groupKeptUncommitted(alias: String): String
     fun groupKeptStatusUnavailable(alias: String): String
     fun groupKeptAgentRunning(alias: String, agents: List<String>): String
+    fun groupKeptWhole(reason: String): String
+    fun groupKeptPartly(reason: String): String
     fun groupRepositoryFailed(reason: String): String
     fun groupRepositorySkipped(blockedBy: List<String>): String
     fun repositoryAddedToGroup(alias: String, title: String): String

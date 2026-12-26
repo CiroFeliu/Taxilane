@@ -2,7 +2,6 @@ package dev.taxilane.domain.usecase
 
 import dev.taxilane.domain.io.AgentRunner
 import dev.taxilane.domain.io.OrcaClient
-import dev.taxilane.domain.model.AGENT_START_SECONDS
 import dev.taxilane.domain.model.AgentLaunchConfig
 import dev.taxilane.domain.model.GroupRunnerOpening
 import dev.taxilane.domain.model.HostOs
@@ -15,19 +14,12 @@ import dev.taxilane.domain.model.RunnerOpening
 import dev.taxilane.domain.model.RunnerOutcome
 import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.model.WorktreeGroup
-import dev.taxilane.domain.model.sameDirectory
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 
 class OrcaAgentRunner(
     private val orca: OrcaClient,
     private val resolveEnvironment: ResolveWorktreeEnvironmentUseCase,
-    private val naming: ClaudeSessionNaming = ClaudeSessionNaming(),
+    private val launcher: OrcaAgentLauncher = OrcaAgentLauncher(orca),
     private val usesPowerShell: Boolean = HostOs.current().isWindows,
-    private val samePath: (String, String) -> Boolean = ::sameDirectory,
-    private val timeout: Duration = AGENT_START_SECONDS.seconds,
-    private val pollInterval: Duration = 500.milliseconds,
     private val runningEmulator: suspend (ProjectConfig, String) -> String? = { _, _ -> null },
     private val runningSimulator: suspend (ProjectConfig, String) -> String? = { _, _ -> null },
     private val heldPhysicalDevice: suspend (String) -> String? = { null },
@@ -37,29 +29,28 @@ class OrcaAgentRunner(
 
     override fun isInstalled(): Boolean = orca.isInstalled()
 
-    override suspend fun openWorktree(config: ProjectConfig, worktree: Worktree, agent: AgentLaunchConfig, newSession: Boolean): Result<RunnerOpening> =
+    suspend fun open(config: ProjectConfig, worktree: Worktree, agent: AgentLaunchConfig, newSession: Boolean): Result<OrcaOpening> =
         OpenWorktreeInOrcaUseCase(
             config,
             orca,
             resolveEnvironment,
-            naming,
+            launcher,
             usesPowerShell,
-            samePath,
-            timeout,
-            pollInterval,
             runningEmulator = { path -> runningEmulator(config, path) },
             runningSimulator = { path -> runningSimulator(config, path) },
             heldPhysicalDevice = heldPhysicalDevice,
         )(worktree, agent, newSession = newSession)
-            .map { it.toRunnerOpening() }
+
+    override suspend fun openWorktree(config: ProjectConfig, worktree: Worktree, agent: AgentLaunchConfig, newSession: Boolean): Result<RunnerOpening> =
+        open(config, worktree, agent, newSession).map { it.toRunnerOpening() }
 
     override suspend fun openGroup(group: WorktreeGroup): Result<List<GroupRunnerOpening>> =
-        OpenGroupInOrcaUseCase(orca, resolveEnvironment, naming, usesPowerShell, samePath, timeout, pollInterval, runningEmulator, runningSimulator)(group).map { openings ->
+        OpenGroupInOrcaUseCase(orca, resolveEnvironment, launcher, usesPowerShell, runningEmulator, runningSimulator)(group).map { openings ->
             openings.map { opening -> GroupRunnerOpening(opening.alias, opening.path, opening.result.map { it.toRunnerOpening() }) }
         }
 
     override suspend fun openMultirepoAgent(multirepo: Multirepo): Result<RunnerOpening> =
-        OpenMultirepoAgentInOrcaUseCase(orca, naming, samePath, timeout, pollInterval)(multirepo).map { it.toRunnerOpening() }
+        OpenMultirepoAgentInOrcaUseCase(orca, launcher)(multirepo).map { it.toRunnerOpening() }
 }
 
 fun OrcaOpening.toRunnerOpening(): RunnerOpening =
@@ -68,4 +59,5 @@ fun OrcaOpening.toRunnerOpening(): RunnerOpening =
 fun OrcaOutcome.toRunnerOutcome(): RunnerOutcome = when (this) {
     OrcaOutcome.STARTED_AGENT -> RunnerOutcome.STARTED_AGENT
     OrcaOutcome.FOCUSED -> RunnerOutcome.FOCUSED
+    OrcaOutcome.ALREADY_OPEN -> RunnerOutcome.ALREADY_OPEN
 }

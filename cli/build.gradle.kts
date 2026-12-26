@@ -106,7 +106,7 @@ val e2eTestTask = tasks.register<Test>("e2eTest") {
 
 tasks.test {
     dependsOn(e2eTestTask)
-    inputs.files(rootProject.files("docs/guide/cli.md", "docs/guide/cli.es.md"))
+    inputs.files(rootProject.files("docs/guide/cli.md", "docs/guide/cli.es.md", "integrations/herdr/herdr-plugin.toml"))
         .withPathSensitivity(PathSensitivity.RELATIVE)
-        .withPropertyName("guides")
+        .withPropertyName("repositoryFiles")
 }

@@ -1,5 +1,6 @@
 package dev.taxilane.ui.worktree
 
+import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.model.Divergence
 import dev.taxilane.domain.model.EmulatorState
 import dev.taxilane.domain.model.AgentState
@@ -26,6 +27,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.assertFalse
+import kotlin.time.Duration.Companion.seconds
 
 class WorktreeRowModelTest {
 
@@ -364,10 +366,11 @@ class WorktreeRowModelTest {
     fun `the git cell reports loading and unavailable statuses`() {
         assertEquals(GitCellState.LOADING, model(status = WorktreeStatusState.Loading).git.state)
 
-        val unavailable = model(status = WorktreeStatusState.Unavailable).git
+        val gitTimedOut = CommandExecutionException.TimedOut(listOf("git", "rev-parse"), 10.seconds)
+        val unavailable = model(status = WorktreeStatusState.Unavailable(gitTimedOut)).git
 
         assertEquals(GitCellState.UNAVAILABLE, unavailable.state)
-        assertEquals("Status unavailable", unavailable.unavailableTooltip)
+        assertEquals("Status unavailable · git didn't answer within 10s.", unavailable.unavailableTooltip)
     }
 
     @Test
@@ -477,6 +480,5 @@ class WorktreeRowModelTest {
     @Test
     fun `a status not read yet has no unavailable tooltip`() {
         assertNull(model(status = null).git.unavailableTooltip)
-        assertEquals(EnglishStrings.statusUnavailable, model(status = WorktreeStatusState.Unavailable).git.unavailableTooltip)
     }
 }

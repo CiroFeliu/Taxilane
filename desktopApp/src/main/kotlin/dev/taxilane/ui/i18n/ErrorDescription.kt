@@ -45,6 +45,8 @@ fun Strings.describe(error: Throwable): UserFacingError {
     )
 }
 
+fun Strings.statusUnavailable(reason: Throwable): String = "$statusUnavailable · ${describe(reason).summary}"
+
 private fun fixOf(error: Throwable, gitCause: GitFailureCause): ErrorFix? = when (error) {
     is WorktreeError.BaseRepositoryNotFound,
     is WorktreeError.RepositoryNotFound,
@@ -85,7 +87,7 @@ private fun technicalDetailsOf(error: Throwable): TechnicalDetails? = when (erro
     is WorktreeError.PostCreateCommandFailed -> TechnicalDetails(error.command, error.exitCode, error.errorOutput)
     is CustomPoolFailure -> customPoolDetails(error.problem)
     is AvdFailure -> TechnicalDetails(null, null, error.message)
-    is WorktreeError.InvalidRepositoryConfig -> error.detail?.let { TechnicalDetails(null, null, it) }
+    is WorktreeError.InvalidRepositoryConfig -> error.detail?.let { TechnicalDetails(null, null, printable(it)) }
     is WorktreeError.LocalFileUnreadable -> error.reason?.let { TechnicalDetails(null, null, it) }
     is ProjectsFileReplaced -> error.reason?.let { TechnicalDetails(null, null, it) }
     is WorktreeError.AndroidSdkNotFound -> TechnicalDetails(null, null, error.checked.joinToString("\n"))

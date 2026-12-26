@@ -38,7 +38,7 @@ class ShowEmulatorInOrcaUseCase(
         if (orca.agentsByWorktree().none { samePath(it.path, worktreePath) }) return OrcaEmulatorView.NotOpen
         if (device == null) return OrcaEmulatorView.Unsupported
         if (isRunning(otherDeviceRunning)) return OrcaEmulatorView.Skipped
-        orca.attachEmulator(OrcaWorkspace.Worktree(worktreePath), device)
+        orca.attachEmulator(OrcaWorkspace.Worktree(worktreePath), device, focus = true)
         return OrcaEmulatorView.Shown
     }
 

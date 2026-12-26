@@ -37,7 +37,7 @@ class ReadWorktreeOverlapUseCase(
         val ignored = if (includeIgnored) emptyList() else provisioningSource.read(config.baseRepositoryPath).overlapIgnore
         val pathspecs = listOf("--", ".") + ignored.map { "$EXCLUDE_GLOB$it" }
         val mainBranch = resolveMainBranch().getOrNull()
-        val recordedBases = resolveRecordedBases()
+        val recordedBases = resolveRecordedBases().getOrThrow()
         val permits = Semaphore(MAX_CONCURRENT_READS)
         val reads = coroutineScope {
             worktrees.filterNot { it.isBare }.map { worktree ->
