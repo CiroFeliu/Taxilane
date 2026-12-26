@@ -46,6 +46,11 @@ class RepositoryArchitectureTest {
     }
 
     @Test
+    fun `texts escape the commands a repository declares`() {
+        assertEquals(emptyList(), ShownCommands.violations(tree))
+    }
+
+    @Test
     fun `commands are run as argv`() {
         assertEquals(emptyList(), ArgvCommands.violations(tree, ARGV_EXCEPTIONS))
     }

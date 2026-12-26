@@ -159,6 +159,19 @@ object ShownMultirepos {
         }
 }
 
+object ShownCommands {
+
+    private const val DECLARED = """\b(?:acquireSource|releaseSource|postCreateCommands|\w*[sS]ubject\.commands)\b"""
+    private val joined = Regex("""$DECLARED.*joinToString|(?<![.\w])command\.joinToString""")
+    private val interpolated = Regex("""\$\{(?![^}]*shownCommand)[^}]*$DECLARED""")
+
+    fun violations(tree: SourceTree): List<String> =
+        (tree.production("cli") + tree.production("desktopApp")).flatMap { source ->
+            source.text.split('\n').withIndex().filter { joined.containsMatchIn(it.value) || interpolated.containsMatchIn(it.value) }
+                .map { source.violation(it.index + 1, "shows a declared command as it is; use ShellQuoting.shownCommand") }
+        }
+}
+
 object ArgvCommands {
 
     private val shell = Regex("""(sh|bash|zsh|fish|cmd|powershell|pwsh)(\.exe)?""")
