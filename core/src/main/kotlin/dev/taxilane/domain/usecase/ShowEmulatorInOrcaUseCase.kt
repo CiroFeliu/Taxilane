@@ -4,6 +4,7 @@ import dev.taxilane.domain.io.OrcaClient
 import dev.taxilane.domain.model.OrcaEmulatorView
 import dev.taxilane.domain.model.OrcaWorkspace
 import dev.taxilane.domain.model.WorktreeError
+import dev.taxilane.domain.model.runSuspendCatching
 import dev.taxilane.domain.model.sameDirectory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
@@ -38,8 +39,10 @@ class ShowEmulatorInOrcaUseCase(
         if (orca.agentsByWorktree().none { samePath(it.path, worktreePath) }) return OrcaEmulatorView.NotOpen
         if (device == null) return OrcaEmulatorView.Unsupported
         if (isRunning(otherDeviceRunning)) return OrcaEmulatorView.Skipped
-        orca.attachEmulator(OrcaWorkspace.Worktree(worktreePath), device, focus = true)
-        return OrcaEmulatorView.Shown
+        val workspace = OrcaWorkspace.Worktree(worktreePath)
+        val terminals = runSuspendCatching { orca.terminals(workspace) }
+        orca.attachEmulator(workspace, device, focus = true)
+        return if (terminals.getOrThrow().isEmpty()) OrcaEmulatorView.NoTerminals else OrcaEmulatorView.Shown
     }
 
     private suspend fun isRunning(lookup: suspend () -> Boolean): Boolean =

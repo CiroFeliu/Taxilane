@@ -29,6 +29,7 @@ import dev.taxilane.domain.model.DeviceLoss
 import dev.taxilane.domain.model.DeviceLossReason
 import dev.taxilane.domain.model.DevicePlatform
 import dev.taxilane.domain.model.DeviceUsability
+import dev.taxilane.domain.model.OrcaTerminal
 import dev.taxilane.domain.model.OrcaWorktree
 import dev.taxilane.domain.model.PendingDevice
 import dev.taxilane.domain.model.PhysicalDevice
@@ -52,6 +53,7 @@ import java.time.Duration
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class DeviceCommandsTest {
@@ -452,7 +454,10 @@ class DeviceCommandsTest {
 
     @Test
     fun `an acquired Android device is shown in Orca unless the simulator is booted`() {
-        val open = FakeOrcaClient(psRows = listOf(OrcaWorktree(task1, createdByOrca = false)))
+        val open = FakeOrcaClient(
+            psRows = listOf(OrcaWorktree(task1, createdByOrca = false)),
+            terminals = mapOf(task1 to listOf(OrcaTerminal("term_1", task1))),
+        )
         val orcaCli = { device: PhysicalDevice ->
             devices.connected = listOf(device)
             TaxilaneCli(
@@ -648,6 +653,19 @@ class DeviceCommandsTest {
 
         assertEquals(JsonNull, json()["orcaView"])
         assertEquals(true, json().getValue("renewed").jsonPrimitive.boolean)
+    }
+
+    @Test
+    fun `an acquired Android device isn't reported as shown in a worktree without terminals`() {
+        devices.connected = listOf(pixel)
+        val orca = FakeOrcaClient(psRows = listOf(OrcaWorktree(task1, createdByOrca = false)))
+
+        assertEquals(0, cli(orcaClient = orca).run(listOf("device", "acquire", "--android", "--json")), err.toString())
+
+        assertEquals("no-terminals", json().getValue("orcaView").jsonPrimitive.content)
+        assertTrue("taxilane: Pixel 8 may not be in Orca's emulator view: Orca lists no terminal in the worktree" in err, err.toString())
+        assertFalse("shown Pixel 8" in err, err.toString())
+        assertEquals(listOf("3A281FDJH000AB"), orca.attachedEmulators.map { it.second })
     }
 
     @Test

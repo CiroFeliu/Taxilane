@@ -4077,7 +4077,7 @@ class TaxilaneCliTest {
 
         assertEquals(0, exitCode, err.toString())
         assertEquals("opened $merged in Orca with Claude (terminal term_1), with emulator-5556 in its emulator view\n", out.toString())
-        assertEquals(listOf("attach:$merged:emulator-5556", "create:$merged"), orca.events)
+        assertEquals(listOf("create:$merged", "attach:$merged:emulator-5556"), orca.events)
 
         out.clear()
         val again = FakeOrcaClient(repos = listOf(OrcaRepo("r1", base)), visibleWorktrees = mapOf("r1" to listOf(OrcaWorktree(merged, false))))
@@ -4101,7 +4101,7 @@ class TaxilaneCliTest {
         assertEquals("SIM-MERGED", json["simulator"]?.jsonPrimitive?.content)
         assertEquals(JsonNull, json["emulator"])
         assertEquals("false", json["devicesSkipped"]?.jsonPrimitive?.content)
-        assertEquals(listOf("attach:$merged:SIM-MERGED", "create:$merged"), orca.events)
+        assertEquals(listOf("create:$merged", "attach:$merged:SIM-MERGED"), orca.events)
     }
 
     @Test
@@ -4153,7 +4153,7 @@ class TaxilaneCliTest {
         val json = Json.parseToJsonElement(out.toString()).jsonObject
         assertEquals("3A281FDJH000AB", json["physicalDevice"]?.jsonPrimitive?.content)
         assertEquals(JsonNull, json["emulator"])
-        assertEquals(listOf("attach:$merged:3A281FDJH000AB", "create:$merged"), orca.events)
+        assertEquals(listOf("create:$merged", "attach:$merged:3A281FDJH000AB"), orca.events)
         assertTrue(androidSdk.stopped.isEmpty())
     }
 
