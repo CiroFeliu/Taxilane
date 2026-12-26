@@ -10,8 +10,6 @@ $Out = Join-Path $Work 'out'
 $Repository = Join-Path $Work 'main-repo'
 $Report = Join-Path $Out 'report.json'
 $ShimFolder = Join-Path $env:USERPROFILE '.taxilane\bin'
-$Settings = Join-Path $env:USERPROFILE '.claude\settings.json'
-$Diagnostics = Join-Path $env:USERPROFILE '.taxilane\logs\diagnostics.log'
 $GitBash = Join-Path $env:ProgramFiles 'Git\bin\bash.exe'
 $Failures = 0
 
@@ -21,7 +19,7 @@ function Get-SessionPath {
     (@($machine, $user) | Where-Object { $_ }) -join ';'
 }
 
-function Start-WithSessionPath([string] $FilePath, [string[]] $Arguments, [hashtable] $Variables, [string] $Folder, [string] $StandardInput = '') {
+function Start-WithSessionPath([string] $FilePath, [string[]] $Arguments, [hashtable] $Variables, [string] $Folder) {
     $info = [System.Diagnostics.ProcessStartInfo]::new($FilePath)
     foreach ($argument in $Arguments) { $info.ArgumentList.Add($argument) }
     $info.UseShellExecute = $false
@@ -31,11 +29,16 @@ function Start-WithSessionPath([string] $FilePath, [string[]] $Arguments, [hasht
     $info.Environment['PATH'] = Get-SessionPath
     foreach ($name in $Variables.Keys) { $info.Environment[$name] = $Variables[$name] }
     $process = [System.Diagnostics.Process]::Start($info)
-    $process.StandardInput.Write($StandardInput)
     $process.StandardInput.Close()
     $output = $process.StandardOutput.ReadToEnd()
     $process.WaitForExit()
     [pscustomobject]@{ ExitCode = $process.ExitCode; Output = $output }
+}
+
+function Invoke-Check([string] $Check, [string[]] $Arguments) {
+    $converted = @($Arguments | ForEach-Object { $_ -replace '\\', '/' })
+    & bash ((Join-Path $Scripts $Check) -replace '\\', '/') @converted | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "$Check failed." }
 }
 
 function Expect-Report($Actual, $Expected, [string] $Name) {
@@ -87,10 +90,7 @@ function Test-Window([string] $Executable) {
     if (-not $process.WaitForExit(210000)) { throw 'The app was still open after 210 seconds.' }
     if (-not (Test-Path $window)) { throw "The app exited with $($process.ExitCode) without drawing its window." }
     if ($process.ExitCode -ne 0) { throw "The app drew its window and exited with $($process.ExitCode)." }
-    $shown = Get-Content $window -Raw
-    if ($shown -ne $Version) { throw "The window is from version '$shown', expected '$Version'." }
-    if ((Test-Path $Diagnostics) -and (Select-String -Path $Diagnostics -Pattern 'UNHANDLED_ERROR' -Quiet)) { throw 'The app logged an unhandled error; see diagnostics.log.' }
-    Write-Host "ok: the app $Version drew its window and quit"
+    Invoke-Check 'check-window.sh' @($Version, $window)
 }
 
 function New-HerdrStandIn([string] $Folder) {
@@ -103,7 +103,7 @@ public static class Herdr
 {
     public static int Main(string[] arguments)
     {
-        File.AppendAllText(Environment.GetEnvironmentVariable("SMOKE_HERDR_CALLS"), string.Join(" ", arguments) + Environment.NewLine);
+        File.AppendAllText(Environment.GetEnvironmentVariable("SMOKE_HERDR_CALLS"), string.Join(" ", arguments) + "\n");
         Console.WriteLine("{\"result\":{\"agents\":[]}}");
         return 0;
     }
@@ -113,47 +113,15 @@ public static class Herdr
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path (Join-Path $Folder 'herdr.exe'))) { throw 'The stand-in herdr.exe could not be compiled.' }
 }
 
-function Invoke-InstalledHook([string] $HookEvent, [string] $NotificationType, [string] $Folder, [string] $Calls) {
-    $installedSettings = Get-Content $Settings -Raw | ConvertFrom-Json
-    $command = $installedSettings.hooks.$HookEvent.hooks.command | Where-Object { $_ -like 'taxilane hook *' } | Select-Object -First 1
-    if (-not $command) { throw "$Settings has no Taxilane hook for $HookEvent." }
-    Write-Host "Running the $HookEvent hook in Git Bash, as Claude Code does, inside a Herdr pane: $command"
-    $hookInput = @{ session_id = 'smoke-test'; cwd = $Repository; hook_event_name = $HookEvent; notification_type = $NotificationType } | ConvertTo-Json -Compress
-    $hook = Start-WithSessionPath $GitBash @('-c', $command) @{
-        PATH = "$Folder;$(Get-SessionPath)"
-        HERDR_ENV = '1'
-        HERDR_PANE_ID = 'smoke:p1'
-        SMOKE_HERDR_CALLS = $Calls
-    } $Repository $hookInput
-    Write-Host $hook.Output
-    if ($hook.ExitCode -ne 0) { throw "The $HookEvent hook exited with $($hook.ExitCode): $command" }
-    $hook.Output
-}
-
-function Wait-HerdrCall([string] $Calls, [string] $Pattern, [string] $Meaning) {
-    foreach ($second in 1..30) {
-        if ((Test-Path $Calls) -and (Select-String -Path $Calls -Pattern "^pane report-metadata smoke:p1 .*$Pattern" -Quiet)) {
-            Write-Host "ok: $Meaning reached Herdr"
-            return
-        }
-        Start-Sleep -Seconds 1
-    }
-    if (Test-Path $Calls) { Get-Content $Calls | Write-Host }
-    throw "$Meaning didn't reach Herdr in 30 seconds."
-}
-
 function Test-Hooks([string] $Name) {
     $folder = Join-Path $Work $Name
-    $calls = Join-Path $Out "$Name-calls.log"
     New-HerdrStandIn $folder
-    $rules = Invoke-InstalledHook 'SessionStart' '' $folder $calls
-    if ("$rules" -notmatch 'taxilane guide') { throw "The SessionStart hook didn't print the workflow rules." }
-    Wait-HerdrCall $calls '--clear-display-agent' 'the start of the session'
-    Invoke-InstalledHook 'Notification' 'permission_prompt' $folder $calls | Out-Null
-    Wait-HerdrCall $calls '--display-agent claude \S+ needs you( |$)' "'needs you'"
-    Invoke-InstalledHook 'Stop' '' $folder $calls | Out-Null
-    Wait-HerdrCall $calls '--display-agent claude \S+ done( |$)' "'done'"
-    if ((Test-Path $Diagnostics) -and (Select-String -Path $Diagnostics -Pattern 'BACKGROUND_TASK' -Quiet)) { throw 'A background command could not start; see diagnostics.log.' }
+    Write-Host 'Running the installed hooks in Git Bash, with the PATH of a new session.'
+    $check = (Join-Path $Scripts 'check-hooks.sh') -replace '\\', '/'
+    $results = (Join-Path $Out $Name) -replace '\\', '/'
+    $hooks = Start-WithSessionPath $GitBash @($check, $Repository, $results) @{ PATH = "$folder;$(Get-SessionPath)" } $Repository
+    Write-Host $hooks.Output
+    if ($hooks.ExitCode -ne 0) { throw 'The check of the installed hooks failed.' }
 }
 
 function Invoke-Taxilane([string] $Arguments, [string] $Launcher = 'taxilane') {
@@ -207,16 +175,11 @@ function Test-Uninstall {
     Copy-Logs
 
     Write-Host "Installing the agents' guides and the Gradle init script, so every item is there to remove."
-    $codex = Join-Path $env:USERPROFILE '.codex\AGENTS.md'
-    $gemini = Join-Path $env:USERPROFILE '.gemini\GEMINI.md'
     Invoke-Taxilane 'guide install --agent codex --yes' | Out-Null
     Invoke-Taxilane 'guide install --agent gemini --yes' | Out-Null
     $installed = Invoke-Taxilane 'simulator gradle-init install --yes'
     $initScript = [regex]::Match("$installed", '(?m)^Installed (.+?)\r?$').Groups[1].Value
-    foreach ($guide in $codex, $gemini) {
-        if (-not (Select-String -Path $guide -Pattern 'taxilane:guide' -Quiet)) { throw "The guide isn't in $guide." }
-    }
-    if (-not $initScript -or -not (Test-Path $initScript)) { throw "The Gradle init script isn't at '$initScript'." }
+    Invoke-Check 'check-items.sh' @('installed', $initScript)
 
     $launcher = Join-Path $Work 'taxilane-again.cmd'
     Copy-Item (Join-Path $ShimFolder 'taxilane.cmd') $launcher
@@ -226,13 +189,7 @@ function Test-Uninstall {
 
     Write-Host 'Running taxilane uninstall --yes.'
     Invoke-Taxilane 'uninstall --yes' | Out-Null
-    if ((Test-Path $Settings) -and (Select-String -Path $Settings -Pattern 'taxilane hook' -Quiet)) { throw "Uninstalling left the hooks in $Settings." }
-    foreach ($guide in $codex, $gemini) {
-        if ((Test-Path $guide) -and (Select-String -Path $guide -Pattern 'taxilane:guide' -Quiet)) { throw "Uninstalling left the guide in $guide." }
-    }
-    if (Test-Path $initScript) { throw "Uninstalling left $initScript." }
-    $taxilaneFolder = Join-Path $env:USERPROFILE '.taxilane'
-    if (Test-Path $taxilaneFolder) { throw "Uninstalling left $taxilaneFolder`: $((Get-ChildItem $taxilaneFolder -Recurse).FullName -join ' ')" }
+    Invoke-Check 'check-items.sh' @('removed', $initScript)
     if ((Get-SessionPath) -split ';' | Where-Object { $_.TrimEnd('\') -ieq $ShimFolder }) { throw "Uninstalling left $ShimFolder on the user's PATH." }
     $again = Invoke-Taxilane 'uninstall --yes' $launcher
     if ("$again" -notmatch 'Nothing to remove') { throw "Uninstalling again found something to remove: $again" }
@@ -271,18 +228,12 @@ try {
     Write-Host $created.Output
     if ($created.ExitCode -ne 0) { throw "taxilane new exited with $($created.ExitCode)." }
     $worktree = ($created.Output | ConvertFrom-Json).path
-    & bash (Join-Path $Scripts 'check-worktree.sh') ($Repository -replace '\\', '/') ($worktree -replace '\\', '/')
-    if ($LASTEXITCODE -ne 0) { throw 'The worktree created by taxilane new is missing local files.' }
+    Invoke-Check 'check-worktree.sh' @($Repository, $worktree)
 
     Write-Host 'Running taxilane doctor from a new session.'
     $doctor = Start-WithSessionPath $env:ComSpec @('/d', '/c', 'taxilane doctor --json') @{} $Repository
     $doctor.Output | Set-Content (Join-Path $Out 'doctor.json')
-    $checks = ($doctor.Output | ConvertFrom-Json).checks
-    if (-not $checks) { throw "taxilane doctor printed no checks: $($doctor.Output)" }
-    foreach ($check in $checks) { Write-Host "    $($check.state) $($check.id)" }
-    $failedChecks = @($checks | Where-Object { $_.state -eq 'failed' } | ForEach-Object { $_.id })
-    if ($failedChecks) { throw "taxilane doctor failed: $($failedChecks -join ' ')" }
-    Write-Host 'ok: taxilane doctor has no failed check'
+    Invoke-Check 'check-doctor.sh' @((Join-Path $Out 'doctor.json'))
 
     Test-Window $app.FullName
     Test-Hooks 'herdr'

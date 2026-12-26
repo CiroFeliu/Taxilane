@@ -55,10 +55,14 @@ Después, cada script comprueba lo que la suite de tests no ve porque se ejecuta
 
 - **La ventana** (`check-window.sh`). La app se arranca como lo hace un usuario, añadiendo `TAXILANE_SMOKE_TEST_WINDOW=<fichero>`. Cuando su ventana está visible y dibujada, escribe su versión en el fichero y se cierra. El job falla si tarda más de tres minutos, si la versión no es la del instalador o si el registro de diagnóstico tiene un error no controlado. En Linux la app se ejecuta con `xvfb-run`.
 - **La instalación** (`check-doctor.sh`). `taxilane doctor` no puede tener ninguna comprobación fallida. Las herramientas que el runner no tiene, como Claude Code, no cuentan.
-- **Los hooks** (`check-hooks.sh`). Los comandos de `SessionStart`, `Notification` y `Stop` se leen de la configuración de Claude Code y se ejecutan con la shell que usa Claude Code (`sh`, o Git Bash en Windows) como dentro de un panel de Herdr. Un `herdr` de pega apunta que llegan el inicio de la sesión, "te necesita" y "terminado", y así se comprueba también que la app instalada puede arrancar sus [comandos en segundo plano](../architecture/notifications.md#comandos-en-segundo-plano). En Windows el de pega es un pequeño `herdr.exe` que compila el script.
-- **La desinstalación** (`check-uninstall.sh`), al final. `taxilane uninstall --yes` no puede dejar hooks, guías de los agentes, script de inicio de Gradle, comando `taxilane` ni `~/.taxilane`, ni su carpeta en el `PATH` de Windows, y al repetirlo no debe encontrar nada.
+- **Los hooks** (`check-hooks.sh`). Los comandos de `SessionStart`, `Notification` y `Stop` se leen de la configuración de Claude Code y se ejecutan con la shell que usa Claude Code (`sh`, o Git Bash en Windows) como dentro de un panel de Herdr. Un `herdr` de pega apunta que llegan el inicio de la sesión, "te necesita" y "terminado", y así se comprueba también que la app instalada puede arrancar sus [comandos en segundo plano](../architecture/notifications.md#comandos-en-segundo-plano). Las reglas de trabajo tienen que salir por la salida estándar del hook, la única que lee Claude Code, y el registro de diagnóstico no puede tener un comando en segundo plano que no pudo arrancar. En Windows el de pega es un pequeño `herdr.exe` que compila el script.
+- **La desinstalación** (`check-items.sh`), al final. `taxilane uninstall --yes` no puede dejar hooks, guías de los agentes, script de inicio de Gradle, comando `taxilane` ni `~/.taxilane`, ni su carpeta en el `PATH` de Windows, y al repetirlo no debe encontrar nada. Antes de desinstalar tiene que estar todo instalado, para comprobar de verdad que se borra.
 
-`smoke-windows.ps1` tiene su propia versión de estas comprobaciones, y una más antes de desinstalar: una instalación actualizada desde la 1.4.1.
+Todos los sistemas operativos ejecutan los mismos `check-*.sh`, Windows con Git Bash, así que una comprobación añadida a uno de ellos llega a todos.
+Solo se escribe por sistema lo que maneja la app instalada: `open-window.sh` y `run-uninstall.sh` en macOS y Linux, y `smoke-windows.ps1` en Windows, que arranca la app y `taxilane.cmd` con el `PATH` del registro.
+`.github/tests/smoke-checks-test.sh` ejecuta esas comprobaciones con un `taxilane` simulado en los jobs de `Tests` de los tres sistemas, y falla cuando uno de ellos deja de ejecutar alguna. Nunca toca el `taxilane` ni la configuración de la máquina donde se ejecuta.
+
+`smoke-windows.ps1` tiene una comprobación más antes de desinstalar: una instalación actualizada desde la 1.4.1.
 Vuelve a poner el `taxilane.cmd` que escribía esa versión, sin el script de shell que necesita Git Bash, y marca como descartado el aviso que sugiere instalar los hooks.
 Entonces `taxilane doctor` debe decir que el comando está incompleto, y la app, arrancada otra vez en su modo smoke test, debe sugerir la reparación (`hooks.repairSuggested` en su informe) y hacerla, tras lo cual los hooks deben ejecutarse en Git Bash.
 
@@ -77,7 +81,7 @@ Un fallo hace fallar su job con el paso o el fichero que falló. Cada job sube u
 
 El smoke test sustituye a un ensayo manual, así que tiene que crecer con cada fallo que no detectó.
 Cuando un bug solo aparece en la app instalada, su arreglo añade a `.github/smoke/` la comprobación que lo habría detectado, en cada sistema operativo al que afecta, y esa comprobación se ve fallar con una app empaquetada sin el arreglo.
-Una herramienta que el runner no tiene se sustituye por una simulada, como hace `check-hooks.sh` con `herdr`.
+Una herramienta que el runner no tiene se sustituye por una simulada, como hace `prepare-herdr.sh` con `herdr`.
 Cuando la comprobación no se puede automatizar, el `design.md` del cambio dice por qué.
 
 ### Cuando GitHub no tiene runner

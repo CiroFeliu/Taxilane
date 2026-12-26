@@ -2,15 +2,13 @@
 set -euo pipefail
 
 if [ "$#" -ne 2 ]; then
-  echo "Usage: check-uninstall.sh <taxilane> <app executable>" >&2
+  echo "Usage: run-uninstall.sh <taxilane> <app executable>" >&2
   exit 2
 fi
 
+SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
 TAXILANE="$1"
 APP="$2"
-SETTINGS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
-CODEX="${CODEX_HOME:-$HOME/.codex}/AGENTS.md"
-GEMINI="$HOME/.gemini/GEMINI.md"
 SECONDS_TO_WAIT=60
 
 fail() {
@@ -28,19 +26,12 @@ echo "Installing the agents' guides and the Gradle init script, so every item is
 "$TAXILANE" guide install --agent codex --yes
 "$TAXILANE" guide install --agent gemini --yes
 INIT_SCRIPT="$("$TAXILANE" simulator gradle-init install --yes | sed -n 's/^Installed //p')"
-grep -q 'taxilane:guide' "$CODEX" || fail "The guide isn't in $CODEX."
-grep -q 'taxilane:guide' "$GEMINI" || fail "The guide isn't in $GEMINI."
-[ -e "$INIT_SCRIPT" ] || fail "The Gradle init script isn't at '$INIT_SCRIPT'."
-grep -q 'taxilane hook' "$SETTINGS" || fail "The hooks aren't in $SETTINGS."
+"$SCRIPTS/check-items.sh" installed "$INIT_SCRIPT"
 
 echo "Running taxilane uninstall --yes."
 "$TAXILANE" uninstall --yes || fail "taxilane uninstall --yes failed."
-if grep -q 'taxilane hook' "$SETTINGS" 2> /dev/null; then fail "Uninstalling left the hooks in $SETTINGS."; fi
-if grep -q 'taxilane:guide' "$CODEX" 2> /dev/null; then fail "Uninstalling left the guide in $CODEX."; fi
-if grep -q 'taxilane:guide' "$GEMINI" 2> /dev/null; then fail "Uninstalling left the guide in $GEMINI."; fi
-if [ -e "$INIT_SCRIPT" ]; then fail "Uninstalling left $INIT_SCRIPT."; fi
 if [ -e "$TAXILANE" ] || [ -L "$TAXILANE" ]; then fail "Uninstalling left $TAXILANE."; fi
-if [ -e "$HOME/.taxilane" ]; then fail "Uninstalling left $HOME/.taxilane: $(ls -AR "$HOME/.taxilane")"; fi
+"$SCRIPTS/check-items.sh" removed "$INIT_SCRIPT"
 AGAIN="$("$APP" uninstall --yes)" || fail "Uninstalling again failed: $AGAIN"
 case "$AGAIN" in
   *"Nothing to remove"*) ;;

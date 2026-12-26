@@ -63,6 +63,11 @@ jobs:
           fi
           exit "$status"
 
+      - name: Smoke test checks
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: .github/tests/smoke-checks-test.sh
+
       - name: Generate coverage reports
         if: failure() && steps.tests.outputs.coverage == 'failure'
         shell: bash
