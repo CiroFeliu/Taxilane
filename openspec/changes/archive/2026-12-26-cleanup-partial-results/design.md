@@ -20,7 +20,7 @@ Discarded: catching inside `deleteBranchIfContained`. `DeleteMergedBranchUseCase
 
 ### Removals and pruning that can't finish are failures of their worktree
 
-The issue names only the branches, but a second `git worktree remove` or the `prune` running out of time loses the report in the same way. A `CommandExecutionException` there becomes a `CleanupFailure` of that worktree, carried by the existing `WorktreeError.GitCommandFailed`. Other unexpected exceptions before anything is removed still fail the cleanup.
+The issue names only the branches, but a second `git worktree remove` or the `prune` running out of time loses the report in the same way. A `CommandExecutionException` there becomes a `CleanupFailure` of that worktree, carried by the existing `WorktreeError.GitCommandFailed` with its cause, whose message the app shows. Other unexpected exceptions before anything is removed still fail the cleanup.
 
 Discarded: a new `WorktreeError`. It would need its own texts, and `GitCommandFailed` already shows the command and its output.
 
@@ -34,11 +34,13 @@ Discarded: a second list for the branches that couldn't be checked. Every reader
 
 `List<ProjectWorktrees>.cleanUp` records and applies the scans of all the repositories first. These are the two lines `ProjectWorktrees.cleanUp` starts with today, moved. When the cleanup is of a group (`only` is set), every worktree of it still listed must be among its repository's `cleanupCandidates`; otherwise nothing is removed. That is the condition that enables "Clean up group", and it also covers uncommitted changes, a lock and the last known agents after a failed scan. A worktree that is no longer listed doesn't count, since it is already gone.
 
+The status of the group's worktrees is read again before the agents, because editing a file doesn't change the Git metadata the app watches. Each repository is judged once more when its turn comes: removing the first one can take minutes, and an agent that starts meanwhile in another keeps its worktree. The group is then split, which is said, since removing a worktree in use is worse.
+
 Discarded: calling `WorktreeBoard.groupCleanupBlocker` again. It would add code to a file at its length cap that another branch is changing, and it ignores the last known agents when the scan fails.
 
 ### The reason is a notice of the repository that blocks
 
-`CleanupAgents` keeps the `CleanupBlock` found on confirming, and the list shows it next to the notice of unchecked agents, reusing the texts that explain why a group can't be cleaned up. A new text says that nothing was removed because a group is cleaned up whole. It can be dismissed, and the next cleanup clears it.
+`CleanupAgents` keeps the `KeptGroup` found on confirming, with the repository's folder name because every worktree of a group can have the same one, and the list shows it next to the notice of unchecked agents, reusing the texts that explain why a group can't be cleaned up. Two new texts say that nothing was removed because a group is cleaned up whole, or that part of it was kept. It can be dismissed, and the next cleanup clears it.
 
 Discarded: closing the dialog without a word. The menu would explain it, but only to someone who opens it again.
 

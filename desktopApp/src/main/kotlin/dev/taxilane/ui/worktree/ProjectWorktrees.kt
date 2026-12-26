@@ -705,6 +705,8 @@ class ProjectWorktrees(
         if (generation == listGeneration) statuses = statuses + (worktree.path to state)
     }
 
+    suspend fun rereadStatuses(paths: Set<String>) = worktrees.filter { it.path in paths && !it.isPrunable }.forEach { readStatus(listGeneration, it, mainBranch) }
+
     fun isBranchAvailable(branch: String?): Boolean =
         branches.withoutLocalTwins().any { it.name == branch && !it.isCheckedOut }
 
@@ -1107,8 +1109,6 @@ class ProjectWorktrees(
     suspend fun cleanUp(options: CleanupOptions, only: Set<String>? = null): WorktreeSuccess.CleanedUp? = listOf(this).cleanUp(options, only)
 
     suspend fun cleanUp(options: CleanupOptions, only: Set<String>?, detection: AgentDetection): WorktreeSuccess.CleanedUp? {
-        cleanupAgents.record(detection)
-        detection.reported?.let(::applyAgents)
         val candidates = cleanupCandidates.filter { only == null || it.path in only }
         val listed = worktrees
         val stopDaemons = isGradleRepository && options.stopGradleDaemons

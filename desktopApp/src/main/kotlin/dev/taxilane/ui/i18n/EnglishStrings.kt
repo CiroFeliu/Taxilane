@@ -1085,6 +1085,8 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
     override fun groupKeptUncommitted(alias: String) = "$alias has uncommitted changes"
     override fun groupKeptStatusUnavailable(alias: String) = "$alias's status is unavailable"
     override fun groupKeptAgentRunning(alias: String, agents: List<String>) = "${agents.joinToString()} running in $alias"
+    override fun groupKeptWhole(reason: String) = "Nothing was removed, because a group is cleaned up whole: $reason"
+    override fun groupKeptPartly(reason: String) = "Part of the group was kept, because it changed while the rest was being removed: $reason"
     override fun groupRepositoryFailed(reason: String) = "failed: $reason"
     override fun groupRepositorySkipped(blockedBy: List<String>) =
         "not created: ${blockedBy.joinToString()} " + (if (blockedBy.size == 1) "has" else "have") + " unavailable local files"

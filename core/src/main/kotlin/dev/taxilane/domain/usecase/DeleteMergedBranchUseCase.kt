@@ -27,6 +27,9 @@ class DeleteMergedBranchUseCase(
     }
 }
 
+internal suspend fun keptOnFailure(deletion: suspend () -> BranchDeletion): BranchDeletion =
+    runSuspendCatching { deletion() }.getOrElse { BranchDeletion.KeptFailed(it.message ?: it.toString()) }
+
 internal suspend fun deleteBranchIfContained(
     executor: ShellCommandExecutor,
     config: ProjectConfig,
