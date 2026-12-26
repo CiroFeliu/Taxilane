@@ -39,7 +39,6 @@ jobs:
           .github/tests/tests-verdict-test.sh
           .github/tests/action-publishers-test.sh
           .github/tests/install-komac-test.sh
-          .github/tests/scoop-manifests-test.sh
           .github/tests/workflow-supply-chain-test.sh
 
       - name: Check who publishes the actions

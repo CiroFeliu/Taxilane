@@ -51,7 +51,7 @@ The system SHALL offer a Scoop bucket `CiroFeliu/scoop-taxilane` with a `taxilan
 - **THEN** the app, its shortcut and the `taxilane` and `shogun` commands are removed
 
 ### Requirement: Update the Scoop manifest on every release
-The release workflow SHALL regenerate `bucket/taxilane.json` in `CiroFeliu/scoop-taxilane` from the manifest template versioned in `CiroFeliu/Taxilane` every time a release is published, with the new version and the `.msi`'s `sha256`, and commit and push it. During the transition it SHALL regenerate `bucket/shogunai.json` from the same template too.
+The release workflow SHALL regenerate `bucket/taxilane.json` in `CiroFeliu/scoop-taxilane` from the manifest template versioned in `CiroFeliu/Taxilane` every time a release is published, with the new version and the `.msi`'s `sha256`, and commit and push it.
 
 #### Scenario: Release published
 - **WHEN** the release workflow publishes a release with its `.msi`
@@ -79,18 +79,6 @@ Every `.msi` the release builds SHALL declare the same Windows Installer upgrade
 #### Scenario: Taxilane msi over ShogunAi
 - **WHEN** a user with ShogunAi installed from a release's `.msi` installs Taxilane's `.msi`
 - **THEN** ShogunAi is removed and only Taxilane remains installed
-
-### Requirement: Existing Scoop installations keep upgrading
-During the transition, the bucket's `shogunai` manifest SHALL install the latest Taxilane release, so `scoop update shogunai` keeps working. Its notes SHALL tell the user to run `taxilane migrate` and then move to the `taxilane` manifest with `scoop uninstall shogunai` and `scoop install taxilane`. Uninstalling it SHALL keep `~/.taxilane`.
-
-#### Scenario: Update from ShogunAi
-- **WHEN** a user who installed `shogunai` from the renamed bucket runs `scoop update shogunai` after the release
-- **THEN** Scoop installs Taxilane, `taxilane` and `shogun` work from a new terminal, and Scoop shows the note about moving to the `taxilane` manifest
-
-#### Scenario: Moving to the taxilane manifest
-- **GIVEN** the latest `shogunai` manifest installed and a setup in `~/.taxilane`
-- **WHEN** the user runs `scoop uninstall shogunai` and `scoop install taxilane`
-- **THEN** the latest Taxilane is installed and it lists the same projects
 
 ### Requirement: Uninstalling with Scoop removes everything Taxilane added
 The `taxilane` Scoop manifest SHALL run `taxilane uninstall --yes` before Scoop removes the app when the command is `scoop uninstall`, and SHALL NOT run it on `scoop update`.
