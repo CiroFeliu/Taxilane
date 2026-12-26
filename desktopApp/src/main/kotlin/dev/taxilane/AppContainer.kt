@@ -9,6 +9,8 @@ import dev.taxilane.ui.shell.LegacyLeftoversState
 import dev.taxilane.diagnostics.diagnosticsRedactor
 import dev.taxilane.domain.io.AgentRunner
 import dev.taxilane.domain.model.RunnerId
+import dev.taxilane.domain.usecase.DescribeAgentSessionsUseCase
+import dev.taxilane.domain.usecase.FocusOrcaTerminalUseCase
 import dev.taxilane.domain.usecase.HerdrAppFolder
 import dev.taxilane.domain.usecase.HerdrAgentRunner
 import dev.taxilane.engine.EngineOptions
@@ -124,7 +126,6 @@ import dev.taxilane.domain.model.WorktreeComposeState
 import dev.taxilane.domain.usecase.COMPOSE_PROJECT_NAME
 import dev.taxilane.domain.usecase.worktreeComposeProjectName
 import dev.taxilane.domain.usecase.ClaudeSessionNaming
-import dev.taxilane.domain.usecase.OpenWorktreeInOrcaUseCase
 import dev.taxilane.domain.usecase.OrcaSyncItem
 import dev.taxilane.domain.usecase.OrcaWorktreeSync
 import dev.taxilane.domain.usecase.CopyWorktreeLaunchCommandUseCase
@@ -500,12 +501,14 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         }
 
     val detectRunningAgents = engine.detectRunningAgents
+    private val describeSessions = DescribeAgentSessionsUseCase(herdrClient, orcaClient, System::currentTimeMillis)
+
+    suspend fun detectSessions(searches: List<AgentSearch>): AgentDetection = describeSessions(detectRunningAgents.detectOnce(searches))
 
     suspend fun syncOrca(items: List<OrcaSyncItem>) {
         val rows = orcaReader.lastRows() ?: return
         withContext(Dispatchers.IO) { orcaSync.sync(items, rows, prune = true) }
     }
-
 
     val machineUseCases = MachineUseCases(
         listDaemons = { paths -> ListGradleDaemonsUseCase(gradleDaemonSource, fileManager, ports.agentSessions)(null) { paths }.map { daemons -> daemons.map { it.process } } },
@@ -697,7 +700,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         resolveRecordedBases = { project.resolveRecordedBases() },
         readStatus = engine.readWorktreeStatus,
         cleanUp = project.cleanUp,
-        detectAgents = { worktrees -> detectRunningAgents.detectOnce(config, worktrees) },
+        detectAgents = { worktrees -> detectSessions(listOf(AgentSearch(config.agents.map { it.agentCommand }, worktrees))) },
         measureSize = MeasureWorktreeSizeUseCase(fileManager),
         readFingerprint = ReadGitMetadataFingerprintUseCase(config, fileManager),
         invalidateEnvironments = environmentCache::invalidate,
@@ -762,17 +765,11 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
             focusAgent = { paneId -> runCatching { herdrClient.focusAgent(paneId) } },
         ),
         orca = OrcaUseCases(
-            open = OpenWorktreeInOrcaUseCase(
-                config,
-                orcaClient,
-                resolveEnvironment,
-                orcaLauncher,
-                runningEmulator = { path -> readEmulatorStates.runningSerial(config, path) },
-                runningSimulator = { path -> readSimulatorStates.runningUdid(config, path) },
-            )::invoke,
+            open = openWorktreeInOrca(config, engine, orcaClient, orcaLauncher)::invoke,
             withTerminals = { paths -> withContext(Dispatchers.IO) { engine.closeOrcaTerminals.withTerminals(paths) } },
             origins = orcaReader::origins,
             ports = orcaReader::ports,
+            focus = FocusOrcaTerminalUseCase(orcaClient)::invoke,
         ),
         herdrApp = HerdrAppUseCases(
             open = { worktree, agent, terminal -> OpenWorktreeInHerdrAppUseCase(config, resolveEnvironment, herdrAppLauncher)(worktree, agent, terminal = terminal) },

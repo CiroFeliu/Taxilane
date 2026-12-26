@@ -141,4 +141,17 @@ class CliTextTest {
         assertEquals("'api' hasn't reserved the port 'http' yet", unresolvedReason(UnresolvedReason.PortNotReserved("api", "http")))
         assertEquals("the worktree of 'api' can't be read: gone", unresolvedReason(UnresolvedReason.WorktreeUnreadable("api", "gone")))
     }
+
+    @Test
+    fun `the texts about a multirepo escape its invisible characters`() {
+        val reason = UnresolvedReason.InvalidDeclaration("/projects/pro\u202Educt", "env: 'a\u3164' isn't a declared repository")
+
+        assertEquals("/projects/pro\\u202educt: env: 'a\\u3164' isn't a declared repository", unresolvedReason(reason))
+        assertTrue("; pro\\u202educt is a multirepo" in appOpeningMessage("/projects/pro\u202Educt", "pro\u202Educt", dev.taxilane.domain.model.AppRequest.openApp(0)))
+    }
+
+    @Test
+    fun `the detail of an unreadable worktree is escaped and keeps its line breaks`() {
+        assertEquals("the worktree of 'api' can't be read: fatal: a\\u202e\nhint: b", unresolvedReason(UnresolvedReason.WorktreeUnreadable("api", "fatal: a\u202E\nhint: b")))
+    }
 }

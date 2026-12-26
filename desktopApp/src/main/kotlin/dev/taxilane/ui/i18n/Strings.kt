@@ -236,6 +236,8 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     val backgroundStateSource: String
     fun agentInRunner(runner: RunnerId): String
     val clickToFocus: String
+    val showSessions: String
+    val hideSessions: String
     fun agentsUpdated(relative: String): String
     fun noAgentRunningRunsWith(runsWith: String): String
     val runsWithKey: String

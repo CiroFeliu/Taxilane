@@ -47,4 +47,4 @@ jobs:
         shell: bash
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: xvfb-run -a ./gradlew koverXmlReport sonar koverVerify --continue
+        run: xvfb-run -a ./gradlew detektAll koverXmlReport sonar koverVerify --continue -Ptaxilane.detektFullReports=true

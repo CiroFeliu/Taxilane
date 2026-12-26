@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.taxilane.domain.model.printable
 import dev.taxilane.ui.LocalPathPicker
 import dev.taxilane.ui.components.DialogSize
 import dev.taxilane.ui.components.ErrorNotice
@@ -57,7 +58,7 @@ fun AddMultirepoDialog(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(
-                state.folder ?: strings.multirepoFolderPlaceholder,
+                state.folder?.let(::printable) ?: strings.multirepoFolderPlaceholder,
                 style = TaxilaneTheme.typography.data,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -115,7 +116,7 @@ private fun AddMultirepoContent(state: AddMultirepoState, pickFolder: suspend (S
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    listOfNotNull(candidate.name, strings.alreadyAProject.takeIf { candidate.project != null }).joinToString(" · "),
+                    listOfNotNull(printable(candidate.name), strings.alreadyAProject.takeIf { candidate.project != null }).joinToString(" · "),
                     style = TaxilaneTheme.typography.data,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

@@ -13,7 +13,6 @@ import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.runSuspendCatching
 import dev.taxilane.domain.model.sameDirectory
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
@@ -92,7 +91,7 @@ class OrcaAgentLauncher(
         withTimeoutOrNull(timeout) {
             while (!started(terminal.handle, folder, name)) delay(pollInterval)
         } ?: throw WorktreeError.OrcaAgentNotStarted(terminal.handle, commandLine)
-        if (takesFocus) raiseWindow()
+        if (takesFocus) orca.raiseWindow()
         val confirmed = name?.let { naming.awaitSession(it, folder) }
         return OrcaOpening(OrcaOutcome.STARTED_AGENT, terminal.handle, agentName, confirmed)
     }
@@ -107,17 +106,7 @@ class OrcaAgentLauncher(
     private suspend fun bringForward(handle: String) {
         if (!takesFocus) return
         orca.switchTo(handle)
-        raiseWindow()
-    }
-
-    private suspend fun raiseWindow() {
-        try {
-            orca.bringToFront()
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            return
-        }
+        orca.raiseWindow()
     }
 
     private companion object {

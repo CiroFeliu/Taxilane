@@ -1,5 +1,8 @@
 package dev.taxilane.architecture
 
+import java.nio.file.Path
+import kotlin.io.path.isRegularFile
+import kotlin.io.path.readText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -30,6 +33,16 @@ class RepositoryArchitectureTest {
     @Test
     fun `sources have no invisible or bidirectional characters`() {
         assertEquals(emptyList(), InvisibleCharacters.violations(tree))
+    }
+
+    @Test
+    fun `one file decides what an invisible character is`() {
+        assertEquals(emptyList(), InvisibleCharacterDefinition.violations(tree))
+    }
+
+    @Test
+    fun `texts escape the names and paths of multirepos`() {
+        assertEquals(emptyList(), ShownMultirepos.violations(tree))
     }
 
     @Test
@@ -100,5 +113,13 @@ class RepositoryArchitectureTest {
     @Test
     fun `the command line measures time with a clock that never goes back`() {
         assertEquals(emptyList(), CliClock.violations(tree))
+    }
+
+    @Test
+    fun `a pull request that edits a page a test reads runs the test suite`() {
+        val repository = Path.of("").toAbsolutePath().parent
+        val scope = DocumentationScope.of(repository.resolve(DocumentationScope.SCRIPT).readText())
+
+        assertEquals(emptyList(), scope.violations(tree) { repository.resolve(it).isRegularFile() })
     }
 }

@@ -47,7 +47,7 @@ class MultirepoCatalog(
 
 data class MultirepoMembership(val multirepo: Multirepo, val aliases: Map<String, String>) {
     val folder: String get() = multirepo.folder
-    val name: String get() = multirepo.name
+    val name: String get() = multirepo.shownName
 
     fun aliasOf(projectId: String): String? = aliases[projectId]
 

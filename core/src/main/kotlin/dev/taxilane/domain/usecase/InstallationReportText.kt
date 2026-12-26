@@ -56,7 +56,7 @@ object InstallationReportText {
         is InstallationFinding.ProviderTool -> providerSummary(finding)
         is InstallationFinding.NotificationHelper -> NotificationHelperReportText.summary(finding)
         is InstallationFinding.AndroidSkill -> androidSkillSummary(finding)
-        is InstallationFinding.MultirepoCheck -> multirepoSummary(finding)
+        is InstallationFinding.MultirepoCheck -> multirepoSummary(finding.printable())
     }
 
     fun fix(check: InstallationCheck): String? {
@@ -85,7 +85,7 @@ object InstallationReportText {
             is InstallationFinding.ProviderTool -> if (finding.problem != null) providerFix(finding.tool, finding.problem) else null
             is InstallationFinding.NotificationHelper -> NotificationHelperReportText.fix(finding)
             is InstallationFinding.AndroidSkill -> ANDROID_SKILL_FIX
-            is InstallationFinding.MultirepoCheck -> finding.problems.joinToString("\n") { multirepoFix(finding, it) }
+            is InstallationFinding.MultirepoCheck -> finding.printable().let { shown -> shown.problems.joinToString("\n") { multirepoFix(shown, it, finding) } }
         }
     }
 
@@ -238,15 +238,22 @@ object InstallationReportText {
         }
     }
 
-    private fun forgetCommand(finding: InstallationFinding.MultirepoCheck): String = "'taxilane multirepo trust ${finding.folder} --revoke'"
+    private fun forgetCommand(exact: InstallationFinding.MultirepoCheck): String = "'${exact.trustCommand} --revoke'" + exactFolderNote(exact)
 
-    private fun multirepoFix(finding: InstallationFinding.MultirepoCheck, problem: MultirepoProblem): String = when (problem) {
-        MultirepoProblem.DeclarationMissing -> "Restore ${finding.folder}, or forget it with ${forgetCommand(finding)}"
-        is MultirepoProblem.InvalidDeclaration -> "${problem.path}${problem.detail.suffix()}; correct it, or forget it with ${forgetCommand(finding)}"
+    private fun exactFolderNote(exact: InstallationFinding.MultirepoCheck): String =
+        if (exact.hasExactFolderShown) "" else ", with the exact folder that 'taxilane multirepo list --json' shows"
+
+    private fun multirepoFix(
+        finding: InstallationFinding.MultirepoCheck,
+        problem: MultirepoProblem,
+        exact: InstallationFinding.MultirepoCheck,
+    ): String = when (problem) {
+        MultirepoProblem.DeclarationMissing -> "Restore ${finding.folder}, or forget it with ${forgetCommand(exact)}"
+        is MultirepoProblem.InvalidDeclaration -> "${problem.path}${problem.detail.suffix()}; correct it, or forget it with ${forgetCommand(exact)}"
         is MultirepoProblem.ReadFailed -> "Couldn't read ${problem.path}${problem.detail.suffix()}; check you can read it and run the check again"
         is MultirepoProblem.RepositoryMissing ->
             "'${problem.alias}': ${problem.path} isn't a Git repository; restore it, or change its path in ${joinPath(finding.folder, MULTIREPO_FILE_NAME)}"
-        MultirepoProblem.NotTrusted -> "It isn't trusted on this machine; review it and run 'taxilane multirepo trust ${finding.folder}'"
+        MultirepoProblem.NotTrusted -> "It isn't trusted on this machine; review it and run '${exact.trustCommand}'" + exactFolderNote(exact)
         is MultirepoProblem.ListingFailed -> "Couldn't list the worktrees of '${problem.alias}'${problem.detail.suffix()}; check it's a Git repository you can read"
         is MultirepoProblem.GroupWorktreeMissing ->
             "Group ${problem.branch}: the '${problem.alias}' worktree's folder ${problem.path} doesn't exist; restore it, or run 'git worktree prune' in '${problem.alias}'"

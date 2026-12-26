@@ -2,6 +2,7 @@ package dev.taxilane.cli
 
 import dev.taxilane.domain.model.AppRequest
 import dev.taxilane.domain.model.WorktreeError
+import dev.taxilane.domain.model.printable
 import dev.taxilane.domain.model.runSuspendCatching
 import dev.taxilane.domain.usecase.herdrDetail
 import dev.taxilane.domain.usecase.herdrAppDetail
@@ -22,7 +23,7 @@ internal fun appOpeningMessage(repository: String?, multirepoName: String?, requ
     val folder = repository.substringAfterLast('/')
     val worktree = request.worktreePath
     return when {
-        multirepoName != null -> "Opening Taxilane; $multirepoName is a multirepo, its workspace repository belongs to it"
+        multirepoName != null -> "Opening Taxilane; ${printable(multirepoName)} is a multirepo, its workspace repository belongs to it"
         request.settings -> "Opening the settings of $folder in Taxilane"
         worktree != null -> "Opening ${worktree.substringAfterLast('/')} of $folder in Taxilane"
         else -> "Opening $folder in Taxilane"

@@ -7,6 +7,7 @@ import dev.taxilane.domain.model.HerdrAppError
 import dev.taxilane.domain.model.ProjectsFileReplaced
 import dev.taxilane.domain.model.RunningAgentsUnchecked
 import dev.taxilane.domain.model.WorktreeError
+import dev.taxilane.domain.model.printable
 import dev.taxilane.domain.usecase.GitFailureCause
 import dev.taxilane.domain.usecase.classifyGitFailure
 
@@ -68,7 +69,7 @@ private fun technicalDetailsOf(error: Throwable): TechnicalDetails? = when (erro
     is WorktreeError.WorktreeLocked -> TechnicalDetails(error.command, error.exitCode, error.errorOutput)
     is WorktreeError.HerdrCommandFailed -> TechnicalDetails(error.command, null, error.detail)
     is WorktreeError.HerdrAgentNotStarted ->
-        TechnicalDetails(null, null, "pane: ${error.paneId}\ncommand: ${error.command}" + error.lostFolder?.let { "\nlost folder: $it" }.orEmpty())
+        TechnicalDetails(null, null, "pane: ${error.paneId}\ncommand: ${error.command}" + error.lostFolder?.let { "\nlost folder: ${printable(it)}" }.orEmpty())
     is WorktreeError.OrcaCommandFailed -> TechnicalDetails(error.command, null, error.detail)
     is WorktreeError.OrcaAgentNotStarted -> TechnicalDetails(null, null, "terminal: ${error.terminalHandle}\ncommand: ${error.command}")
     is HerdrAppError.CommandFailed -> TechnicalDetails(error.command.takeIf { it.isNotEmpty() }, null, error.detail)

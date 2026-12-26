@@ -147,3 +147,10 @@ When the command line can't start a background command, it SHALL add an entry to
 #### Scenario: Executable missing
 - **WHEN** a hook can't start `taxilane hook herdr-state` because the executable doesn't exist
 - **THEN** the diagnostics log gains an entry naming `taxilane hook herdr-state` and the system's error, without the session or the pane
+
+### Requirement: Paths shown escaped are hidden too
+A path that the app or the report hides SHALL also be hidden when it appears with its invisible characters escaped. The report SHALL have a placeholder instead of a multirepo's name.
+
+#### Scenario: Multirepo folder with an invisible character
+- **WHEN** the installation check reports a problem in a multirepo whose folder is `/Users/jane/Acme product`, with a U+200B in its last name, and the user copies the report
+- **THEN** the report has a placeholder instead of the whole path, and neither `Acme` nor `jane` appears in it

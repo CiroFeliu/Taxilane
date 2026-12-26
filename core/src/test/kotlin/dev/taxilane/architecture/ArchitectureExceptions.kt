@@ -43,9 +43,9 @@ val FILE_LENGTH_CAPS: Map<String, Int> = mapOf(
     desktop("ui/shell/AppShell.kt") to 515,
     desktop("ui/shell/ShellViewModel.kt") to 414,
     desktop("ui/shell/Sidebar.kt") to 620,
-    desktop("ui/worktree/ProjectWorktrees.kt") to 1295,
-    desktop("ui/worktree/WorktreeBoard.kt") to 1275,
-    desktop("ui/worktree/WorktreeListPane.kt") to 828,
+    desktop("ui/worktree/ProjectWorktrees.kt") to 1282,
+    desktop("ui/worktree/WorktreeBoard.kt") to 1268,
+    desktop("ui/worktree/WorktreeListPane.kt") to 697,
     desktop("ui/worktree/WorktreeScreen.kt") to 432,
 )
 

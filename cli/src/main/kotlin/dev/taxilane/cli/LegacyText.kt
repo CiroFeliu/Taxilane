@@ -4,6 +4,7 @@ import dev.taxilane.domain.model.InstallChannel
 import dev.taxilane.domain.model.LegacyLeftover
 import dev.taxilane.domain.model.LegacyMigrationReport
 import dev.taxilane.domain.model.LegacyNames
+import dev.taxilane.domain.model.printable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -27,12 +28,12 @@ internal object LegacyText {
     const val COMPLETE = "The migration from ShogunAi is complete: nothing is left."
 
     fun plan(leftovers: List<LegacyLeftover>): List<String> =
-        listOf("ShogunAi leftovers:") + leftovers.map { "- ${label(it)}: ${action(it)}" }
+        listOf("ShogunAi leftovers:") + leftovers.map { "- ${shownLabel(it)}: ${action(it)}" }
 
     fun report(report: LegacyMigrationReport): List<String> = buildList {
-        report.cleaned.forEach { add("Done: ${label(it)}: ${action(it)}") }
-        report.failed.forEach { add("Failed: ${label(it.leftover)}: ${it.reason}") }
-        report.remaining.forEach { add("Left: ${label(it)}: ${action(it)}") }
+        report.cleaned.forEach { add("Done: ${shownLabel(it)}: ${action(it)}") }
+        report.failed.forEach { add("Failed: ${shownLabel(it.leftover)}: ${it.reason}") }
+        report.remaining.forEach { add("Left: ${shownLabel(it)}: ${action(it)}") }
         commitHint(report)?.let(::add)
         if (report.restartNeeded) add(RESTART)
         if (report.otherProjects.isNotEmpty()) add("Run $MIGRATE in these projects too: ${report.otherProjects.joinToString(", ")}.")
@@ -59,8 +60,8 @@ internal object LegacyText {
 
     private fun commitHint(report: LegacyMigrationReport): String? {
         val parts = listOfNotNull(
-            report.changedFiles.takeIf { it.isNotEmpty() }?.joinToString(", "),
-            report.removedFiles.takeIf { it.isNotEmpty() }?.let { "the removal of ${it.joinToString(", ")}" },
+            report.changedFiles.takeIf { it.isNotEmpty() }?.joinToString(", ", transform = ::printable),
+            report.removedFiles.takeIf { it.isNotEmpty() }?.let { "the removal of ${it.joinToString(", ", transform = ::printable)}" },
         )
         return if (parts.isEmpty()) null else "Commit ${parts.joinToString(" and ")}."
     }
@@ -74,7 +75,9 @@ internal object LegacyText {
         error?.let { put("error", it) }
     }
 
-    private fun labels(leftovers: List<LegacyLeftover>): String = leftovers.joinToString(", ") { label(it) }
+    private fun labels(leftovers: List<LegacyLeftover>): String = leftovers.joinToString(", ") { shownLabel(it) }
+
+    private fun shownLabel(leftover: LegacyLeftover): String = printable(label(leftover))
 
     private fun kind(leftover: LegacyLeftover): String = when (leftover) {
         is LegacyLeftover.UserFolder -> "user-folder"

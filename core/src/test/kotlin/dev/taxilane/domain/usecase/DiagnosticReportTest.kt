@@ -206,4 +206,17 @@ class DiagnosticReportTest {
         assertTrue(report.contains("[FREEZE] UI frozen\n") || report.endsWith("[FREEZE] UI frozen"))
         assertTrue(report.contains("The installation check couldn't run: IllegalStateException"))
     }
+
+    @Test
+    fun `a path shown with its invisible characters escaped is hidden whole`() = runBlocking {
+        val folder = "/Volumes/Th\u200Bis is Acme"
+        val finding = InstallationFinding.MultirepoCheck(folder, "Th\u200Bis is Acme", listOf("api"), 1, listOf(MultirepoProblem.NotTrusted))
+        val installation = InstallationReport(listOf(InstallationCheck(CheckState.WARNING, finding)))
+        val redactor = Redactor("/Users/jane", "jane", { emptyList() }, { emptyList() }, { emptyList() })
+
+        val report = DiagnosticReport("1.2.3", FakeLog(), properties::get, installation = { installation }, redact = redactor::redact).build()
+
+        assertFalse("Acme" in report || "Volumes" in report, report)
+        assertTrue("Multirepo <multirepo> (<path>): 1 problem" in report, report)
+    }
 }

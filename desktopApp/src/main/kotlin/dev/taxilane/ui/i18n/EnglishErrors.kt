@@ -13,6 +13,7 @@ import dev.taxilane.domain.model.LegacyNames
 import dev.taxilane.domain.model.LocalFileOrigin
 import dev.taxilane.domain.model.MULTIREPO_FILE_NAME
 import dev.taxilane.domain.model.ORCA_START_SECONDS
+import dev.taxilane.domain.model.OrcaTerminalNotFound
 import dev.taxilane.domain.model.ProjectsFileReplaced
 import dev.taxilane.domain.model.RunnerClosed
 import dev.taxilane.domain.model.RunningAgentsUnchecked
@@ -22,6 +23,7 @@ import dev.taxilane.domain.model.SimulatorRuntimeProblem
 import dev.taxilane.domain.model.UnavailableLocalFile
 import dev.taxilane.domain.model.UnavailableReason
 import dev.taxilane.domain.model.WorktreeError
+import dev.taxilane.domain.model.printable
 import dev.taxilane.domain.model.toLocalClockTime
 import dev.taxilane.domain.usecase.GitFailureCause
 import java.time.Instant
@@ -91,17 +93,17 @@ private fun englishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
      is WorktreeError.LocalFileUnreadable ->
         if (error.path.endsWith("settings.json")) {
             ErrorTexts(
-                "The settings file ${error.path} couldn't be read, so the default settings are in use.",
+                "The settings file ${printable(error.path)} couldn't be read, so the default settings are in use.",
                 "The unreadable file is kept next to it. Fix it or delete it to dismiss this.",
             )
         } else if (error.path.endsWith(MULTIREPO_FILE_NAME) || error.path.endsWith(LegacyNames.MULTIREPO_DECLARATION)) {
             ErrorTexts(
-                "The multirepo's declaration ${error.path} couldn't be read.",
+                "The multirepo's declaration ${printable(error.path)} couldn't be read.",
                 "Check that you have permission to read it and try again.",
             )
         } else {
             ErrorTexts(
-                "The projects file ${error.path} couldn't be read, so no projects are shown.",
+                "The projects file ${printable(error.path)} couldn't be read, so no projects are shown.",
                 "Fix the file. If you add or remove a project, the unreadable file is first kept next to it.",
             )
         }
@@ -397,6 +399,7 @@ private fun englishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
         "${error.path} is locked${error.reason?.let { " ($it)" }.orEmpty()}.",
         "Remove it forcing it to override the lock, or unlock it with git worktree unlock.",
     )
+    is OrcaTerminalNotFound -> ErrorTexts("The session's terminal is no longer open in Orca.", "It was closed after the last check; the list will catch up by itself.")
     is RunningAgentsUnchecked -> ErrorTexts(
         "Couldn't check for running agents, so nothing was deleted.",
         "Listing the machine's processes ran out of time; try again.",
@@ -406,15 +409,15 @@ private fun englishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
         "Stop it first, or remove the worktree forcing it.",
     )
     is WorktreeError.InvalidMultirepo -> ErrorTexts(
-        "The multirepo ${error.path} can't be used: ${error.detail}.",
+        "The multirepo ${printable(error.path)} can't be used: ${printable(error.detail)}.",
         "Fix it with the taxilane multirepo commands or the multirepo's settings.",
     )
     is WorktreeError.MultirepoNotFound -> ErrorTexts(
-        "No multirepo was found at ${error.path}.",
+        "No multirepo was found at ${printable(error.path)}.",
         "Add the folder as a multirepo first.",
     )
     is WorktreeError.MultirepoNeedsReview -> ErrorTexts(
-        "The multirepo ${error.path} isn't approved on this machine.",
+        "The multirepo ${printable(error.path)} isn't approved on this machine.",
         "Review its repositories and paths and trust it from the multirepo's view, or with taxilane multirepo trust.",
     )
     is WorktreeError.BaseBranchNotFound -> ErrorTexts(
@@ -445,7 +448,7 @@ private fun englishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
         "Herdr couldn't open the worktree.",
         "Check the technical details.",
     )
-    is WorktreeError.HerdrAgentNotStarted -> error.lostFolder?.let { folder ->
+    is WorktreeError.HerdrAgentNotStarted -> error.lostFolder?.let(::printable)?.let { folder ->
         ErrorTexts(
             "The agent didn't start in Herdr: its pane's shell lost the worktree's folder.",
             "The folder was deleted or its disk was mounted again. Run cd ${ShellQuoting.posix(folder)} in that pane and start the agent, or close the pane and open it in Herdr again.",
@@ -473,7 +476,7 @@ private fun englishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
         "Its terminal is left open in Orca: check it and run the agent there, or open it in Orca again.",
     )
     is WorktreeError.OrcaMultirepoFolderNotOpen -> ErrorTexts(
-        "Orca has no workspace for ${error.folder}.",
+        "Orca has no workspace for ${printable(error.folder)}.",
         "Only Orca's app can add a folder that isn't a Git repository. In Orca, add the folder as a project and import its repositories as a group, then add a folder workspace to that group; or add it and choose \"Open as Folder\". Then try again.",
     )
     is WorktreeError.TerminalLaunchFailed -> ErrorTexts(

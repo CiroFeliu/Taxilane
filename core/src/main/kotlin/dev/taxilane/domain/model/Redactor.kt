@@ -8,11 +8,13 @@ class Redactor(
     private val folders: () -> Collection<String>,
 ) {
     fun redact(text: String, knownPaths: Collection<String> = emptyList()): String {
-        val paths = PathFinder(knownPaths, folders() + home)
+        val paths = PathFinder(withShownForms(knownPaths), withShownForms(folders() + home))
         return text.lineSequence().joinToString("\n") { line ->
             if (STACK_FRAME.containsMatchIn(line)) line else paths.replace(line, PATH_PLACEHOLDER, ::redactNames)
         }
     }
+
+    private fun withShownForms(paths: Collection<String>): List<String> = paths.flatMap { listOf(it, printable(it)) }
 
     private fun redactNames(text: String): String {
         var result = text

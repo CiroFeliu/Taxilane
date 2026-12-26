@@ -136,4 +136,23 @@ class MultirepoSettingsViewUiTest {
         assertNull(setup.declarations[product])
         assertFalse(state.isConfirmingDelete)
     }
+
+    @Test
+    fun `the settings show names and paths escaped and edit the real ones`() = runComposeUiTest {
+        val folder = "/home/dev/projects/pro\u202Educt"
+        val setup = FakeMultirepoSetup(repositories = setOf("$folder/app")).apply {
+            declarations[folder] = MultirepoDeclaration(mapOf("app" to "$folder/app"), "$folder/w")
+            approved += folder
+        }
+        val state = MultirepoSettingsState(folder, setup, CoroutineScope(Dispatchers.Unconfined))
+        setContent { MaterialTheme { MultirepoSettingsView(state, onClose = {}, onDeleted = {}, pickFolder = { _, _ -> null }) } }
+
+        onNodeWithText("/home/dev/projects/pro\\u202educt").assertExists()
+        onNodeWithText("pro\\u202educt").assertExists()
+        onNodeWithText("/home/dev/projects/pro\\u202educt/app").assertExists()
+        onNodeWithText("/home/dev/projects/pro\\u202educt/w/…", substring = true).assertExists()
+        assertEquals("$folder/w", state.worktreesRoot)
+        state.requestDelete()
+        onNodeWithText(EnglishStrings.deleteMultirepoTitle("pro\\u202educt")).assertExists()
+    }
 }

@@ -9,6 +9,7 @@ import dev.taxilane.domain.model.HerdrPaneProcesses
 import dev.taxilane.domain.model.HerdrPlugin
 import dev.taxilane.domain.model.HerdrPluginStep
 import dev.taxilane.domain.model.HerdrShellDirectory
+import dev.taxilane.domain.model.HerdrTab
 import dev.taxilane.domain.model.HerdrWorkspace
 import dev.taxilane.domain.model.HerdrWorktreeOpening
 import dev.taxilane.domain.model.WorktreeError
@@ -40,6 +41,8 @@ class FakeHerdrClient(
     private val acceptsConfig: Boolean = true,
     private val location: String? = null,
     private val focusedFromListing: Map<String, Int> = emptyMap(),
+    var openTabs: List<HerdrTab> = emptyList(),
+    var tabsFailure: Throwable? = null,
 ) : HerdrClient {
 
     data class Split(val paneId: String, val cwd: String, val environment: List<Pair<String, String>>)
@@ -54,6 +57,8 @@ class FakeHerdrClient(
     var listings = 0
         private set
     var agentListings = 0
+        private set
+    var tabListings = 0
         private set
     val focusedAgents = mutableListOf<String>()
     val focusRequests = mutableListOf<Boolean>()
@@ -156,6 +161,12 @@ class FakeHerdrClient(
         agentsFailure?.let { throw it }
         if (agentListings == 1 || laterAgents.isEmpty()) return agents
         return laterAgents[minOf(agentListings - 2, laterAgents.lastIndex)] ?: throw WorktreeError.HerdrNotInstalled
+    }
+
+    override suspend fun listTabs(): List<HerdrTab> {
+        tabListings++
+        tabsFailure?.let { throw it }
+        return openTabs
     }
 
     override suspend fun focusAgent(paneId: String) {

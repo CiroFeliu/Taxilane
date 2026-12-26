@@ -178,7 +178,7 @@ class CliOrcaClientTest {
         val worktrees = client(executor).agentsByWorktree().map { it.withoutMetadata() }.associateBy { it.path }
 
         assertEquals(listOf(orca, "worktree", "ps", "--limit", "1000", "--json"), executor.executedCommands.single())
-        assertEquals(OrcaWorktree(taxilane, false, listOf(OrcaAgent("claude", AgentState.WORKING, AgentActivity(prompt = COUNT_PROMPT)))), worktrees[taxilane])
+        assertEquals(OrcaWorktree(taxilane, false, listOf(OrcaAgent("claude", AgentState.WORKING, AgentActivity(prompt = COUNT_PROMPT), PANE, WORKING_SINCE))), worktrees[taxilane])
         assertEquals(OrcaWorktree(created, true), worktrees[created])
         assertEquals(OrcaWorktree(repository, false), worktrees[repository])
         assertEquals(OrcaWorktree(external, false), worktrees[external])
@@ -189,7 +189,7 @@ class CliOrcaClientTest {
         val row = client(answering("worktree-ps-done.json")).agentsByWorktree().single { it.path == taxilane }
 
         assertEquals(
-            listOf(OrcaAgent("claude", AgentState.DONE, AgentActivity(prompt = COUNT_PROMPT, lastMessage = "9\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n\ndone"))),
+            listOf(OrcaAgent("claude", AgentState.DONE, AgentActivity(prompt = COUNT_PROMPT, lastMessage = "9\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n\ndone"), PANE, 1793232625541)),
             row.agents,
         )
     }
@@ -200,7 +200,7 @@ class CliOrcaClientTest {
 
         val waitingOn = AgentTool("Bash", "curl -s https://example.com -o page.html")
         assertEquals(
-            listOf(OrcaAgent("claude", AgentState.BLOCKED, AgentActivity(waitingOn, "Use the Bash tool to run: curl -s https://example.com -o page.html"))),
+            listOf(OrcaAgent("claude", AgentState.BLOCKED, AgentActivity(waitingOn, "Use the Bash tool to run: curl -s https://example.com -o page.html"), "0f33bfe3-9650-4466-8cc6-d6b490177a8e:4435da16-29d4-4b69-a4fc-e0392aa94bbd", 1793288196849)),
             row.agents,
         )
     }
@@ -252,7 +252,7 @@ class CliOrcaClientTest {
         val row = client(answering("worktree-ps.json")).agentsByWorktree().single { it.path == external }
 
         assertFalse(row.createdByOrca)
-        assertEquals(listOf(OrcaAgent("claude", AgentState.BLOCKED)), row.agents)
+        assertEquals(listOf("claude" to AgentState.BLOCKED), row.agents.map { it.agent to it.state })
     }
 
     @Test
@@ -261,7 +261,7 @@ class CliOrcaClientTest {
 
         val terminals = client(executor).terminals(OrcaWorkspace.Worktree(external))
 
-        assertEquals(listOf(OrcaTerminal("term_44a32dcb-6aa6-478f-a1f0-0731154c76d2", external, "main-repo-task-1")), terminals)
+        assertEquals(listOf(OrcaTerminal("term_44a32dcb-6aa6-478f-a1f0-0731154c76d2", external, "main-repo-task-1", "0ce3321e-98c1-47f6-9d09-31f231cf40f1:f7d850ba-f9a4-49cc-8321-dc7e226f496f")), terminals)
         assertEquals(listOf(orca, "terminal", "list", "--worktree", "path:$external", "--json"), executor.executedCommands.single())
     }
 
@@ -319,7 +319,7 @@ class CliOrcaClientTest {
         val workspace = rows.getValue("/projects/product")
         assertEquals(folderId, workspace.folderId)
         assertEquals(folder, workspace.workspace)
-        assertEquals(listOf(OrcaAgent("claude", AgentState.BLOCKED)), workspace.agents)
+        assertEquals(listOf("claude" to AgentState.BLOCKED), workspace.agents.map { it.agent to it.state })
         assertEquals(OrcaWorktree("/projects/plainmulti", false), rows["/projects/plainmulti"])
         assertEquals(OrcaWorktree("/projects/gitmulti", false), rows["/projects/gitmulti"])
         assertEquals(OrcaWorkspace.Worktree("/projects/product/product-app"), rows.getValue("/projects/product/product-app").workspace)
@@ -351,6 +351,24 @@ class CliOrcaClientTest {
         assertEquals(listOf("Terminal 1", "product"), terminals.map { it.title })
         assertEquals(listOf("", ""), terminals.map { it.worktreePath })
         assertEquals(listOf(orca, "terminal", "list", "--worktree", "id:folder:$folderId", "--json"), executor.executedCommands.single())
+    }
+
+    @Test
+    fun `an agent's pane is the one of the terminal it runs in`() = runTest {
+        val agent = client(answering("worktree-ps-folder-agent.json")).agentsByWorktree().flatMap { it.agents }.single { it.state == AgentState.BLOCKED }
+
+        val terminal = client(answering("terminal-list-folder.json")).terminals(folder).single { it.paneKey == agent.paneKey }
+
+        assertEquals("product", terminal.title)
+    }
+
+    @Test
+    fun `a terminal without its tab or its leaf has no pane`() = runTest {
+        val executor = FakeShellCommandExecutor {
+            FakeShellCommandExecutor.success(it, """{"ok":true,"result":{"terminals":[{"handle":"a","leafId":"l"},{"handle":"b","tabId":"t"}]}}""")
+        }
+
+        assertEquals(listOf(null, null), client(executor).terminals(folder).map { it.paneKey })
     }
 
     @Test
@@ -700,3 +718,7 @@ class CliOrcaClientTest {
 }
 
 private const val SIMULATOR_UDID = "8D2C51A4-3F0B-4C6E-9A1D-5B7E2F90C3A1"
+
+private const val PANE = "6bab5728-f4fe-472f-910b-2785b9d9e311:be777d7a-9053-48f4-a841-7e89d1426c2c"
+
+private const val WORKING_SINCE = 1793232623961L

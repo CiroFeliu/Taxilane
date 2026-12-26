@@ -44,6 +44,12 @@ class JsonShellPreferenceRepository(
         settingsFile.update { it.copy(collapsedMultirepos = folders.sorted()) }
     }
 
+    override fun loadExpandedSessions(): Set<String> = settingsFile.read().expandedSessions.toSet()
+
+    override fun saveExpandedSessions(worktreePaths: Set<String>) {
+        settingsFile.update { it.copy(expandedSessions = worktreePaths.sorted()) }
+    }
+
     override fun loadSidebarOrder(): SidebarOrder = settingsFile.read().sidebarOrder
 
     override fun saveSidebarOrder(order: SidebarOrder) {

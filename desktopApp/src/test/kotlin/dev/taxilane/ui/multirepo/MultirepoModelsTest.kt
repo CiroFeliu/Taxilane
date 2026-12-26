@@ -258,4 +258,12 @@ class MultirepoModelsTest {
         assertIs<String>(invalid)
         assertTrue("bad json" in invalid)
     }
+
+    @Test
+    fun `the views get the name of a multirepo with its invisible characters escaped`() {
+        val membership = multirepoMemberships(listOf(Multirepo("/projects/pro\u202Educt", MultirepoDeclaration())), emptyList()).single()
+
+        assertEquals("pro\\u202educt", membership.name)
+        assertEquals("/projects/pro\u202Educt", membership.folder)
+    }
 }

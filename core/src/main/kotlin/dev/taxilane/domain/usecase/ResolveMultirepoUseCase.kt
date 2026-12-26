@@ -15,7 +15,7 @@ import dev.taxilane.domain.model.MultirepoRepository
 import dev.taxilane.domain.model.joinPath
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.MAX_MULTIREPO_NAME_LENGTH
-import dev.taxilane.domain.model.hasUnsafePathCharacters
+import dev.taxilane.domain.model.hasInvisibleCharacters
 import dev.taxilane.domain.model.isValidMultirepoAlias
 import dev.taxilane.domain.model.isValidMultirepoName
 import dev.taxilane.domain.model.isValidMultirepoPath
@@ -175,16 +175,16 @@ class ResolveMultirepoUseCase(
         fun invalid(detail: String): Nothing = throw WorktreeError.InvalidMultirepo(multirepo.declarationPath, detail)
         val declaration = multirepo.declaration
         if (declaration.worktreesRoot.isBlank()) invalid("worktreesRoot is missing")
-        if (hasUnsafePathCharacters(declaration.worktreesRoot)) invalid("worktreesRoot contains control characters")
-        if ((declaration.repos.keys + declaration.defaultRepos).any(::hasUnsafePathCharacters)) invalid("an alias contains control characters")
+        if (hasInvisibleCharacters(declaration.worktreesRoot)) invalid("worktreesRoot contains control or invisible characters")
+        if ((declaration.repos.keys + declaration.defaultRepos).any(::hasInvisibleCharacters)) invalid("an alias contains control or invisible characters")
         val workspaceAlias = declaration.workspace?.alias
-        if (workspaceAlias != null && hasUnsafePathCharacters(workspaceAlias)) invalid("the workspace alias contains control characters")
-        declaration.repos.entries.firstOrNull { hasUnsafePathCharacters(it.value) }?.let {
-            invalid("the path of '${it.key}' contains control characters")
+        if (workspaceAlias != null && hasInvisibleCharacters(workspaceAlias)) invalid("the workspace alias contains control or invisible characters")
+        declaration.repos.entries.firstOrNull { hasInvisibleCharacters(it.value) }?.let {
+            invalid("the path of '${it.key}' contains control or invisible characters")
         }
         val name = multirepo.declaredName
         if (name != null && !isValidMultirepoName(name)) {
-            invalid("the name must have at most $MAX_MULTIREPO_NAME_LENGTH characters and no control characters")
+            invalid("the name must have at most $MAX_MULTIREPO_NAME_LENGTH characters and no control or invisible characters")
         }
         declaration.repos.keys.firstOrNull { !isValidMultirepoAlias(it) }?.let {
             invalid("alias '$it' must use only lowercase letters, digits and hyphens")

@@ -26,6 +26,7 @@ class FakeShellPreferenceRepository(
     var recentWorktrees: List<RecentWorktree> = emptyList(),
     var showTrayIcon: Boolean = true,
     var keepRunningInTray: Boolean = false,
+    var expandedSessions: Set<String> = emptySet(),
 ) : ShellPreferenceRepository {
 
     override fun loadLastDestination(): String? = lastDestination
@@ -50,6 +51,12 @@ class FakeShellPreferenceRepository(
 
     override fun saveCollapsedProjects(projectIds: Set<String>) {
         collapsedProjects = projectIds
+    }
+
+    override fun loadExpandedSessions(): Set<String> = expandedSessions
+
+    override fun saveExpandedSessions(worktreePaths: Set<String>) {
+        expandedSessions = worktreePaths
     }
 
     override fun loadCollapsedMultirepos(): Set<String> = collapsedMultirepos

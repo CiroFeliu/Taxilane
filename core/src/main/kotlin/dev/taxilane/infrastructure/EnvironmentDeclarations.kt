@@ -3,7 +3,7 @@ package dev.taxilane.infrastructure
 import dev.taxilane.domain.model.EnvironmentDeclaration
 import dev.taxilane.domain.model.RepositoryConfigRules
 import dev.taxilane.domain.model.InvalidEnvironmentTemplate
-import dev.taxilane.domain.model.hasHiddenCharacters
+import dev.taxilane.domain.model.hasInvisibleCharacters
 import dev.taxilane.domain.model.parseEnvironmentVariable
 import dev.taxilane.domain.model.WorktreeError
 import kotlinx.serialization.json.JsonNull
@@ -31,8 +31,8 @@ internal fun environmentOf(config: JsonObject, path: Path): EnvironmentDeclarati
         is JsonPrimitive -> {
             val value = field.stringOrNull()
                 ?: throw invalid("\"$ENV_FILE_FIELD\" must be a relative path inside the worktree")
-            if (hasHiddenCharacters(value)) {
-                throw invalid("\"$ENV_FILE_FIELD\" can't contain line breaks, control characters or invisible format characters")
+            if (hasInvisibleCharacters(value)) {
+                throw invalid("\"$ENV_FILE_FIELD\" can't contain line breaks, control or invisible characters")
             }
             value.takeIf(RepositoryConfigRules::isInsideWorktree)
                 ?: throw invalid("\"$ENV_FILE_FIELD\" must be a relative path inside the worktree")

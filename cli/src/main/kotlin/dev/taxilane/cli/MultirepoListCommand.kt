@@ -35,7 +35,7 @@ internal class MultirepoListCommand(
     }
 
     private fun multirepoLines(multirepo: Multirepo, projectOf: (String) -> Project?): List<String> =
-        listOf(printable("${multirepo.name}  ${multirepo.folder}") + if (multirepo.approved) "" else "  not approved") +
+        listOf("${multirepo.shownName}  ${printable(multirepo.folder)}" + if (multirepo.approved) "" else "  not approved") +
             multirepo.repositories.map { repository ->
                 val project = projectOf(repository.path)
                 printable("  ${repository.alias}  ${repository.path}  " + if (project == null) "no-project" else "project=${project.name}")
