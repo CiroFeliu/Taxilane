@@ -16,3 +16,20 @@ When several agents run in the same place, each agent's line in the indicator's 
 #### Scenario: Single session
 - **WHEN** only the session `Release notes` runs in a worktree
 - **THEN** the tooltip lists "Claude · needs you · in Herdr — click to focus"
+
+## MODIFIED Requirements
+
+### Requirement: Runner an agent runs in
+An agent SHALL be taken as running in Herdr when Herdr reports its pane, and in Orca when Orca reports its state or its terminal. Otherwise its runner SHALL be unknown, including when only Claude Code's hooks report it.
+
+#### Scenario: Reported by Herdr
+- **WHEN** Herdr reports Claude in one of its panes
+- **THEN** Claude runs in Herdr
+
+#### Scenario: Orca terminal in a state Taxilane doesn't know
+- **WHEN** Orca reports Claude in one of its terminals with a state Taxilane doesn't know
+- **THEN** Claude runs in Orca
+
+#### Scenario: Reported only by Claude Code's hooks
+- **WHEN** Claude Code's hooks report Claude as working and neither Herdr nor Orca report it
+- **THEN** Claude's runner is unknown

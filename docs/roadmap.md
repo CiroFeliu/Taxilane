@@ -147,9 +147,6 @@ Taxilane 1.0.0 keeps the ShogunAi names working until January 10, 2027, and the 
 - Checking the guided tour on Windows and Linux with a real installed app: creating the sample with the system's Git, and the tour's agent command, whose prompt is quoted for the shell each terminal runs.
 - Writing the remaining state texts of the Machine views in the interface font: the Compose view still writes its leftovers title and a removed worktree as its owner in the data font.
 - Reserving a Claude session's name while `taxilane open` starts it, so two opens of the same checkout at the same moment (two `--new`, for example) can't both pick the same `-2` name.
-- Checking on a real Herdr that `herdr agent focus` brings forward the tab of a pane in another tab, as sessions opened with `taxilane open --new` live in tabs of their own; focusing the tab first if it doesn't.
-- Checking on a real Herdr, with several sessions opened with `taxilane open --new` in one checkout, that the desktop app shows each one as its own agent (covered by tests with Herdr's output only).
-- Showing each session's name in the desktop app's agent indicator and inspector, so several sessions of one agent in a worktree can be told apart.
 - Keeping Claude Code's `settings.json` and the agents' instructions file linked when they are symbolic links, as Herdr's `config.toml` now is, once each write checks that a link in a repository can't lead it outside.
 - Matching the sessions Orca and the Herdr app report to their Claude processes by session id, once they report it, instead of in order of urgency.
 - Showing in the desktop app's Clean up the emulators it couldn't stop, as removing one worktree now does, and keeping a removal's resource release alive when its project's holder is replaced mid-release.
@@ -289,7 +286,6 @@ Left out:
 - Carrying the multirepo agent set on this machine over when its folder moves: `taxilane multirepo init` (or "Add multirepo") in the new folder registers it after reviewing it, but the local agent stays with the old entry and has to be set again.
 - Associating worktrees whose branches don't match, e.g. `taxilane group add <id> <worktree>`.
   It needs a design of its own: groups have no state today, and the association would reach group detection, the ports shared variables resolve against, cleanup and every group view.
-- Showing the Claude session names of a group's worktrees and of the multirepo agent in the desktop app's views; today `taxilane open --herdr` and `taxilane status` report them, and the app only names the sessions it opens.
 - A single session for the whole group, with a combined environment, as an option next to one agent per repository.
 - The pull request state of each repository of a group, which depends on the GitHub integration under exploration.
 

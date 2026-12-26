@@ -6,7 +6,7 @@
 
 What the tools report, checked with read-only commands on Herdr 0.9.5 and with the Orca output recorded in `core/src/test/resources/orca`:
 
-- `herdr agent list` gives each agent's `tab_id`, and no time. `herdr tab list` gives each tab's `label`. An untitled tab's label is its position in the workspace, which isn't its `number`: a real tab had the label `2` and the number 13.
+- `herdr agent list` gives each agent's `tab_id` and its terminal's title without the state symbol (`terminal_title_stripped`), and no time. `herdr tab list` gives each tab's `label`. An untitled tab's label is its position in the workspace, which isn't its `number`: a real tab had the label `2` and the number 13.
 - `orca worktree ps` gives each agent's `paneKey` and `stateStartedAt`. The `paneKey` is `<tabId>:<leafId>` of a row of `orca terminal list`, which also gives the terminal's `handle` and `title`.
 - Claude Code's session registry gives `statusUpdatedAt`, which `ClaudeSession` already reads.
 
@@ -32,7 +32,7 @@ What the tools report, checked with read-only commands on Herdr 0.9.5 and with t
 
 ### Detection carries identifiers, a second step describes the sessions
 
-`HerdrAgent` gains `tabId` and `OrcaAgent` gains `paneKey` and `stateStartedAt`. `RunningAgent` carries `herdrTabId`, `orcaPaneKey`, `stateSince` and whether its process was matched by urgency only (`guessed`, which today stays inside `DetectedAgent`).
+`HerdrAgent` gains `tabId` and `terminalTitle`, and `OrcaAgent` gains `paneKey` and `stateStartedAt`. `RunningAgent` carries `herdrTabId`, `terminalTitle`, `orcaPaneKey`, `stateSince` and whether its process was matched by urgency only (`guessed`, which today stays inside `DetectedAgent`).
 A new `DescribeAgentSessionsUseCase` takes an `AgentDetection` and returns it with `sessionTitle` filled and the missing times completed. Only the desktop app calls it, wrapping its two calls to `detectOnce`, so the first load and the periodic checks show the same.
 
 Alternative: read the tabs inside `DetectRunningAgentsUseCase`. It would add commands to every `taxilane status` and to the cleanup, which don't show the titles, and a constructor default the ratchet doesn't allow.
@@ -45,6 +45,10 @@ Alternative: read the tabs inside `DetectRunningAgentsUseCase`. It would add com
 
 Comparing the label with `number` doesn't work, as the real output shows. Someone who titles a tab `2026` gets the session's name instead, which is acceptable.
 
+### The terminal's title comes before Claude's session name
+
+The issue goes from the tab's title straight to the session's name. The maintainer approved using the terminal's title in between: Claude Code writes the topic of the conversation there, which says more than `my-app-3`, and it belongs to the pane, so it can't be another session's. It comes in `agent list`, without another command.
+
 ### Orca sessions are named by their terminal's title
 
 Orca doesn't report a session id, so with several Claude sessions in a worktree its agents are paired with processes in order of urgency, and the Claude session name on an agent may be another session's. The terminal's title belongs to the pane that is clicked, and Taxilane sets it to the session's name when it starts the agent.
@@ -56,7 +60,8 @@ For any runner, a `guessed` agent without a title falls back to the agent's name
 ### Where the time comes from
 
 `stateSince` is set by whoever sets the state shown: Orca's `stateStartedAt`, or the registry's `statusUpdatedAt` when the registry's state is in the same phase as the one shown. The phases are working, blocked and turn ended (done, idle and in background), so Herdr turning a "done" into "idle" once it's seen doesn't restart the count. A guessed agent doesn't take its process's time.
-For the rest (Codex in Herdr, the Herdr app), `DescribeAgentSessionsUseCase` remembers the last phase of each session, by pane, terminal or process, and notes when it changes. A session seen for the first time, or whose previous state was unknown, has no time.
+For the rest (Codex in Herdr, the Herdr app), `DescribeAgentSessionsUseCase` remembers the last phase of each session, by pane, terminal or process, and notes when it changes. A session seen for the first time, whose previous state was unknown, or not seen in the last 2 minutes has no time: that covers the slowest check and the 30 seconds without Herdr, and leaves out a hidden window or a sleeping machine.
+When a session leaves the background the registry reports a new time; the one already counted is kept, since the turn ended before.
 
 Alternatives:
 
@@ -73,7 +78,7 @@ Alternative: draw the lines inside the row's own item. A row with seven sessions
 
 ### Enter on a focused line
 
-The list handles Enter before its children and focuses the selected worktree's most urgent agent. It has to let the key through while a session line or a toggle has the keyboard focus. The pane keeps that in a small state holder next to the lines.
+The list handles Enter before its children and focuses the selected worktree's most urgent agent. It has to let the key through while a session line or a toggle has the keyboard focus. The pane keeps that in a small state holder next to the lines, and moving the selection with the arrows releases it.
 
 ### Focusing one session
 
@@ -87,7 +92,7 @@ Alternative: keep them in memory, as the expanded changes are. The issue asks fo
 
 ## Risks / Trade-offs
 
-- [`herdr agent focus` may not bring forward the tab of a pane in another tab, an open item of the roadmap] → A click would then seem to do nothing for exactly these sessions. It is checked on a real Herdr with the maintainer's permission, because it moves the focus. If it doesn't, the tab is focused first, with `herdr tab focus`.
+- [`herdr agent focus` may not bring forward the tab of a pane in another tab, an open item of the roadmap] → A click would then seem to do nothing for exactly these sessions. Checked on Herdr 0.9.5 with the maintainer's permission: focusing a pane of a workspace's inactive tab makes that tab the active one, so nothing else is needed.
 - [Lines change places when a state changes, just before a click] → They only move with the checks, and each line keeps its session's key. The click goes to the line's session, not to its position.
 - [Orca's `paneKey` format is observed, not documented] → When no terminal matches, the click fails with an error and the name falls back. A test ties both recorded outputs, so a new recording that breaks it is noticed.
 - [Several worktrees with several Orca sessions each mean one `terminal list` per worktree and check] → Rare, limited to 2 seconds and run in parallel.

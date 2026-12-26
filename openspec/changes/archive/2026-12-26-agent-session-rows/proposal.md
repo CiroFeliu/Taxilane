@@ -13,7 +13,7 @@ Issue: #493.
 - Rows start collapsed, and the app remembers the expanded ones, also after a restart.
 - The row itself stays as it is, with the most urgent state and "+N", expanded or not. The lines don't count as worktrees.
 - It works in every view that lists worktrees, including the repositories of a multirepo change.
-- A session's name is the title of its Herdr tab, or its terminal's title in Orca. Without one it is Claude's session name, and without that the agent's name.
+- A session's name is the title of its Herdr tab, or the title its terminal shows in Herdr when the tab has none. In Orca it is its terminal's title. Without any of them it is Claude's session name, and without that the agent's name.
 - The indicator's tooltip and the detail's Agent section name each session when there are several.
 
 A worktree with one session or none looks the same as today.

@@ -317,6 +317,8 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
     override val orcaPortsTitle = "Listening, seen by Orca"
     override fun agentInRunner(runner: RunnerId) = "in ${runner.displayName}"
     override val clickToFocus = "click to focus"
+    override val showSessions = "Show its sessions"
+    override val hideSessions = "Hide its sessions"
     override fun agentStateSource(source: AgentStateSource?) = if (source == null) "Only its process was found" else when (source) {
         AgentStateSource.HERDR -> "State from Herdr"
         AgentStateSource.ORCA -> "State from Orca"

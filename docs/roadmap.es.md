@@ -147,9 +147,6 @@ Taxilane 1.0.0 mantiene los nombres de ShogunAi hasta el 10 de enero de 2027, y 
 - Comprobar el recorrido guiado en Windows y Linux con una app instalada real: la creación del ejemplo con el Git del sistema, y el comando del agente del recorrido, cuyo prompt se entrecomilla para la shell que ejecuta cada terminal.
 - Escribir en la fuente de la interfaz los textos de estado que quedan en las vistas de Máquina: la vista de Compose aún escribe el título de los restos y un worktree eliminado como dueño en la fuente de datos.
 - Reservar el nombre de una sesión de Claude mientras `taxilane open` la arranca, para que dos aperturas del mismo checkout a la vez (dos `--new`, por ejemplo) no puedan elegir ambas el mismo nombre `-2`.
-- Comprobar en un Herdr real que `herdr agent focus` trae al frente la pestaña de un panel que está en otra pestaña, ya que las sesiones abiertas con `taxilane open --new` viven en pestañas propias; enfocar antes la pestaña si no lo hace.
-- Comprobar en un Herdr real, con varias sesiones abiertas con `taxilane open --new` en un checkout, que la app de escritorio muestra cada una como un agente propio (cubierto por tests solo con la salida de Herdr).
-- Mostrar el nombre de cada sesión en el indicador de agentes y en el inspector de la app de escritorio, para distinguir varias sesiones de un mismo agente en un worktree.
 - Conservar el enlace del `settings.json` de Claude Code y del fichero de instrucciones de los agentes cuando son enlaces simbólicos, como ya se hace con el `config.toml` de Herdr, una vez que cada escritura compruebe que un enlace de un repositorio no la lleva fuera.
 - Emparejar las sesiones que informan Orca y la app Herdr con sus procesos de Claude por id de sesión, cuando lo informen, en vez de por orden de urgencia.
 - Mostrar en Limpiar de la app de escritorio los emuladores que no pudo parar, como ya hace eliminar un worktree, y que la liberación de recursos de un borrado siga viva cuando se sustituye el holder de su proyecto a mitad.
@@ -289,7 +286,6 @@ Quedaron fuera:
 - Llevarse el agente del multirepo fijado en este equipo cuando su carpeta se mueve: `taxilane multirepo init` (o "Añadir multirepo") en la carpeta nueva la registra tras revisarla, pero el agente local se queda en la entrada antigua y hay que volver a fijarlo.
 - Asociar worktrees cuyas ramas no coinciden, por ejemplo `taxilane group add <id> <worktree>`.
   Necesita un diseño propio: hoy los grupos no tienen estado, y la asociación llegaría a la detección de grupos, a los puertos contra los que se resuelven las variables compartidas, a la limpieza y a todas las vistas de grupo.
-- Mostrar en las vistas de la app de escritorio los nombres de las sesiones de Claude de los worktrees de un grupo y del agente del multirepo; hoy los informan `taxilane open --herdr` y `taxilane status`, y la app solo nombra las sesiones que abre.
 - Una única sesión para todo el grupo, con un entorno combinado, como opción junto a un agente por repositorio.
 - El estado del pull request de cada repositorio de un grupo, que depende de la integración con GitHub en estudio.
 

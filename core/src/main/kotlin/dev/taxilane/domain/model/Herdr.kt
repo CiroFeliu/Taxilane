@@ -10,7 +10,11 @@ data class HerdrAgent(
     val focused: Boolean = false,
     val displayAgent: String? = null,
     val sessionId: String? = null,
+    val tabId: String? = null,
+    val terminalTitle: String? = null,
 )
+
+data class HerdrTab(val id: String, val label: String)
 
 const val AGENT_START_SECONDS = 10
 

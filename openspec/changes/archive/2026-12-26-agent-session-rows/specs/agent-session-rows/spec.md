@@ -41,14 +41,26 @@ A session's line SHALL show the agent's icon in its state's color, the agent and
 - **THEN** the line shows the agent's icon with its state in short text, the name and the time
 
 ### Requirement: Name of a session
-A session's name SHALL be its Herdr tab's title when it runs in Herdr and the tab has a title of its own, and its terminal's title when it runs in Orca. Otherwise it SHALL be the name of its Claude session, and without one the agent's name. A tab whose title is only digits SHALL count as untitled.
+A session's name SHALL be, in Herdr, its tab's title when the tab has one of its own, and else the title its terminal shows; in Orca, its terminal's title. Otherwise it SHALL be the name of its Claude session, and without one the agent's name. A tab whose title is only digits SHALL count as untitled.
 
 #### Scenario: Titled tab
 - **WHEN** a session runs in a Herdr tab titled `Release notes` and its Claude session is named `my-app-3`
 - **THEN** its name is `Release notes`
 
-#### Scenario: Untitled tab
-- **WHEN** the session's Herdr tab has the title `2` and its Claude session is named `my-app-3`
+#### Scenario: Untitled tab with a terminal title
+- **WHEN** the session's Herdr tab has the title `2`, its terminal's title is `✳ Prepare the release` and its Claude session is named `my-app-3`
+- **THEN** its name is `Prepare the release`
+
+#### Scenario: Terminal title that only names the agent
+- **WHEN** the session's tab is untitled, its terminal's title is `Claude Code` and its Claude session is named `my-app-3`
+- **THEN** its name is `my-app-3`
+
+#### Scenario: Untitled tab and terminal
+- **WHEN** the session's Herdr tab has the title `2`, its terminal has no title and its Claude session is named `my-app-3`
+- **THEN** its name is `my-app-3`
+
+#### Scenario: Orca terminal without a title of its own
+- **WHEN** a session surely named `my-app-3` runs in the Orca terminal `Terminal 1`
 - **THEN** its name is `my-app-3`
 
 #### Scenario: Outside every runner
@@ -56,7 +68,7 @@ A session's name SHALL be its Herdr tab's title when it runs in Herdr and the ta
 - **THEN** its name is `my-app-3`
 
 #### Scenario: Agent without session names
-- **WHEN** Codex runs in a Herdr tab with the title `1`
+- **WHEN** Codex runs in a Herdr tab with the title `1` and its terminal has no title
 - **THEN** its name is `Codex`
 
 ### Requirement: Never another session's name
@@ -85,6 +97,14 @@ The time SHALL be counted from the moment the session entered its state, as Orca
 - **WHEN** that Codex session is then seen as done, and 3 minutes pass
 - **THEN** its line shows "3 min"
 
+#### Scenario: Change while the app wasn't checking
+- **WHEN** the window is hidden for two hours and Codex, working before, is seen as done when it's shown again
+- **THEN** its line shows no time
+
+#### Scenario: Background command that ends
+- **WHEN** a Claude turn ended 30 minutes ago leaving a build running, and the build ends now
+- **THEN** its line still shows "30 min"
+
 #### Scenario: Registry that disagrees
 - **WHEN** Herdr reports a Claude session as blocked and Claude Code's registry says it is busy
 - **THEN** the registry's time isn't used
@@ -103,6 +123,14 @@ Clicking a session's line, or pressing Enter on it with the keyboard focus, SHAL
 #### Scenario: Enter on a line
 - **WHEN** the row's worktree is selected, the line of `Docs` has the keyboard focus and the user presses Enter
 - **THEN** the pane of `Docs` is focused, not the most urgent session's
+
+#### Scenario: Enter after moving the selection
+- **WHEN** the line of `Docs` has the keyboard focus, the user selects another worktree with the arrows and presses Enter
+- **THEN** the selected worktree's most urgent agent is focused
+
+#### Scenario: Orca session without a known terminal
+- **WHEN** Orca reports a session without saying its terminal and the user clicks its line
+- **THEN** its worktree is selected and no other session is focused
 
 #### Scenario: Unknown runner
 - **WHEN** the user clicks the line of a session no runner reports

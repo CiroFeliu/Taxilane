@@ -1,6 +1,6 @@
 package dev.taxilane.domain.model
 
-enum class ClaudeSessionStatus { BUSY, WAITING, IDLE }
+enum class ClaudeSessionStatus { BUSY, WAITING, IDLE, SHELL }
 
 data class ClaudeSession(
     val pid: Long,
@@ -18,8 +18,12 @@ data class ClaudeSession(
                 ClaudeSessionStatus.BUSY -> AgentState.WORKING
                 ClaudeSessionStatus.WAITING -> AgentState.BLOCKED
                 ClaudeSessionStatus.IDLE -> if (ranATurn()) AgentState.DONE else AgentState.IDLE
+                ClaudeSessionStatus.SHELL -> null
             }
         }
+
+    val turn: AgentTurn?
+        get() = if (status == ClaudeSessionStatus.SHELL) AgentTurn.ENDED else state?.turn
 
     private fun ranATurn(): Boolean {
         val started = startedAt ?: return false

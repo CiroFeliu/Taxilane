@@ -57,6 +57,7 @@ fun WorktreeRow(
     contextMenu: () -> List<MenuEntry> = { emptyList() },
     onOpenGroupTag: () -> Unit = {},
     onFocusAgent: () -> Unit = {},
+    sessions: SessionsToggle? = null,
 ) {
     val strings = LocalStrings.current
     WorktreeContextMenu(entries = contextMenu) {
@@ -66,7 +67,7 @@ fun WorktreeRow(
                 DataCell(BadgeColumn) { StateBadgeCell(model.badge) },
                 stateLabelWidth?.let { width -> DataCell(stateLabelColumn(width)) { StateLabelCell(model.badge) } },
                 if (showExecution) DataCell(ExecutionColumn, Modifier.testTag(ExecutionTag)) { compact -> ExecutionCellView(model.execution, compact, onFocusAgent) } else null,
-                DataCell(NameColumn) { NameCellView(model.name, onOpenGroupTag) },
+                DataCell(NameColumn) { NameCellView(model.name, sessions, onOpenGroupTag) },
                 DataCell(GitColumn, Modifier.testTag(GitTag)) { GitCellView(model.git) },
                 DataCell(TimeColumn, Modifier.testTag(TimeTag)) { compact -> TimeCellView(model.time, compact) },
             ),
@@ -154,10 +155,11 @@ internal fun CellLine(modifier: Modifier = Modifier, content: @Composable RowSco
 }
 
 @Composable
-private fun NameCellView(name: NameCell, onOpenGroupTag: () -> Unit) {
+private fun NameCellView(name: NameCell, sessions: SessionsToggle?, onOpenGroupTag: () -> Unit) {
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     Column {
         CellLine {
+            sessions?.let { SessionsChevron(it) }
             WithTooltip(label = name.branchTooltip, modifier = Modifier.weight(1f, fill = false)) {
                 BranchText(name.branchParts, Modifier.testTag(BranchTag))
             }
