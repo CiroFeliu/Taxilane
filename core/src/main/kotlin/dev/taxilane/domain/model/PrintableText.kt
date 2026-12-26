@@ -28,11 +28,19 @@ fun invisibleCharacters(text: String): List<Int> {
 
 fun hasInvisibleCharacters(text: String): Boolean = invisibleCharacters(text).isNotEmpty()
 
-fun printable(text: String): String {
+fun printable(text: String): String = escaped(text, ::isInvisibleAt)
+
+fun printableCommand(line: String): String =
+    escaped(line) { codePoints, index -> isInvisibleAt(codePoints, index) || isUnusualSpace(codePoints[index]) }
+
+private fun isUnusualSpace(codePoint: Int): Boolean =
+    codePoint != ' '.code && Character.getType(codePoint) == Character.SPACE_SEPARATOR.toInt()
+
+private fun escaped(text: String, isEscapedAt: (IntArray, Int) -> Boolean): String {
     val codePoints = text.codePoints().toArray()
     return codePoints.withIndex().joinToString("") { (index, codePoint) ->
         val characters = Character.toChars(codePoint)
-        if (isInvisibleAt(codePoints, index)) characters.joinToString("") { "\\u%04x".format(it.code) } else characters.concatToString()
+        if (isEscapedAt(codePoints, index)) characters.joinToString("") { "\\u%04x".format(it.code) } else characters.concatToString()
     }
 }
 

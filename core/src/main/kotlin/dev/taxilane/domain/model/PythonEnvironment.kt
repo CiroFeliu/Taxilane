@@ -70,5 +70,5 @@ fun pythonRuleText(project: PythonProject?): String =
 private fun syncText(project: PythonProject): String = when (project.tool) {
     PythonTool.UV -> "`uv sync` after `$PYPROJECT_TOML` or `${PythonTool.UV.file}` change"
     PythonTool.POETRY -> "`poetry install` after `$PYPROJECT_TOML` or `${PythonTool.POETRY.file}` change"
-    PythonTool.PIP -> "`${ShellQuoting.posixCommand(project.commands.last())}` after `${PythonTool.PIP.file}` changes"
+    PythonTool.PIP -> "`${ShellQuoting.shownCommand(project.commands.last())}` after `${PythonTool.PIP.file}` changes"
 }

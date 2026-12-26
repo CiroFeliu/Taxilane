@@ -62,6 +62,7 @@ Un repositorio que declara el [provider `node`](providers.md#node) también nece
 - La app de escritorio muestra los comandos, las variables con sus plantillas y el archivo de entorno en el diálogo de creación, antes de preparar el entorno del worktree, y ofrece «Aprobar y recordar» u «Omitir». Omitir crea el worktree sin ejecutar los comandos, sin las variables declaradas y sin el archivo de entorno. Los ajustes del proyecto listan lo que declara el repositorio, si está aprobado en este equipo, y permiten aprobarlo o revocarlo. Guardar el entorno desde los ajustes del proyecto aprueba lo guardado, salvo que el repositorio tenga comandos o pools que no habías aprobado.
 - `taxilane new` y `taxilane provision` imprimen lo mismo y preguntan en un terminal. Donde no pueden preguntar, y siempre en los hooks de agentes, lo omiten e imprimen una nota por la salida de error que nombra `taxilane trust`.
 - `taxilane trust` muestra los comandos, las variables y el archivo de entorno y los aprueba (`--yes` omite la pregunta) o revoca la aprobación (`--revoke`); consulta [la referencia de la línea de comandos](cli.md#trust).
+- En todos ellos, un carácter de control o invisible en lo que declara el repositorio se muestra como su escape `\u`, y también, en los comandos, los espacios que pasan por uno normal. Un escape `\u` puede ser también texto escrito así en el comando; `taxilane trust --json` permite a un programa distinguirlos.
 
 ### Nombres de variable reservados
 

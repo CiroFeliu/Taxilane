@@ -48,6 +48,11 @@ class RepositoryArchitectureTest {
     }
 
     @Test
+    fun `texts escape the commands a repository declares`() {
+        assertEquals(emptyList(), ShownCommands.violations(tree))
+    }
+
+    @Test
     fun `commands are run as argv`() {
         assertEquals(emptyList(), ArgvCommands.violations(tree, ARGV_EXCEPTIONS))
     }
@@ -63,8 +68,8 @@ class RepositoryArchitectureTest {
     }
 
     @Test
-    fun `runners are constructed only in the engine`() {
-        assertEquals(emptyList(), RunnerConstruction.violations(tree, RUNNER_CONSTRUCTION_EXCEPTIONS))
+    fun `runners are constructed only in the engine and assembled only in core`() {
+        assertEquals(emptyList(), RunnerConstruction.violations(tree))
     }
 
     @Test

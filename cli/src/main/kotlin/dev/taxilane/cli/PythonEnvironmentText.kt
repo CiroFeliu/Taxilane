@@ -45,7 +45,7 @@ fun pythonEnvironmentLine(environment: PythonEnvironment): String = when (enviro
     PythonEnvironment.Present -> "python environment: .venv already present"
     is PythonEnvironment.Needed -> "python environment needed: ${pythonEnvironmentReason(environment.reason)}" +
         environment.project?.let { project ->
-            "; run '${project.commands.joinToString(" && ") { ShellQuoting.posixCommand(it) }}' in the worktree"
+            "; run '${project.commands.joinToString(" && ") { ShellQuoting.shownCommand(it) }}' in the worktree"
         }.orEmpty()
 }
 
