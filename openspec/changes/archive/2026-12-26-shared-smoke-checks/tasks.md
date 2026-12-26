@@ -21,4 +21,4 @@
 
 - [x] 4.1 Update the packaged smoke test section of `docs/process/release.md` and `release.es.md`; verify with `mkdocs build --strict`
 - [x] 4.2 Run `./gradlew test koverVerify detekt detektBaselineCheck` and the ratchet against `origin/develop`
-- [ ] 4.3 With the maintainer's approval, run `Release candidate` by hand on the branch and verify every smoke job passes
+- [x] 4.3 With the maintainer's approval, run `Release candidate` by hand on the branch and verify the smoke jobs with `smoke-verdict.sh`: all passed except the Homebrew Cask on Apple Silicon, which this change doesn't touch and GitHub gave no runner
