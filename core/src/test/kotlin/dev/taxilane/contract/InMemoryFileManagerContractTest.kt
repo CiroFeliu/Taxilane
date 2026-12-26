@@ -11,4 +11,8 @@ class InMemoryFileManagerContractTest : FileManagerContract() {
     override val root: String = "/contract"
 
     override fun createDirectory(path: String) = memory.createDirectory(path)
+
+    override fun makeReadOnly(path: String) {
+        memory.readOnly += path
+    }
 }

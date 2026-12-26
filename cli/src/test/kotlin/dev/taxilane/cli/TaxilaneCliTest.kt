@@ -2979,6 +2979,27 @@ class TaxilaneCliTest {
     }
 
     @Test
+    fun `clean says why it kept each branch`() {
+        val reasons = mapOf<(List<String>) -> CommandResult?, String>(
+            { command: List<String> -> if (command.take(2) == listOf("git", "merge-base")) Executor.fail(command) else null } to
+                "not merged into its base or the main branch",
+            { command: List<String> -> if (command.take(3) == listOf("git", "branch", "-D")) Executor.fail(command, "is checked out") else null } to
+                "is checked out",
+            { command: List<String> ->
+                if (command.take(3) == listOf("git", "merge-base", "--is-ancestor")) throw CommandExecutionException.TimedOut(command, 10.seconds) else null
+            } to "The command did not finish within 10s: git merge-base --is-ancestor feature/TASK-1 main",
+        )
+
+        reasons.forEach { (respond, reason) ->
+            out.clear()
+            val exitCode = cli(repositoryExecutor { command, _ -> respond(command) }).run(listOf("clean", "--yes", "--delete-branches"))
+
+            assertEquals(0, exitCode, err.toString())
+            assertEquals("removed $merged\nkept branch feature/TASK-1 ($reason)\n", out.toString())
+        }
+    }
+
+    @Test
     fun `clean reports failures and exits with 1`() {
         val executor = repositoryExecutor { command, _ ->
             if (command.take(3) == listOf("git", "worktree", "remove")) Executor.fail(command, "is dirty") else null

@@ -35,6 +35,7 @@ class InMemoryFileManager(
     private val nodes = sortedMapOf<String, Node>("/" to Directory(0))
     private var clock = 0L
     val unreadable = mutableSetOf<String>()
+    val readOnly = mutableSetOf<String>()
 
     private fun tick(): Long = ++clock * 1000
 
@@ -122,7 +123,7 @@ class InMemoryFileManager(
 
     override fun isInside(root: String, path: String): Boolean {
         val realRoot = real(root) ?: return false
-        val existing = generateSequence(normalize(path)) { if (it == "/") null else parentOf(it) }.first { it == "/" || noFollow(it) != null }
+        val existing = nearestExisting(normalize(path))
         val realExisting = real(existing) ?: existing
         return isUnder(realExisting, realRoot)
     }
@@ -207,7 +208,18 @@ class InMemoryFileManager(
         place(path, File(text, tick()))
     }
 
-    override fun writeTextThroughLink(path: String, text: String) = writeText(real(path) ?: path, text)
+    override fun writeTextThroughLink(path: String, text: String) {
+        if (!canWriteThroughLink(path)) throw IOException("$path is read-only")
+        writeText(real(path) ?: path, text)
+    }
+
+    override fun canWriteThroughLink(path: String): Boolean {
+        val target = real(path) ?: return resolved(nearestExisting(parentOf(normalize(path)))) is Directory
+        return target !in readOnly
+    }
+
+    private fun nearestExisting(path: String): String =
+        generateSequence(path) { parentOf(it) }.first { it == "/" || noFollow(it) != null }
 
     override fun readText(path: String): String? =
         if (normalize(path) in unreadable) null else (resolved(path) as? File)?.content

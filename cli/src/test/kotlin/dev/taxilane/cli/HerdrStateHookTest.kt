@@ -8,6 +8,12 @@ import dev.taxilane.domain.model.AgentState
 import dev.taxilane.domain.model.AppLanguage
 import dev.taxilane.domain.usecase.HerdrAgentStateReporter
 import dev.taxilane.domain.usecase.HerdrSidebarColors
+import dev.taxilane.engine.fakeEnginePorts
+import dev.taxilane.infrastructure.HostNotificationSetup
+import dev.taxilane.infrastructure.TaxilaneFiles
+import java.io.File
+import java.nio.file.Files
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
@@ -23,7 +29,7 @@ class HerdrStateHookTest {
     }
     private val environment = mapOf("HERDR_ENV" to "1", "HERDR_PANE_ID" to "w1:p2")
     private fun hook(nested: Boolean = false) =
-        HerdrStateHook(HerdrAgentStateReporter(FakeHerdrClient(), { AppLanguage.ENGLISH }, { false }), HerdrSidebarColors(FakeHerdrClient(), FakeHerdrConfigSource(), InMemoryFileManager(), "/home/dev"), environment::get, launcher) { nested }
+        HerdrStateHook(HerdrAgentStateReporter(FakeHerdrClient(), { AppLanguage.ENGLISH }, { false }), HerdrSidebarColors(FakeHerdrClient(), FakeHerdrConfigSource(), InMemoryFileManager(), "/home/dev") {}, environment::get, launcher) { nested }
 
     @Test
     fun `a report without a known Claude process carries no pid`() {
@@ -67,5 +73,38 @@ class HerdrStateHookTest {
         listOf("{}", """{"background_tasks":[]}""", """{"background_tasks":"none"}""", """{"background_tasks":["subagent",{"type":["subagent"]},{}]}""").forEach {
             assertEquals(emptyList(), flagsFor(AgentState.DONE, it), it)
         }
+    }
+
+    @Test
+    fun `reports with a read-only Herdr config leave one entry in the diagnostics log`() = runTest {
+        val home = Files.createTempDirectory("herdr-read-only").toFile()
+        val environment = hostEnvironment(home.path)
+        val config = "/home/dev/.config/herdr/config.toml"
+        val files = InMemoryFileManager().apply { writeText(config, "[ui]\n") }
+        files.readOnly += config
+        val herdr = FakeHerdrClient()
+        val ports = fakeEnginePorts(fileManager = files, herdr = herdr)
+        val setup = HostNotificationSetup(environment, TaxilaneFiles(home.path), ports.executor)
+
+        repeat(3) { herdrStateHook(ports, environment, setup).run(HookHerdrState("w1:p2", it + 1L, AgentState.DONE)) }
+        val logged = File(home, ".taxilane/logs/diagnostics.log").readLines()
+        home.deleteRecursively()
+
+        assertEquals(1, logged.count { "BACKGROUND_TASK" in it && "sidebar colours" in it }, logged.toString())
+        assertEquals(3, herdr.reportedMetadata.size)
+        assertEquals(0, herdr.configReloads)
+    }
+
+    @Test
+    fun `a read-only Herdr config without a diagnostics log doesn't stop the report`() = runTest {
+        val config = "/home/dev/.config/herdr/config.toml"
+        val files = InMemoryFileManager().apply { writeText(config, "[ui]\n") }
+        files.readOnly += config
+        val herdr = FakeHerdrClient()
+
+        herdrStateHook(fakeEnginePorts(fileManager = files, herdr = herdr), hostEnvironment("/home/dev"), null).run(HookHerdrState("w1:p2", 1, AgentState.DONE))
+
+        assertEquals(1, herdr.reportedMetadata.size)
+        assertEquals("read-only", files.readText("/home/dev/.taxilane/herdr-sidebar-colors"))
     }
 }

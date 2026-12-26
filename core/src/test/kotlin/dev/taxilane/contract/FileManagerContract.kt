@@ -4,9 +4,11 @@ import dev.taxilane.domain.io.DirectoryListing
 import dev.taxilane.domain.io.FileManager
 import dev.taxilane.domain.io.SymbolicLinksNotSupported
 import dev.taxilane.domain.model.UnavailableReason
+import java.io.IOException
 import org.junit.Assume.assumeTrue
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
@@ -19,6 +21,8 @@ abstract class FileManagerContract {
     abstract val root: String
 
     abstract fun createDirectory(path: String)
+
+    abstract fun makeReadOnly(path: String)
 
     private fun at(relative: String): String = "$root/$relative"
 
@@ -97,6 +101,32 @@ abstract class FileManagerContract {
         assertFalse(files.isSymbolicLink(at("link.txt")))
         assertEquals("second", files.readText(at("link.txt")))
         assertEquals("first", files.readText(at("target.txt")))
+    }
+
+    @Test
+    fun `a link to a read-only file can't be written through and keeps its target`() {
+        files.writeText(at("store/config.toml"), "first")
+        link(at("store/config.toml"), at("app/config.toml"))
+        val writable = files.canWriteThroughLink(at("app/config.toml"))
+        makeReadOnly(at("store/config.toml"))
+        assertTrue(writable)
+        assertFalse(files.canWriteThroughLink(at("app/config.toml")))
+        assertFailsWith<IOException> { files.writeTextThroughLink(at("app/config.toml"), "second") }
+        assertEquals("first", files.readText(at("store/config.toml")))
+    }
+
+    @Test
+    fun `a missing file under a writable folder can be written`() {
+        assertTrue(files.canWriteThroughLink(at("new/folder/file.txt")))
+    }
+
+    @Test
+    fun `a missing file can't be written under a file or a broken folder link`() {
+        files.writeText(at("file"), "text")
+        assertFalse(files.canWriteThroughLink(at("file/folder/config.toml")))
+        link(at("gone"), at("folder"))
+        assertFalse(files.canWriteThroughLink(at("folder/config.toml")))
+        assertFailsWith<IOException> { files.writeTextThroughLink(at("folder/config.toml"), "text") }
     }
 
     @Test

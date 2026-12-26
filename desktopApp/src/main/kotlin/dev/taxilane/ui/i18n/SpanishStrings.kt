@@ -1088,6 +1088,8 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
     override fun groupKeptUncommitted(alias: String) = "$alias tiene cambios sin confirmar"
     override fun groupKeptStatusUnavailable(alias: String) = "el estado de $alias no está disponible"
     override fun groupKeptAgentRunning(alias: String, agents: List<String>) = "${agents.joinToString()} en ejecución en $alias"
+    override fun groupKeptWhole(reason: String) = "No se ha eliminado nada, porque un grupo se limpia entero: $reason"
+    override fun groupKeptPartly(reason: String) = "Parte del grupo se ha conservado, porque cambió mientras se eliminaba el resto: $reason"
     override fun groupRepositoryFailed(reason: String) = "falló: $reason"
     override fun groupRepositorySkipped(blockedBy: List<String>) =
         "no creado: ${blockedBy.joinToString()} " + (if (blockedBy.size == 1) "tiene" else "tienen") + " ficheros locales no disponibles"

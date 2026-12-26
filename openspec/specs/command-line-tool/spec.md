@@ -118,7 +118,7 @@ Every command SHALL work on the Git repository that contains the current directo
 - **THEN** its line says it's merged, and its JSON has `status.merged: true`
 
 ### Requirement: Clean up worktrees from the command line
-`taxilane clean` SHALL select the same worktrees as the desktop app's cleanup (clean and merged, or with a missing folder; never the main or a locked one) and only list them. With `--yes` it SHALL remove them, and with `--delete-branches` also delete their local branches when merged, reporting what was removed, kept and failed.
+`taxilane clean` SHALL select the same worktrees as the desktop app's cleanup (clean and merged, or with a missing folder; never the main or a locked one) and only list them. With `--yes` it SHALL remove them, and with `--delete-branches` also delete their local branches when merged, reporting what was removed, kept and failed. A kept branch SHALL be reported with its reason: not merged, or what stopped Git from checking or deleting it.
 
 #### Scenario: Without confirmation
 - **WHEN** the user runs `taxilane clean` and two worktrees qualify
@@ -135,6 +135,10 @@ Every command SHALL work on the Git repository that contains the current directo
 #### Scenario: A removal fails
 - **WHEN** removing one of the worktrees fails
 - **THEN** the others are still removed, the failure is reported on standard error and the command exits with code 1
+
+#### Scenario: A branch can't be checked
+- **WHEN** the user runs `taxilane clean --yes --delete-branches` and checking a branch runs out of time
+- **THEN** every removed worktree is reported, that branch is reported as kept with the reason, the options for the removed worktrees still run, and the command exits with code 0
 
 ### Requirement: Usage, version and exit codes
 `taxilane help` (or no arguments in the standalone distribution) SHALL print the commands and options; `taxilane --version` the version. An unknown command or option, or a missing argument, SHALL print a short usage error on standard error and exit with code 2.

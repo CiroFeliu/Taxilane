@@ -364,7 +364,7 @@ Un worktree donde se ejecuta un agente se lista como `kept <ruta> (claude is run
 
 | Opción | Además… |
 |---|---|
-| `--delete-branches` | Borra las ramas de los worktrees eliminados si están mergeadas en su [base](#base) registrada o en la rama principal del proyecto (`kept branch …` si no). |
+| `--delete-branches` | Borra las ramas de los worktrees eliminados si están mergeadas en su [base](#base) registrada o en la rama principal del proyecto (`kept branch … (<motivo>)` si no, también cuando Git no pudo comprobarla o borrarla). |
 | `--stop-gradle-daemons` | Para los daemons de Gradle ociosos cuya última build fue en un worktree eliminado. |
 | `--stop-maven-daemons` | Para los daemons de Maven ociosos cuya última build fue en un worktree eliminado (`would stop Maven daemon …` sin `--yes`). |
 | `--stop-emulators` | Para los emuladores de Android de los worktrees eliminados. |

@@ -111,6 +111,21 @@ class NioFileManagerTest {
     }
 
     @Test
+    fun `nothing can be written through a link in a read-only folder`() {
+        if (System.getProperty("os.name").startsWith("Windows")) return
+        val folder = root.resolve("store").createDirectories()
+        folder.resolve("config.toml").writeBytes("x".toByteArray())
+        folder.toFile().setWritable(false)
+
+        try {
+            assertFalse(fileManager.canWriteThroughLink(folder.resolve("config.toml").toString()))
+            assertFalse(fileManager.canWriteThroughLink(folder.resolve("missing/config.toml").toString()))
+        } finally {
+            folder.toFile().setWritable(true)
+        }
+    }
+
+    @Test
     fun `reads properties and treats a missing file as empty`() {
         val file = root.resolve("gradle.properties")
         file.writeBytes("org.gradle.caching=true\n# comment\norg.gradle.jvmargs=-Xmx2g\n".toByteArray())

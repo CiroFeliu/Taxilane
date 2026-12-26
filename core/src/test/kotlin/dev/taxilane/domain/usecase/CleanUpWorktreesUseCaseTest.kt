@@ -324,7 +324,7 @@ class CleanUpWorktreesUseCaseTest {
         val report = CleanUpWorktreesUseCase(config, executor)(listOf(first), mainBranch, deleteBranches = true).getOrThrow()
 
         assertEquals(listOf(first.path), report.removed)
-        assertEquals(listOf("feature/TASK-1"), report.keptBranches)
+        assertEquals(listOf(KeptBranch("feature/TASK-1", BranchDeletion.KeptNotMerged)), report.keptBranches)
         assertTrue(executor.executedCommands.none { it.take(3) == listOf("git", "branch", "-D") })
     }
 
@@ -338,14 +338,14 @@ class CleanUpWorktreesUseCaseTest {
             .getOrThrow()
 
         assertTrue(executor.executed("git", "branch", "-D", "--", "feature/TASK-1"))
-        assertEquals(listOf("feature/TASK-3"), report.keptBranches)
+        assertEquals(listOf(KeptBranch("feature/TASK-3", BranchDeletion.KeptNotMerged)), report.keptBranches)
     }
 
     @Test
     fun `keeps branches when there is no main branch`() = runTest {
         val report = CleanUpWorktreesUseCase(config, executor())(listOf(first), null, deleteBranches = true).getOrThrow()
 
-        assertEquals(listOf("feature/TASK-1"), report.keptBranches)
+        assertEquals(listOf(KeptBranch("feature/TASK-1", BranchDeletion.KeptNotMerged)), report.keptBranches)
     }
 
     @Test

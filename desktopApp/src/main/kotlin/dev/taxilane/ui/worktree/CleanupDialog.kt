@@ -187,24 +187,14 @@ fun CleanupIssues(report: CleanupReport, onDismiss: () -> Unit) {
         val description = strings.describe(it.error)
         RecordShownError(it.error, description.summary, description.details?.asPlainText())
     }
-    val lines = report.failures.map { strings.cleanupFailed(it.path, strings.describe(it.error).summary) } +
-        report.keptBranches.map { strings.branchKept(it) } +
+    val lines = report.failures.map { strings.cleanupFailed(it.path, it.reason(strings)) } +
+        report.keptBranches.map { it.describe(strings) } +
         report.composeDown?.failures.orEmpty().map { strings.composeProjectDownFailed(it.name, it.detail) } +
         report.composeResources?.failures.orEmpty().map { strings.composeResourceRemoveFailed(it.resource.name, it.detail) } +
         listOfNotNull(report.composeUnavailable?.let { strings.cleanupComposeKept(it) })
     Notice(
         kind = NoticeKind.WARNING,
         message = lines.joinToString("\n"),
-        onDismiss = onDismiss,
-        modifier = Modifier.padding(top = Spacing.sm),
-    )
-}
-
-@Composable
-fun AgentsUncheckedNotice(onDismiss: () -> Unit) {
-    Notice(
-        kind = NoticeKind.WARNING,
-        message = LocalStrings.current.cleanupAgentsUnchecked,
         onDismiss = onDismiss,
         modifier = Modifier.padding(top = Spacing.sm),
     )

@@ -364,7 +364,7 @@ A worktree where an agent is running is listed as `kept <path> (claude is runnin
 
 | Option | Also… |
 |---|---|
-| `--delete-branches` | Deletes the removed worktrees' branches if they're merged into their recorded [base](#base) or into the project's main branch (`kept branch …` otherwise). |
+| `--delete-branches` | Deletes the removed worktrees' branches if they're merged into their recorded [base](#base) or into the project's main branch (`kept branch … (<reason>)` otherwise, also when Git couldn't check or delete it). |
 | `--stop-gradle-daemons` | Stops the idle Gradle daemons whose last build was in a removed worktree. |
 | `--stop-maven-daemons` | Stops the idle Maven daemons whose last build was in a removed worktree (`would stop Maven daemon …` without `--yes`). |
 | `--stop-emulators` | Stops the removed worktrees' Android emulators. |
