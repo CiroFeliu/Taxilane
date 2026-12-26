@@ -150,6 +150,7 @@ Taxilane 1.0.0 keeps the ShogunAi names working until January 10, 2027, and the 
 - Keeping Claude Code's `settings.json` and the agents' instructions file linked when they are symbolic links, as Herdr's `config.toml` now is, once each write checks that a link in a repository can't lead it outside.
 - Matching the sessions Orca and the Herdr app report to their Claude processes by session id, once they report it, instead of in order of urgency.
 - Showing in the desktop app's Clean up the emulators it couldn't stop, as removing one worktree now does, and keeping a removal's resource release alive when its project's holder is replaced mid-release.
+- Finding running agents on Windows, which has no `ps` or `lsof`: today only the ones Herdr, its app and Orca report are known, and `status`, `clean` and `remove` say it on every run.
 
 ### The build turn everywhere
 

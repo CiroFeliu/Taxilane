@@ -12,10 +12,11 @@ internal class StatusFeed(
     private val listProjects: () -> List<Project>,
     private val configFor: suspend (String) -> ProjectConfig,
     private val out: Appendable,
+    private val err: Appendable,
 ) {
     suspend fun run(command: CliCommand.Status, directory: String): Int = when {
         command.watch -> StatusWatchCommand(reader, fileManager, WatchOutput(out, ::delay), TimeSource.Monotonic).run(watched(command.all, directory), command.intervalSeconds)
-        command.all -> StatusAllCommand(reader, listProjects, out).run(command.json)
+        command.all -> StatusAllCommand(reader, listProjects, out, err).run(command.json)
         else -> printOne(command.json, reader.read(directory))
     }
 
@@ -24,10 +25,11 @@ internal class StatusFeed(
 
     private fun printOne(json: Boolean, status: RepositoryStatus): Int {
         if (json) {
-            out.append(statusJson(status.repository, status.mainBranch, status.entries).compact()).append('\n')
+            out.append(statusJson(status.repository, status.mainBranch, status.entries, status.agentsProblem).compact()).append('\n')
         } else {
             status.entries.forEach { out.append(statusLine(it)).append('\n') }
         }
+        noteUncheckedAgents(err, status.agentsProblem)
         return TaxilaneCli.EXIT_OK
     }
 }

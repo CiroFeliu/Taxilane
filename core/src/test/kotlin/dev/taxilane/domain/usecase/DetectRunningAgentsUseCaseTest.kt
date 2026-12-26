@@ -12,6 +12,7 @@ import dev.taxilane.domain.model.OrcaWorktree
 import dev.taxilane.domain.FakeShellCommandExecutor
 import dev.taxilane.domain.FakeShellCommandExecutor.Companion.failure
 import dev.taxilane.domain.FakeShellCommandExecutor.Companion.success
+import dev.taxilane.domain.executor.CommandResult
 import dev.taxilane.domain.model.AgentLaunchConfig
 import dev.taxilane.domain.model.AgentSessionRecord
 import dev.taxilane.domain.model.AgentStateSource
@@ -184,6 +185,54 @@ class DetectRunningAgentsUseCaseTest {
         val agents = DetectRunningAgentsUseCase(executor)(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(listOf(RunningAgent("claude")), agents[nested.path])
+    }
+
+    private fun emptyLsof(exitCode: Int = 1, stillRunning: (List<String>) -> CommandResult) = FakeShellCommandExecutor { command ->
+        when {
+            command.first() == "lsof" -> success(command, stdout = "").copy(exitCode = exitCode)
+            "-x" in command -> stillRunning(command)
+            else -> success(command, stdout = psOutput)
+        }
+    }
+
+    @Test
+    fun `lsof finding none of the processes that still run fails the detection`() = runTest {
+        val executor = emptyLsof { success(it, stdout = "104 /Users/dev/.local/bin/codex") }
+
+        val error = assertIs<WorktreeError.ProcessListingFailed>(DetectRunningAgentsUseCase(executor)(config, worktrees).exceptionOrNull())
+
+        assertEquals("lsof", error.command.first())
+    }
+
+    @Test
+    fun `agents that all ended before lsof read them are not a failure`() = runTest {
+        val executor = emptyLsof { success(it, stdout = "101 -zsh") }
+
+        assertEquals(emptyMap(), DetectRunningAgentsUseCase(executor)(config, worktrees).getOrThrow())
+    }
+
+    @Test
+    fun `a process that took the number of an ended agent is not that agent`() = runTest {
+        val executor = emptyLsof { success(it, stdout = "100 -zsh\n103 claude") }
+
+        assertEquals(emptyMap(), DetectRunningAgentsUseCase(executor)(config, worktrees).getOrThrow())
+    }
+
+    @Test
+    fun `a second process listing that fails fails the detection`() = runTest {
+        val executor = emptyLsof { failure(it, exitCode = 1) }
+
+        val error = assertIs<WorktreeError.ProcessListingFailed>(DetectRunningAgentsUseCase(executor)(config, worktrees).exceptionOrNull())
+
+        assertEquals("ps", error.command.first())
+    }
+
+    @Test
+    fun `lsof that succeeds without any process is not a failure`() = runTest {
+        val executor = emptyLsof(exitCode = 0) { success(it, stdout = psOutput) }
+
+        assertEquals(emptyMap(), DetectRunningAgentsUseCase(executor)(config, worktrees).getOrThrow())
+        assertTrue(executor.executedCommands.none { "-x" in it })
     }
 
     @Test
