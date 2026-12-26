@@ -3,6 +3,7 @@ package dev.taxilane.cli
 import dev.taxilane.domain.model.InstallChannel
 import dev.taxilane.domain.model.LegacyLeftover
 import dev.taxilane.domain.model.LegacyMigrationReport
+import dev.taxilane.domain.model.hasInvisibleCharacters
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -110,5 +111,17 @@ class LegacyTextTest {
         assertFalse(LegacyText.RESTART in LegacyText.report(noRestart))
         assertEquals("false", LegacyText.json(listOf(launcher), noRestart)["restartNeeded"].toString())
         assertEquals("false", LegacyText.json(listOf(launcher), null)["restartNeeded"].toString())
+    }
+
+    @Test
+    fun `the texts escape a multirepo's declaration and the json output keeps it exact`() {
+        val path = "/projects/pro\u202Educt/.shogunai-multirepo.json"
+        val leftover = LegacyLeftover.MultirepoDeclaration(path)
+        val report = LegacyMigrationReport(listOf(leftover), emptyList(), emptyList(), emptyList(), listOf(path), listOf(path))
+        val texts = LegacyText.plan(listOf(leftover)) + LegacyText.report(report) + LegacyText.notice(listOf(leftover)) + LegacyText.agentLine(listOf(leftover))
+
+        assertTrue("- /projects/pro\\u202educt/.shogunai-multirepo.json: renamed to .taxilane-multirepo.json" in texts, texts.toString())
+        assertTrue(texts.none(::hasInvisibleCharacters), texts.toString())
+        assertTrue("\"label\":\"$path\"" in LegacyText.json(listOf(leftover), null).toString())
     }
 }

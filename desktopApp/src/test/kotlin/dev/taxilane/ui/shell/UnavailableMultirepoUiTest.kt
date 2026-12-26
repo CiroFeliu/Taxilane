@@ -126,4 +126,30 @@ class UnavailableMultirepoUiTest {
             assertTrue(language.multirepoUnavailable.isNotBlank())
         }
     }
+
+    private val odd = UnavailableMultirepo("/Volumes/pro\u202Educt", MultirepoUnavailability.FolderUnreachable)
+
+    @Test
+    fun `an unavailable multirepo shows the invisible characters of its name and folder escaped`() = runComposeUiTest {
+        setContent {
+            MaterialTheme {
+                UnavailableMultirepoView(odd, onTryAgain = {}, onRemove = {})
+                RemoveMultirepoDialog(odd, onConfirm = {}, onDismiss = {})
+            }
+        }
+
+        assertEquals("pro\\u202educt", unavailableSidebarFolder(odd).name)
+        assertEquals(odd.folder, unavailableSidebarFolder(odd).folder)
+        onNodeWithText("pro\\u202educt · ${strings.multirepoUnavailable}").assertExists()
+        onNodeWithText("/Volumes/pro\\u202educt", substring = true).assertExists()
+        onNodeWithText("\"pro\\u202educt\"", substring = true).assertExists()
+    }
+
+    @Test
+    fun `the reason of an unavailable multirepo is escaped and keeps its line breaks`() {
+        listOf(EnglishStrings, SpanishStrings).forEach { texts ->
+            assertTrue("fatal: a\\u200b\nhint: b" in texts.unavailabilityOf(folder, MultirepoUnavailability.ReadFailed("fatal: a\u200B\nhint: b")))
+            assertTrue("bad\\u3164" in texts.unavailabilityOf(folder, MultirepoUnavailability.InvalidDeclaration("bad\u3164")))
+        }
+    }
 }

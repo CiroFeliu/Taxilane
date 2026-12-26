@@ -19,7 +19,7 @@ A multirepo is declared by a `.taxilane-multirepo.json` file in a folder you cho
 }
 ```
 
-- `name` is optional: the name the multirepo is shown with in the sidebar, `taxilane multirepo show`, the agents' context and Herdr. Without it, the multirepo is named after its folder, which is handy when a workspace repository's folder isn't named after the product. Paths and aliases never depend on it. It can have at most 80 characters and no control or text-direction characters.
+- `name` is optional: the name the multirepo is shown with in the sidebar, `taxilane multirepo show`, the agents' context and Herdr. Without it, the multirepo is named after its folder, which is handy when a workspace repository's folder isn't named after the product. Paths and aliases never depend on it. It can have at most 80 characters and no control or invisible characters; U+FE0F, which emoji such as ⚙️ need, is allowed only after them. Invisible characters in a name or a path, such as those of the folder, are shown escaped (`\u202e`).
 - `repos` maps an alias (lowercase letters, digits and hyphens) to a repository's path, relative to the folder or absolute. The repositories don't need to share a parent folder.
 - `worktreesRoot` is a common folder under which each repository's worktrees folder is proposed as `<worktreesRoot>/<alias>`.
 - `defaultRepos` are the repositories `taxilane new <id>` covers when run in the multirepo folder.

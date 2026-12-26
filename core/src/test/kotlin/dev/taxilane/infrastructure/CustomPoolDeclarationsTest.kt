@@ -118,6 +118,7 @@ class CustomPoolDeclarationsTest {
         assertTrue(declare("""{ "URL": 1 }""").contains("\"pools.db.env.URL\" must be a string"))
         assertTrue(declare("""{ "URL": [] }""").contains("\"pools.db.env.URL\" must be a string"))
         assertTrue(declare("""{ "URL": "a\u0007" }""").contains("can't contain line breaks"))
+        assertTrue(declare("""{ "URL": "a\u3164" }""").contains("can't contain line breaks"))
     }
 
     @Test

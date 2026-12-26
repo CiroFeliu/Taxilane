@@ -3,6 +3,7 @@ package dev.taxilane.ui.i18n
 import dev.taxilane.domain.model.InstallChannel
 import dev.taxilane.domain.model.LegacyLeftover
 import dev.taxilane.domain.model.LegacyNames
+import dev.taxilane.domain.model.printable
 import dev.taxilane.domain.usecase.UserFolderMigrationError
 
 object SpanishLegacyMigrationStrings : LegacyMigrationStrings {
@@ -20,7 +21,7 @@ object SpanishLegacyMigrationStrings : LegacyMigrationStrings {
         is LegacyLeftover.UserFolder ->
             if (leftover.alongsideCurrent) "${leftover.path}: se borra, porque ya existe ~/.taxilane" else "${leftover.path}: se mueve a ~/.taxilane"
         is LegacyLeftover.RepositoryConfig -> "${leftover.path}: se renombra a .taxilane.json"
-        is LegacyLeftover.MultirepoDeclaration -> "${leftover.path}: se renombra a .taxilane-multirepo.json"
+        is LegacyLeftover.MultirepoDeclaration -> "${printable(leftover.path)}: se renombra a .taxilane-multirepo.json"
         is LegacyLeftover.Hooks -> "Hooks de ${LegacyNames.PRODUCT} en ${leftover.settingsPath}: se sustituyen por comandos taxilane hook y se actualizan"
         is LegacyLeftover.InitScript -> "${leftover.path}: se sustituye por su nombre de Taxilane"
         is LegacyLeftover.Launcher -> "El comando shogun de ${leftover.path}: se sustituye por taxilane y el comando shogun de transición"

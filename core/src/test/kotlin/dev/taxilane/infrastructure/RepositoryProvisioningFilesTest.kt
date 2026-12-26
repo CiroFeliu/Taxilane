@@ -531,6 +531,8 @@ class RepositoryProvisioningFilesTest {
             """{ "env": { "APP_NAME": "a\u202Eb" } }""",
             """{ "envFile": ".env\ntaxilane" }""",
             """{ "envFile": ".env\u200Btaxilane" }""",
+            """{ "envFile": ".env\u3164taxilane" }""",
+            """{ "env": { "APP_NAME": "a\uFE0Fb" } }""",
         ).forEach { content ->
             configFile.writeText(content)
             assertFailsWith<WorktreeError.InvalidRepositoryConfig>(content) { files.read(repository.toString()) }

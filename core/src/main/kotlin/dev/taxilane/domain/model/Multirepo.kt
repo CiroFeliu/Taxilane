@@ -198,6 +198,9 @@ data class Multirepo(
     val name: String
         get() = declaredName?.takeIf(::isValidMultirepoName) ?: folderName
 
+    val shownName: String
+        get() = printable(name)
+
     val declarationPath: String
         get() = joinPath(folder, MULTIREPO_FILE_NAME)
 
@@ -292,17 +295,13 @@ fun isValidMultirepoAlias(alias: String): Boolean = MULTIREPO_ALIAS.matches(alia
 private fun normalizeMultirepoFolder(folder: String): String =
     Path.of(folder).normalize().toString().replace('\\', '/').trimEnd('/').ifEmpty { "/" }
 
-private val UNSAFE_PATH_CHARACTER = Regex("[\\p{Cc}\\p{Cf}\\u2028\\u2029]")
-
-fun hasUnsafePathCharacters(path: String): Boolean = UNSAFE_PATH_CHARACTER.containsMatchIn(path)
-
 const val MAX_MULTIREPO_NAME_LENGTH = 80
 
-fun isValidMultirepoName(name: String): Boolean = name.length <= MAX_MULTIREPO_NAME_LENGTH && !hasUnsafePathCharacters(name)
+fun isValidMultirepoName(name: String): Boolean = name.length <= MAX_MULTIREPO_NAME_LENGTH && !hasInvisibleCharacters(name)
 
 private fun parsedPath(path: String): Path? = runCatching { Path.of(path) }.getOrNull()
 
-fun isValidMultirepoPath(path: String): Boolean = parsedPath(path) != null && !hasUnsafePathCharacters(path)
+fun isValidMultirepoPath(path: String): Boolean = parsedPath(path) != null && !hasInvisibleCharacters(path)
 
 fun resolveMultirepoPath(folder: String, path: String): String {
     val candidate = parsedPath(path) ?: return joinPath(folder, path)

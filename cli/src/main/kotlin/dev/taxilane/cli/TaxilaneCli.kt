@@ -500,8 +500,8 @@ class TaxilaneCli(
                     if (command.json) {
                         printJson(addedRepositoryJson(multirepo, added))
                     } else {
-                        out.line("added ${added.alias} (${added.path})" + if (added.registered) ", registered as a project" else "")
-                        out.line("worktrees of ${added.alias} go to ${added.project.config.worktreesRoot}")
+                        out.line("added ${added.alias} (${printable(added.path)})" + if (added.registered) ", registered as a project" else "")
+                        out.line("worktrees of ${added.alias} go to ${printable(added.project.config.worktreesRoot)}")
                     }
                     return EXIT_OK
                 }
@@ -523,7 +523,7 @@ class TaxilaneCli(
                 is MultirepoAction.WorktreesRoot -> configure.setWorktreesRoot(multirepo, absolute(action.folder)).getOrThrow()
                 MultirepoAction.Delete -> {
                     configure.delete(multirepo).getOrThrow()
-                    if (command.json) printJson(buildJsonObjectOf("deleted" to multirepo.declarationPath)) else out.line("deleted ${multirepo.declarationPath}")
+                    if (command.json) printJson(buildJsonObjectOf("deleted" to multirepo.declarationPath)) else out.line("deleted ${printable(multirepo.declarationPath)}")
                     return EXIT_OK
                 }
                 else -> multirepo
@@ -543,15 +543,15 @@ class TaxilaneCli(
         if (command.json) {
             printJson(multirepoJson(updated, configs, bases))
         } else {
-            out.line("${updated.name}  ${updated.folder}")
+            out.line("${updated.shownName}  ${printable(updated.folder)}")
             out.line(if (updated.approved) "approved on this machine" else "not approved on this machine; review it with 'taxilane multirepo trust'")
-            out.line("worktrees-root  ${updated.worktreesRoot}")
+            out.line("worktrees-root  ${printable(updated.worktreesRoot)}")
             updated.repositories.forEach { repository ->
                 val config = configs[repository.alias]
                 val details = listOfNotNull(
-                    repository.path,
+                    printable(repository.path),
                     worktreesDetail(config),
-                    bases[repository.alias]?.let { "base=$it" },
+                    bases[repository.alias]?.let { "base=${printable(it)}" },
                     "default".takeIf { repository.alias in updated.defaultRepos },
                     "workspace".takeIf { repository == updated.workspaceRepository },
                     "detected".takeIf { repository == updated.workspaceRepository && updated.workspaceDetected },
@@ -568,14 +568,14 @@ class TaxilaneCli(
 
     private fun worktreesDetail(config: ProjectConfig?): String {
         val worktreesRoot = config?.let { it.worktreesRoot.ifBlank { null } }
-        return if (worktreesRoot == null) "no-project" else "worktrees=$worktreesRoot"
+        return if (worktreesRoot == null) "no-project" else "worktrees=${printable(worktreesRoot)}"
     }
 
     private suspend fun initMultirepo(configure: ConfigureMultirepoUseCase, action: MultirepoAction.Init, json: Boolean): Int {
         val declaration = multirepoSource.read(workingDirectory)
         if (declaration == null) {
             val multirepo = configure.init(workingDirectory, action.worktreesRoot?.let(::absolute), action.name).getOrThrow()
-            if (json) printJson(multirepoJson(multirepo, emptyMap(), emptyMap())) else out.line(multirepo.declarationPath)
+            if (json) printJson(multirepoJson(multirepo, emptyMap(), emptyMap())) else out.line(printable(multirepo.declarationPath))
             return EXIT_OK
         }
         listOfNotNull("--worktrees-root".takeIf { action.worktreesRoot != null }, "--name".takeIf { action.name != null }).firstOrNull()?.let {
@@ -591,17 +591,17 @@ class TaxilaneCli(
             printJson(registeredMultirepoJson(registered))
         } else {
             out.line(
-                if (registered.trustedNow) "approved and registered the existing multirepo ${printable(multirepo.name)} (${printable(multirepo.declarationPath)})"
-                else "the multirepo ${printable(multirepo.name)} is already registered (${printable(multirepo.declarationPath)})",
+                if (registered.trustedNow) "approved and registered the existing multirepo ${multirepo.shownName} (${printable(multirepo.declarationPath)})"
+                else "the multirepo ${multirepo.shownName} is already registered (${printable(multirepo.declarationPath)})",
             )
-            registered.registeredProjects.forEach { out.line("registered ${it.name} as a project; its worktrees go to ${it.config.worktreesRoot}") }
+            registered.registeredProjects.forEach { out.line("registered ${printable(it.name)} as a project; its worktrees go to ${printable(it.config.worktreesRoot)}") }
         }
         return EXIT_OK
     }
 
     private fun worktreesFolderDecision(useWorktreesRoot: Boolean?, json: Boolean) = WorktreesFolderDecision { project, current, proposed ->
         useWorktreesRoot ?: (!json && confirm(
-            "Keep the new worktrees of $project in $proposed" + (if (current == null) "" else " instead of $current") + "? [y/N] ",
+            "Keep the new worktrees of ${printable(project)} in ${printable(proposed)}" + (if (current == null) "" else " instead of ${printable(current)}") + "? [y/N] ",
         ))
     }
 
@@ -687,7 +687,7 @@ class TaxilaneCli(
     private fun printSharedVariables(multirepo: Multirepo, json: Boolean): Int {
         when {
             json -> printJson(sharedVariablesListJson(multirepo))
-            multirepo.sharedTemplates.isEmpty() -> out.line("${multirepo.name} shares no variables")
+            multirepo.sharedTemplates.isEmpty() -> out.line("${multirepo.shownName} shares no variables")
             else -> sharedVariableLines(multirepo).forEach { out.line(it) }
         }
         return EXIT_OK
@@ -722,7 +722,7 @@ class TaxilaneCli(
         val multirepo = context.multirepo
         val aliases = command.repos ?: multirepo.defaultRepos
         if (aliases.isEmpty()) {
-            err.line("taxilane: ${multirepo.name} has no default repositories; pass --repos <alias>[,<alias>...]")
+            err.line("taxilane: ${multirepo.shownName} has no default repositories; pass --repos <alias>[,<alias>...]")
             return EXIT_USAGE
         }
         aliases.firstOrNull { it !in multirepo.aliases }?.let {
@@ -744,14 +744,14 @@ class TaxilaneCli(
             creation.repositories.forEach { result ->
                 when (result.outcome) {
                     GroupRepositoryOutcome.CREATED -> {
-                        out.line(result.path!!)
-                        err.line("${result.alias}: created ${result.path} on ${creation.branch}")
+                        val path = printable(result.path!!).also { out.line(it) }
+                        err.line("${result.alias}: created $path on ${printable(creation.branch)}")
                         podsLines(result.pods).forEach { err.line("taxilane: ${result.alias}: $it") }
                         noteSkipped(configs.getValue(result.alias).baseRepositoryPath, result.skippedPostCreateCommands, result.skippedVariables)
                     }
-                    GroupRepositoryOutcome.EXISTING -> err.line("${result.alias}: already in the group at ${result.path}")
+                    GroupRepositoryOutcome.EXISTING -> err.line("${result.alias}: already in the group at ${printable(result.path!!)}")
                     GroupRepositoryOutcome.FAILED -> err.line(
-                        "taxilane: ${result.alias}: couldn't create its worktree" + (if (result.path == null) "" else " (${result.path} kept)") + ": " +
+                        "taxilane: ${result.alias}: couldn't create its worktree" + result.path?.let { " (${printable(it)} kept)" }.orEmpty() + ": " +
                             groupFailureReason(result.error ?: IllegalStateException("unknown failure")),
                     )
                     GroupRepositoryOutcome.SKIPPED -> err.line("taxilane: ${result.alias}: ${skippedByLocalFiles(result.blockedBy)}")
@@ -786,7 +786,7 @@ class TaxilaneCli(
                 return EXIT_USAGE
             }
             GroupTarget.Missing -> {
-                err.line("taxilane: no group matches '$target' in ${multirepo.name}")
+                err.line("taxilane: no group matches '$target' in ${multirepo.shownName}")
                 return EXIT_FAILURE
             }
         }
@@ -798,7 +798,7 @@ class TaxilaneCli(
             openings.forEach { opening ->
                 opening.result
                     .onSuccess { out.line(openingLine(opening.path, it)) }
-                    .onFailure { err.line("taxilane: couldn't open ${opening.alias} (${opening.path}) in ${runner.id.displayName}: ${failureReason(it)}") }
+                    .onFailure { err.line("taxilane: couldn't open ${opening.alias} (${printable(opening.path)}) in ${runner.id.displayName}: ${failureReason(it)}") }
             }
         }
         return if (openings.all { it.result.isSuccess }) EXIT_OK else EXIT_FAILURE
@@ -828,9 +828,9 @@ class TaxilaneCli(
             }
             selection.candidates.forEach { group ->
                 out.line("would remove the group ${group.group.branch}")
-                group.worktrees.forEach { out.line("  would remove ${it.member.alias} ${it.member.worktree.path}") }
+                group.worktrees.forEach { out.line("  would remove ${it.member.alias} ${printable(it.member.worktree.path)}") }
             }
-            selection.loose.forEach { out.line("would remove ${it.member.alias} ${it.member.worktree.path}") }
+            selection.loose.forEach { out.line("would remove ${it.member.alias} ${printable(it.member.worktree.path)}") }
             val flags = listOfNotNull(
                 "--delete-branches".takeIf { command.deleteBranches },
                 "--stop-gradle-daemons".takeIf { command.stopGradleDaemons },

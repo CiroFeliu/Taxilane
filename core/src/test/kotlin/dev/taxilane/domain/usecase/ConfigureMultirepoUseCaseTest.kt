@@ -562,4 +562,21 @@ class ConfigureMultirepoUseCaseTest {
         assertTrue(UnknownMultirepoAlias("web", listOf("app", "api")).message.orEmpty().endsWith("its repositories are app, api"))
         assertTrue(UnknownMultirepoAlias("web", emptyList()).message.orEmpty().endsWith("its repositories are none"))
     }
+
+    @Test
+    fun `a path with invisible characters is never written to the declaration`() = runTest {
+        val odd = "/home/dev/projects/shop\u3164"
+        val fresh = assertIs<WorktreeError.InvalidMultirepo>(configure.init(odd, null).exceptionOrNull())
+        val before = world.source.declarations.toMap()
+        val moved = assertIs<WorktreeError.InvalidMultirepo>(configure.setWorktreesRoot(reviewed(), "/home/dev/w\u3164").exceptionOrNull())
+        world.git.repository(odd)
+        val added = assertIs<WorktreeError.InvalidMultirepo>(configure.addRepository(reviewed(), "shop", odd, answering(true)).exceptionOrNull())
+
+        assertTrue("choose another one with --worktrees-root" in fresh.detail, fresh.detail)
+        assertEquals("worktreesRoot contains control or invisible characters", moved.detail)
+        assertEquals("the path of 'shop' contains control or invisible characters", added.detail)
+        assertEquals(before, world.source.declarations.toMap())
+        assertTrue(asked.isEmpty())
+        assertTrue(configure.init(odd, "$odd/w").isSuccess)
+    }
 }

@@ -544,7 +544,7 @@ data class SidebarMultirepo(
 }
 
 fun unavailableSidebarFolder(multirepo: UnavailableMultirepo, collapsed: Boolean = false): SidebarMultirepo =
-    SidebarMultirepo(multirepo.folder, multirepo.name, emptyList(), ProjectActivity.NONE, collapsed, unavailable = multirepo.reason)
+    SidebarMultirepo(multirepo.folder, multirepo.shownName, emptyList(), ProjectActivity.NONE, collapsed, unavailable = multirepo.reason)
 
 fun multirepoChildLabels(membership: MultirepoMembership): Map<String, String> {
     val workspace = membership.multirepo.workspaceRepository ?: return emptyMap()
