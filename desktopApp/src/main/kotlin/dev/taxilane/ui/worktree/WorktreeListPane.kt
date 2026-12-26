@@ -350,10 +350,8 @@ private fun GroupState(holder: ProjectWorktrees, projectId: String, projectName:
             projectId = projectId,
         )
     }
-    if (holder.cleanupAgents.isUncheckedNoticeShown) {
-        Box(Modifier.padding(horizontal = Spacing.md)) {
-            AgentsUncheckedNotice(onDismiss = { holder.cleanupAgents.dismissUncheckedNotice() })
-        }
+    if (holder.cleanupAgents.hasNotice) {
+        Box(Modifier.padding(horizontal = Spacing.md)) { Column { CleanupAgentsNotices(holder.cleanupAgents) } }
     }
     holder.cleanupIssues?.let { report ->
         Box(Modifier.padding(horizontal = Spacing.md)) {

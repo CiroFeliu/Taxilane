@@ -17,13 +17,10 @@ sealed class WorktreeError(override val message: String, cause: Throwable? = nul
     class LocalFilesUnavailable(val basePath: String, val files: List<UnavailableLocalFile>) :
         WorktreeError(localFilesUnavailableMessage(basePath, files))
 
-    class GitCommandFailed(
-        val command: List<String>,
-        val exitCode: Int,
-        val errorOutput: String,
-    ) : WorktreeError(
+    class GitCommandFailed(val command: List<String>, val exitCode: Int, val errorOutput: String, cause: Throwable? = null) : WorktreeError(
         "Git command failed (exit code $exitCode): ${command.joinToString(" ")}" +
             if (errorOutput.isNotBlank()) "\n$errorOutput" else "",
+        cause,
     )
 
     class RepositoryNotFound(val path: String) :

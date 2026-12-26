@@ -1311,7 +1311,7 @@ class TaxilaneCli(
             removeComposeVolumes = downCompose && command.removeComposeVolumes,
         ).getOrThrow()
         report.removed.forEach { say("removed $it") }
-        report.keptBranches.forEach { say("kept branch $it (not merged)") }
+        report.keptBranches.forEach { say("kept branch ${it.name} (${it.outcome.keptReason()})") }
         report.failures.forEach { err.line("taxilane: couldn't remove ${it.path}: ${it.error.message}") }
         report.herdrFailures.forEach { err.line(herdrCloseFailure(it.path, it.error)) }
         report.orcaFailures.forEach { err.line(orcaCloseFailure(it.path, it.error)) }
@@ -1323,7 +1323,7 @@ class TaxilaneCli(
         val compose = ComposeTeardown(report.composeDown, report.composeUnavailable, report.composeResources)
         reportComposeTeardown(compose, "the Compose projects were kept", say, ::warn)
         val deletedBranches = if (command.deleteBranches) {
-            candidates.filter { it.path in report.removed }.mapNotNull { it.branch }.filterNot { it in report.keptBranches }
+            candidates.filter { it.path in report.removed }.mapNotNull { it.branch }.filterNot { branch -> report.keptBranches.any { it.name == branch } }
         } else {
             emptyList()
         }

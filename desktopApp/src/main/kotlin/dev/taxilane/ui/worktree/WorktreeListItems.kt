@@ -117,7 +117,7 @@ private fun projectListItems(board: WorktreeBoard): List<ListItem> = board.group
 }
 
 private val ProjectWorktrees.hasNotice: Boolean
-    get() = loadState is ProjectLoadState.Failed || error != null || cleanupIssues != null || cleanupAgents.isUncheckedNoticeShown || herdrCloseFailures.isNotEmpty() || orcaCloseFailures.isNotEmpty() || herdrApp.closeFailures.isNotEmpty() ||
+    get() = loadState is ProjectLoadState.Failed || error != null || cleanupIssues != null || cleanupAgents.hasNotice || herdrCloseFailures.isNotEmpty() || orcaCloseFailures.isNotEmpty() || herdrApp.closeFailures.isNotEmpty() ||
         headlessStopFailures.isNotEmpty() || resourceReleases.failures.isNotEmpty() ||
         keptBranchNotice != null
 

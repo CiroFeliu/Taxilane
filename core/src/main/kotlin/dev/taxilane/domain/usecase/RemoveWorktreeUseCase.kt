@@ -61,7 +61,7 @@ class RemoveWorktreeUseCase(
         val appFailure = closing.herdrAppFailure
             ?: if (closing.closedHerdrAppSpaces) null else closeHerdrAppSpaces.close(appHolders, listOf(worktreePath)).firstOrNull()?.error
         val compose = if (downComposeProject) composeTeardown(listOf(worktreePath), removeComposeVolumes) else null
-        val branch = branchToDelete?.let { deleteBranch(it, forceBranchDeletion) }
+        val branch = branchToDelete?.let { keptOnFailure { deleteBranch(it, forceBranchDeletion) } }
         WorktreeRemoval(herdrFailure, branch, closing.headlessAppFailure, orcaFailure, appFailure, closing.poolReleaseFailures, closing.avds, compose)
     }
 

@@ -1,5 +1,6 @@
 package dev.taxilane.domain.usecase
 
+import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.executor.CommandResult
 import dev.taxilane.domain.executor.CommandTimeouts
 import dev.taxilane.domain.executor.ShellCommandExecutor
@@ -20,7 +21,7 @@ import kotlin.coroutines.cancellation.CancellationException
 
 data class CleanupReport(
     val removed: List<String>,
-    val keptBranches: List<String>,
+    val keptBranches: List<KeptBranch>,
     val failures: List<CleanupFailure>,
     val herdrFailures: List<CleanupFailure> = emptyList(),
     val orcaFailures: List<CleanupFailure> = emptyList(),
@@ -33,6 +34,8 @@ data class CleanupReport(
     val composeUnavailable: String? = null,
     val composeResources: ComposeLeftoversReport? = null,
 )
+
+data class KeptBranch(val name: String, val outcome: BranchDeletion)
 
 data class CleanupFailure(val path: String, val error: WorktreeError)
 
@@ -94,7 +97,7 @@ class CleanUpWorktreesUseCase(
         val workspaces = closeHerdrWorkspaces?.openWorkspaces(candidates.map { it.path }).orEmpty()
         val orcaTerminals = closeOrcaTerminals?.withTerminals(candidates.filterNot { it.isPrunable }.map { it.path }).orEmpty()
         val appHolders = closeHerdrAppSpaces.holders(candidates.filterNot { it.isPrunable }.map { it.path })
-        val keptBranches = mutableListOf<String>()
+        val keptBranches = mutableListOf<KeptBranch>()
         val failures = mutableListOf<CleanupFailure>()
 
         val removedWorktrees = mutableListOf<Worktree>()
@@ -127,13 +130,15 @@ class CleanUpWorktreesUseCase(
                 throw error
             } catch (error: WorktreeError) {
                 failures += CleanupFailure(worktree.path, error)
+            } catch (error: CommandExecutionException) {
+                failures += CleanupFailure(worktree.path, error.toGitFailure())
             }
         }
 
         val missing = candidates.filter { it.isPrunable }
         if (missing.isNotEmpty()) {
-            val prune = git("worktree", "prune")
-            if (prune.isSuccess) {
+            val pruneFailure = pruneFailure()
+            if (pruneFailure == null) {
                 removedWorktrees += missing
                 removeAvds?.let { avdRemoval ->
                     missing.forEach { worktree ->
@@ -143,7 +148,7 @@ class CleanUpWorktreesUseCase(
                     }
                 }
             } else {
-                failures += missing.map { CleanupFailure(it.path, prune.toError()) }
+                failures += missing.map { CleanupFailure(it.path, pruneFailure) }
             }
         }
 
@@ -153,7 +158,8 @@ class CleanUpWorktreesUseCase(
 
         if (deleteBranches) {
             removedWorktrees.mapNotNull { it.branch }.forEach { branch ->
-                if (deleteBranchIfContained(executor, config, branch, mainBranch) != BranchDeletion.Deleted) keptBranches += branch
+                val outcome = keptOnFailure { deleteBranchIfContained(executor, config, branch, mainBranch) }
+                if (outcome != BranchDeletion.Deleted) keptBranches += KeptBranch(branch, outcome)
             }
         }
 
@@ -176,9 +182,22 @@ class CleanUpWorktreesUseCase(
         )
     }
 
+    private suspend fun pruneFailure(): WorktreeError? = try {
+        git("worktree", "prune").takeUnless { it.isSuccess }?.toError()
+    } catch (error: CommandExecutionException) {
+        error.toGitFailure()
+    }
+
     private suspend fun git(vararg args: String) =
         executor.executeWithin(listOf("git", *args), CommandTimeouts.LOCAL_WORK, workingDirectory = config.baseRepositoryPath)
 
     private fun CommandResult.toError() =
         WorktreeError.GitCommandFailed(command, exitCode, stderr)
+
+    private fun CommandExecutionException.toGitFailure(): WorktreeError =
+        WorktreeError.GitCommandFailed(command, NO_EXIT_CODE, message, cause = this)
+
+    private companion object {
+        const val NO_EXIT_CODE = -1
+    }
 }
