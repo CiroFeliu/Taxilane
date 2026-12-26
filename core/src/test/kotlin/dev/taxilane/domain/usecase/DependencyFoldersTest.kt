@@ -77,6 +77,23 @@ class DependencyFoldersTest {
     }
 
     @Test
+    fun `a failed first creation that leaves its folder is interrupted until it is created again`() = runTest {
+        create(succeeds = false)
+        assertInterrupted()
+
+        create()
+        assertPresent()
+    }
+
+    @Test
+    fun `a folder installed by hand after a failed creation that left none is present`() = runTest {
+        folders.creating(worktree, "node_modules", { it }) { false }
+        install()
+
+        assertPresent()
+    }
+
+    @Test
     fun `a cancelled or failed creation is interrupted in the same process too`() = runTest {
         listOf(CancellationException("closed"), IOException("disk full")).forEach { error ->
             assertFailsWith(error::class) {

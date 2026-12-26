@@ -208,6 +208,7 @@ Provisioning and bounded resources for the stacks where a fresh worktree is furt
 - Emptying the list of use cases that discard a failure without reporting it.
 - A machine-wide state lock that can be awaited without pinning a thread, so cancelling a device acquisition reaches the work done under the lock.
 - Recognising a dependency installer that outlives a Taxilane that was force-quit, so the next provisioning waits for it instead of running a second one in the same folder.
+- Recognising a dependency folder the user repaired by hand after a failed install, so the next provisioning leaves it alone instead of installing over it.
 - Letting cancellations through in the command-line tool and the desktop app as `core` now does, where `runCatching` still turns one into an ordinary failure.
 - Running the Linux job of the `Tests` workflow under a virtual display (`xvfb-run`), so the desktop tests that need a display also run on Linux in pull requests and not only in the `Quality` analysis on `develop`.
 
