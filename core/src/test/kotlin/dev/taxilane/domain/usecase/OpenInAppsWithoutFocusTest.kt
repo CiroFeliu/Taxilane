@@ -248,6 +248,15 @@ class OpenInAppsWithoutFocusTest {
     }
 
     @Test
+    fun `the device is attached after the terminal, since Orca adds no emulator tab to a worktree without tabs`() = runTest {
+        val client = FakeOrcaClient()
+
+        orca(client, emulator = "emulator-5556").open()
+
+        assertEquals(listOf("create:${task.path}", "attach:${task.path}:emulator-5556"), client.events)
+    }
+
+    @Test
     fun `a live agent in Orca keeps the device its view shows`() = runTest {
         val client = orcaWithAgent()
 

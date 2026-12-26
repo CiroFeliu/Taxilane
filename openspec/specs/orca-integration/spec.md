@@ -632,7 +632,7 @@ With `--no-focus`, when opening in Orca starts an agent, it SHALL attach the dev
 
 #### Scenario: Emulator running
 - **WHEN** the worktree has no live agent, its emulator `emulator-5556` is running and the user runs `taxilane open TASK-123 --orca --no-focus --json`
-- **THEN** `emulator-5556` is attached to the worktree in Orca, the JSON has `"emulator": "emulator-5556"`, and the tab shown doesn't change
+- **THEN** the worktree has a background tab in Orca with `emulator-5556`, even if it had no tabs before, the JSON has `"emulator": "emulator-5556"`, and the tab shown doesn't change
 
 #### Scenario: Live agent
 - **WHEN** the worktree has a live agent and its emulator running, and the user runs `taxilane open TASK-123 --orca --no-focus --json`
