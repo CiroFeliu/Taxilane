@@ -32,15 +32,16 @@ class OpenWorktreeInOrcaUseCase(
         val repo = launcher.registeredRepo(config.baseRepositoryPath)
         if (orca.worktrees(repo.id).none { launcher.samePath(it.path, worktree.path) }) orca.showExternalWorktrees(repo.id)
         val workspace = OrcaWorkspace.Worktree(worktree.path)
-        val shownBefore = if (launcher.takesFocus) showRunningDevice(workspace, worktree.path) else ShownDevices()
-        if (!newSession) launcher.useLiveAgent(workspace, worktree.path, sessionName)?.let { return@runSuspendCatching shownBefore.applyTo(it) }
+        val live = if (newSession) null else launcher.useLiveAgent(workspace, worktree.path, sessionName)
+        if (live != null) {
+            return@runSuspendCatching if (launcher.takesFocus) showRunningDevice(workspace, worktree.path).applyTo(live) else live
+        }
 
         val variables = resolveEnvironment(config.baseRepositoryPath, worktree.path).getOrThrow().variables
         val opening = launcher.start(workspace, worktree.path, agent.resolvedCommand(), agent.displayName, sessionName) { named ->
             if (usesPowerShell) EnvironmentCommand.powershell(variables, named) else EnvironmentCommand.posix(variables, named)
         }
-        val shown = if (launcher.takesFocus) shownBefore else showRunningDevice(workspace, worktree.path)
-        shown.applyTo(opening)
+        showRunningDevice(workspace, worktree.path).applyTo(opening)
     }
 
     private suspend fun showRunningDevice(workspace: OrcaWorkspace, worktreePath: String): ShownDevices {
@@ -57,7 +58,7 @@ class OpenWorktreeInOrcaUseCase(
     }
 
     private suspend fun attached(workspace: OrcaWorkspace, device: String): String? =
-        runSuspendCatching { orca.attachEmulator(workspace, device, launcher.takesFocus) }.map { device }.getOrNull()
+        runSuspendCatching { orca.attachEmulator(workspace, device, focus = false) }.map { device }.getOrNull()
 
     private data class ShownDevices(
         val emulator: String? = null,

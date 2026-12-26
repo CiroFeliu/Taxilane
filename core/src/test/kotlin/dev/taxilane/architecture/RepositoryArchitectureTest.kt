@@ -83,6 +83,11 @@ class RepositoryArchitectureTest {
     }
 
     @Test
+    fun `the engine is assembled without defaults`() {
+        assertEquals(emptyList(), EngineDefaults.violations(tree, ENGINE_DEFAULT_EXCEPTIONS))
+    }
+
+    @Test
     fun `use cases throw only typed errors`() {
         assertEquals(emptyList(), TypedThrows.violations(tree, TYPED_THROW_EXCEPTIONS))
     }

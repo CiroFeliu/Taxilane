@@ -1,5 +1,6 @@
 package dev.taxilane.cli
 
+import dev.taxilane.engine.fakeEngineOptions
 import dev.taxilane.domain.FakeAndroidSdk
 import dev.taxilane.domain.FakeAppleSimulators
 import dev.taxilane.domain.FakeDerivedDataSource
@@ -28,7 +29,6 @@ import dev.taxilane.domain.model.RepositoryProvisioning
 import dev.taxilane.domain.model.RepositoryProviders
 import dev.taxilane.domain.model.ResourceSettings
 import dev.taxilane.domain.model.XcodeProvider
-import dev.taxilane.engine.EngineOptions
 import dev.taxilane.engine.TaxilaneEngine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -130,7 +130,7 @@ class XcodeSwiftBuildCommandsTest {
                 environment = hostEnvironment(),
                 swiftBuilds = builds,
             ),
-            EngineOptions(clock = { now }),
+            fakeEngineOptions(clock = { now }),
         ),
         workingDirectory = base,
         out = out,

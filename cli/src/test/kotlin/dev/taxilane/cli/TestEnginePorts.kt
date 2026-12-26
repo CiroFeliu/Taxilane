@@ -1,5 +1,8 @@
 package dev.taxilane.cli
 
+import dev.taxilane.domain.io.HotMcpLaunchReader
+import dev.taxilane.domain.io.HerdrAppPreferenceRepository
+import dev.taxilane.domain.io.HerdrAppWorktreeStore
 import dev.taxilane.domain.executor.ShellCommandExecutor
 import dev.taxilane.domain.io.AgentSessionStore
 import dev.taxilane.domain.FakeAndroidCli
@@ -130,6 +133,10 @@ fun cliEnginePorts(
     dyldCaches: DyldCacheSource = DyldCacheSource.NONE,
     herdrApp: HerdrAppClient = HerdrAppClient.NONE,
     herdrAppConfig: HerdrAppConfigSource = HerdrAppConfigSource.NONE,
+    hostOs: HostOs = HostOs.MACOS,
+    herdrAppWorktrees: HerdrAppWorktreeStore = HerdrAppWorktreeStore.NONE,
+    herdrAppPreferences: HerdrAppPreferenceRepository = HerdrAppPreferenceRepository.NONE,
+    hotMcpLaunchReader: HotMcpLaunchReader = HotMcpLaunchReader.NONE,
     claudeSessions: ClaudeSessionRegistry = FileClaudeSessionRegistry(
         claudeSessionsDirectory(environment.variable("CLAUDE_CONFIG_DIR"), environment.home),
     ),
@@ -181,4 +188,8 @@ fun cliEnginePorts(
     dyldCaches = dyldCaches,
     herdrApp = herdrApp,
     herdrAppConfig = herdrAppConfig,
+    hostOs = hostOs,
+    herdrAppWorktrees = herdrAppWorktrees,
+    herdrAppPreferences = herdrAppPreferences,
+    hotMcpLaunchReader = hotMcpLaunchReader,
 )

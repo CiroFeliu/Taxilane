@@ -80,31 +80,60 @@ object RunnerConstruction {
     private fun String.isInPackage(packageName: String): Boolean = this == packageName || startsWith("$packageName.")
 }
 
-object UseCaseDefaults {
+class ConstructorDefaults(private val listName: String, private val advice: String) {
 
-    fun defaults(tree: SourceTree): Map<ClassDeclaration, List<Parameter>> =
-        tree.production("core").filter { it.path.startsWith(USECASE_SOURCES) }
-            .flatMap { Declarations.classes(it) }
-            .filter { it.name.endsWith("UseCase") }
-            .associateWith { useCase -> useCase.parameters.filter { it.hasDefault } }
+    fun defaults(classes: List<ClassDeclaration>): Map<ClassDeclaration, List<Parameter>> =
+        classes.associateWith { declaration -> declaration.parameters.filter { it.hasDefault } }
 
-    fun violations(tree: SourceTree, exceptions: Map<String, Int>): List<String> {
-        val defaults = defaults(tree)
-        val counts = defaults.entries.associate { (useCase, parameters) -> useCase.name to parameters.size }
-        val unlisted = defaults.filterKeys { it.name !in exceptions }.flatMap { (useCase, parameters) ->
-            parameters.map { "${useCase.source.location(it.line)}: ${useCase.name}'s parameter ${it.name} has a default value; pass it from the engine" }
+    fun violations(classes: List<ClassDeclaration>, exceptions: Map<String, Int>): List<String> {
+        val defaults = defaults(classes)
+        val counts = defaults.entries.associate { (declaration, parameters) -> declaration.name to parameters.size }
+        val unlisted = defaults.filterKeys { it.name !in exceptions }.flatMap { (declaration, parameters) ->
+            parameters.map { "${declaration.source.location(it.line)}: ${declaration.name}'s parameter ${it.name} has a default value; $advice" }
         }
         val listed = exceptions.mapNotNull { (name, listed) ->
             val count = counts[name]
             when {
-                count == null -> stale(name, "no longer exists, remove it from the use case default exceptions")
+                count == null -> stale(name, "no longer exists, remove it from the $listName")
                 count > listed -> stale(name, "has $count parameters with a default value, over its listed $listed")
-                count == 0 -> stale(name, "has no parameter with a default value, remove it from the use case default exceptions")
+                count == 0 -> stale(name, "has no parameter with a default value, remove it from the $listName")
                 count < listed -> stale(name, "has $count parameters with a default value, lower its entry from $listed to $count")
                 else -> null
             }
         }
         return unlisted + listed
+    }
+}
+
+object UseCaseDefaults {
+
+    private val rule = ConstructorDefaults("use case default exceptions", "pass it from the engine")
+
+    private fun useCases(tree: SourceTree): List<ClassDeclaration> =
+        tree.production("core").filter { it.path.startsWith(USECASE_SOURCES) }
+            .flatMap { Declarations.classes(it) }
+            .filter { it.name.endsWith("UseCase") }
+
+    fun defaults(tree: SourceTree): Map<ClassDeclaration, List<Parameter>> = rule.defaults(useCases(tree))
+
+    fun violations(tree: SourceTree, exceptions: Map<String, Int>): List<String> = rule.violations(useCases(tree), exceptions)
+}
+
+object EngineDefaults {
+
+    private val rule = ConstructorDefaults("engine default exceptions", "pass it where the engine is assembled")
+    private val required = setOf("EnginePorts", "EngineOptions", "TaxilaneEngine")
+    private val suffixes = listOf("AgentLauncher", "AgentRunner")
+
+    fun violations(tree: SourceTree, exceptions: Map<String, Int>): List<String> {
+        val classes = tree.production("core").flatMap { Declarations.classes(it) }
+        val checked = classes.filter { declaration ->
+            declaration.name in required ||
+                declaration.source.path.startsWith(USECASE_SOURCES) && suffixes.any { declaration.name.endsWith(it) }
+        }
+        val missing = (required - checked.map { it.name }.toSet())
+            .map { stale(it, "not found in core; the engine default rule checks it by name, update the rule") }
+        return missing + rule.violations(checked, exceptions)
     }
 }
 

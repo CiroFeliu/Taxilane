@@ -32,7 +32,8 @@ class AgentRunnerFactory(
     fun orca(takesFocus: Boolean): OrcaAgentRunner = OrcaAgentRunner(
         ports.orca,
         engine.resolveEnvironment,
-        OrcaAgentLauncher(ports.orca, sessionNaming(), takesFocus = takesFocus),
+        OrcaAgentLauncher(ports.orca, sessionNaming(), timeout = agentStartTimeout, takesFocus = takesFocus),
+        usesPowerShell = isWindows,
         runningEmulator = engine.readEmulatorStates::runningSerial,
         runningSimulator = engine.readSimulatorStates::runningUdid,
         heldPhysicalDevice = engine.physicalDeviceLedger::connectedAndroidSerial,

@@ -71,13 +71,13 @@ class TaxilaneEngineTest {
 
     @Test
     fun `the engine tells a Mac host from the DerivedData source`() {
-        assertTrue(TaxilaneEngine(fakeEnginePorts(derivedData = FakeDerivedDataSource(supported = true))).isMac)
-        assertFalse(TaxilaneEngine(fakeEnginePorts(derivedData = FakeDerivedDataSource(supported = false))).isMac)
+        assertTrue(fakeEngine(fakeEnginePorts(derivedData = FakeDerivedDataSource(supported = true))).isMac)
+        assertFalse(fakeEngine(fakeEnginePorts(derivedData = FakeDerivedDataSource(supported = false))).isMac)
     }
 
     @Test
     fun `the default options pause for real and keep no environment cache`() = runTest {
-        val options = EngineOptions()
+        val options = EngineOptions(reportDiagnostic = {})
 
         options.pauseWhileWaiting(Duration.ZERO)
         options.pauseWhileStartingApp(0)
@@ -95,7 +95,7 @@ class TaxilaneEngineTest {
                 provisioningSource = provisioning(RepositoryProviders(gradle = GradleProvider(daemonMaxHeap = "2g"))),
                 trust = FakeRepositoryTrust(approvesEverything = true),
             ),
-            EngineOptions(environmentCache = cache),
+            fakeEngineOptions(environmentCache = cache),
         )
 
         engine.resolveEnvironment(repository, task, reserve = false).getOrThrow()
@@ -106,7 +106,7 @@ class TaxilaneEngineTest {
 
     @Test
     fun `the headless app of a worktree is looked up under its Git admin directory`() = runTest {
-        val engine = TaxilaneEngine(
+        val engine = fakeEngine(
             fakeEnginePorts(
                 executor = gitExecutor,
                 provisioningSource = provisioning(RepositoryProviders(desktopApp = DesktopAppProvider(":desktopApp"))),
@@ -119,7 +119,7 @@ class TaxilaneEngineTest {
 
     @Test
     fun `the desktop turn and physical devices start empty`() = runTest {
-        val engine = TaxilaneEngine(fakeEnginePorts(executor = gitExecutor))
+        val engine = fakeEngine(fakeEnginePorts(executor = gitExecutor))
 
         assertTrue(engine.readDesktopTurn().isSuccess)
         assertTrue(engine.readPhysicalDevices().isSuccess)
@@ -127,7 +127,7 @@ class TaxilaneEngineTest {
 
     @Test
     fun `custom pools resolve the worktree's repository and start empty`() = runTest {
-        val engine = TaxilaneEngine(fakeEnginePorts(executor = gitExecutor))
+        val engine = fakeEngine(fakeEnginePorts(executor = gitExecutor))
 
         assertIs<CustomPoolFailure>(engine.acquireCustomPool(task, "db").exceptionOrNull())
         assertFalse(gitExecutor.commands.any { it.take(2) == listOf("git", "config") })
@@ -140,7 +140,7 @@ class TaxilaneEngineTest {
     fun `a build runs in a slot of the build turn and gives it back`() = runTest {
         val runner = FakeForegroundCommandRunner(exitCode = 0)
         val slots = FakeBuildTurnStore()
-        val engine = TaxilaneEngine(fakeEnginePorts(executor = gitExecutor, buildTurns = slots, foregroundCommands = runner))
+        val engine = fakeEngine(fakeEnginePorts(executor = gitExecutor, buildTurns = slots, foregroundCommands = runner))
 
         val run = engine.runInBuildTurn("/home/dev/projects/main-repo", "/home/dev/projects/main-repo", listOf("./gradlew", "test")).getOrThrow()
 
@@ -152,7 +152,7 @@ class TaxilaneEngineTest {
 
     @Test
     fun `a project's use cases check its base repository before listing`() = runTest {
-        val listed = TaxilaneEngine(fakeEnginePorts(fileManager = FakeFileManager())).project(config).listWorktrees()
+        val listed = fakeEngine(fakeEnginePorts(fileManager = FakeFileManager())).project(config).listWorktrees()
 
         assertIs<WorktreeError.BaseRepositoryNotFound>(listed.exceptionOrNull())
     }
@@ -160,13 +160,13 @@ class TaxilaneEngineTest {
     @Test
     fun `a project's creation asks the given approval`() = runTest {
         val approval = FakeRepositoryApproval(ApprovalDecision.SKIP)
-        val project = TaxilaneEngine(fakeEnginePorts()).project(config)
+        val project = fakeEngine(fakeEnginePorts()).project(config)
 
         assertSame(config, project.config)
         project.create(approval)
         project.createFromBranch(approval)
         project.provision(approval)
-        TaxilaneEngine(fakeEnginePorts()).createGroup(approval)
+        fakeEngine(fakeEnginePorts()).createGroup(approval)
     }
 
     private val herdrCheckout = "/home/dev/.herdr/worktrees/main-repo/feature-login"
@@ -191,7 +191,7 @@ class TaxilaneEngineTest {
             projectRepository = FakeProjectRepository(listOf(Project("p1", "main-repo", config))),
             provisioningRecords = records,
         ).copy(herdrApp = FakeHerdrAppClient(), herdrAppConfig = FakeHerdrAppConfigSource(), herdrAppWorktrees = store)
-        return TaxilaneEngine(ports, EngineOptions(clock = { Instant.parse("2026-12-10T12:00:00Z") }, reportDiagnostic = reportDiagnostic))
+        return TaxilaneEngine(ports, fakeEngineOptions(clock = { Instant.parse("2026-12-10T12:00:00Z") }, reportDiagnostic = reportDiagnostic))
     }
 
     private fun pendingHerdrCheckout() =
@@ -273,7 +273,7 @@ class TaxilaneEngineTest {
         val reported = mutableListOf<DiagnosticEntry>()
         fun remove(path: String, app: FakeHerdrAppClient, root: String?) {
             val ports = fakeEnginePorts().copy(herdrApp = app, herdrAppConfig = FakeHerdrAppConfigSource(root), herdrAppWorktrees = unwritable)
-            TaxilaneEngine(ports, EngineOptions(reportDiagnostic = reported::add)).closeHerdrAppSpaces.beforeRemoving(path)
+            TaxilaneEngine(ports, fakeEngineOptions(reportDiagnostic = reported::add)).closeHerdrAppSpaces.beforeRemoving(path)
         }
 
         remove("/home/dev/projects/main-repo-worktrees/TASK-1", FakeHerdrAppClient(), "/home/dev/.herdr/worktrees")

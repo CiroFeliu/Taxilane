@@ -207,7 +207,7 @@ class GroupStateAndContextTest {
         val resolveEnvironment = ResolveWorktreeEnvironmentUseCase(world.git, FakeRepositoryProvisioningSource(), FakeEnvironmentStateStore(), FakePortProbe(), trust = FakeRepositoryTrust(approvesEverything = true))
         val group = DetectGroupsUseCase(world.git)(world.members()).groups.single()
 
-        val openings = OpenGroupInHerdrUseCase(herdr, resolveEnvironment)(group)
+        val openings = OpenGroupInHerdrUseCase(herdr, resolveEnvironment, herdrLauncher(herdr))(group)
 
         assertIs<WorktreeError.HerdrNotInstalled>(openings[0].result.exceptionOrNull())
         assertEquals(HerdrOutcome.OPENED, openings[1].result.getOrThrow().outcome)
@@ -248,7 +248,7 @@ class GroupStateAndContextTest {
     private suspend fun openGroup(herdr: FakeHerdrClient): List<GroupOpening> {
         val resolveEnvironment = ResolveWorktreeEnvironmentUseCase(world.git, FakeRepositoryProvisioningSource(), FakeEnvironmentStateStore(), FakePortProbe(), trust = FakeRepositoryTrust(approvesEverything = true))
         val group = DetectGroupsUseCase(world.git)(world.members()).groups.single()
-        return OpenGroupInHerdrUseCase(herdr, resolveEnvironment)(group)
+        return OpenGroupInHerdrUseCase(herdr, resolveEnvironment, herdrLauncher(herdr))(group)
     }
 
     @Test
@@ -257,13 +257,13 @@ class GroupStateAndContextTest {
         val resolveEnvironment = ResolveWorktreeEnvironmentUseCase(world.git, FakeRepositoryProvisioningSource(), FakeEnvironmentStateStore(), FakePortProbe(), trust = FakeRepositoryTrust(approvesEverything = true))
         val group = DetectGroupsUseCase(world.git)(world.members()).groups.single()
 
-        val openings = OpenGroupInHerdrUseCase(herdr, resolveEnvironment)(group)
+        val openings = OpenGroupInHerdrUseCase(herdr, resolveEnvironment, herdrLauncher(herdr))(group)
 
         assertEquals(HerdrOutcome.FOCUSED, openings[0].result.getOrThrow().outcome)
         assertIs<WorktreeError.HerdrAgentNotStarted>(openings[1].result.exceptionOrNull())
     }
 
-    private fun posix(herdr: FakeHerdrClient) = HerdrAgentLauncher(herdr, usesPowerShell = false)
+    private fun posix(herdr: FakeHerdrClient) = herdrLauncher(herdr, usesPowerShell = false)
 
     private val inProduct get() = "cd -- ${ShellQuoting.posix(world.folder)} && "
 
@@ -296,7 +296,7 @@ class GroupStateAndContextTest {
                 HerdrPane("w5:p2", "w5", world.folder, agent = "claude", agentStatus = "idle"),
             ),
         )
-        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w5:p2", "claude"), OpenMultirepoAgentInHerdrUseCase(open)(multirepo).getOrThrow())
+        assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w5:p2", "claude"), OpenMultirepoAgentInHerdrUseCase(open, herdrLauncher(open))(multirepo).getOrThrow())
         assertEquals(listOf("w5:p2"), open.focusedAgents)
         assertTrue(open.createdWorkspaces.isEmpty() && open.ran.isEmpty())
     }
@@ -355,7 +355,9 @@ class GroupStateAndContextTest {
     fun `the multirepo agent that doesn't start fails`() = runTest {
         val multirepo = Multirepo(world.folder, world.declaration, approved = true, localAgent = AgentLaunchConfig(agentCommand = "claude", useHeadroom = false))
 
-        val error = OpenMultirepoAgentInHerdrUseCase(FakeHerdrClient(startsAgents = false))(multirepo).exceptionOrNull()
+        val herdr = FakeHerdrClient(startsAgents = false)
+
+        val error = OpenMultirepoAgentInHerdrUseCase(herdr, herdrLauncher(herdr))(multirepo).exceptionOrNull()
 
         assertIs<WorktreeError.HerdrAgentNotStarted>(error)
         assertEquals("plain1:p1", error.paneId)
@@ -365,7 +367,7 @@ class GroupStateAndContextTest {
     fun `each member of a group gets its own session name`() = runTest {
         val herdr = FakeHerdrClient()
         val registry = FakeClaudeSessionRegistry(started = herdr::startedClaudeSessions)
-        val launcher = HerdrAgentLauncher(herdr, registry = registry, isClaudeProcessAlive = { true })
+        val launcher = herdrLauncher(herdr, registry = registry, isClaudeProcessAlive = { true })
         val resolveEnvironment = ResolveWorktreeEnvironmentUseCase(world.git, FakeRepositoryProvisioningSource(), FakeEnvironmentStateStore(), FakePortProbe(), trust = FakeRepositoryTrust(approvesEverything = true))
         val group = DetectGroupsUseCase(world.git)(world.members()).groups.single()
 
@@ -379,12 +381,12 @@ class GroupStateAndContextTest {
     fun `the multirepo agent reports its session name when opened, started or focused`() = runTest {
         val multirepo = Multirepo(world.folder, world.declaration, approved = true, localAgent = AgentLaunchConfig(agentCommand = "claude", useHeadroom = false))
         val fresh = FakeHerdrClient()
-        val freshLauncher = HerdrAgentLauncher(fresh, registry = FakeClaudeSessionRegistry(started = fresh::startedClaudeSessions), isClaudeProcessAlive = { true })
+        val freshLauncher = herdrLauncher(fresh, registry = FakeClaudeSessionRegistry(started = fresh::startedClaudeSessions), isClaudeProcessAlive = { true })
 
         assertEquals("product", OpenMultirepoAgentInHerdrUseCase(fresh, freshLauncher)(multirepo).getOrThrow().sessionName)
 
         val started = FakeHerdrClient(workspaces = listOf(HerdrWorkspace("w5", "product", null)), panes = listOf(HerdrPane("w5:p1", "w5", world.folder)))
-        val startedLauncher = HerdrAgentLauncher(started, registry = FakeClaudeSessionRegistry(started = started::startedClaudeSessions), isClaudeProcessAlive = { true })
+        val startedLauncher = herdrLauncher(started, registry = FakeClaudeSessionRegistry(started = started::startedClaudeSessions), isClaudeProcessAlive = { true })
 
         assertEquals("product", OpenMultirepoAgentInHerdrUseCase(started, startedLauncher)(multirepo).getOrThrow().sessionName)
 
@@ -394,7 +396,7 @@ class GroupStateAndContextTest {
         )
         val registry = FakeClaudeSessionRegistry(listOf(ClaudeSession(42, world.folder, "product")))
 
-        val focused = OpenMultirepoAgentInHerdrUseCase(open, HerdrAgentLauncher(open, registry = registry, isClaudeProcessAlive = { true }))(multirepo).getOrThrow()
+        val focused = OpenMultirepoAgentInHerdrUseCase(open, herdrLauncher(open, registry = registry, isClaudeProcessAlive = { true }))(multirepo).getOrThrow()
 
         assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w5:p2", "claude", "product"), focused)
     }

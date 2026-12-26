@@ -76,5 +76,7 @@ sealed interface OrcaEmulatorView {
 
     data object Unsupported : OrcaEmulatorView
 
+    data object NoTerminals : OrcaEmulatorView
+
     data class Failed(val message: String) : OrcaEmulatorView
 }

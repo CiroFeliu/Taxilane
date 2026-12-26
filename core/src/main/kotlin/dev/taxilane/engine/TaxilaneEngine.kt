@@ -100,7 +100,7 @@ import dev.taxilane.domain.model.sameDirectory
 
 class TaxilaneEngine(
     val ports: EnginePorts,
-    val options: EngineOptions = EngineOptions(),
+    val options: EngineOptions,
 ) {
     private val executor = ports.executor
     private val fileManager = ports.fileManager

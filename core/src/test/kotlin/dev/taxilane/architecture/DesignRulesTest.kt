@@ -168,6 +168,38 @@ class DesignRulesTest {
         )
     }
 
+    private fun engineClasses(ports: String = "EnginePorts") = arrayOf(
+        core("domain/io/EnginePorts.kt", "dev.taxilane.domain.io", "data class $ports(val executor: ShellCommandExecutor)"),
+        core("engine/EngineOptions.kt", "dev.taxilane.engine", "data class EngineOptions(val clock: () -> Instant = Instant::now)"),
+        core("engine/TaxilaneEngine.kt", "dev.taxilane.engine", "class TaxilaneEngine(val ports: EnginePorts)"),
+    )
+
+    @Test
+    fun `defaults of launchers, runners and the engine's classes fail unless listed with their count`() {
+        val launcher = useCase("ZellijAgentLauncher.kt", "class ZellijAgentLauncher(", "    val takesFocus: Boolean = true,", ")")
+        val runner = useCase("ZellijAgentRunner.kt", "class ZellijAgentRunner(val a: Int = 1, val b: Int = 2) : AgentRunner")
+        val lowered = useCase("OtherAgentRunner.kt", "class OtherAgentRunner(val a: Int = 1, val b: Int) : AgentRunner")
+        val unrelated = useCase("Naming.kt", "class Naming(val registry: Registry? = null)")
+        val exceptions = mapOf("EngineOptions" to 1, "ZellijAgentRunner" to 1, "OtherAgentRunner" to 2, "GoneAgentRunner" to 1)
+        assertEquals(
+            listOf(
+                "${launcher.path}:4: ZellijAgentLauncher's parameter takesFocus has a default value; pass it where the engine is assembled",
+                "ZellijAgentRunner: has 2 parameters with a default value, over its listed 1",
+                "OtherAgentRunner: has 1 parameters with a default value, lower its entry from 2 to 1",
+                "GoneAgentRunner: no longer exists, remove it from the engine default exceptions",
+            ),
+            EngineDefaults.violations(tree(*engineClasses(), launcher, runner, lowered, unrelated), exceptions),
+        )
+    }
+
+    @Test
+    fun `a renamed engine class fails instead of leaving the rule`() {
+        assertEquals(
+            listOf("EnginePorts: not found in core; the engine default rule checks it by name, update the rule"),
+            EngineDefaults.violations(tree(*engineClasses(ports = "Ports")), mapOf("EngineOptions" to 1)),
+        )
+    }
+
     @Test
     fun `typed errors are the sealed exception hierarchies and their subclasses`() {
         val errors = core(

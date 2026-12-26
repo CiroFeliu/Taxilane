@@ -62,7 +62,7 @@ class OpenWorktreeInHerdrAppUseCaseTest {
         registry: FakeClaudeSessionRegistry? = null,
         usesPowerShell: Boolean = false,
         inside: (String, String) -> Boolean = { path, root -> path == root || path.startsWith("$root/") },
-    ) = HerdrAppAgentLauncher(
+    ) = herdrAppLauncher(
         app,
         ClaudeSessionNaming(registry, isClaudeProcessAlive = { true }, timeout = 10.seconds),
         usesPowerShell = usesPowerShell,

@@ -5,14 +5,17 @@ object Ratchet {
     private val capsBlock = Regex("""val FILE_LENGTH_CAPS[^=]*=\s*mapOf\((.*?)\n\)""", RegexOption.DOT_MATCHES_ALL)
     private val capEntry = Regex("""(\w+)\("([^"]+)"\)\s+to\s+(\d+)""")
     private val baselineEntry = Regex("<ID>(.*?)</ID>")
-    private val defaultsBlock = Regex("""val USE_CASE_DEFAULT_EXCEPTIONS[^=]*=\s*mapOf\((.*?)\n\)""", RegexOption.DOT_MATCHES_ALL)
+    private val defaultsBlocks = listOf("USE_CASE_DEFAULT_EXCEPTIONS", "ENGINE_DEFAULT_EXCEPTIONS")
+        .associateWith { Regex("""val $it[^=]*=\s*mapOf\((.*?)\n\)""", RegexOption.DOT_MATCHES_ALL) }
     private val defaultsEntry = Regex(""""(\w+)"\s+to\s+(\d+)""")
     private val discardsBlock = Regex("""val DISCARDED_FAILURE_EXCEPTIONS[^=]*=\s*mapOf\((.*?)\n\)""", RegexOption.DOT_MATCHES_ALL)
     private val legacyFakeCap = Regex("""const val LEGACY_FILE_MANAGER_FAKE_USERS = (\d+)""")
 
     fun counts(exceptionsText: String): Map<String, Int> {
-        val block = defaultsBlock.find(exceptionsText)?.groupValues?.get(1).orEmpty()
-        val defaults = defaultsEntry.findAll(block).associate { "USE_CASE_DEFAULT_EXCEPTIONS[${it.groupValues[1]}]" to it.groupValues[2].toInt() }
+        val defaults = defaultsBlocks.flatMap { (list, pattern) ->
+            val block = pattern.find(exceptionsText)?.groupValues?.get(1).orEmpty()
+            defaultsEntry.findAll(block).map { "$list[${it.groupValues[1]}]" to it.groupValues[2].toInt() }
+        }.toMap()
         val discardsText = discardsBlock.find(exceptionsText)?.groupValues?.get(1).orEmpty()
         val discards = capEntry.findAll(discardsText).associate { "DISCARDED_FAILURE_EXCEPTIONS[${it.groupValues[2]}]" to it.groupValues[3].toInt() }
         val legacy = legacyFakeCap.find(exceptionsText)?.let { mapOf("LEGACY_FILE_MANAGER_FAKE_USERS" to it.groupValues[1].toInt()) }.orEmpty()

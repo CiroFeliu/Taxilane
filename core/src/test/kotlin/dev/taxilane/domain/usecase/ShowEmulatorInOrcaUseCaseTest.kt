@@ -2,6 +2,7 @@ package dev.taxilane.domain.usecase
 
 import dev.taxilane.domain.FakeOrcaClient
 import dev.taxilane.domain.model.OrcaEmulatorView
+import dev.taxilane.domain.model.OrcaTerminal
 import dev.taxilane.domain.model.OrcaWorktree
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.io.OrcaClient
@@ -17,13 +18,14 @@ class ShowEmulatorInOrcaUseCaseTest {
 
     private val worktree = "/home/dev/projects/worktrees/TASK-8"
     private val listed = listOf(OrcaWorktree(worktree, createdByOrca = false))
+    private val terminals = mapOf(worktree to listOf(OrcaTerminal("term_1", worktree)))
 
     private fun useCase(orca: FakeOrcaClient, samePath: (String, String) -> Boolean = { first, second -> first == second }) =
         ShowEmulatorInOrcaUseCase(orca, samePath)
 
     @Test
     fun `a worktree open in Orca shows its emulator`() = runTest {
-        val orca = FakeOrcaClient(psRows = listed)
+        val orca = FakeOrcaClient(psRows = listed, terminals = terminals)
 
         assertEquals(OrcaEmulatorView.Shown, useCase(orca)(worktree, "emulator-5556"))
         assertEquals(listOf(worktree to "emulator-5556"), orca.attachedEmulators)
@@ -38,10 +40,39 @@ class ShowEmulatorInOrcaUseCaseTest {
 
     @Test
     fun `a worktree open in Orca shows its simulator by UDID`() = runTest {
-        val orca = FakeOrcaClient(psRows = listed)
+        val orca = FakeOrcaClient(psRows = listed, terminals = terminals)
 
         assertEquals(OrcaEmulatorView.Shown, useCase(orca)(worktree, SIMULATOR_UDID) { false })
         assertEquals(listOf(worktree to SIMULATOR_UDID), orca.attachedEmulators)
+    }
+
+    @Test
+    fun `a worktree without terminals in Orca gets its device attached but isn't reported as showing it`() = runTest {
+        val orca = FakeOrcaClient(psRows = listed)
+
+        assertEquals(OrcaEmulatorView.NoTerminals, useCase(orca)(worktree, SIMULATOR_UDID))
+        assertEquals(listOf(worktree to SIMULATOR_UDID), orca.attachedEmulators)
+    }
+
+    @Test
+    fun `a terminal opened while the device is attached doesn't count as showing it`() = runTest {
+        val fake = FakeOrcaClient(psRows = listed)
+        val orca = object : OrcaClient by fake {
+            override suspend fun attachEmulator(workspace: OrcaWorkspace, device: String, focus: Boolean) {
+                fake.attachEmulator(workspace, device, focus)
+                fake.createTerminal(workspace, "zsh", "zsh", focus = false)
+            }
+        }
+
+        assertEquals(OrcaEmulatorView.NoTerminals, ShowEmulatorInOrcaUseCase(orca)(worktree, SIMULATOR_UDID))
+    }
+
+    @Test
+    fun `terminals Orca can't list fail with its message after attaching the device`() = runTest {
+        val orca = FakeOrcaClient(psRows = listed, terminalsFailure = WorktreeError.OrcaCommandFailed(listOf("orca"), "runtime_unavailable"))
+
+        assertEquals(OrcaEmulatorView.Failed("runtime_unavailable"), useCase(orca)(worktree, "emulator-5556"))
+        assertEquals(listOf(worktree to "emulator-5556"), orca.attachedEmulators)
     }
 
     @Test
@@ -68,7 +99,7 @@ class ShowEmulatorInOrcaUseCaseTest {
 
     @Test
     fun `an other device lookup that fails counts as not running`() = runTest {
-        val orca = FakeOrcaClient(psRows = listed)
+        val orca = FakeOrcaClient(psRows = listed, terminals = terminals)
 
         val view = useCase(orca)(worktree, SIMULATOR_UDID) { throw IllegalStateException("adb is gone") }
 
@@ -118,7 +149,10 @@ class ShowEmulatorInOrcaUseCaseTest {
 
     @Test
     fun `the worktree path is matched after resolving symbolic links`() = runTest {
-        val orca = FakeOrcaClient(psRows = listOf(OrcaWorktree("/private/tmp/worktrees/TASK-8", createdByOrca = false)))
+        val orca = FakeOrcaClient(
+            psRows = listOf(OrcaWorktree("/private/tmp/worktrees/TASK-8", createdByOrca = false)),
+            terminals = mapOf("/tmp/worktrees/TASK-8" to listOf(OrcaTerminal("term_1", "/tmp/worktrees/TASK-8"))),
+        )
         val canonical = { path: String -> path.replace(Regex("^/tmp/"), "/private/tmp/") }
 
         val view = useCase(orca) { first, second -> canonical(first) == canonical(second) }("/tmp/worktrees/TASK-8", "emulator-5556")

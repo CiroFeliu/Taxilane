@@ -1,10 +1,11 @@
 package dev.taxilane.cli
 
+import dev.taxilane.engine.fakeEngineOptions
 import dev.taxilane.domain.cloneName
-import dev.taxilane.engine.EngineOptions
 import dev.taxilane.engine.TaxilaneEngine
 import dev.taxilane.domain.ScriptedShellCommandExecutor
 import dev.taxilane.domain.model.WorktreeError
+import dev.taxilane.domain.model.OrcaTerminal
 import dev.taxilane.domain.model.OrcaWorktree
 import java.time.Instant
 import dev.taxilane.domain.model.ResourceLimits
@@ -150,7 +151,7 @@ class EnvironmentCommandsTest {
                 deviceWaitQueue = waitQueue,
                 processLiveness = FakeProcessLiveness(),
             ),
-            EngineOptions(
+            fakeEngineOptions(
                 clock = { clock },
                 pauseWhileWaiting = { pause ->
             clock = clock.plus(pause)
@@ -182,7 +183,8 @@ class EnvironmentCommandsTest {
         ),
     )
 
-    private fun openInOrca() = FakeOrcaClient(psRows = listOf(OrcaWorktree(linked, createdByOrca = false)))
+    private fun openInOrca(terminals: List<OrcaTerminal> = listOf(OrcaTerminal("term_1", linked))) =
+        FakeOrcaClient(psRows = listOf(OrcaWorktree(linked, createdByOrca = false)), terminals = mapOf(linked to terminals))
 
     @Test
     fun `simulator start creates and boots the worktree's simulator`() {
@@ -345,7 +347,7 @@ class EnvironmentCommandsTest {
     fun `emulator start shows the emulator in Orca when the worktree is open there, keeping standard output`() {
         store.writePorts("$common/worktrees/TASK-123", mapOf("emulator" to 5554))
         androidSdk.states["emulator-5554"] = EmulatorState.RUNNING
-        val orca = FakeOrcaClient(psRows = listOf(OrcaWorktree(linked, createdByOrca = false)))
+        val orca = openInOrca()
 
         assertEquals(0, cli(withEmulator(), orca = orca).run(listOf("emulator", "start")))
 
@@ -380,7 +382,7 @@ class EnvironmentCommandsTest {
         assertEquals("", err.toString())
 
         out.clear()
-        val orca = FakeOrcaClient(psRows = listOf(OrcaWorktree(linked, createdByOrca = false)))
+        val orca = openInOrca()
         assertEquals(0, cli(withEmulator(), orca = orca).run(listOf("emulator", "start", "--json")))
         assertEquals("\"shown\"", jsonOut().getValue("orcaView").toString())
 
@@ -428,6 +430,33 @@ class EnvironmentCommandsTest {
         assertEquals(0, cli(withSimulator(), orca = openInOrca()).run(listOf("simulator", "status", "--json")))
         assertFalse("orcaView" in jsonOut())
     }
+
+    @Test
+    fun `simulator start doesn't say Orca shows the simulator in a worktree without terminals`() {
+        val orca = openInOrca(terminals = emptyList())
+
+        assertEquals(0, cli(withSimulator(), orca = orca).run(listOf("simulator", "start", "--json")))
+
+        assertEquals("\"no-terminals\"", jsonOut().getValue("orcaView").toString())
+        assertEquals(noTerminalsNote("UDID-1"), err.toString())
+        assertEquals(listOf(linked to "UDID-1"), orca.attachedEmulators)
+    }
+
+    @Test
+    fun `emulator start doesn't say Orca shows the emulator in a worktree without terminals`() {
+        store.writePorts("$common/worktrees/TASK-123", mapOf("emulator" to 5554))
+        androidSdk.states["emulator-5554"] = EmulatorState.RUNNING
+        val orca = openInOrca(terminals = emptyList())
+
+        assertEquals(0, cli(withEmulator(), orca = orca).run(listOf("emulator", "start", "--json")))
+
+        assertEquals("\"no-terminals\"", jsonOut().getValue("orcaView").toString())
+        assertEquals(noTerminalsNote("emulator-5554"), err.toString())
+        assertEquals(listOf(linked to "emulator-5554"), orca.attachedEmulators)
+    }
+
+    private fun noTerminalsNote(device: String) =
+        "taxilane: $device may not be in Orca's emulator view: Orca lists no terminal in the worktree; open one there and run this command again\n"
 
     @Test
     fun `emulator start leaves Orca alone while the worktree's simulator is booted`() {

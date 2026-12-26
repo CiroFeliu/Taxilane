@@ -1,6 +1,6 @@
 package dev.taxilane.cli
 
-import dev.taxilane.engine.TaxilaneEngine
+import dev.taxilane.engine.fakeEngine
 import dev.taxilane.domain.ScriptedShellCommandExecutor
 import dev.taxilane.domain.model.FlutterProvider
 import dev.taxilane.domain.model.NodeProvider
@@ -105,7 +105,7 @@ class GuideCommandsTest {
         herdrApp: dev.taxilane.domain.io.HerdrAppClient = dev.taxilane.domain.io.HerdrAppClient.NONE,
         findExecutable: (String) -> String? = { null },
     ) = TaxilaneCli(
-        engine = TaxilaneEngine(
+        engine = fakeEngine(
             cliEnginePorts(
                 executor = executor,
                 fileManager = files,

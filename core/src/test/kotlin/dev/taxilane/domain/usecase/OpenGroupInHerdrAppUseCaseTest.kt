@@ -41,7 +41,7 @@ class OpenGroupInHerdrAppUseCaseTest {
     private fun runner(app: FakeHerdrAppClient) = HerdrAppAgentRunner(
         app,
         resolveEnvironment,
-        HerdrAppAgentLauncher(app, usesPowerShell = false, inside = { path, root -> path == root || path.startsWith("$root/") }),
+        herdrAppLauncher(app, usesPowerShell = false, inside = { path, root -> path == root || path.startsWith("$root/") }),
     )
 
     private suspend fun group() = DetectGroupsUseCase(world.git)(world.members()).groups.single()
@@ -131,10 +131,5 @@ class OpenGroupInHerdrAppUseCaseTest {
         val app = FakeHerdrAppClient(windowRunning = false, startsWindow = false)
 
         assertIs<HerdrAppError.NotStarted>(runner(app).openMultirepoAgent(multirepo).exceptionOrNull())
-    }
-
-    @Test
-    fun `the default launcher is built from the client`() {
-        assertEquals(RunnerId.HERDR_APP, HerdrAppAgentRunner(FakeHerdrAppClient(), resolveEnvironment).id)
     }
 }

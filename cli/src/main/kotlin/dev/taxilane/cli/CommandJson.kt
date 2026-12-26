@@ -632,6 +632,7 @@ internal val OrcaEmulatorView.jsonValue: String
         OrcaEmulatorView.NotOpen -> "not-open"
         OrcaEmulatorView.Skipped -> "skipped"
         OrcaEmulatorView.Unsupported -> "unsupported"
+        OrcaEmulatorView.NoTerminals -> "no-terminals"
         is OrcaEmulatorView.Failed -> "failed"
     }
 

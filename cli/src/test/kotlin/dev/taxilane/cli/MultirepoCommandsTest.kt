@@ -1,6 +1,6 @@
 package dev.taxilane.cli
 
-import dev.taxilane.engine.TaxilaneEngine
+import dev.taxilane.engine.fakeEngine
 import dev.taxilane.domain.FakeAgentSessionStore
 import dev.taxilane.domain.FakeClaudeSessionRegistry
 import dev.taxilane.domain.FakeAndroidSdk
@@ -123,7 +123,7 @@ class MultirepoCommandsTest {
         executor: ShellCommandExecutor = git,
         files: dev.taxilane.domain.io.FileManager = fileManager,
     ) = TaxilaneCli(
-        engine = TaxilaneEngine(
+        engine = fakeEngine(
             cliEnginePorts(
                 executor = executor,
                 fileManager = files,
