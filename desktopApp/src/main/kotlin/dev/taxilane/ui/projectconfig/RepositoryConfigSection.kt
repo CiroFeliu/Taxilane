@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.taxilane.domain.model.RepositoryProvisioning
 import dev.taxilane.domain.model.SuggestedProvider
+import dev.taxilane.domain.model.printable
 import dev.taxilane.ui.components.Field
 import dev.taxilane.ui.worktree.ApprovalSubjectLines
 import dev.taxilane.ui.components.IconAction
@@ -71,7 +72,7 @@ fun RepositoryConfigSection(viewModel: ProjectConfigViewModel, modifier: Modifie
 private fun UnreadableRepositoryConfig(state: RepositoryProvisioningState.Unreadable, viewModel: ProjectConfigViewModel) {
     val strings = LocalStrings.current
     Text(
-        strings.repositoryConfigUnreadable(state.path) + (state.detail?.let { "\n$it" } ?: ""),
+        strings.repositoryConfigUnreadable(state.path) + state.detail?.let { "\n${printable(it)}" }.orEmpty(),
         color = TaxilaneTheme.status.danger.color,
     )
     Text(

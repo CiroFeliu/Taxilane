@@ -48,7 +48,7 @@ fun nodeDependenciesLine(dependencies: NodeDependencies): String = when (depende
     is NodeDependencies.Installed -> "node dependencies: installed with ${dependencies.manager.id}"
     NodeDependencies.Present -> "node dependencies: node_modules already present"
     is NodeDependencies.Needed -> "node dependencies needed: ${nodeDependenciesReason(dependencies.reason)}" +
-        dependencies.project?.let { "; run '${ShellQuoting.posixCommand(it.installCommand)}' in the worktree" }.orEmpty()
+        dependencies.project?.let { "; run '${ShellQuoting.shownCommand(it.installCommand)}' in the worktree" }.orEmpty()
 }
 
 const val NODE_INSTALL_APPROVAL_LINE = "Installs Node dependencies with the repository's package manager (npm ci, pnpm, yarn or bun install)"

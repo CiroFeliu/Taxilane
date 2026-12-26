@@ -326,8 +326,6 @@
     <ID>UnusedParameter:SimulatorSettingsSection.kt:modifier: Modifier = Modifier</ID>
     <ID>UnusedPrivateProperty:AppContainer.kt:AppContainer$private val gradleUserHome = ports.gradleUserHome</ID>
     <ID>UnusedPrivateProperty:WorktreeBoard.kt:WorktreeBoard$val</ID>
-    <ID>UseOrEmpty:ProjectSettingsView.kt:state.detail?.let { "\n$it" } ?: ""</ID>
-    <ID>UseOrEmpty:RepositoryConfigSection.kt:state.detail?.let { "\n$it" } ?: ""</ID>
     <ID>UselessCallOnNotNull:CleanupDialog.kt:it.error.message.orEmpty()</ID>
     <ID>VarCouldBeVal:ProjectConfigViewModel.kt:ProjectConfigViewModel$private var initialAgents = agents</ID>
     <ID>VarCouldBeVal:ProjectConfigViewModel.kt:ProjectConfigViewModel$private var initialEditorOverride = editorOverride</ID>

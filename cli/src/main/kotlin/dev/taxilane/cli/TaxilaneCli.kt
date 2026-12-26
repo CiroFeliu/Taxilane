@@ -58,7 +58,6 @@ import dev.taxilane.domain.model.ReleaseRecord
 import dev.taxilane.domain.model.ResourceKind
 import dev.taxilane.domain.model.SimulatorDevice
 import dev.taxilane.domain.model.SimulatorSettings
-import dev.taxilane.domain.model.ShellQuoting
 import dev.taxilane.domain.model.WorkflowContext
 import dev.taxilane.domain.model.WorkflowRules
 import dev.taxilane.domain.model.WorkflowTopic
@@ -244,7 +243,7 @@ class TaxilaneCli(
     private fun environmentVariable(name: String): String? = environment.variable(name)
 
     private val terminalApproval = RepositoryApproval { repository, subject ->
-        if (confirm("${subjectLines(repository, subject)}$APPROVAL_QUESTION")) ApprovalDecision.APPROVE else ApprovalDecision.SKIP
+        if (confirm("${approvalSubjectLines(repository, subject)}$APPROVAL_QUESTION")) ApprovalDecision.APPROVE else ApprovalDecision.SKIP
     }
 
     private val contributions = engine.contributions
@@ -905,23 +904,6 @@ class TaxilaneCli(
         }
     }
 
-    private fun subjectLines(repository: String, subject: RepositoryApprovalSubject): String = buildString {
-        if (subject.commands.isNotEmpty()) {
-            append("Post-creation commands declared by $repository:\n")
-            subject.commands.forEach { append("  ${shellLine(it)}\n") }
-        }
-        if (subject.variables.isNotEmpty()) {
-            append("Environment variables declared by $repository:\n")
-            subject.variables.forEach { (name, template) -> append("  $name = $template\n") }
-        }
-        subject.envFile?.let { append("Environment file: $it\n") }
-        append(poolDeclarationLines(repository, subject.pools))
-        if (subject.nodeInstall) append("$NODE_INSTALL_APPROVAL_LINE\n")
-        if (subject.pythonInstall) append("$PYTHON_INSTALL_APPROVAL_LINE\n")
-    }
-
-    private fun shellLine(command: List<String>): String = ShellQuoting.posixCommand(command)
-
     private fun confirm(question: String): Boolean {
         err.append(question)
         val answer = readAnswer() ?: return false.also { err.line("") }
@@ -942,7 +924,7 @@ class TaxilaneCli(
             return EXIT_OK
         }
         val approved = trust.isApproved(repository, subject)
-        out.append(subjectLines(repository, subject))
+        out.append(approvalSubjectLines(repository, subject))
         out.line(if (approved) "approved on this machine" else "not approved on this machine")
         if (approved) return EXIT_OK
         if (command.yes || confirm(APPROVAL_QUESTION)) {
