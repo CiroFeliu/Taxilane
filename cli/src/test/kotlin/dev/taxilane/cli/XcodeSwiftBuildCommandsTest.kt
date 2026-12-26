@@ -5,6 +5,7 @@ import dev.taxilane.domain.FakeAppleSimulators
 import dev.taxilane.domain.FakeDerivedDataSource
 import dev.taxilane.domain.FakeFileManager
 import dev.taxilane.domain.FakeGradleDaemonSource
+import dev.taxilane.domain.FakeHerdrClient
 import dev.taxilane.domain.FakeHerdrConfigSource
 import dev.taxilane.domain.FakeKmpTestWiring
 import dev.taxilane.domain.FakeMachineCapacity
@@ -17,7 +18,10 @@ import dev.taxilane.domain.FakeResourceLimitsRepository
 import dev.taxilane.domain.FakeSwiftBuildSource
 import dev.taxilane.domain.FakeSwiftBuildSource.Companion.swiftBuild
 import dev.taxilane.domain.ScriptedShellCommandExecutor
+import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.executor.CommandResult
+import dev.taxilane.domain.model.AgentState
+import dev.taxilane.domain.model.HerdrAgent
 import dev.taxilane.domain.model.Project
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.RepositoryProvisioning
@@ -32,11 +36,13 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 class XcodeSwiftBuildCommandsTest {
 
@@ -72,10 +78,14 @@ class XcodeSwiftBuildCommandsTest {
     private val out = StringBuilder()
     private val err = StringBuilder()
 
+    private var scanFailure: ((List<String>) -> Exception)? = null
+    private var herdr = FakeHerdrClient()
+
     private val executor = object : ScriptedShellCommandExecutor() {
         override suspend fun respond(command: List<String>, workingDirectory: String?): CommandResult {
-            if (workingDirectory?.startsWith("/home/dev/projects") != true) return CommandResult(command, 128, "", "not a git repository")
-            val inOther = workingDirectory.startsWith(other)
+            if (command.first() == "ps") scanFailure?.let { throw it(command) }
+            if (command.first() != "ps" && workingDirectory?.startsWith("/home/dev/projects") != true) return CommandResult(command, 128, "", "not a git repository")
+            val inOther = workingDirectory.orEmpty().startsWith(other)
             val stdout = when {
                 command.take(3) == listOf("git", "worktree", "list") -> if (inOther) otherPorcelain else porcelain
                 "--show-toplevel" in command -> if (inOther) "$other\n" else "$base\n"
@@ -114,6 +124,7 @@ class XcodeSwiftBuildCommandsTest {
                 machineCapacity = FakeMachineCapacity(),
                 derivedData = derivedData,
                 herdrConfig = FakeHerdrConfigSource(),
+                herdr = herdr,
                 orca = FakeOrcaClient(installed = false),
                 workingDirectory = base,
                 environment = hostEnvironment(),
@@ -239,5 +250,60 @@ class XcodeSwiftBuildCommandsTest {
         assertEquals(0, exitCode, err.toString())
         assertEquals(listOf("$task1/.build"), builds.deleted)
         assertEquals("released $task1/.build  8.0 GB\nfreed 8.0 GB\nusage 0 B of 5.0 GB\n", out.toString())
+    }
+
+    private fun scanRunsOutOfTime() {
+        scanFailure = { CommandExecutionException.TimedOut(it, 10.seconds) }
+    }
+
+    private fun codexIn(worktree: String) = FakeHerdrClient(agents = listOf(HerdrAgent("codex", AgentState.WORKING, worktree, "w1:p1")))
+
+    @Test
+    fun `clean with swift build deletes nothing when listing the processes runs out of time`() {
+        scanRunsOutOfTime()
+        listOf(FakeHerdrClient(), codexIn(task2)).forEach { reporting ->
+            herdr = reporting
+            listOf(emptyList(), listOf("--json")).forEach { json ->
+                err.clear()
+                val builds = builds(task1 to gigabyte)
+
+                assertEquals(1, cli(builds).run(listOf("xcode", "clean", "--swift-build") + json))
+
+                assertTrue(builds.deleted.isEmpty())
+                assertTrue(err.contains("ouldn't check for running agents, so nothing was deleted; try again: "), err.toString())
+                assertEquals("", out.toString())
+            }
+        }
+    }
+
+    @Test
+    fun `clean with swift build says when only the agents a runner reports were checked`() {
+        scanFailure = { CommandExecutionException(it, IOException("No such file")) }
+        herdr = codexIn(task2)
+        val builds = builds(task1 to gigabyte, task2 to gigabyte)
+
+        assertEquals(0, cli(builds).run(listOf("xcode", "clean", "--swift-build")), err.toString())
+
+        assertEquals(listOf("$task1/.build"), builds.deleted)
+        assertTrue(err.startsWith("taxilane: couldn't check for running agents, so only the ones Herdr, the Herdr app or Orca report were taken into account: "), err.toString())
+    }
+
+    @Test
+    fun `trim releases nothing when listing the processes runs out of time, and only fails over the quota`() {
+        scanRunsOutOfTime()
+        herdr = codexIn(task2)
+        listOf(emptyList(), listOf("--dry-run"), listOf("--json")).forEach { option ->
+            err.clear()
+            val over = builds(task1 to 8 * gigabyte)
+
+            assertEquals(1, cli(over, settings = ResourceSettings(derivedDataQuotaGigabytes = 5)).run(listOf("xcode", "trim") + option))
+
+            assertTrue(over.deleted.isEmpty())
+            assertEquals("", out.toString())
+            assertTrue(err.contains("ouldn't check for running agents, so nothing was deleted; try again: "), err.toString())
+        }
+
+        assertEquals(0, cli(builds(task1 to gigabyte), settings = ResourceSettings(derivedDataQuotaGigabytes = 5)).run(listOf("xcode", "trim")), err.toString())
+        assertEquals("usage 1.0 GB of 5.0 GB\n", out.toString())
     }
 }

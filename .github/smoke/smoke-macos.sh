@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [ "$#" -ne 2 ]; then
-  echo "Usage: smoke-macos.sh <dmg> <work folder>" >&2
+if [ "$#" -ne 3 ]; then
+  echo "Usage: smoke-macos.sh <dmg> <version> <work folder>" >&2
   exit 2
 fi
 
@@ -10,7 +10,8 @@ SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
 source "$SCRIPTS/report.sh"
 
 DMG="$1"
-WORK="$2"
+VERSION="$2"
+WORK="$3"
 APP="/Applications/Taxilane.app"
 REPORT="$WORK/out/report.json"
 REPOSITORY="$WORK/main-repo"
@@ -28,7 +29,7 @@ fi
 
 mkdir -p "$WORK/out" "$WORK/volume"
 collect_logs() {
-  if [ -d "$HOME/.taxilane/logs" ]; then cp -R "$HOME/.taxilane/logs" "$WORK/out/app-logs"; fi
+  if [ -d "$HOME/.taxilane/logs" ]; then rm -rf "$WORK/out/app-logs" && cp -R "$HOME/.taxilane/logs" "$WORK/out/app-logs"; fi
 }
 trap collect_logs EXIT
 hdiutil attach -nobrowse -readonly -mountpoint "$WORK/volume" "$DMG" > /dev/null
@@ -63,6 +64,10 @@ DOCTOR="$WORK/out/doctor.json"
 "$HOMEBREW_BIN/taxilane" doctor --json > "$DOCTOR" || true
 expect_report "$DOCTOR" '.checks[] | select(.id == "notification-helper") | .state' passed
 finish_report "$REPORT"
+"$SCRIPTS/check-doctor.sh" "$DOCTOR"
+
+WINDOW="$WORK/out/window.txt"
+"$SCRIPTS/check-window.sh" "$VERSION" "$WINDOW" open -W -n -a "$APP" --env "TAXILANE_SMOKE_TEST_WINDOW=$WINDOW"
 
 echo "Running taxilane new from a new login shell ($LOGIN_SHELL)."
 CREATED="$(cd "$REPOSITORY" && env -i HOME="$HOME" USER="$USER" LOGNAME="$USER" SHELL="$LOGIN_SHELL" TERM=dumb \
@@ -70,4 +75,7 @@ CREATED="$(cd "$REPOSITORY" && env -i HOME="$HOME" USER="$USER" LOGNAME="$USER" 
 echo "$CREATED"
 "$SCRIPTS/check-worktree.sh" "$REPOSITORY" "$(echo "$CREATED" | jq -r '.path')"
 
-"$SCRIPTS/check-background-command.sh" "$HOMEBREW_BIN/taxilane" "$REPOSITORY" "$WORK/background-command"
+"$SCRIPTS/check-hooks.sh" "$HOMEBREW_BIN/taxilane" "$REPOSITORY" "$WORK/hooks"
+
+collect_logs
+"$SCRIPTS/check-uninstall.sh" "$HOMEBREW_BIN/taxilane" "$APP/Contents/MacOS/Taxilane"

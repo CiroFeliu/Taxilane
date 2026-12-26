@@ -124,38 +124,29 @@ class DeleteMergedBranchUseCaseTest {
         assertTrue(executor.executedCommands.none { it.take(3) == listOf("git", "merge-base", "--is-ancestor") })
     }
 
-    private fun notContainedExecutor(unmatchedByRange: Map<String, String>) = FakeShellCommandExecutor { command ->
+    private fun notContainedExecutor(mergedTree: String) = FakeShellCommandExecutor { command ->
         when {
             command.take(3) == listOf("git", "merge-base", "--is-ancestor") -> failure(command, exitCode = 1, stderr = "")
-            command.take(3) == listOf("git", "rev-list", "--cherry-pick") ->
-                success(command, stdout = unmatchedByRange[command.last()] ?: "1\n")
             command.take(2) == listOf("git", "merge-base") -> success(command, stdout = "fork123\n")
-            command.take(2) == listOf("git", "commit-tree") -> success(command, stdout = "squash456\n")
+            command.take(2) == listOf("git", "rev-parse") -> success(command, stdout = "sha1\n/home/dev/projects/main-repo/.git\nforkTree\nbranchTree\nmainTree\n")
+            "merge-tree" in command -> success(command, stdout = "$mergedTree\n")
             command.getOrNull(1) == "symbolic-ref" -> failure(command)
             else -> success(command)
         }
     }
 
     @Test
-    fun `deletes a branch rebase-merged into the main branch`() = runTest {
-        val executor = notContainedExecutor(mapOf("main...feature/TASK-123" to "0\n"))
+    fun `deletes a branch squash or rebase merged into the main branch`() = runTest {
+        val executor = notContainedExecutor(mergedTree = "mainTree")
 
         assertTrue(DeleteMergedBranchUseCase(config, executor)("feature/TASK-123").getOrThrow())
+        assertTrue(executor.executed("git", "--git-dir=.", "--attr-source=4b825dc642cb6eb9a060e54bf8d69288fbee4904", "-c", "core.attributesFile=", "-c", "merge.renormalize=false", "-c", "merge.default=", "-c", "merge.union.driver=git merge-file -q --marker-size=%L %A %O %B || { test $? -lt 128 || cat %O > %A; exit 1; }", "-c", "merge.binary.driver=git merge-file -q --marker-size=%L %A %O %B || { test $? -lt 128 || cat %O > %A; exit 1; }", "merge-tree", "--write-tree", "main", "feature/TASK-123"))
         assertTrue(executor.executed("git", "branch", "-D", "--", "feature/TASK-123"))
     }
 
     @Test
-    fun `deletes a branch squash-merged into the main branch`() = runTest {
-        val executor = notContainedExecutor(mapOf("main...feature/TASK-123" to "2\n", "main...squash456" to "0\n"))
-
-        assertTrue(DeleteMergedBranchUseCase(config, executor)("feature/TASK-123").getOrThrow())
-        assertTrue(executor.executed("git", "merge-base", "main", "feature/TASK-123"))
-        assertTrue(executor.executed("git", "commit-tree", "feature/TASK-123^{tree}", "-p", "fork123", "-m", "squash"))
-    }
-
-    @Test
     fun `keeps a branch whose changes the main branch doesn't hold`() = runTest {
-        val executor = notContainedExecutor(emptyMap())
+        val executor = notContainedExecutor(mergedTree = "otherTree")
 
         assertFalse(DeleteMergedBranchUseCase(config, executor)("feature/TASK-123").getOrThrow())
         assertTrue(executor.executedCommands.none { it.take(3) == listOf("git", "branch", "-D") })

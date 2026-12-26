@@ -19,7 +19,7 @@ import dev.taxilane.domain.model.problemText
 import dev.taxilane.domain.model.removalText
 
 object InstallationReportText {
-    private const val PREFERENCES = "the desktop app's Preferences › Claude Code"
+    internal const val PREFERENCES = "the desktop app's Preferences › Claude Code"
     private const val GIT_DOWNLOADS = "https://git-scm.com/downloads"
 
     fun lines(report: InstallationReport): List<String> = report.checks.flatMap { check ->
@@ -45,11 +45,13 @@ object InstallationReportText {
             CommandLineToolState.AVAILABLE -> "taxilane command at ${finding.launcher}"
             CommandLineToolState.INSTALLED_NOT_ON_PATH -> "taxilane is at ${finding.launcher}, but ${finding.folder} isn't on the PATH"
             CommandLineToolState.BROKEN -> "The taxilane command at ${finding.launcher} points to a Taxilane app that no longer exists"
+            CommandLineToolState.INCOMPLETE -> "The taxilane command at ${finding.launcher} is incomplete"
             CommandLineToolState.MISSING -> "taxilane command not found"
         }
         is InstallationFinding.Hooks -> hooksSummary(check.state, finding)
         is InstallationFinding.AgentTool ->
             if (finding.location != null) "${finding.tool.displayName} at ${finding.location}" else "${finding.tool.displayName} not found"
+        is InstallationFinding.HerdrPluginCheck -> HerdrPluginReportText.summary(finding.status)
         is InstallationFinding.ProjectFiles -> projectSummary(finding)
         is InstallationFinding.ProviderTool -> providerSummary(finding)
         is InstallationFinding.NotificationHelper -> NotificationHelperReportText.summary(finding)
@@ -74,6 +76,7 @@ object InstallationReportText {
                 else -> "The hooks run 'taxilane'. " + taxilaneFix(finding.taxilane, null, false)
             }
             is InstallationFinding.AgentTool -> "Install ${finding.tool.displayName} if you use it: ${finding.tool.website}"
+            is InstallationFinding.HerdrPluginCheck -> HerdrPluginReportText.fix(finding.status)
             is InstallationFinding.ProjectFiles -> when {
                 finding.baseMissing -> "Restore ${finding.basePath}, or remove the project from Taxilane"
                 finding.detail != null -> "Check that ${finding.basePath} is a Git repository you can read"
@@ -105,6 +108,7 @@ object InstallationReportText {
         state == CheckState.PASSED -> "Claude Code hooks installed in ${finding.settingsPath}"
         finding.taxilane == CommandLineToolState.INSTALLED_NOT_ON_PATH -> "Claude Code hooks run 'taxilane', which isn't on the PATH"
         finding.taxilane == CommandLineToolState.BROKEN -> "Claude Code hooks run 'taxilane', whose launcher no longer exists"
+        finding.taxilane == CommandLineToolState.INCOMPLETE -> "Claude Code hooks run 'taxilane', which is incomplete"
         else -> "Claude Code hooks run 'taxilane', which isn't installed"
     }
 
@@ -239,6 +243,7 @@ object InstallationReportText {
     private fun multirepoFix(finding: InstallationFinding.MultirepoCheck, problem: MultirepoProblem): String = when (problem) {
         MultirepoProblem.DeclarationMissing -> "Restore ${finding.folder}, or forget it with ${forgetCommand(finding)}"
         is MultirepoProblem.InvalidDeclaration -> "${problem.path}${problem.detail.suffix()}; correct it, or forget it with ${forgetCommand(finding)}"
+        is MultirepoProblem.ReadFailed -> "Couldn't read ${problem.path}${problem.detail.suffix()}; check you can read it and run the check again"
         is MultirepoProblem.RepositoryMissing ->
             "'${problem.alias}': ${problem.path} isn't a Git repository; restore it, or change its path in ${joinPath(finding.folder, MULTIREPO_FILE_NAME)}"
         MultirepoProblem.NotTrusted -> "It isn't trusted on this machine; review it and run 'taxilane multirepo trust ${finding.folder}'"
@@ -253,7 +258,7 @@ object InstallationReportText {
         CommandLineToolState.INSTALLED_NOT_ON_PATH ->
             if (restartNeeded) "Restart your terminal and Claude Code so they pick up ${folder ?: "its folder"}"
             else "Add ${folder ?: "its folder"} to your PATH"
-        CommandLineToolState.BROKEN -> "Install the command again from $PREFERENCES"
+        CommandLineToolState.BROKEN, CommandLineToolState.INCOMPLETE -> "Install the command again from $PREFERENCES"
         CommandLineToolState.MISSING, CommandLineToolState.AVAILABLE -> "Install the command from $PREFERENCES, or follow the installation guide"
     }
 

@@ -1,5 +1,6 @@
 package dev.taxilane.domain.usecase
 
+import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.executor.CommandResult
 import dev.taxilane.domain.executor.CommandTimeouts
 import dev.taxilane.domain.executor.ShellCommandExecutor
@@ -10,9 +11,72 @@ internal suspend fun holdsChangesOf(
     branch: String,
     target: String,
 ): Boolean {
-    if (unmatchedCommits(executor, workingDirectory, branch, target) == 0) return true
-    val forkPoint = objectId(executor.executeWithin(listOf("git", "merge-base", target, branch), CommandTimeouts.GIT_READ, workingDirectory))
-        ?: return false
+    suspend fun execute(command: List<String>) = executor.executeWithin(command, CommandTimeouts.GIT_READ, workingDirectory)
+    suspend fun git(vararg args: String) = execute(listOf("git", *args))
+    val forkPoint = objectId(git("merge-base", target, branch)) ?: return false
+    val facts = repositoryFacts(
+        git("rev-parse", "--show-object-format", "--absolute-git-dir", "$forkPoint^{tree}", "$branch^{tree}", "$target^{tree}"),
+    )
+    return facts != null && facts[FORK_TREE] != facts[BRANCH_TREE] &&
+        replaceableMergeDrivers(git("config", "--null", "--name-only", "--get-regexp", MERGE_DRIVER_KEYS))?.let { drivers ->
+            val merge = mergeAsPlainText(facts[OBJECT_FORMAT], drivers, target, branch)
+            mergeLeavesTarget(mergeOrConflict(executor, merge, facts[GIT_DIRECTORY]), facts[TARGET_TREE]) {
+                holdsChangesByPatch(executor, workingDirectory, branch, target, forkPoint)
+            }
+        } == true
+}
+
+private suspend fun mergeOrConflict(executor: ShellCommandExecutor, command: List<String>, gitDirectory: String): CommandResult =
+    try {
+        executor.executeWithin(command, CommandTimeouts.GIT_READ, gitDirectory)
+    } catch (error: CommandExecutionException.TimedOut) {
+        CommandResult(command, MERGE_CONFLICTS, stdout = "", stderr = error.message)
+    }
+
+private suspend fun mergeLeavesTarget(merge: CommandResult, targetTree: String, olderGit: suspend () -> Boolean): Boolean =
+    when (merge.exitCode) {
+        MERGE_CLEAN -> merge.stdout.lineSequence().first().trim() == targetTree
+        MERGE_CONFLICTS -> false
+        else -> olderGit()
+    }
+
+private fun replaceableMergeDrivers(configured: CommandResult): Set<String>? {
+    val keys = configured.stdout.split(NULL_CHARACTER).filter { it.isNotEmpty() }
+    return (BUILT_IN_MERGE_DRIVERS + keys).toSet()
+        .takeIf { configured.exitCode in CONFIG_READ && keys.none { key -> '=' in key } }
+}
+
+private fun mergeAsPlainText(objectFormat: String, drivers: Set<String>, target: String, branch: String): List<String> =
+    listOf(
+        "git",
+        "--git-dir=.",
+        "--attr-source=${EMPTY_TREES[objectFormat] ?: EMPTY_TREES.getValue("sha1")}",
+        "-c", "core.attributesFile=",
+        "-c", "merge.renormalize=false",
+        "-c", "merge.default=",
+    ) + drivers.flatMap { listOf("-c", "$it=$TEXT_MERGE") } + listOf("merge-tree", "--write-tree", target, branch)
+
+private fun repositoryFacts(result: CommandResult): List<String>? =
+    result.stdout.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        .takeIf { result.isSuccess && it.size == REPOSITORY_FACTS }
+
+private suspend fun holdsChangesByPatch(
+    executor: ShellCommandExecutor,
+    workingDirectory: String,
+    branch: String,
+    target: String,
+    forkPoint: String,
+): Boolean =
+    unmatchedCommits(executor, workingDirectory, branch, target) == 0 ||
+        squashMatches(executor, workingDirectory, branch, target, forkPoint)
+
+private suspend fun squashMatches(
+    executor: ShellCommandExecutor,
+    workingDirectory: String,
+    branch: String,
+    target: String,
+    forkPoint: String,
+): Boolean {
     val squashed = objectId(
         executor.executeWithin(
             listOf("git", "commit-tree", "$branch^{tree}", "-p", forkPoint, "-m", "squash"),
@@ -35,6 +99,26 @@ private suspend fun unmatchedCommits(executor: ShellCommandExecutor, workingDire
 
 private fun objectId(result: CommandResult): String? =
     result.stdout.trim().takeIf { result.isSuccess && it.isNotEmpty() }
+
+private const val MERGE_CLEAN = 0
+private const val MERGE_CONFLICTS = 1
+private const val NULL_CHARACTER = '\u0000'
+private const val MERGE_DRIVER_KEYS = "^merge\\..*\\.driver$"
+private const val TEXT_MERGE = "git merge-file -q --marker-size=%L %A %O %B || { test $? -lt 128 || cat %O > %A; exit 1; }"
+private const val REPOSITORY_FACTS = 5
+private const val OBJECT_FORMAT = 0
+private const val GIT_DIRECTORY = 1
+private const val FORK_TREE = 2
+private const val BRANCH_TREE = 3
+private const val TARGET_TREE = 4
+
+private val CONFIG_READ = setOf(0, 1)
+private val BUILT_IN_MERGE_DRIVERS = listOf("merge.union.driver", "merge.binary.driver")
+
+private val EMPTY_TREES = mapOf(
+    "sha1" to "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+    "sha256" to "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321",
+)
 
 private const val SQUASH_IDENTITY = "taxilane"
 private const val SQUASH_DATE = "@0 +0000"

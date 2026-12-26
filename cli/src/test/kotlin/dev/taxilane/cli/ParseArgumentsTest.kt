@@ -115,11 +115,28 @@ class ParseArgumentsTest {
     }
 
     @Test
-    fun `status takes only the json flag`() {
+    fun `status takes the json flag and at most one path`() {
         assertEquals(CliCommand.Status(), command("status"))
         assertEquals(CliCommand.Status(json = true), command("status", "--json"))
+        assertEquals(CliCommand.Status(json = true, path = "../main-repo"), command("status", "--json", "../main-repo"))
+        assertEquals(CliCommand.Status(json = true, path = "/w/a"), command("status", "/w/a", "--json"))
         assertEquals("unknown option '--yaml' for 'status'", usageError("status", "--yaml"))
-        assertEquals("'status' takes no arguments, got 'extra'", usageError("status", "extra"))
+        assertEquals("'status' takes at most one path", usageError("status", "/w/a", "/w/b"))
+    }
+
+    @Test
+    fun `status takes all, watch and an interval`() {
+        assertEquals(CliCommand.Status(json = true, all = true), command("status", "--all", "--json"))
+        assertEquals(CliCommand.Status(all = true), command("status", "--all"))
+        assertEquals(CliCommand.Status(json = true, watch = true), command("status", "--watch", "--json"))
+        assertEquals(CliCommand.Status(json = true, all = true, watch = true, intervalSeconds = 2), command("status", "--all", "--watch", "--json", "--interval", "2"))
+        assertEquals(CliCommand.Status(json = true, path = "/w/a", watch = true), command("status", "--watch", "/w/a", "--json"))
+        assertEquals("'--all' can't be used with a path", usageError("status", "--all", "/w/a"))
+        assertEquals("'--watch' needs '--json'", usageError("status", "--watch"))
+        assertEquals("'--interval' needs '--watch'", usageError("status", "--json", "--interval", "2"))
+        assertEquals("the interval must be a whole number of seconds of at least 1", usageError("status", "--watch", "--json", "--interval", "0"))
+        assertEquals("the interval must be a whole number of seconds of at least 1", usageError("status", "--watch", "--json", "--interval", "soon"))
+        assertEquals("--interval needs a value", usageError("status", "--watch", "--json", "--interval"))
     }
 
     @Test
@@ -240,12 +257,17 @@ class ParseArgumentsTest {
         assertEquals(CliCommand.Open("TASK-123", RunnerId.ORCA, agent = "codex", json = true), command("open", "--orca", "--agent", "codex", "TASK-123", "--json"))
         assertEquals(CliCommand.Open("TASK-123", RunnerId.HERDR, newSession = true), command("open", "TASK-123", "--herdr", "--new"))
         assertEquals(CliCommand.Open("TASK-123", RunnerId.ORCA, newSession = true), command("open", "--new", "--orca", "TASK-123"))
+        assertEquals(CliCommand.Open("TASK-123", RunnerId.HERDR, noFocus = true), command("open", "TASK-123", "--herdr", "--no-focus"))
+        assertEquals(CliCommand.Open("TASK-123", newSession = true, noFocus = true), command("open", "--no-focus", "--new", "TASK-123"))
         assertEquals(CliCommand.Open("TASK-123", RunnerId.HERDR_APP, newSession = true), command("open", "TASK-123", "--herdr-app", "--new"))
     }
 
     @Test
     fun `hook herdr-state takes a pane, the event's time and a state or --clear`() {
         assertEquals(HookHerdrState("w1:p2", 42, AgentState.BLOCKED, 4242, "session-1"), command("hook", "herdr-state", "w1:p2", "--seq", "42", "--state", "blocked", "--pid", "4242", "--session", "session-1"))
+        assertEquals(HookHerdrState("w1:p2", 42, AgentState.BLOCKED, permissionPrompt = true), command("hook", "herdr-state", "w1:p2", "--seq", "42", "--state", "blocked", "--permission-prompt"))
+        assertEquals(HookHerdrState("w1:p2", 42, AgentState.DONE, backgroundAgents = true), command("hook", "herdr-state", "w1:p2", "--seq", "42", "--state", "done", "--background-agents"))
+        assertEquals(HookHerdrState("w1:p2", 42, AgentState.DONE, idlePrompt = true), command("hook", "herdr-state", "w1:p2", "--seq", "42", "--state", "done", "--idle-prompt"))
         assertEquals(HookHerdrState("w1:p2", 42), command("hook", "herdr-state", "--clear", "--seq", "42", "w1:p2"))
         val needs = "'hook herdr-state' needs a Herdr pane, --seq and either --state or --clear"
         assertEquals(needs, usageError("hook", "herdr-state", "--seq", "42", "--clear"))
@@ -304,6 +326,9 @@ class ParseArgumentsTest {
         assertEquals(CliCommand.Multirepo(MultirepoAction.Delete), command("multirepo", "delete"))
         assertEquals("usage: taxilane multirepo remove-repo <alias>", usageError("multirepo", "remove-repo"))
         assertEquals("unknown multirepo action 'rename'", usageError("multirepo", "rename"))
+        assertEquals(CliCommand.Multirepo(MultirepoAction.ListAll, json = true), command("multirepo", "list", "--json"))
+        assertEquals("usage: taxilane multirepo list", usageError("multirepo", "list", "product"))
+        assertEquals("unknown option '--yes' for 'multirepo list'", usageError("multirepo", "list", "--yes"))
         assertEquals(CliCommand.Multirepo(MultirepoAction.WorkspaceDetect), command("multirepo", "workspace", "detect"))
         assertEquals(CliCommand.Multirepo(MultirepoAction.EnvList, json = true), command("multirepo", "env", "--json"))
         assertEquals(
@@ -512,7 +537,7 @@ class ParseArgumentsTest {
     @Test
     fun `multirepo usage errors`() {
         assertEquals(
-            "'multirepo' needs an action: init, show, trust, name, add-repo, remove-repo, defaults, agent, workspace, env, worktrees-root or delete",
+            "'multirepo' needs an action: init, show, list, trust, name, add-repo, remove-repo, defaults, agent, workspace, env, worktrees-root or delete",
             usageError("multirepo"),
         )
         assertEquals("unknown option '--bogus' for 'multirepo show'", usageError("multirepo", "show", "--bogus"))

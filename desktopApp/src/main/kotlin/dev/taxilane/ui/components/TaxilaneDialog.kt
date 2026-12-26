@@ -1,6 +1,5 @@
 package dev.taxilane.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -21,7 +20,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import dev.taxilane.ui.theme.DialogShape
-import dev.taxilane.ui.theme.ElevationBorderWidth
 import dev.taxilane.ui.theme.TaxilaneTheme
 
 enum class DialogSize(val width: Dp) {
@@ -60,7 +58,7 @@ fun TaxilaneDialog(
             shape = DialogShape,
             color = level.container,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            border = level.border?.let { BorderStroke(ElevationBorderWidth, it) },
+            border = level.stroke,
             shadowElevation = level.shadow,
         ) {
             Column(

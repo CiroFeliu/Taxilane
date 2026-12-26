@@ -350,3 +350,25 @@ A session a runner reports and the Claude process that runs it SHALL be one agen
 #### Scenario: Session outside the runner
 - **WHEN** Herdr reports one `claude` pane in a worktree and two Claude processes run there, one of them started in another terminal
 - **THEN** the worktree shows two Claude agents: the pane's, with Herdr's state, and the other, with the state Claude Code reports for its own session
+
+### Requirement: Session records survive a failed process scan
+A session record SHALL only be discarded as stale when the machine's processes were read and its session's process wasn't among them. When they can't be read, every record SHALL be kept.
+
+#### Scenario: State known again after a failed scan
+- **WHEN** Claude runs in a worktree with a record saying blocked, the processes can't be read once, and they can be read afterwards
+- **THEN** Claude is shown as blocked again
+
+#### Scenario: Stale record after a scan that works
+- **WHEN** the processes are read and the Claude process of a record isn't among them
+- **THEN** the record is discarded
+
+### Requirement: A project's worktrees are never another repository's
+Listing a project's worktrees SHALL fail, naming the project's folder, when that folder isn't a Git repository but is inside another one, instead of returning the worktrees of the repository around it. It applies to the desktop app, to `taxilane` and to the repositories of a multirepo.
+
+#### Scenario: Folder without its own repository
+- **WHEN** the worktrees of `~/projects/product/app` are listed, its `.git` was deleted and `~/projects/product` is a Git repository
+- **THEN** the listing fails saying that no Git repository was found at `~/projects/product/app`
+
+#### Scenario: Submodules and symbolic links
+- **WHEN** the project's folder is a submodule's working tree, or a symbolic link to a repository
+- **THEN** its own worktrees are listed as before

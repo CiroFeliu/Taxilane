@@ -14,6 +14,8 @@ import dev.taxilane.domain.model.ProviderToolProblem
 import dev.taxilane.domain.model.UnavailableLocalFile
 import dev.taxilane.domain.model.UnavailableReason
 import dev.taxilane.domain.model.CommandLineToolState
+import dev.taxilane.domain.model.HerdrPluginState
+import dev.taxilane.domain.model.HerdrPluginStatus
 import dev.taxilane.domain.model.HooksInstallState
 
 private const val SPANISH_PREFERENCES = "Preferencias › Claude Code"
@@ -54,6 +56,7 @@ internal fun spanishInstallationSummary(check: InstallationCheck): String = when
         CommandLineToolState.AVAILABLE -> "El comando taxilane está en ${finding.launcher}"
         CommandLineToolState.INSTALLED_NOT_ON_PATH -> "El comando taxilane está en ${finding.launcher}, pero ${finding.folder} no está en el PATH"
         CommandLineToolState.BROKEN -> "El comando taxilane de ${finding.launcher} apunta a una app que ya no está"
+        CommandLineToolState.INCOMPLETE -> "El comando taxilane de ${finding.launcher} está incompleto"
         CommandLineToolState.MISSING -> "El comando taxilane no está instalado"
     }
     is InstallationFinding.Hooks -> when {
@@ -63,10 +66,12 @@ internal fun spanishInstallationSummary(check: InstallationCheck): String = when
         check.state == CheckState.PASSED -> "Los hooks de Taxilane para Claude Code están instalados en ${finding.settingsPath}"
         finding.taxilane == CommandLineToolState.INSTALLED_NOT_ON_PATH -> "Los hooks de Claude Code ejecutan taxilane, que no está en el PATH"
         finding.taxilane == CommandLineToolState.BROKEN -> "Los hooks de Claude Code ejecutan taxilane, cuyo lanzador ya no está"
+        finding.taxilane == CommandLineToolState.INCOMPLETE -> "Los hooks de Claude Code ejecutan taxilane, que está incompleto"
         else -> "Los hooks de Claude Code ejecutan taxilane, que no está instalado"
     }
     is InstallationFinding.AgentTool ->
         if (finding.location == null) "${finding.tool.displayName} no está instalado" else "${finding.tool.displayName} está en ${finding.location}"
+    is InstallationFinding.HerdrPluginCheck -> spanishHerdrPluginSummary(finding.status)
     is InstallationFinding.ProjectFiles -> when {
         finding.baseMissing -> "${finding.project}: su carpeta ${finding.basePath} no existe"
         finding.detail != null -> "${finding.project}: no se han podido comprobar sus archivos locales: ${finding.detail}"
@@ -92,6 +97,18 @@ internal fun spanishInstallationSummary(check: InstallationCheck): String = when
     }
 }
 
+private fun spanishHerdrPluginSummary(status: HerdrPluginStatus): String {
+    val details = listOfNotNull(status.error) + status.plugin?.warnings.orEmpty()
+    val folder = status.plugin?.root?.takeIf { status.state == HerdrPluginState.BROKEN }?.let { " ($it)" }.orEmpty()
+    return (listOf(SpanishStrings.herdrPluginStatus(status.state) + folder) + listOf(details.joinToString("; ")).filter { it.isNotEmpty() }).joinToString(": ")
+}
+
+private fun spanishHerdrPluginFix(state: HerdrPluginState): String = when (state) {
+    HerdrPluginState.UNKNOWN -> "Haz que herdr plugin list funcione en un terminal y vuelve a comprobarlo."
+    HerdrPluginState.BROKEN -> "Reinstálalo desde $SPANISH_PREFERENCES, o ejecuta taxilane hooks install --herdr."
+    else -> "Instálalo desde $SPANISH_PREFERENCES, o ejecuta taxilane hooks install --herdr."
+}
+
 internal fun spanishInstallationFix(check: InstallationCheck): String? {
     if (check.state == CheckState.PASSED) return null
     return when (val finding = check.finding) {
@@ -109,6 +126,7 @@ internal fun spanishInstallationFix(check: InstallationCheck): String? {
             else -> spanishTaxilaneFix(finding.taxilane, null, false)
         }
         is InstallationFinding.AgentTool -> "Instala ${finding.tool.displayName} si lo usas: ${finding.tool.website}"
+        is InstallationFinding.HerdrPluginCheck -> spanishHerdrPluginFix(finding.status.state)
         is InstallationFinding.ProjectFiles -> when {
             finding.baseMissing -> "Restaura ${finding.basePath}, o quita el proyecto de Taxilane."
             finding.detail != null -> "Comprueba que ${finding.basePath} es un repositorio Git que puedes leer."
@@ -128,7 +146,7 @@ private fun spanishTaxilaneFix(state: CommandLineToolState, folder: String?, res
     CommandLineToolState.INSTALLED_NOT_ON_PATH ->
         if (restartNeeded) "Reinicia tu terminal y Claude Code para que vean ${folder ?: "su carpeta"}."
         else "Añade ${folder ?: "su carpeta"} a tu PATH."
-    CommandLineToolState.BROKEN -> "Vuelve a instalar el comando desde $SPANISH_PREFERENCES."
+    CommandLineToolState.BROKEN, CommandLineToolState.INCOMPLETE -> "Vuelve a instalar el comando desde $SPANISH_PREFERENCES."
     CommandLineToolState.MISSING, CommandLineToolState.AVAILABLE -> "Instala el comando desde $SPANISH_PREFERENCES."
 }
 
@@ -259,6 +277,7 @@ private fun spanishProviderFix(tool: ProviderToolId, problem: ProviderToolProble
 private fun spanishMultirepoFix(finding: InstallationFinding.MultirepoCheck, problem: MultirepoProblem): String = when (problem) {
     MultirepoProblem.DeclarationMissing -> "Restaura ${finding.folder}; si no, Taxilane olvidará el multirepo la próxima vez que arranque."
     is MultirepoProblem.InvalidDeclaration -> "${problem.path}${problem.detail.asSuffix()}. Corrígelo."
+    is MultirepoProblem.ReadFailed -> "No se ha podido leer ${problem.path}${problem.detail.asSuffix()}. Comprueba que puedes leerlo y repite la comprobación."
     is MultirepoProblem.RepositoryMissing ->
         "${problem.alias}: ${problem.path} no es un repositorio Git. Restáuralo, o cambia su ruta en ${finding.folder}/$MULTIREPO_FILE_NAME."
     MultirepoProblem.NotTrusted -> "No es de confianza en este equipo. Revísalo y ejecuta taxilane multirepo trust ${finding.folder}."

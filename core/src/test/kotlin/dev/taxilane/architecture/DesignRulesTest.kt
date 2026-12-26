@@ -80,6 +80,19 @@ class DesignRulesTest {
     }
 
     @Test
+    fun `an agent detector built outside the engine fails`() {
+        val declaration = useCase("DetectRunningAgentsUseCase.kt", "class DetectRunningAgentsUseCase(", "    private val executor: ShellCommandExecutor,", ")")
+        val engine = core("engine/TaxilaneEngine.kt", "dev.taxilane.engine", "val d = DetectRunningAgentsUseCase(executor)")
+        val nested = core("engine/parts/Part.kt", "dev.taxilane.engine.parts", "val d = DetectRunningAgentsUseCase(executor)")
+        val cli = source("cli/src/main/kotlin/dev/taxilane/cli/Cli.kt", "main", "package dev.taxilane.cli", "val d = DetectRunningAgentsUseCase(executor)", "val r = ::DetectRunningAgentsUseCase")
+        val message = "constructs DetectRunningAgentsUseCase; use the engine's detectRunningAgents, which knows every runner"
+        assertEquals(
+            listOf("cli/src/main/kotlin/dev/taxilane/cli/Cli.kt:2: $message", "cli/src/main/kotlin/dev/taxilane/cli/Cli.kt:3: $message"),
+            AgentDetectorConstruction.violations(tree(declaration, engine, nested, cli)),
+        )
+    }
+
+    @Test
     fun `defaults are found through parentheses, lambdas and generic types`() {
         val subject = useCase(
             "CreateUseCase.kt",
@@ -220,6 +233,18 @@ class DesignRulesTest {
         assertEquals(
             listOf("${store.path}:4: moves a file atomically by hand; use writeAtomically or moveAtomically from AtomicWrite.kt"),
             AtomicMoves.violations(tree(store, helper, literal, test)),
+        )
+    }
+
+    @Test
+    fun `reading the system clock fails in the command line only`() {
+        val lines = arrayOf("package dev.taxilane.cli", "val a = System.currentTimeMillis()", "val b: () -> Long = System::currentTimeMillis", "val c = Instant.now()", "val d = TimeSource.Monotonic")
+        val cli = source("cli/src/main/kotlin/dev/taxilane/cli/Feed.kt", "main", *lines)
+        val test = source("cli/src/test/kotlin/dev/taxilane/cli/FeedTest.kt", "test", *lines)
+        val core = core("infrastructure/Records.kt", "dev.taxilane.infrastructure", *lines)
+        assertEquals(
+            listOf(2, 3).map { "${cli.path}:$it: reads the system clock in milliseconds, which can be set back; measure elapsed time with a TimeSource" },
+            CliClock.violations(tree(cli, test, core)),
         )
     }
 }

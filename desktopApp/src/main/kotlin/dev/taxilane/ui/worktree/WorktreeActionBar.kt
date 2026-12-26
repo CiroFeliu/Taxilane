@@ -33,19 +33,18 @@ fun WorktreeActionBar(
     ActionBar(
         modifier = modifier,
         primary = {
-            catalog.primary?.let { spec ->
-                SplitButton(
-                    label = spec.label,
-                    onClick = { perform(spec, null) },
-                    menuLabel = "${strings.openWith} ${shortcutLabel(OpenWithShortcut)}",
-                    menu = catalog.openWithEntries(strings).toMenu(strings, perform),
-                    disabledReason = spec.disabledReason.takeIf { !catalog.isOpening(spec) },
-                    enabled = !catalog.isOpening(spec),
-                    tooltip = withShortcut(spec, strings, catalog.context.agent.takeIf { catalog.context.hasAgentChoice }),
-                    busy = catalog.isOpening(spec),
-                    openMenuRequests = openWithRequests,
-                )
-            }
+            val spec = catalog.primary
+            SplitButton(
+                label = spec.label,
+                onClick = { perform(spec, null) },
+                menuLabel = "${strings.openWith} ${shortcutLabel(OpenWithShortcut)}",
+                menu = catalog.openWithEntries(strings).toMenu(strings, perform),
+                disabledReason = spec.disabledReason.takeIf { !catalog.isOpening(spec) },
+                enabled = !catalog.isOpening(spec),
+                tooltip = withShortcut(spec, strings, catalog.context.agent.takeIf { catalog.context.hasAgentChoice }),
+                busy = catalog.isOpening(spec),
+                openMenuRequests = openWithRequests,
+            )
         },
         icons = icons.map { spec ->
             BarIcon(
@@ -62,9 +61,9 @@ fun WorktreeActionBar(
 }
 
 private fun WorktreeCatalog.isOpening(spec: ActionSpec): Boolean =
-    (spec.id as? ActionId.Open)?.target in context.opening
+    (spec.id as ActionId.Open).target in context.opening
 
 private fun withShortcut(spec: ActionSpec, strings: Strings, agent: String?): String {
-    val label = agent?.let { strings.launchWithAgent(spec.label, it) } ?: spec.label
-    return spec.shortcut?.let { "$label ${shortcutLabel(it)}" } ?: label
+    val label = if (agent == null) spec.label else strings.launchWithAgent(spec.label, agent)
+    return if (spec.shortcut == null) label else "$label ${shortcutLabel(spec.shortcut)}"
 }

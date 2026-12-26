@@ -25,7 +25,7 @@ class PowerShellUserPath(private val executor: ShellCommandExecutor) : UserPathE
     }
 
     private suspend fun run(script: String) =
-        executor.executeWithin(listOf("powershell", "-NoProfile", "-NonInteractive", "-Command", script), CommandTimeouts.LISTING)
+        executor.executeWithin(listOf("powershell", "-NoProfile", "-NonInteractive", "-Command", script), CommandTimeouts.LOCAL_TOOL)
 
     private fun entries(path: String) = path.trim().split(';').filter { it.isNotBlank() }
 

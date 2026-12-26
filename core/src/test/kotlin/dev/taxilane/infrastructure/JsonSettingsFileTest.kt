@@ -492,6 +492,7 @@ class JsonSettingsFileTest {
         skippedVersion = "1.2.3",
         worktreeAgents = mapOf("/w" to "Codex"),
         claudeHooksNoticeDismissed = true,
+        claudeHooksRepairDismissed = true,
         tourOffered = true,
         resources = ResourceSettings(leaseMinutes = 5),
     )
@@ -533,7 +534,7 @@ class JsonSettingsFileTest {
         val all = changed
         val leftOut = listOf(
             all.copy(themeMode = ThemeMode.SYSTEM),
-            JsonSettingsFile.Settings(language = all.language, lastDestination = all.lastDestination, windowBounds = all.windowBounds, sidebarCollapsed = all.sidebarCollapsed, collapsedProjects = all.collapsedProjects, collapsedMultirepos = all.collapsedMultirepos, sidebarOrder = all.sidebarOrder, lastCreateProject = all.lastCreateProject, recentPaletteItems = all.recentPaletteItems, grouping = all.grouping, sorting = all.sorting, inactiveAfterDays = all.inactiveAfterDays, terminal = all.terminal, editor = all.editor, runner = all.runner, recentProjects = all.recentProjects, recentWorktrees = all.recentWorktrees, showTrayIcon = all.showTrayIcon, keepRunningInTray = all.keepRunningInTray, checkForUpdates = all.checkForUpdates, skippedVersion = all.skippedVersion, worktreeAgents = all.worktreeAgents, claudeHooksNoticeDismissed = all.claudeHooksNoticeDismissed, tourOffered = all.tourOffered, resources = all.resources),
+            JsonSettingsFile.Settings(language = all.language, lastDestination = all.lastDestination, windowBounds = all.windowBounds, sidebarCollapsed = all.sidebarCollapsed, collapsedProjects = all.collapsedProjects, collapsedMultirepos = all.collapsedMultirepos, sidebarOrder = all.sidebarOrder, lastCreateProject = all.lastCreateProject, recentPaletteItems = all.recentPaletteItems, grouping = all.grouping, sorting = all.sorting, inactiveAfterDays = all.inactiveAfterDays, terminal = all.terminal, editor = all.editor, runner = all.runner, recentProjects = all.recentProjects, recentWorktrees = all.recentWorktrees, showTrayIcon = all.showTrayIcon, keepRunningInTray = all.keepRunningInTray, checkForUpdates = all.checkForUpdates, skippedVersion = all.skippedVersion, worktreeAgents = all.worktreeAgents, claudeHooksNoticeDismissed = all.claudeHooksNoticeDismissed, claudeHooksRepairDismissed = all.claudeHooksRepairDismissed, tourOffered = all.tourOffered, resources = all.resources),
         )
 
         assertEquals(leftOut[0], leftOut[1])

@@ -1,5 +1,6 @@
 package dev.taxilane.ui.theme
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.material3.ColorScheme
@@ -13,7 +14,9 @@ import androidx.compose.ui.unit.dp
 val ElevationBorderWidth: Dp = 1.dp
 private val Level2Shadow: Dp = 4.dp
 
-data class ElevationLevel(val container: Color, val border: Color?, val shadow: Dp)
+data class ElevationLevel(val container: Color, val border: Color?, val shadow: Dp) {
+    val stroke: BorderStroke? get() = border?.let { BorderStroke(ElevationBorderWidth, it) }
+}
 
 data class TaxilaneElevation(val level0: ElevationLevel, val level1: ElevationLevel, val level2: ElevationLevel)
 
@@ -29,4 +32,4 @@ val DarkElevation = elevationOf(TaxilaneDarkColorScheme)
 fun Modifier.elevation(level: ElevationLevel, shape: Shape): Modifier = this
     .then(if (level.shadow > 0.dp) Modifier.shadow(level.shadow, shape, clip = false) else Modifier)
     .background(level.container, shape)
-    .then(level.border?.let { Modifier.border(ElevationBorderWidth, it, shape) } ?: Modifier)
+    .then(if (level.border == null) Modifier else Modifier.border(ElevationBorderWidth, level.border, shape))

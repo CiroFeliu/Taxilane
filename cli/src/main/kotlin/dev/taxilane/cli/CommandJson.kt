@@ -811,6 +811,7 @@ val RunnerOutcome.jsonValue: String
         RunnerOutcome.OPENED -> "opened"
         RunnerOutcome.STARTED_AGENT -> "started-agent"
         RunnerOutcome.FOCUSED -> "focused"
+        RunnerOutcome.ALREADY_OPEN -> "already-open"
     }
 
 fun repairJson(repaired: List<String>): JsonObject = buildJsonObject {

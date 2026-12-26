@@ -22,9 +22,9 @@ function Get-SessionPathWithoutJava {
     ($folders | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'java.exe')) }) -join ';'
 }
 
-function Invoke-InNewSession([string] $Command) {
-    $info = [System.Diagnostics.ProcessStartInfo]::new($env:ComSpec)
-    foreach ($argument in @('/d', '/c', $Command)) { $info.ArgumentList.Add($argument) }
+function Invoke-InNewSession([string] $Command, [string] $Shell = $env:ComSpec, [string[]] $Options = @('/d', '/c')) {
+    $info = [System.Diagnostics.ProcessStartInfo]::new($Shell)
+    foreach ($argument in $Options + $Command) { $info.ArgumentList.Add($argument) }
     $info.UseShellExecute = $false
     $info.RedirectStandardOutput = $true
     $info.WorkingDirectory = $Work
@@ -74,6 +74,9 @@ Write-Host 'ok: the app, the taxilane command and the Start menu shortcut were i
 Write-Host 'Running taxilane --version from a new session, with the PATH read again from the registry and no Java on it.'
 $printed = Invoke-InNewSession 'taxilane --version'
 if ($printed.ExitCode -ne 0 -or $printed.Output -ne "taxilane $Version") { throw "taxilane --version exited with $($printed.ExitCode) and printed '$($printed.Output)', expected 'taxilane $Version'." }
+Write-Host 'Running taxilane --version in Git Bash, where Claude Code runs its hooks.'
+$inGitBash = Invoke-InNewSession 'taxilane --version' (Join-Path $env:ProgramFiles 'Git\bin\bash.exe') @('-c')
+if ($inGitBash.ExitCode -ne 0 -or $inGitBash.Output -ne "taxilane $Version") { throw "In Git Bash, taxilane --version exited with $($inGitBash.ExitCode) and printed '$($inGitBash.Output)', expected 'taxilane $Version'." }
 Write-Host 'Running the transition shogun --version from a new session.'
 $transition = Invoke-InNewSession 'shogun --version'
 if ($transition.ExitCode -ne 0 -or $transition.Output -ne "taxilane $Version") { throw "shogun --version exited with $($transition.ExitCode) and printed '$($transition.Output)', expected 'taxilane $Version'." }

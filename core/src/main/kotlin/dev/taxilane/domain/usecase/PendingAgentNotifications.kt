@@ -53,24 +53,36 @@ class PendingAgentNotifications(
     suspend fun notifyDue(): Long? {
         if (appRunning()) return store.update { emptyList<PendingSession>() to null }
         val pending = store.update { it to it }
-        val due = (pending.minOfOrNull { it.sinceMillis } ?: return null) + AgentNotificationTracker.GRACE_MILLIS
-        if (now() < due) return due
+        val nowMillis = now()
+        val due = pending.filter { nowMillis >= it.dueMillis() }
+        if (due.isEmpty()) return pending.minOfOrNull { it.dueMillis() }
         val herdr = runSuspendCatching { herdrAgents() }.getOrDefault(emptyList())
         val app = runSuspendCatching { herdrAppTerminals() }.getOrDefault(emptyList())
         val policy = NotificationPolicy(preferences(), runners.read())
-        val observed = pending.mapNotNull { observe(it, herdr, app) }
-        val (notification, next) = store.update { current ->
-            val step = AgentNotificationTracker.advance(
-                state = TrackerState(pendingSince = current.associate { it.key() to it.sinceMillis }),
-                observed = observed.filter { agent -> current.any { it.key() == agent.key } },
-                scope = current.map { it.worktree.worktreePath }.toSet(),
-                nowMillis = now(),
-                policy = policy,
-            )
-            current.filter { it.key() in step.state.pendingSince } to (step.notification to step.nextCheckAtMillis)
-        }
+        val checks = due.associateWith { runSuspendCatching { observe(it, herdr, app) } }
+        val (notification, next) = store.update { current -> decide(current, checks, policy, nowMillis) }
         notification?.let { show(it) }
         return next
+    }
+
+    private fun decide(
+        current: List<PendingSession>,
+        checks: Map<PendingSession, Result<ObservedAgent?>>,
+        policy: NotificationPolicy,
+        nowMillis: Long,
+    ): Pair<List<PendingSession>, Pair<AgentNotification?, Long?>> {
+        val (checked, waiting) = current.partition { it in checks }
+        val (unreadable, read) = checked.partition { checks.getValue(it).isFailure }
+        val step = AgentNotificationTracker.advance(
+            state = TrackerState(pendingSince = read.associate { it.key() to it.sinceMillis }),
+            observed = read.mapNotNull { checks.getValue(it).getOrThrow() },
+            scope = read.map { it.worktree.worktreePath }.toSet(),
+            nowMillis = nowMillis,
+            policy = policy,
+        )
+        val retried = unreadable.filter { nowMillis < it.dueMillis() + UNREADABLE_LIMIT_MILLIS }
+        val nextChecks = waiting.map { it.dueMillis() } + retried.map { nowMillis + UNREADABLE_RETRY_MILLIS }
+        return (waiting + retried) to (step.notification to nextChecks.minOrNull())
     }
 
     private suspend fun observe(session: PendingSession, herdr: List<HerdrAgent>, app: List<HerdrAppTerminal>): ObservedAgent? {
@@ -107,4 +119,11 @@ class PendingAgentNotifications(
     }
 
     private fun PendingSession.key(): AgentKey = AgentKey(worktree.worktreePath, sessionId)
+
+    private fun PendingSession.dueMillis(): Long = sinceMillis + AgentNotificationTracker.GRACE_MILLIS
+
+    private companion object {
+        const val UNREADABLE_RETRY_MILLIS = 2_000L
+        const val UNREADABLE_LIMIT_MILLIS = 30_000L
+    }
 }

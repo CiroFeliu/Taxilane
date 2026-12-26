@@ -25,6 +25,9 @@ import dev.taxilane.domain.model.ThemeMode
 import dev.taxilane.domain.model.UnavailableLocalFile
 import dev.taxilane.domain.model.UnavailableReason
 import dev.taxilane.domain.model.CommandLineToolState
+import dev.taxilane.domain.model.HerdrPlugin
+import dev.taxilane.domain.model.HerdrPluginState
+import dev.taxilane.domain.model.HerdrPluginStatus
 import dev.taxilane.domain.model.HooksInstallState
 import dev.taxilane.ui.i18n.EnglishStrings
 import dev.taxilane.ui.i18n.LocalStrings
@@ -62,16 +65,23 @@ class InstallationCheckUiTest {
         InstallationCheck(CheckState.WARNING, InstallationFinding.TaxilaneCommand(CommandLineToolState.INSTALLED_NOT_ON_PATH, "/home/dev/.local/bin/taxilane", "/home/dev/.local/bin", false)),
         InstallationCheck(CheckState.WARNING, InstallationFinding.TaxilaneCommand(CommandLineToolState.INSTALLED_NOT_ON_PATH, "C:\\taxilane.cmd", "C:\\bin", true)),
         InstallationCheck(CheckState.FAILED, InstallationFinding.TaxilaneCommand(CommandLineToolState.BROKEN, "/home/dev/.local/bin/taxilane", "/home/dev/.local/bin", false)),
+        InstallationCheck(CheckState.FAILED, InstallationFinding.TaxilaneCommand(CommandLineToolState.INCOMPLETE, "C:\\taxilane.cmd", "C:\\bin", false)),
         InstallationCheck(CheckState.FAILED, InstallationFinding.TaxilaneCommand(CommandLineToolState.MISSING, null, null, false)),
         InstallationCheck(CheckState.PASSED, InstallationFinding.Hooks(settings, HooksInstallState.INSTALLED)),
         InstallationCheck(CheckState.WARNING, InstallationFinding.Hooks(settings, HooksInstallState.MISSING)),
         InstallationCheck(CheckState.WARNING, InstallationFinding.Hooks(settings, HooksInstallState.OUTDATED, listOf("SessionStart"))),
         InstallationCheck(CheckState.FAILED, InstallationFinding.Hooks(settings, HooksInstallState.INSTALLED, taxilane = CommandLineToolState.MISSING)),
         InstallationCheck(CheckState.FAILED, InstallationFinding.Hooks(settings, HooksInstallState.INSTALLED, taxilane = CommandLineToolState.BROKEN)),
+        InstallationCheck(CheckState.FAILED, InstallationFinding.Hooks(settings, HooksInstallState.INSTALLED, taxilane = CommandLineToolState.INCOMPLETE)),
         InstallationCheck(CheckState.WARNING, InstallationFinding.Hooks(settings, HooksInstallState.INSTALLED, taxilane = CommandLineToolState.INSTALLED_NOT_ON_PATH)),
         InstallationCheck(CheckState.FAILED, InstallationFinding.Hooks(settings, null, invalidDetail = "Unexpected JSON token")),
         InstallationCheck(CheckState.PASSED, InstallationFinding.AgentTool(AgentToolId.HERDR, "/opt/homebrew/bin/herdr")),
         InstallationCheck(CheckState.NOT_FOUND, InstallationFinding.AgentTool(AgentToolId.ORCA, null)),
+        herdrPlugin(CheckState.PASSED, HerdrPluginStatus(HerdrPluginState.INSTALLED)),
+        herdrPlugin(CheckState.PASSED, HerdrPluginStatus(HerdrPluginState.DISABLED)),
+        herdrPlugin(CheckState.WARNING, brokenPlugin),
+        herdrPlugin(CheckState.WARNING, HerdrPluginStatus(HerdrPluginState.MISSING)),
+        herdrPlugin(CheckState.WARNING, HerdrPluginStatus(HerdrPluginState.UNKNOWN, error = "server unavailable")),
         InstallationCheck(CheckState.PASSED, InstallationFinding.ProviderTool("main-repo", ProviderToolId.ANDROID_CLI, "/opt/homebrew/bin/android", version = "1.1.16919734")),
         InstallationCheck(CheckState.PASSED, InstallationFinding.ProviderTool("main-repo", ProviderToolId.ANDROID_CLI, "/opt/homebrew/bin/android")),
         InstallationCheck(
@@ -133,6 +143,7 @@ class InstallationCheckUiTest {
                 multirepo, "product", listOf("app", "api"), 1,
                 listOf(
                     MultirepoProblem.InvalidDeclaration("$multirepo/.taxilane-multirepo.json", "worktreesRoot is missing"),
+                    MultirepoProblem.ReadFailed("$multirepo/.taxilane-multirepo.json", "permission denied"),
                     MultirepoProblem.RepositoryMissing("api", "$multirepo/product-api"),
                     MultirepoProblem.NotTrusted,
                     MultirepoProblem.ListingFailed("app", null),
@@ -142,6 +153,14 @@ class InstallationCheckUiTest {
         ),
         InstallationCheck(CheckState.WARNING, InstallationFinding.MultirepoCheck(multirepo, "product", listOf("app"), 0, listOf(MultirepoProblem.NotTrusted))),
     )
+
+    private val brokenPlugin: HerdrPluginStatus
+        get() = HerdrPluginStatus(
+            HerdrPluginState.BROKEN,
+            HerdrPlugin(HerdrPlugin.TAXILANE_PLUGIN_ID, enabled = true, sourceKind = "local", root = "/home/dev/gone", warnings = listOf("manifest unavailable", "hooks skipped")),
+        )
+
+    private fun herdrPlugin(state: CheckState, status: HerdrPluginStatus) = InstallationCheck(state, InstallationFinding.HerdrPluginCheck(status))
 
     private val gradleBuildJava: List<InstallationCheck>
         get() {
@@ -170,6 +189,37 @@ class InstallationCheckUiTest {
                 )
             }
         }
+
+    @Test
+    fun `an incomplete command is told apart from one whose app is gone in both languages`() {
+        fun hooks(state: CommandLineToolState) = InstallationCheck(CheckState.FAILED, InstallationFinding.Hooks(settings, HooksInstallState.INSTALLED, taxilane = state))
+        fun command(state: CommandLineToolState) = InstallationCheck(CheckState.FAILED, InstallationFinding.TaxilaneCommand(state, "C:\\taxilane.cmd", "C:\\bin", false))
+
+        assertEquals("Claude Code's hooks run taxilane, which is incomplete", EnglishStrings.installationSummary(hooks(CommandLineToolState.INCOMPLETE)))
+        assertEquals("Los hooks de Claude Code ejecutan taxilane, que está incompleto", SpanishStrings.installationSummary(hooks(CommandLineToolState.INCOMPLETE)))
+        assertEquals("Claude Code's hooks run taxilane, whose launcher is no longer there", EnglishStrings.installationSummary(hooks(CommandLineToolState.BROKEN)))
+        assertEquals("Los hooks de Claude Code ejecutan taxilane, cuyo lanzador ya no está", SpanishStrings.installationSummary(hooks(CommandLineToolState.BROKEN)))
+        assertEquals("The taxilane command at C:\\taxilane.cmd is incomplete", EnglishStrings.installationSummary(command(CommandLineToolState.INCOMPLETE)))
+        assertEquals("El comando taxilane de C:\\taxilane.cmd está incompleto", SpanishStrings.installationSummary(command(CommandLineToolState.INCOMPLETE)))
+        assertEquals("Install the command again from Preferences › Claude Code.", EnglishStrings.installationFix(hooks(CommandLineToolState.INCOMPLETE)))
+    }
+
+    @Test
+    fun `the Herdr plugin reads in both languages`() {
+        val broken = herdrPlugin(CheckState.WARNING, brokenPlugin)
+        assertEquals("Taxilane's Herdr plugin is broken (/home/dev/gone): manifest unavailable; hooks skipped", EnglishStrings.installationSummary(broken))
+        assertEquals("El plugin de Taxilane para Herdr está roto (/home/dev/gone): manifest unavailable; hooks skipped", SpanishStrings.installationSummary(broken))
+        assertEquals("Reinstall it from Preferences › Claude Code, or run taxilane hooks install --herdr.", EnglishStrings.installationFix(broken))
+        assertEquals("Reinstálalo desde Preferencias › Claude Code, o ejecuta taxilane hooks install --herdr.", SpanishStrings.installationFix(broken))
+
+        val missing = herdrPlugin(CheckState.WARNING, HerdrPluginStatus(HerdrPluginState.MISSING))
+        assertEquals("El plugin de Taxilane para Herdr no está instalado", SpanishStrings.installationSummary(missing))
+        assertEquals("Instálalo desde Preferencias › Claude Code, o ejecuta taxilane hooks install --herdr.", SpanishStrings.installationFix(missing))
+
+        val unknown = herdrPlugin(CheckState.WARNING, HerdrPluginStatus(HerdrPluginState.UNKNOWN, error = "server unavailable"))
+        assertEquals("Couldn't check Taxilane's Herdr plugin: server unavailable", EnglishStrings.installationSummary(unknown))
+        assertEquals("Haz que herdr plugin list funcione en un terminal y vuelve a comprobarlo.", SpanishStrings.installationFix(unknown))
+    }
 
     @Test
     fun `the Java the Gradle build chooses reads in both languages`() {

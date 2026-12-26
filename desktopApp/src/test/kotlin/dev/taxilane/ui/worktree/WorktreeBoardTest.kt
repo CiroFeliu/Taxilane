@@ -1,5 +1,6 @@
 package dev.taxilane.ui.worktree
 
+import dev.taxilane.domain.usecase.AgentDetection
 import dev.taxilane.domain.model.HerdrAppError
 import dev.taxilane.domain.ScriptedShellCommandExecutor
 import dev.taxilane.domain.model.RefreshCadence
@@ -265,7 +266,7 @@ class WorktreeBoardTest {
             resolveMainBranch = ResolveMainBranchUseCase(config, executor),
             readStatus = ReadWorktreeStatusUseCase(executor, FakeFileManager()),
             cleanUp = CleanUpWorktreesUseCase(config, executor),
-            detectAgents = { worktrees -> DetectRunningAgentsUseCase(executor)(config, worktrees) },
+            detectAgents = { worktrees -> DetectRunningAgentsUseCase(executor).detectOnce(config, worktrees) },
             measureSize = MeasureWorktreeSizeUseCase(files, dispatcher),
             readFingerprint = ReadGitMetadataFingerprintUseCase(config, files, dispatcher),
             readPorts = { Result.success(emptyMap()) },
@@ -319,7 +320,7 @@ class WorktreeBoardTest {
         detectAgents = { searches ->
             agentSearches += searches
             agentGate?.await()
-            agentResult
+            agentResult.fold({ AgentDetection.of(it) }, { AgentDetection.of(emptyMap(), it) })
         },
         syncOrca = syncOrca,
         preferences = preferences,
@@ -962,7 +963,7 @@ class WorktreeBoardTest {
         val gates = listOf(api, mainRepo, web).onEach { it.listGate = CompletableDeferred() }
         val board = WorktreeBoard(
             useCasesFor = { config -> listOf(api, mainRepo, web).first { it.base == config.baseRepositoryPath }.useCases() },
-            detectAgents = { Result.success(emptyMap()) },
+            detectAgents = { AgentDetection.of(emptyMap()) },
             preferences = preferences,
         )
         board.syncCatalog(listOf(api.project, mainRepo.project, web.project))
@@ -1167,6 +1168,51 @@ class WorktreeBoardTest {
 
         assertEquals(2, observer.observed.size)
         assertEquals(2, agentSearches.size)
+    }
+
+    @Test
+    fun `a newer pending change replaces the extra detection of the previous one`() = runTest(dispatcher) {
+        val observer = FakeAgentObserver(next = now.toEpochMilli() + 60_000)
+        val board = board(clock = { now }, notifications = observer)
+        advanceUntilIdle()
+        board.startWatching()
+
+        tick()
+        observer.next = now.toEpochMilli() + 1_000
+        tick()
+        board.stopWatching()
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(3, observer.observed.size)
+        advanceTimeBy(60_000)
+        runCurrent()
+
+        assertEquals(3, observer.observed.size)
+    }
+
+    @Test
+    fun `a hidden check leaves out a busy project and observes nothing when the detection fails`() = runTest(dispatcher) {
+        val observer = FakeAgentObserver()
+        val board = board(notifications = observer)
+        advanceUntilIdle()
+        mainRepo.listGate = CompletableDeferred()
+        board.holder("main-repo")!!.refresh()
+        runCurrent()
+        assertTrue(board.holder("main-repo")!!.isBusy)
+        board.startWatching()
+        board.setWindowActivity(WindowActivity.HIDDEN)
+
+        advanceTimeBy(15.seconds)
+        runCurrent()
+        assertEquals(setOf("api"), observer.observed.single().first.map { it.projectId }.toSet())
+
+        agentResult = Result.failure(IllegalStateException("ps failed"))
+        advanceTimeBy(15.seconds)
+        runCurrent()
+        board.stopWatching()
+        mainRepo.listGate?.complete(Unit)
+
+        assertEquals(1, observer.observed.size)
     }
 
     @Test
@@ -1721,7 +1767,7 @@ class WorktreeBoardTest {
         advanceUntilIdle()
         board.select(WorktreeRef("main-repo", "/home/dev/projects/TASK-123"))
 
-        board.runFromMenu(board.menuBarCatalog(EnglishStrings).primary!!.id)
+        board.runFromMenu(board.menuBarCatalog(EnglishStrings).primary.id)
         advanceUntilIdle()
 
         assertEquals(listOf("/home/dev/projects/TASK-123"), openedInHerdr)
@@ -1763,7 +1809,7 @@ class WorktreeBoardTest {
         val board = board()
         advanceUntilIdle()
 
-        board.runFromMenu(board.menuBarCatalog(EnglishStrings).primary!!.id)
+        board.runFromMenu(board.menuBarCatalog(EnglishStrings).primary.id)
         advanceUntilIdle()
 
         assertTrue(openedInHerdr.isEmpty())
@@ -1777,7 +1823,7 @@ class WorktreeBoardTest {
 
         TextInputFocus.enter()
         try {
-            board.runFromMenu(board.menuBarCatalog(EnglishStrings).primary!!.id)
+            board.runFromMenu(board.menuBarCatalog(EnglishStrings).primary.id)
             advanceUntilIdle()
             assertTrue(openedInHerdr.isEmpty())
         } finally {
@@ -2884,6 +2930,11 @@ class WorktreeBoardTest {
 
         board.holder("api")!!.applyAgents(
             mapOf("/home/dev/projects/api-TASK-12" to listOf(RunningAgent("claude", stateSource = AgentStateSource.CLAUDE_CODE))),
+        )
+        assertFalse(board.hasClaudeWithoutState)
+
+        board.holder("api")!!.applyAgents(
+            mapOf("/home/dev/projects/api-TASK-12" to listOf(RunningAgent("claude", stateSource = AgentStateSource.HERDR))),
         )
         assertFalse(board.hasClaudeWithoutState)
 

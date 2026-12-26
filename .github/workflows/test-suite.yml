@@ -32,17 +32,17 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: corretto
           java-version: "21"
 
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/develop' }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
@@ -70,7 +70,7 @@ jobs:
 
       - name: Upload coverage reports
         if: failure() && steps.tests.outputs.coverage == 'failure'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kover-reports-${{ matrix.os }}
           path: |
@@ -84,17 +84,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
+          fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: corretto
           java-version: "21"
 
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/develop' }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
@@ -107,6 +108,20 @@ jobs:
         shell: bash
         run: .github/smoke/smoke-verdict-test.sh
 
+      - name: Shell scripts
+        shell: bash
+        env:
+          SHELLCHECK_VERSION: v0.12.0
+          SHELLCHECK_SHA256: 28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
+        run: |
+          ARCHIVE="$RUNNER_TEMP/shellcheck.tar.xz"
+          curl --proto '=https' --fail --silent --show-error --location --retry 3 --output "$ARCHIVE" \
+            "https://github.com/koalaman/shellcheck/releases/download/$SHELLCHECK_VERSION/shellcheck-$SHELLCHECK_VERSION.linux.x86_64.tar.xz"
+          echo "$SHELLCHECK_SHA256  $ARCHIVE" | sha256sum --check
+          tar --extract --file "$ARCHIVE" --directory "$RUNNER_TEMP"
+          git ls-files -z '.github/*.sh' |
+            xargs -0 "$RUNNER_TEMP/shellcheck-$SHELLCHECK_VERSION/shellcheck" --external-sources --source-path=SCRIPTDIR
+
       - name: Ratchet against the base branch
         shell: bash
         env:
@@ -116,5 +131,4 @@ jobs:
             echo "No base branch to compare caps and baselines with: the ratchet check is skipped"
             exit 0
           fi
-          git fetch --no-tags --depth=1 origin "$BASE_REF"
           RATCHET_BASE_REF="origin/$BASE_REF" ./gradlew :core:test --tests 'dev.taxilane.architecture.RatchetTest'

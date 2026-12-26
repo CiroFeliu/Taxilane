@@ -3,6 +3,7 @@ package dev.taxilane.domain.usecase
 import dev.taxilane.domain.FakeFileManager
 import dev.taxilane.domain.FakeGitRepositories
 import dev.taxilane.domain.FakeMultirepoSource
+import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.model.AgentLaunchConfig
 import dev.taxilane.domain.model.MAX_MULTIREPO_NAME_LENGTH
 import dev.taxilane.domain.model.MultirepoDeclaration
@@ -57,6 +58,21 @@ class ResolveMultirepoUseCaseTest {
         val context = resolver("/home/dev/code/backend").getOrThrow()!!
 
         assertEquals("backend", context.alias)
+    }
+
+    @Test
+    fun `a repository that can't be read isn't taken as the multirepo folder`() = runTest {
+        world.git.timesOut = { command, directory -> "--git-common-dir" in command && directory == world.appBase }
+
+        assertIs<CommandExecutionException.TimedOut>(world.resolver(world.appBase).exceptionOrNull())
+    }
+
+    @Test
+    fun `a missing repository is only checked when the multirepo is validated`() = runTest {
+        world.git.repositories -= world.api
+
+        assertEquals("app", world.resolver.locate(world.appBase).getOrThrow()?.alias)
+        assertIs<WorktreeError.InvalidMultirepo>(world.resolver(world.appBase).exceptionOrNull())
     }
 
     @Test
@@ -318,6 +334,18 @@ class ResolveMultirepoUseCaseTest {
     }
 
     @Test
+    fun `listing moves a declaration that breaks the rules to unavailable`() = runTest {
+        val broken = "/home/dev/projects/broken"
+        world.source.declarations[broken] = world.declaration.copy(defaultRepos = listOf("ghost"))
+        world.source.known += broken
+
+        val listing = world.resolver.listing()
+
+        assertEquals(listOf(world.folder), listing.available.map { it.folder })
+        assertEquals(listOf(UnavailableMultirepo(broken, MultirepoUnavailability.InvalidDeclaration("'ghost' isn't a declared repository"))), listing.unavailable)
+    }
+
+    @Test
     fun `listing splits the known multirepos into available and unavailable with the reason`() = runTest {
         val unreachable = "/Volumes/External/main-multirepo/"
         val empty = "/home/dev/projects/empty"
@@ -335,8 +363,8 @@ class ResolveMultirepoUseCaseTest {
                 UnavailableMultirepo("/Volumes/External/main-multirepo", MultirepoUnavailability.FolderUnreachable),
                 UnavailableMultirepo(empty, MultirepoUnavailability.DeclarationMissing),
                 UnavailableMultirepo("/home/dev/projects/invalid", MultirepoUnavailability.InvalidDeclaration("unexpected end of input")),
-                UnavailableMultirepo("/home/dev/projects/unreadable", MultirepoUnavailability.InvalidDeclaration("permission denied")),
-                UnavailableMultirepo("/home/dev/projects/silent", MultirepoUnavailability.InvalidDeclaration("")),
+                UnavailableMultirepo("/home/dev/projects/unreadable", MultirepoUnavailability.ReadFailed("permission denied")),
+                UnavailableMultirepo("/home/dev/projects/silent", MultirepoUnavailability.ReadFailed("")),
             ),
             listing.unavailable,
         )
@@ -351,7 +379,7 @@ class ResolveMultirepoUseCaseTest {
         world.source.unreadable["/home/dev/projects/invalid"] = IllegalStateException("permission denied")
 
         assertEquals(UnavailableMultirepo(unreachable, MultirepoUnavailability.FolderUnreachable), world.resolver.unavailableAt("$unreachable/"))
-        assertEquals(MultirepoUnavailability.InvalidDeclaration("permission denied"), world.resolver.unavailableAt("/home/dev/projects/invalid")?.reason)
+        assertEquals(MultirepoUnavailability.ReadFailed("permission denied"), world.resolver.unavailableAt("/home/dev/projects/invalid")?.reason)
         assertEquals("$unreachable/.taxilane-multirepo.json", world.resolver.unavailableAt(unreachable)?.declarationPath)
         assertNull(world.resolver.unavailableAt("$unreachable/api"))
         assertNull(world.resolver.unavailableAt(world.folder))

@@ -245,6 +245,21 @@ Algunos fallos solo aparecen en hardware real: la capa de un fabricante, la cám
 - **Orca.** Obtener un dispositivo Android en un worktree abierto en Orca lo muestra en la vista de emulador del worktree, y abrir un worktree que tiene uno lo muestra en lugar de su emulador, salvo que el simulador del worktree esté arrancado. Orca aún no puede mostrar un iPhone físico.
 - **Coste.** `adb devices` solo se ejecuta cuando algo necesita los dispositivos, como mucho una vez cada 2 segundos y compartido con los estados de los emuladores, y `getprop` una vez por conexión. La app de escritorio no busca dispositivos en máquinas sin ningún dispositivo registrado y sin proyectos que declaren el provider del emulador o del simulador de iOS.
 
+## Manejar dispositivos con agent-device
+
+[agent-device](https://github.com/callstack/agent-device) permite a los agentes manejar una app en un emulador, un simulador o un móvil. No lee `ANDROID_SERIAL` ni `IOS_SIMULATOR_UDID`: si no se le indica un dispositivo, prefiere uno virtual ya arrancado, que puede ser de otro worktree. Cuando `agent-device` está en el `PATH` y el repositorio declara el provider `emulator` o `ios-simulator`, `taxilane guide resources` les dice a los agentes que:
+
+- Arranquen antes el dispositivo del worktree, con `taxilane emulator start` o `taxilane simulator start`.
+- Pasen `--serial "$ANDROID_SERIAL"` o `--udid "$IOS_SIMULATOR_UDID"` a `agent-device open`, o el valor de la variable en el campo `serial` o `udid` de sus herramientas MCP. Un valor vacío equivale a no indicar dispositivo: en un shell abierto antes de arrancarlo, `taxilane env` lo imprime. Con los dos providers, añade `--platform android` o `--platform ios` a cada comando, porque agent-device mantiene una sesión por plataforma.
+- Pasen `TAXILANE_ANDROID_DEVICE_SERIAL` o `TAXILANE_IOS_DEVICE_UDID` en su lugar con un [dispositivo físico](#dispositivos-fisicos).
+- No ejecuten nunca `agent-device boot`, `agent-device shutdown` ni `agent-device close --shutdown`, que arrancan y paran dispositivos fuera de los pools de Taxilane. Un `agent-device close` normal deja en marcha un dispositivo que ya estaba encendido.
+
+El hook `SessionStart` le dice a Claude qué dispositivo pasar y qué comandos no ejecutar. Taxilane nunca ejecuta `agent-device`, y no puede saber que está si solo se usa con `npx`.
+
+### Usar Simlock para los dispositivos
+
+[Simlock](https://github.com/callstackincubator/simlock) también presta simuladores, emuladores y móviles a los agentes. Si lo prefieres, no declares los providers `emulator` e `ios-simulator`: Taxilane deja entonces de repartir dispositivos y de dar reglas sobre ellos a los agentes, y sigue ocupándose del resto, como los puertos, los servicios y el turno de build. Usa un solo repartidor de dispositivos por máquina: los [límites](#capacidad) de Taxilane no cuentan los dispositivos que arranca otra herramienta.
+
 ## Pools propios
 
 Un repositorio cuyos worktrees comparten algo para lo que Taxilane no tiene provider, como una base de datos por worktree, un dispositivo de pruebas, una licencia o una GPU, lo declara en `pools` de su `.taxilane.json`, sin esperar a un provider:

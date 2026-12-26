@@ -43,6 +43,7 @@ import dev.taxilane.ui.machine.DesktopTurnWatch
 import dev.taxilane.ui.machine.PhysicalDevicesWatch
 import dev.taxilane.ui.machine.MachineProject
 import dev.taxilane.ui.tray.TrayWorktree
+import dev.taxilane.domain.usecase.AgentDetection
 import dev.taxilane.domain.usecase.AgentSearch
 import dev.taxilane.domain.usecase.isActive
 import dev.taxilane.domain.usecase.waitsForUser
@@ -80,7 +81,7 @@ import kotlin.time.toJavaDuration
 
 class WorktreeBoard(
     private val useCasesFor: (ProjectConfig) -> WorktreeUseCases,
-    private val detectAgents: suspend (List<AgentSearch>) -> Result<Map<String, List<RunningAgent>>>,
+    private val detectAgents: suspend (List<AgentSearch>) -> AgentDetection,
     private val syncOrca: suspend (List<OrcaSyncItem>) -> Unit = {},
     private val preferences: ShellPreferenceRepository,
     private val cadence: suspend () -> RefreshCadence = { RefreshCadence.BALANCED },
@@ -564,7 +565,7 @@ class WorktreeBoard(
             if (holder.hasLoaded && worktree == null) return@mapNotNull null
             TrayWorktree(
                 ref = WorktreeRef(project.id, recent.path),
-                name = worktree?.displayName() ?: folderName(recent.path),
+                name = if (worktree == null) folderName(recent.path) else worktree.displayName(),
                 projectName = project.name,
                 activity = if (worktree != null) activityOf(holder, worktree) else Activity.Unknown,
                 isLoaded = worktree != null,
@@ -625,7 +626,7 @@ class WorktreeBoard(
         projectFilter = null
         multirepoFolder = folder
         sizeQueue.prioritize(shownHolderSet())
-        viewModelScope.launch { applyMultirepoAgents(detectAgents(multirepoSearches()).getOrNull()) }
+        viewModelScope.launch { applyMultirepoAgents(detectAgents(multirepoSearches()).reported) }
     }
 
     fun revealGroup(branch: String) {
@@ -894,10 +895,9 @@ class WorktreeBoard(
         if (due.isEmpty()) return
         due.forEach { it.holder.refreshStatuses() }
         viewModelScope.launch {
-            val searches = due.map { it.agentSearch() }
-            val detected = detectAgents(searches + multirepoSearches()).getOrNull()
-            due.forEach { it.holder.applyAgents(detected) }
-            applyMultirepoAgents(detected)
+            val detected = detectAgents(due.map { it.agentSearch() } + multirepoSearches())
+            due.forEach { it.holder.applyDetection(detected) }
+            applyMultirepoAgents(detected.reported)
         }
     }
 
@@ -927,19 +927,19 @@ class WorktreeBoard(
         val loaded = unchanged + hidden
         val searches = loaded.map { it.agentSearch() } + multirepoSearches()
         if (searches.isEmpty()) return
-        val detected = detectAgents(searches).getOrNull()
-        loaded.forEach { it.holder.applyAgents(detected) }
-        applyMultirepoAgents(detected)
-        observeAgents(loaded, detected)
+        val detected = detectAgents(searches)
+        loaded.forEach { it.holder.applyDetection(detected) }
+        applyMultirepoAgents(detected.reported)
+        observeAgents(loaded, detected.reported)
         syncOrca(loaded.flatMap { orcaSyncItems(it.holder) })
         unchanged.forEach { entry -> if (deviceRefreshes.isDue(entry.project.id, deviceRefreshInterval)) entry.holder.refreshDevices() }
     }
 
     private suspend fun checkAgents() {
         val loaded = entries.values.filter { !it.holder.isBusy && it.holder.hasLoaded }
-        val detected = detectAgents(loaded.map { it.agentSearch() }).getOrNull()
-        loaded.forEach { it.holder.applyAgents(detected) }
-        observeAgents(loaded, detected)
+        val detected = detectAgents(loaded.map { it.agentSearch() })
+        loaded.forEach { it.holder.applyDetection(detected) }
+        observeAgents(loaded, detected.reported)
     }
 
     private suspend fun observeAgents(loaded: List<Entry>, detected: Map<String, List<RunningAgent>>?) {
@@ -1169,7 +1169,7 @@ class WorktreeBoard(
         isCleaningUp = true
         viewModelScope.launch {
             try {
-                cleanupSuccess = holders.mapNotNull { it.cleanUp(options, only) }.reduceOrNull { total, next -> total + next }
+                cleanupSuccess = holders.cleanUp(options, only)
             } finally {
                 isCleaningUp = false
                 cleanupScope = null

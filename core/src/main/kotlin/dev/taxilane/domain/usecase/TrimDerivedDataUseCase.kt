@@ -27,16 +27,17 @@ class TrimDerivedDataUseCase(
     suspend operator fun invoke(
         quotaBytes: Long?,
         worktrees: List<Worktree>,
-        activeWorktreePaths: Set<String>,
+        agents: AgentDetection,
         dryRun: Boolean = false,
         measured: DerivedDataListing? = null,
         quotaMode: DerivedDataQuotaMode = DerivedDataQuotaMode.FIXED,
     ): Result<DerivedDataTrim> = runSuspendCatching {
         if (quotaBytes == null) return@runSuspendCatching DerivedDataTrim(null, 0L, 0L, dryRun = dryRun, quotaMode = quotaMode)
-        val active = activeWorktreePaths.map(::normalizePath).toSet()
+        val active = agents.worktreesInUse.map(::normalizePath).toSet()
         val listing = measured
             ?: list(worktrees, includeCompilationCache = false, measure = DerivedDataMeasure.ALL).getOrThrow()
         val usageBefore = listing.folders.sumOf { it.folder.sizeBytes ?: 0L }
+        if (usageBefore > quotaBytes) agents.unchecked?.let { throw it }
         val inUse = listing.folders.filter { entry ->
             val owner = entry.owner
             owner is DerivedDataOwner.Worktree && isInUse(owner, active, entry.folder.lastAccessed)

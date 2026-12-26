@@ -309,7 +309,7 @@ When the repository declares the Maven provider, the cleanup dialog SHALL offer 
 - **THEN** it isn't stopped, the worktrees are still reported as removed, and the report says the daemon was kept
 
 ### Requirement: Recognize squash and rebase merges
-A branch SHALL read as merged into its base or into the main branch when it is an ancestor of that target, or when the target already holds its changes: every commit of the branch has a commit with the same changes in the target (a rebase merge), or the branch's whole change since it forked has one (a squash merge). A branch whose changes the target doesn't hold SHALL NOT read as merged. The rule SHALL apply to the merged state, cleanup selection and branch deletion.
+A branch SHALL read as merged into its base or into the main branch when it is an ancestor of that target, or when the target already holds its changes: merging the branch into the target would leave the target's files unchanged, as after a squash or rebase merge. A branch whose changes the target doesn't hold SHALL NOT read as merged. The rule SHALL apply to the merged state, cleanup selection and branch deletion.
 
 #### Scenario: Squash merge
 - **WHEN** a worktree's branch was merged into `develop` with a squash commit and `develop` gained more commits since
@@ -331,6 +331,18 @@ A branch SHALL read as merged into its base or into the main branch when it is a
 - **WHEN** a branch adds a file and removes it again, and `develop` has moved on
 - **THEN** it doesn't read as merged
 
+#### Scenario: Merge driver in the repository's attributes
+- **WHEN** the repository's `.gitattributes` sets `merge=union` on a file, a branch deletes a line of it, and `develop` edited that line
+- **THEN** the branch doesn't read as merged into `develop`
+
+#### Scenario: Merged lines edited again in the target
+- **WHEN** a branch was squash-merged into `develop` and a later commit of `develop` changed the same lines again
+- **THEN** it doesn't read as merged, so it isn't offered for cleanup and its branch isn't deleted as merged
+
+#### Scenario: Far behind a large target
+- **WHEN** a squash-merged branch forked thousands of commits ago from a `develop` whose commits each edit a large file
+- **THEN** its merged state is read in about the time of one merge of its own changes, not of one comparison per commit `develop` gained
+
 ### Requirement: Release the physical devices of removed worktrees
 Removing a worktree, from the desktop app, the command line, cleanup, Claude Code's hook, Herdr or Orca, SHALL release the physical devices it holds and drop its waits for them, without running anything on the devices. A failure to release SHALL NOT fail the removal.
 
@@ -341,3 +353,76 @@ Removing a worktree, from the desktop app, the command line, cleanup, Claude Cod
 #### Scenario: Removed while waiting
 - **WHEN** `TASK-2` waits for the A55 and is removed
 - **THEN** `TASK-2` is no longer in the queue
+
+### Requirement: Clean up from the command line only after checking the agents
+When listing the machine's processes runs out of time, `taxilane clean` SHALL select and remove nothing, say on standard error that running agents couldn't be checked and exit with code 1, with or without `--yes`. When they can't be listed for any other reason, it SHALL go on and say it on standard error. Both SHALL apply in a repository and in a multirepo folder, also when Herdr, the Herdr app or Orca report agents.
+
+#### Scenario: The scan runs out of time
+- **WHEN** the user runs `taxilane clean --yes` with a merged worktree, and listing the processes runs out of time
+- **THEN** nothing is removed, standard error says that running agents couldn't be checked, and the command exits with code 1
+
+#### Scenario: The scan runs out of time while a runner reports an agent
+- **WHEN** the same happens while Herdr reports an agent in another worktree
+- **THEN** nothing is removed and the command exits with code 1
+
+#### Scenario: Multirepo folder
+- **WHEN** the user runs `taxilane clean --yes` in a multirepo folder with a merged group, and listing the processes runs out of time
+- **THEN** no worktree is removed and the command exits with code 1
+
+#### Scenario: Processes can't be listed while a runner reports an agent
+- **WHEN** `ps` isn't available, Herdr reports an agent in one merged worktree and the user runs `taxilane clean`
+- **THEN** that worktree is kept, the other merged ones are listed, and standard error says that agents outside the runners couldn't be checked
+
+### Requirement: Check merges whatever the merge drivers
+Whether a branch reads as merged SHALL NOT depend on the merge drivers that Git's attributes, `.git/info/attributes` included, name for a file. When their effect can't be ruled out, the branch SHALL read as not merged. The check SHALL NOT modify the user's attributes or Git configuration.
+
+#### Scenario: Merge driver in the local attributes file
+- **WHEN** `.git/info/attributes` sets `merge=union`, or a driver from the Git configuration that always succeeds, on a file, a branch deletes a line of it, and `develop` edited that line
+- **THEN** the branch doesn't read as merged into `develop`, from any worktree of the repository
+
+#### Scenario: Squash merge of a file with a merge driver
+- **WHEN** `.git/info/attributes` sets a merge driver on a file, a branch that edits it was squash-merged into `develop`, and `develop` edited other lines of it since
+- **THEN** the branch reads as merged into `develop`
+
+#### Scenario: Merge drivers that can't be read
+- **WHEN** Git fails to list the configured merge drivers
+- **THEN** the branch doesn't read as merged
+
+#### Scenario: Binary file with several fork points
+- **WHEN** `.git/info/attributes` sets a merge driver on a binary file, a branch and `develop` merged each other, and each kept a different version of the file
+- **THEN** the branch doesn't read as merged into `develop`
+
+#### Scenario: Merge that takes too long
+- **WHEN** the merge of the check exceeds its timeout
+- **THEN** the branch doesn't read as merged, and the rest of the worktree's status is still shown
+
+#### Scenario: Temporary files
+- **WHEN** the check merges a file with a merge driver
+- **THEN** its temporary files are never created in the working tree
+
+### Requirement: Clean up in the desktop app only after checking the agents
+The desktop app's cleanup SHALL check the running agents right before removing. When listing the machine's processes runs out of time, it SHALL remove nothing and show that running agents couldn't be checked. When they can't be listed for any other reason, it SHALL keep every worktree where the last listing that worked found an agent, go on with the others and show that running agents couldn't be checked. Both SHALL apply also when Herdr, the Herdr app or Orca report agents.
+
+#### Scenario: The scan runs out of time
+- **WHEN** the user confirms the cleanup of a merged worktree and listing the processes runs out of time
+- **THEN** nothing is removed and the app says that running agents couldn't be checked
+
+#### Scenario: Several projects
+- **WHEN** the user confirms the cleanup of a multirepo group and the scan of one of its repositories runs out of time
+- **THEN** no worktree of the group is removed
+
+#### Scenario: The scan fails while a runner reports an agent
+- **WHEN** an agent outside the runners was working in a merged worktree, and the scan before the cleanup fails while Herdr reports an agent in another one
+- **THEN** both worktrees are kept and the app says that running agents couldn't be checked
+
+#### Scenario: An earlier check already failed
+- **WHEN** the scan that worked found an agent in a merged worktree, and every later check fails
+- **THEN** the cleanup confirmation lists that worktree as kept, and it isn't removed
+
+#### Scenario: The scan works again
+- **WHEN** a later scan works and finds no agent in that worktree
+- **THEN** the worktree can be cleaned up
+
+#### Scenario: No agent was known
+- **WHEN** the processes can't be listed on the machine and no agent was ever found in a merged worktree
+- **THEN** the worktree is removed and the app says that running agents couldn't be checked

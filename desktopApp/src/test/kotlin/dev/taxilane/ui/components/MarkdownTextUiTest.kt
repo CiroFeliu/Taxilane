@@ -26,4 +26,11 @@ class MarkdownTextUiTest {
 
         assertEquals(listOf("https://example.test/guide"), opened)
     }
+
+    @Test
+    fun `code and a bold ending are shown as text`() = runComposeUiTest {
+        setContent { MaterialTheme { MarkdownText("Run `taxilane status` and **read it**", onOpenUrl = {}) } }
+
+        onNodeWithText("Run taxilane status and read it").assertIsDisplayed()
+    }
 }

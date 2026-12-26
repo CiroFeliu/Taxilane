@@ -1570,3 +1570,229 @@ A `taxilane` command, in the foreground or in the background, SHALL NOT register
 #### Scenario: Notification drawn while the app is closed
 - **WHEN** on macOS the desktop app is closed and a background command draws the badge of a notification
 - **THEN** no Taxilane icon appears in the Dock, and opening Taxilane starts the app
+
+### Requirement: Show the status of a repository given by path
+`taxilane status [--json] <path>` SHALL print exactly what `taxilane status [--json]` prints when run in `<path>`, from any working directory. A relative `<path>` SHALL be resolved against the current directory. A `<path>` that doesn't exist, isn't a folder or isn't inside a Git repository SHALL fail with a message naming it on standard error, nothing on standard output and exit code 1.
+
+#### Scenario: Path from another directory
+- **WHEN** the user runs `taxilane status --json ~/projects/main-repo` from their home folder
+- **THEN** standard output is the same JSON object `taxilane status --json` prints inside `~/projects/main-repo`, and the command exits with code 0
+
+#### Scenario: Text output for a path
+- **WHEN** the user runs `taxilane status ~/projects/main-repo` from another directory
+- **THEN** it prints one line per worktree of `~/projects/main-repo`, the same lines as running `taxilane status` inside it
+
+#### Scenario: Path inside a linked worktree
+- **WHEN** the user runs `taxilane status --json` with the path of a linked worktree of `~/projects/main-repo`, or of a subfolder of it
+- **THEN** it prints the status of `~/projects/main-repo`, with `repository` naming its main checkout
+
+#### Scenario: Relative path
+- **WHEN** the user runs `taxilane status ../main-repo` from `~/projects/other-repo`
+- **THEN** it prints the status of `~/projects/main-repo`
+
+#### Scenario: Multirepo folder as path
+- **WHEN** the user runs `taxilane status --json ~/projects/product` from another directory and `~/projects/product` is an approved multirepo folder
+- **THEN** it prints the multirepo's groups, the same as running `taxilane status --json` inside `~/projects/product`
+
+#### Scenario: Folder that isn't a repository
+- **WHEN** the user runs `taxilane status --json /tmp/notes` and `/tmp/notes` is a folder outside any Git repository
+- **THEN** nothing is printed on standard output, standard error says no Git repository was found at `/tmp/notes`, and the command exits with code 1
+
+#### Scenario: Path that doesn't exist
+- **WHEN** the user runs `taxilane status ~/projects/missing` and that path doesn't exist or is a file
+- **THEN** nothing is printed on standard output, standard error says there is no folder at that path, and the command exits with code 1
+
+#### Scenario: More than one path
+- **WHEN** the user runs `taxilane status ~/projects/a ~/projects/b`
+- **THEN** it prints that `status` takes at most one path and exits with code 2
+
+### Requirement: Read every registered project's status in one command
+`taxilane status --all [--json]` SHALL read, in one process and from any directory, the status of every registered project, in the catalog's order, with the same information as `taxilane status` run inside each one. As text it SHALL print each project's name and repository, then its worktree lines.
+
+#### Scenario: Two registered projects as text
+- **WHEN** `~/projects/main-repo` and `~/projects/other-repo` are registered and the user runs `taxilane status --all` from `~/`
+- **THEN** standard output has a `main-repo  ~/projects/main-repo` line followed by its worktree lines, a blank line, and the same for `other-repo`, and the command exits with code 0
+
+#### Scenario: One process start for every project
+- **WHEN** a client runs `taxilane status --all --json` once
+- **THEN** it gets the status of every registered project without starting Taxilane again per repository
+
+#### Scenario: No project registered
+- **WHEN** the catalog is empty and the user runs `taxilane status --all`
+- **THEN** it prints that no projects are registered and exits with code 0, and with `--json` it prints `{"projects":[]}`
+
+#### Scenario: Combined with a path
+- **WHEN** the user runs `taxilane status --all ~/projects/main-repo`
+- **THEN** it prints that `--all` can't be used with a path and exits with code 2, with nothing on standard output
+
+#### Scenario: Unreadable catalog
+- **WHEN** the projects file isn't valid JSON and the user runs `taxilane status --all`
+- **THEN** it fails as the other commands do with an unreadable catalog, naming the file
+
+### Requirement: JSON of every project's status reuses the status document
+`taxilane status --all --json` SHALL print one JSON object with a `projects` array, one element per registered project, each with `name` and `id` and the fields of `taxilane status --json` for that repository (`repository`, `mainBranch`, `worktrees`, with every worktree field it documents), plus `error`, `null` when the project was read. The field names are a contract under the same rule as `status --json`: later versions only add fields.
+
+#### Scenario: Each element parses as a status document
+- **WHEN** a client runs `taxilane status --all --json` with `main-repo` registered
+- **THEN** the element for `main-repo` has `name: "main-repo"`, `error: null`, and `repository`, `mainBranch` and `worktrees` equal to what `taxilane status --json` prints inside `~/projects/main-repo`
+
+### Requirement: A project that can't be read doesn't stop the others
+When a registered project's repository folder no longer exists or isn't a Git repository, also when it is inside another one, `taxilane status --all` SHALL still read every other project and exit with code 0. In text it SHALL print the project's line followed by `error: <reason>`; in JSON its element SHALL have `repository` set to the registered path, `mainBranch: null`, an empty `worktrees` array and `error` with the reason.
+
+#### Scenario: A registered repository was deleted
+- **WHEN** `~/projects/deleted-repo` and `~/projects/main-repo` are registered, the first folder no longer exists, and the user runs `taxilane status --all --json`
+- **THEN** the element for `deleted-repo` has `error` naming the missing folder, `mainBranch: null` and `worktrees: []`, the element for `main-repo` has its worktrees and `error: null`, and the command exits with code 0
+
+#### Scenario: A registered folder inside another repository lost its own
+- **WHEN** `~/projects/product` is a Git repository, `~/projects/product/app` is a registered project whose `.git` was deleted, and the user runs `taxilane status --all --json`
+- **THEN** the element for `app` has `error` saying that no Git repository was found at `~/projects/product/app`, and `worktrees: []`, instead of the worktrees of `~/projects/product`
+
+### Requirement: Watch the status and print a line when it changes
+`taxilane status --watch --json` SHALL keep running and print one flushed JSON line per repository it reads (with `--all`, every registered project): first its current status, then a new line whenever its document differs from the last one printed for it. Each line SHALL be the `status --json` document, or with `--all` one element of `status --all --json`.
+
+#### Scenario: First lines
+- **WHEN** `main-repo` and `other-repo` are registered and a client runs `taxilane status --all --watch --json`
+- **THEN** it prints one line for `main-repo` and one for `other-repo`, each equal to its element in `status --all --json`, and keeps running
+
+#### Scenario: A commit in one repository
+- **WHEN** the watch is running and a commit is made in a worktree of `main-repo`
+- **THEN** by the next check it prints one new line for `main-repo` with the new status, and none for `other-repo`
+
+#### Scenario: Nothing changed
+- **WHEN** a check finds every repository's document equal to its last printed line
+- **THEN** nothing is printed
+
+#### Scenario: An agent starts
+- **WHEN** the watch is running and an agent starts in a worktree of `main-repo` without any Git change
+- **THEN** by the next check it prints a new line for `main-repo` listing the agent
+
+#### Scenario: Watching one repository
+- **WHEN** the user runs `taxilane status --watch --json` inside `~/projects/main-repo`
+- **THEN** each line is the document `taxilane status --json` prints there
+
+### Requirement: What the watch re-reads and how often
+The watch SHALL check every `--interval <seconds>` (5 by default, a whole number of at least 1). On every check it SHALL re-read running agents and the machine-wide state, and SHALL re-read a repository's worktrees and their statuses only when that repository's watched Git metadata changed since the previous check, or when a minute has passed since it last re-read them, so uncommitted edits that don't touch Git's metadata still show.
+
+#### Scenario: Unstaged edit
+- **WHEN** a file is edited without staging it in a worktree of `main-repo`
+- **THEN** a line with its new `uncommittedChanges` is printed within a minute and the interval
+
+#### Scenario: Invalid interval
+- **WHEN** the user runs `taxilane status --watch --json --interval 0`
+- **THEN** it prints that the interval must be a whole number of seconds of at least 1 and exits with code 2
+
+### Requirement: Watch usage and ending
+`--watch` SHALL require `--json` and `--interval` SHALL require `--watch`, or the command fails with exit code 2. An interrupted watch SHALL end as any command does, and with exit code 0 when writing a line fails because its standard output was closed. With `--all`, a repository that can't be read SHALL get a line with `error` as in `status --all --json`; without `--all`, the watch SHALL end with the error on standard error and exit code 1.
+
+#### Scenario: Watch without JSON
+- **WHEN** the user runs `taxilane status --watch`
+- **THEN** it prints that `--watch` needs `--json` and exits with code 2
+
+#### Scenario: Client goes away
+- **WHEN** the process reading the watch's output closes the pipe and a repository's status changes afterwards
+- **THEN** the watch stops when it tries to print that line and exits with code 0
+
+#### Scenario: Repository deleted while watching all
+- **WHEN** the watch runs with `--all` and the folder of `other-repo` is deleted
+- **THEN** it prints a line for `other-repo` with `error` naming the missing folder and `worktrees: []`, and keeps watching the others
+
+### Requirement: A failed process scan keeps the watch's last known agents
+When a check of `taxilane status --watch` can't read the machine's processes, the watch SHALL keep the agents found by the last check that could, in the worktrees that still exist, and SHALL NOT print a line because of the failure, whether or not Herdr, the Herdr app or Orca report agents. What those report SHALL still be read and shown on every check, and SHALL be all that is shown when no earlier check could read the processes.
+
+#### Scenario: Failed scan between two that work
+- **WHEN** Claude runs in a worktree of `main-repo` outside any runner, and one check can't list the processes between two that can
+- **THEN** no line is printed for that check nor for the next one
+
+#### Scenario: Failed scan while a runner reports an agent
+- **WHEN** Claude runs in a worktree of `main-repo` outside any runner, Herdr reports Codex in `other-repo`, and one check can't list the processes between two that can
+- **THEN** no line is printed for that check nor for the next one
+
+#### Scenario: A runner's agent changes during a failed scan
+- **WHEN** a check can't list the processes and Herdr now reports Codex as blocked instead of working
+- **THEN** a line is printed with Codex blocked, and the agents outside Herdr are still listed
+
+#### Scenario: Claude in background during a failed scan
+- **WHEN** Claude is shown as in background and a check can't list the processes
+- **THEN** no line is printed for that check
+
+#### Scenario: The agent ends while its folder can't be read
+- **WHEN** Claude ends and the next check lists the processes but can't read the folders they run in
+- **THEN** a line is printed without Claude
+
+#### Scenario: The agent ends
+- **WHEN** Claude ends and the next check lists the processes
+- **THEN** a line is printed without Claude
+
+#### Scenario: The first check fails
+- **WHEN** the watch's first check can't list the processes and Herdr reports Codex in `other-repo`
+- **THEN** the first lines show Codex, and the agents outside Herdr appear with the first check that lists the processes
+
+### Requirement: Remove from the command line only after checking the agents
+Without `--force`, `taxilane remove` SHALL refuse a worktree where an agent is running, found by the process scan or reported by Herdr, the Herdr app or Orca. When listing the machine's processes runs out of time, it SHALL remove nothing, say on standard error that running agents couldn't be checked and that `--force` removes the worktree anyway, and exit with code 1. When they can't be listed for any other reason, it SHALL go on and say it on standard error.
+
+#### Scenario: The scan runs out of time
+- **WHEN** the user runs `taxilane remove TASK-123` and listing the processes runs out of time
+- **THEN** the worktree is kept, standard error says that running agents couldn't be checked, and the command exits with code 1
+
+#### Scenario: Forced
+- **WHEN** the user runs `taxilane remove TASK-123 --force` in the same situation
+- **THEN** the worktree is removed
+
+#### Scenario: Only a runner reports the agent
+- **WHEN** the processes can't be listed and Herdr reports an agent in the worktree
+- **THEN** the worktree is kept and standard error names the agent
+
+#### Scenario: Processes can't be listed
+- **WHEN** `ps` isn't available and nothing reports an agent in the worktree
+- **THEN** the worktree is removed and standard error says that running agents couldn't be checked
+
+### Requirement: Watch a multirepo folder
+In a multirepo folder, also when it is given as the path, `taxilane status --watch --json` SHALL print one line for the whole multirepo: the document `status --json` prints there, for the repositories declared when the watch started. It SHALL read every repository again when the watched Git metadata of any of them changed. A repository that can't be read SHALL show under `failures` without ending the watch.
+
+#### Scenario: Watching a multirepo folder
+- **WHEN** the user runs `taxilane status --watch --json` in an approved multirepo folder, whether or not the folder is a Git repository, or from another directory with that folder as the path
+- **THEN** each line is the document `taxilane status --json` prints there, with its `groups`, `ungrouped` and `failures`
+
+#### Scenario: A change in one repository of a multirepo
+- **WHEN** the watch runs in a multirepo folder and a commit is made in a worktree of one of its repositories
+- **THEN** by the next check it prints one new line with every group
+
+### Requirement: A multirepo's other repositories don't stop the status of one
+Inside a repository of an approved multirepo, `taxilane status`, with or without `--watch`, SHALL print that repository's status even if another repository of the multirepo is missing or the declaration has an error. In the multirepo folder it SHALL still fail naming the problem.
+
+#### Scenario: Another repository is missing
+- **WHEN** the folder of `api` doesn't exist and the user runs `taxilane status --json`, or `taxilane status --watch --json`, inside `app`, another repository of the same multirepo
+- **THEN** it prints the status of `app`
+
+### Requirement: The watch doesn't reuse a failed Git read
+When Git fails while the watch reads a repository or a multirepo, in whole or only for one worktree, the main branch or the recorded bases, the next check SHALL read it again even if its Git metadata didn't change.
+
+#### Scenario: The listing fails once
+- **WHEN** a check can't list the worktrees of `main-repo` because Git ran out of time, and Git answers on the next check
+- **THEN** the next check prints the line with the state read again, without waiting for a minute to pass
+
+#### Scenario: One worktree's status fails once
+- **WHEN** a check can't read the status of one worktree, and Git answers on the next check
+- **THEN** the next check prints the line with that worktree's status
+
+### Requirement: The watch doesn't depend on the system clock
+The watch SHALL measure the time since its last read with a clock that changes to the system clock don't affect.
+
+#### Scenario: System clock set back
+- **WHEN** the watch is running, the system clock is set back an hour and a file is edited without staging it
+- **THEN** a line with its new `uncommittedChanges` is printed within a minute and the interval
+
+### Requirement: A field has one type across related commands
+A field of the same object SHALL have the same type in the JSON outputs of related commands: those about a multirepo and its groups, and those that read worktrees (`status`, `overlap` and `base`). The differences 1.4.1 published SHALL stay as they are, on an exception list that matches them exactly.
+
+#### Scenario: Same name with another type
+- **WHEN** a change makes `multirepo list --json` print a string in `repos` entries' `project`, which is a boolean in `multirepo show --json`
+- **THEN** the tests fail naming the field, the outputs and the type it has in each
+
+#### Scenario: New multirepo output
+- **WHEN** a change adds the JSON output of another `multirepo` command without covering it
+- **THEN** the tests fail naming it
+
+#### Scenario: Difference corrected
+- **WHEN** a difference on the exception list no longer exists
+- **THEN** the tests fail until it is removed from the list

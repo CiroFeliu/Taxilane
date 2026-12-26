@@ -83,6 +83,8 @@ class NioFileManager(
     override fun hasSameContent(first: String, second: String): Boolean =
         runCatching { Files.mismatch(Path.of(first), Path.of(second)) == -1L }.getOrDefault(false)
 
+    override fun createTemporaryDirectory(prefix: String): String = Files.createTempDirectory(prefix).toString()
+
     override fun deleteRecursively(path: String) {
         repeat(deleteAttempts - 1) {
             try {
@@ -147,6 +149,18 @@ class NioFileManager(
     override fun writeText(path: String, text: String) {
         writeAtomically(Path.of(path)) { Files.writeString(it, text) }
     }
+
+    override fun writeTextThroughLink(path: String, text: String) {
+        val file = linkTargetOrSelf(Path.of(path))
+        if (Files.exists(file) && !Files.isWritable(file)) throw AccessDeniedException(file.toString())
+        val permissions = runCatching { Files.getPosixFilePermissions(file) }.getOrNull()
+        writeAtomically(file) { temporary ->
+            Files.writeString(temporary, text)
+            if (permissions != null) Files.setPosixFilePermissions(temporary, permissions)
+        }
+    }
+
+    private fun linkTargetOrSelf(file: Path): Path = if (Files.isSymbolicLink(file) && Files.exists(file)) file.toRealPath() else file
 
     override fun readText(path: String): String? = runCatching {
         val file = Path.of(path)

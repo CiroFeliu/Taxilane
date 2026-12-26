@@ -4,7 +4,16 @@ enum class CheckState { PASSED, WARNING, FAILED, NOT_FOUND }
 
 enum class HostPathSource { LOGIN_SHELL, PROCESS, FALLBACK }
 
-enum class CommandLineToolState { AVAILABLE, INSTALLED_NOT_ON_PATH, BROKEN, MISSING }
+enum class CommandLineToolState {
+    AVAILABLE,
+    INSTALLED_NOT_ON_PATH,
+    BROKEN,
+    INCOMPLETE,
+    MISSING,
+    ;
+
+    val needsRepair: Boolean get() = this == BROKEN || this == INCOMPLETE
+}
 
 enum class HooksInstallState { INSTALLED, OUTDATED, MISSING }
 
@@ -72,6 +81,8 @@ sealed interface MultirepoProblem {
         override val blocking: Boolean get() = true
     }
 
+    data class ReadFailed(val path: String, val detail: String?) : MultirepoProblem
+
     data class RepositoryMissing(val alias: String, val path: String) : MultirepoProblem {
         override val blocking: Boolean get() = true
     }
@@ -121,6 +132,10 @@ sealed interface InstallationFinding {
 
     data class AgentTool(val tool: AgentToolId, val location: String?) : InstallationFinding {
         override val id: String get() = tool.id
+    }
+
+    data class HerdrPluginCheck(val status: HerdrPluginStatus) : InstallationFinding {
+        override val id: String get() = "herdr-plugin"
     }
 
     data class ProjectFiles(

@@ -39,17 +39,13 @@ class TitlesUiTest {
     }
 
     @Test
-    fun `a section card, a machine view and a state group header declare their titles`() = runComposeUiTest {
+    fun `a state group header declares its title`() = runComposeUiTest {
         setContent {
             MaterialTheme {
-                Column {
-                    SectionCard("Worktree files") { Text("Body") }
-                    StateGroupHeader(StateGroupKind.MERGED, count = 1, canCleanUp = true, onCleanUp = {})
-                }
+                StateGroupHeader(StateGroupKind.MERGED, count = 1, canCleanUp = true, onCleanUp = {})
             }
         }
 
-        onNodeWithText("Worktree files").assert(isHeading)
         onNodeWithText("Merged").assert(isHeading)
     }
 

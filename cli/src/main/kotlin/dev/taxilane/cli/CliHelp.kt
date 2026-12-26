@@ -32,10 +32,7 @@ internal object CliHelp {
                               approved on this machine; approve them (--yes skips the question) or revoke;
                               --json prints one JSON object and approves only with --yes
 """.trimIndent(),
-        "status" to """
-  status [--json]             List the repository's worktrees with their state; in a multirepo folder, its
-                              groups (the same branch in several repositories) and the ungrouped worktrees
-""".trimIndent(),
+        "status" to STATUS_HELP,
         "base" to """
   base [<task id | path | branch>] [--set <branch>] [--json]
                               Print the branch the worktree's branch was created from, the base for its pull
@@ -47,7 +44,8 @@ internal object CliHelp {
   overlap [<task id | path | branch>] [--all] [--json]
                               List the files that more than one worktree of the repository changes against
                               its own base (commits, uncommitted and untracked changes), with each worktree's
-                              branch and base; inside a worktree or with a target, only the files it shares;
+                              branch and base, and tell whether merging those worktrees would conflict (needs
+                              Git 2.38 or later); inside a worktree or with a target, only the files it shares;
                               --all includes the files .taxilane.json declares in overlap.ignore
 """.trimIndent(),
         "remove" to """
@@ -61,39 +59,7 @@ internal object CliHelp {
                               --force-delete-branch deletes it even if it is not merged;
                               --json prints one JSON object instead of text
 """.trimIndent(),
-        "open" to """
-  open <task id | path | branch> --herdr [--agent <name>] [--new] [--json]
-                              Open the worktree in Herdr with its environment and the project's agent
-                              (--agent picks another of the project's agents by name), or focus its
-                              workspace when Herdr already has it open;
-                              --new starts another agent session in a new tab of the open workspace instead;
-                              --json prints one JSON object instead of text
-  open <task id | branch> --herdr [--json]
-                              In a multirepo folder: open every worktree of the group, each under its
-                              repository's space with its environment and its project's agent
-  open --herdr [--json]       In a multirepo folder: open the multirepo's agent in a workspace of its own
-  open <task id | path | branch> --orca [--agent <name>] [--new] [--json]
-                              Open the worktree in Orca under its repository, in a focused terminal with its
-                              environment and the project's agent, or focus the terminal of its live agent;
-                              starts Orca when it isn't running;
-                              --new starts another agent session in a new terminal instead
-  open <task id | branch> --orca [--json]
-                              In a multirepo folder: open every worktree of the group in Orca, each under
-                              its repository with its environment and its project's agent
-  open --orca [--json]        In a multirepo folder: open the multirepo's agent in Orca's workspace for the
-                              folder; a folder that isn't a Git repository must be added in Orca's app first
-  open <task id | path | branch> --herdr-app [--agent <name>] [--new] [--json]
-                              Open the worktree in the Herdr desktop app as a focused space running the
-                              project's agent with its environment, or focus its live agent; starts the
-                              app when its window isn't open;
-                              --new starts another agent session in a new tab of the worktree's space instead
-  open <task id | branch> --herdr-app [--json]
-                              In a multirepo folder: open every worktree of the group, each as its own space
-  open --herdr-app [--json]   In a multirepo folder: open the multirepo's agent in a space of its own
-  open <task id | path | branch> [--agent <name>] [--json]
-                              Without --herdr, --orca or --herdr-app: open in the runner chosen in the desktop
-                              app's Settings, or the first installed of Herdr, Orca and Herdr app
-""".trimIndent(),
+        "open" to OPEN_HELP,
         "orca" to """
   orca sync [<task id | path | branch>] [--json]
                               Update the worktree's board status, comment and pull request or issue links
@@ -128,6 +94,7 @@ internal object CliHelp {
                               question) and register its repositories' projects instead. Either way, forget
                               the known multirepos whose folder no longer exists
   multirepo show [--json]     Show the multirepo's name, repositories, projects, bases, defaults and agent
+  multirepo list [--json]     List every multirepo Taxilane knows, from any folder, with its projects
   multirepo trust [<folder>] [--yes | --revoke] [--json]
                               Review a declaration's name, repositories, paths and worktrees root and approve
                               it on this machine; only approved multirepos apply. --revoke forgets it,

@@ -6,7 +6,7 @@ Lets a user, or someone helping them, check in one step that Taxilane's installa
 ## Requirements
 
 ### Requirement: Run the installation check without changing anything
-The system SHALL offer an installation check, as `taxilane doctor` in the CLI and as "Check Installation…" in the desktop app's Help menu, that runs every check in this specification in the order listed. It SHALL NOT write, create or delete any file, install anything, start a daemon, or start any program other than to read a version, to list what is installed (Android Virtual Devices, simulator runtimes, a repository's worktrees) or to ask whether a daemon is running (`docker info`).
+The system SHALL offer an installation check, as `taxilane doctor` in the CLI and as "Check Installation…" in the desktop app's Help menu, that runs every check in this specification in the order listed. It SHALL NOT write, create or delete any file, install anything, start a daemon, or start any program other than to read a version, to list what exists (virtual devices, simulator runtimes, worktrees, Herdr's plugins) or to ask whether a daemon is running (`docker info`).
 
 #### Scenario: Nothing changes
 - **WHEN** the installation check runs on a machine where the hooks are outdated and a project's local file is missing
@@ -58,7 +58,7 @@ The check SHALL say where the `PATH` used to find tools comes from: the login sh
 - **THEN** the check passes, saying the `PATH` is the one of the process that started it
 
 ### Requirement: Check the taxilane command
-The check SHALL look for the `taxilane` command. It SHALL pass when it is found in a folder of the `PATH`, fail when it isn't found (fix: install it from the desktop app's Settings or the installation guide), fail when it is a launcher installed by the app whose target no longer exists (fix: install it again from Settings), and warn when it was found outside the `PATH` (fix: add its folder to the `PATH`, or restart the terminal on Windows when the folder was just added).
+The check SHALL look for the `taxilane` command. It SHALL pass when it is found in a folder of the `PATH`, fail when it isn't found (fix: install it from Settings or the installation guide), fail when the app's launcher is incomplete or its target is gone, saying which of the two (fix: install it again from Settings), and warn when it was found outside the `PATH` (fix: add its folder to the `PATH`, or restart the terminal on Windows when the folder was just added).
 
 #### Scenario: Not on the PATH
 - **WHEN** `taxilane` exists in `~/.local/bin` and that folder isn't on the `PATH`
@@ -68,8 +68,12 @@ The check SHALL look for the `taxilane` command. It SHALL pass when it is found 
 - **WHEN** the app's launcher link for `taxilane` points to an app that was deleted
 - **THEN** the check fails with the fix to install the command again from Settings
 
+#### Scenario: Windows launcher without its shell script
+- **WHEN** the app's `taxilane.cmd` is in place without the `taxilane` shell script
+- **THEN** the check fails with the fix to install the command again from Settings
+
 ### Requirement: Check Claude Code's hooks
-The check SHALL read Taxilane's hooks in Claude Code's user settings (`CLAUDE_CONFIG_DIR` or `~/.claude`). It SHALL pass when they are installed and the `taxilane` they call is usable, fail when they are installed but `taxilane` is missing or a broken launcher (fix: the `taxilane` command's fix), warn when they are outdated or missing (fix: `taxilane hooks install`), and fail when the settings file can't be parsed (fix: correct the file).
+The check SHALL read Taxilane's hooks in Claude Code's user settings (`CLAUDE_CONFIG_DIR` or `~/.claude`). It SHALL pass when they are installed and the `taxilane` they call is usable, fail when they are installed but `taxilane` is missing, a launcher whose app is gone or an incomplete launcher, saying which (fix: the `taxilane` command's fix), warn when they are outdated or missing (fix: `taxilane hooks install`), and fail when the settings file can't be parsed (fix: correct the file).
 
 #### Scenario: Hooks call a missing launcher
 - **WHEN** the hooks are installed and `taxilane` isn't found
@@ -82,6 +86,10 @@ The check SHALL read Taxilane's hooks in Claude Code's user settings (`CLAUDE_CO
 #### Scenario: Invalid settings
 - **WHEN** the user settings file isn't valid JSON
 - **THEN** the hooks check fails, naming the file and the parse error
+
+#### Scenario: Hooks with an incomplete launcher
+- **WHEN** the hooks are installed on Windows and the app's `taxilane.cmd` is there without its shell script
+- **THEN** the hooks check fails, saying that the `taxilane` they run is incomplete and not that its launcher no longer exists, in `taxilane doctor` and in the app's window, in each of its languages
 
 ### Requirement: Check the agent tools
 The check SHALL look for Claude Code, Herdr and Orca where Taxilane looks for them when it uses them. A tool that is found SHALL pass, naming where; a tool that isn't found SHALL be reported as not found, with the fix to install it, and SHALL NOT fail the check.
@@ -182,7 +190,7 @@ A provider tool that is missing or unusable SHALL be a warning, not a failure, n
 - **THEN** the check warns, with the fix to install Docker with its Compose plugin
 
 ### Requirement: Check each multirepo
-For each multirepo Taxilane knows, the check SHALL report one check that passes, naming its repositories and how many groups it has, or that fails when its declaration is missing or invalid or a declared repository isn't a Git repository, and warns when it isn't trusted on this machine. Each problem SHALL be listed with its fix.
+For each multirepo Taxilane knows, the check SHALL report one check that passes, naming its repositories and how many groups it has, or that fails when its declaration is missing or invalid or a declared repository isn't a Git repository, and warns when it isn't trusted on this machine or when it or a declared repository couldn't be read. Each problem SHALL be listed with its fix.
 
 #### Scenario: Healthy multirepo
 - **WHEN** a trusted multirepo declares `api` and `app`, both Git repositories, with one group
@@ -207,6 +215,14 @@ For each multirepo Taxilane knows, the check SHALL report one check that passes,
 #### Scenario: No multirepos
 - **WHEN** Taxilane knows no multirepo
 - **THEN** no multirepo check is reported
+
+#### Scenario: Multirepo that couldn't be read
+- **WHEN** a multirepo's declaration can't be opened, or Git doesn't answer in time in its folder
+- **THEN** its check warns with the error, and doesn't say that the declaration is invalid
+
+#### Scenario: Repository that couldn't be read
+- **WHEN** Git doesn't answer in time in `api`, a healthy repository of the multirepo
+- **THEN** its check warns, naming `api` and the error, doesn't say that `api` isn't a Git repository, and still checks the other repositories
 
 ### Requirement: Check each multirepo's groups
 For each group of a multirepo whose repositories can be read, the check SHALL warn when the group's worktree in one of its repositories points to a folder that no longer exists, naming the group, the repository and the folder, with the fix to restore the folder or run `git worktree prune` in that repository.
@@ -493,3 +509,49 @@ On macOS, the check SHALL look for Taxilane's notification helper where Taxilane
 #### Scenario: Not on macOS
 - **WHEN** the check runs on Linux
 - **THEN** no notification helper check is reported
+
+### Requirement: Check Taxilane's Herdr plugin
+When Herdr is found, the check SHALL report the state of Taxilane's Herdr plugin right after Herdr's own check, with the same states as `taxilane hooks status`: an installed or disabled plugin passes, and a broken or missing one is a warning. When Herdr can't list its plugins, the check SHALL warn with Herdr's message. Without Herdr, no plugin check SHALL be reported.
+
+#### Scenario: Broken plugin
+- **WHEN** the plugin is linked to a deleted folder, Herdr lists it with the warning `manifest unavailable: No such file or directory (os error 2)`, and the user runs `taxilane doctor`
+- **THEN** a warning says the Herdr plugin is broken, with Herdr's warning and the folder, its fix names `taxilane hooks install --herdr`, no Herdr command that changes plugins runs, and the exit code is 0 if nothing else failed
+
+#### Scenario: Missing plugin
+- **WHEN** Herdr is installed without Taxilane's plugin
+- **THEN** a warning says the Herdr plugin isn't installed, with the fix to install it, and the check doesn't fail because of it
+
+#### Scenario: Working plugin
+- **WHEN** Herdr lists the plugin enabled and without warnings
+- **THEN** the plugin's check passes with no fix
+
+#### Scenario: Disabled by the user
+- **WHEN** Herdr lists the plugin disabled and without warnings
+- **THEN** the check passes, saying the plugin is disabled in Herdr, with no fix
+
+#### Scenario: Herdr can't list its plugins
+- **WHEN** `herdr plugin list` fails
+- **THEN** the check warns that the plugin couldn't be checked, with Herdr's message, and every other check is still reported
+
+#### Scenario: Herdr not installed
+- **WHEN** Herdr isn't found
+- **THEN** Herdr is reported as not found and there is no check for its plugin
+
+#### Scenario: JSON
+- **WHEN** `taxilane doctor --json` runs with Herdr installed
+- **THEN** `checks` has an entry with the id `herdr-plugin` right after `herdr`
+
+#### Scenario: In the desktop app
+- **WHEN** the plugin is broken and the user opens Help › Check Installation… with Spanish selected
+- **THEN** the window shows the plugin's warning and its fix in Spanish
+
+### Requirement: The Herdr plugin's check gives its fix and applies none
+The fix for a broken or missing Herdr plugin SHALL be to run `taxilane hooks install --herdr` or to use the desktop app's Preferences › Claude Code. The fix when Herdr can't list its plugins SHALL be to make `herdr plugin list` work. The check SHALL NOT install, remove or enable the plugin.
+
+#### Scenario: Fix for a missing plugin
+- **WHEN** the plugin is missing and the user runs `taxilane doctor`
+- **THEN** the fix under it names `taxilane hooks install --herdr`
+
+#### Scenario: Only reads
+- **WHEN** the check finds the plugin broken, missing or disabled
+- **THEN** the only Herdr command about plugins it ran is the one that lists them

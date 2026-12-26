@@ -6,6 +6,7 @@ import dev.taxilane.domain.io.AgentSessionStore
 import dev.taxilane.domain.io.ClaudeSessionRegistry
 import dev.taxilane.domain.io.HerdrClient
 import dev.taxilane.domain.model.AgentSessionRecord
+import dev.taxilane.domain.model.BackgroundShell
 import dev.taxilane.domain.model.HerdrAgent
 import dev.taxilane.domain.model.HerdrAppTerminal
 import dev.taxilane.domain.model.OrcaAgent
@@ -49,42 +50,59 @@ class DetectRunningAgentsUseCase(
     suspend operator fun invoke(config: ProjectConfig, worktrees: List<Worktree>): Result<Map<String, List<RunningAgent>>> =
         invoke(listOf(AgentSearch(config.agents.map { it.agentCommand }, worktrees)))
 
-    suspend operator fun invoke(searches: List<AgentSearch>): Result<Map<String, List<RunningAgent>>> = runSuspendCatching {
+    suspend operator fun invoke(searches: List<AgentSearch>): Result<Map<String, List<RunningAgent>>> =
+        detect(searches, AgentDetection.NONE).mapCatching { detection ->
+            val failure = detection.scanFailure
+            if (failure != null && detection.agents.isEmpty()) throw failure
+            detection.agents
+        }
+
+    suspend fun detectOnce(config: ProjectConfig, worktrees: List<Worktree>): AgentDetection =
+        detectOnce(listOf(AgentSearch(config.agents.map { it.agentCommand }, worktrees)))
+
+    suspend fun detectOnce(searches: List<AgentSearch>): AgentDetection =
+        detect(searches, AgentDetection.NONE).orLast(AgentDetection.NONE)
+
+    suspend fun detect(searches: List<AgentSearch>, last: AgentDetection): Result<AgentDetection> = runSuspendCatching {
         val worktrees = searches.flatMap { it.worktrees }
-        if (worktrees.isEmpty()) return@runSuspendCatching emptyMap()
+        if (worktrees.isEmpty()) return@runSuspendCatching AgentDetection(emptyMap(), last.processes, null)
         val exact = searches.filter { it.exact }.flatMap { it.worktrees }.map { normalizePath(it.path) }.toSet()
-        val (processes, herdrAgents, runnerRows) = coroutineScope {
+        val (scan, herdrAgents, runnerRows) = coroutineScope {
             val herdrAgents = async { readHerdrAgents() }
             val orcaWorktrees = async { orca?.read().orEmpty() }
             val appTerminals = async { herdrApp?.read().orEmpty() }
-            val processes = runSuspendCatching { scanProcesses(searches, worktrees, exact) }
-            Triple(processes, herdrAgents.await(), orcaWorktrees.await() to appTerminals.await())
+            val running = runSuspendCatching { runningAgents(searches) }
+            val located = runSuspendCatching { locate(running.getOrThrow(), searches, worktrees, exact) }
+            Triple(running to located, herdrAgents.await(), orcaWorktrees.await() to appTerminals.await())
         }
-        val scan = processes.getOrDefault(ProcessScan())
-        val sessions = registeredSessions(scan.claudePids, worktrees, exact)
-        withRegistry(withSessionStates(scan, worktrees), sessions)
+        val (running, located) = scan
+        val processes = located.getOrElse { running.fold(last.processes::stillRunning) { last.processes } }
+        val inWorktrees = processes.within(worktrees.map { it.path }.toSet())
+        val sessions = registeredSessions(inWorktrees.claudePids, worktrees, exact)
+        val merged = withRegistry(withSessionStates(inWorktrees, worktrees, discardStale = located.isSuccess), sessions)
             .mapValues { (_, detected) -> withoutUnknownClaudes(detected) }
             .let { merged -> mergeHerdr(merged, herdrAgents, worktrees, exact) }
             .let { merged -> mergeOrca(merged, runnerRows.first, worktrees) }
             .let { merged -> mergeHerdrApp(merged, runnerRows.second, worktrees, exact) }
             .let { merged -> withRegistryStates(merged, sessions) }
-            .let { merged -> withBackgroundShells(merged) }
-            .mapValues { (_, detected) -> detected.map { it.agent.copy(pid = it.pid) } }
-            .also { merged -> if (merged.isEmpty()) processes.getOrThrow() }
+        val shells = shellsOfStopped(merged) ?: last.processes.shells
+        val agents = withBackgroundShells(merged, shells).mapValues { (_, detected) -> detected.map { it.agent.copy(pid = it.pid) } }
+        AgentDetection(agents, processes.copy(shells = shells), located.exceptionOrNull())
     }
 
-    private suspend fun scanProcesses(searches: List<AgentSearch>, worktrees: List<Worktree>, exact: Set<String>): ProcessScan {
-        val agentNamesByPath = searches.flatMap { search ->
-            val names = KNOWN_AGENTS + search.agentCommands.mapNotNull(::agentName)
-            search.worktrees.map { it.path to names }
-        }.toMap()
-        val agentNames = agentNamesByPath.values.flatten().toSet()
-        val candidates = run("ps", "-A", "-o", "pid=,comm=")
+    private fun agentNames(search: AgentSearch): Set<String> = KNOWN_AGENTS + search.agentCommands.mapNotNull(::agentName)
+
+    private suspend fun runningAgents(searches: List<AgentSearch>): List<Pair<String, String>> {
+        val agentNames = searches.flatMap(::agentNames).toSet()
+        return run("ps", "-A", "-o", "pid=,comm=")
             .let(::parsePsExecutables)
             .map { (pid, executable) -> pid to executable.substringAfterLast('/') }
             .filter { (_, name) -> name in agentNames }
-        if (candidates.isEmpty()) return ProcessScan()
+    }
 
+    private suspend fun locate(candidates: List<Pair<String, String>>, searches: List<AgentSearch>, worktrees: List<Worktree>, exact: Set<String>): AgentProcesses {
+        if (candidates.isEmpty()) return AgentProcesses()
+        val agentNamesByPath = searches.flatMap { search -> search.worktrees.map { it.path to agentNames(search) } }.toMap()
         val worktreeByPid = workingDirectories(candidates.map { it.first })
             .mapNotNull { (pid, cwd) -> attributedWorktree(cwd, worktrees, exact)?.let { pid to it.path } }
             .toMap()
@@ -93,7 +111,7 @@ class DetectRunningAgentsUseCase(
             .filter { (_, name, path) -> name in agentNamesByPath.getValue(path) }
             .groupBy({ it.third }, { (pid, name, _) -> DetectedAgent(RunningAgent(name), pid.toLongOrNull().takeIf { name == CLAUDE }) })
             .mapValues { (_, agents) -> agents.distinctBy { it.pid ?: it.agent.name } }
-        return ProcessScan(agents)
+        return AgentProcesses(agents)
     }
 
     private suspend fun workingDirectories(pids: List<String>): List<Pair<String, String>> {
@@ -106,11 +124,13 @@ class DetectRunningAgentsUseCase(
         return parseLsofWorkingDirectories(result.stdout).filter { (pid, _) -> pid in requested }
     }
 
-    private fun withSessionStates(scan: ProcessScan, worktrees: List<Worktree>): Detected {
+    private fun withSessionStates(scan: AgentProcesses, worktrees: List<Worktree>, discardStale: Boolean): Detected {
         val store = sessionStore ?: return scan.agents
         val claudeWorktrees = scan.agents.filterValues { agents -> agents.any { it.agent.name == CLAUDE } }.keys
         val records = worktrees.associate { worktree ->
-            worktree.path to liveSessions(store, worktree.path, scan.claudePids, worktree.path in claudeWorktrees)
+            val sessions = runSuspendCatching { store.list(worktree.path) }.getOrDefault(emptyList()).associateWith { liveState(it, scan.claudePids, worktree.path in claudeWorktrees) }
+            if (discardStale) sessions.filterValues { it == null }.keys.forEach { runSuspendCatching { store.remove(worktree.path, it.sessionId) } }
+            worktree.path to sessions.mapNotNull { (record, state) -> state?.let { record to it } }
         }
         return scan.agents.mapValues { (path, agents) ->
             val live = records.getValue(path)
@@ -170,28 +190,28 @@ class DetectRunningAgentsUseCase(
         }
     }
 
-    private suspend fun withBackgroundShells(agents: Detected): Detected {
-        val stopped = agents.values.flatten().filter { it.agent.name == CLAUDE && it.agent.state in TURN_ENDED && !it.guessed }.mapNotNull { it.pid }.toSet()
-        val shells = backgroundShells.of(stopped)
+    private suspend fun shellsOfStopped(agents: Detected): Map<Long, List<BackgroundShell>>? =
+        backgroundShells.of(agents.values.flatten().mapNotNull(::stoppedPid).toSet())
+
+    private fun stoppedPid(agent: DetectedAgent): Long? =
+        agent.takeIf { it.agent.name == CLAUDE && it.agent.state in TURN_ENDED && !it.guessed }?.pid
+
+    private fun withBackgroundShells(agents: Detected, shells: Map<Long, List<BackgroundShell>>): Detected {
         if (shells.isEmpty()) return agents
         return agents.mapValues { (_, detected) ->
             detected.map { agent ->
-                val inBackground = agent.pid?.takeIf { it in stopped }?.let { shells[it] }.orEmpty()
+                val inBackground = stoppedPid(agent)?.let { shells[it] }.orEmpty()
                 if (inBackground.isEmpty()) agent else agent.copy(agent = agent.agent.copy(state = AgentState.BACKGROUND, backgroundShells = inBackground))
             }
         }
     }
 
-    private fun liveSessions(store: AgentSessionStore, path: String, claudePids: Set<Long>, hasClaudeProcess: Boolean): List<Pair<AgentSessionRecord, AgentState>> =
-        store.list(path).mapNotNull { record ->
-            val live = record.pid?.let { it in claudePids } ?: (hasClaudeProcess && now() - record.updatedAt < UNKNOWN_PID_MAX_AGE_MILLIS)
-            if (!live) {
-                runSuspendCatching { store.remove(path, record.sessionId) }
-                return@mapNotNull null
-            }
-            val stopped = record.state.withoutBackgroundMarker()
-            record to if (stopped in setOf(AgentState.BLOCKED, AgentState.DONE) && transcriptWrittenAfter(record)) AgentState.WORKING else stopped
-        }
+    private fun liveState(record: AgentSessionRecord, claudePids: Set<Long>, hasClaudeProcess: Boolean): AgentState? {
+        val live = record.pid?.let { it in claudePids } ?: (hasClaudeProcess && now() - record.updatedAt < UNKNOWN_PID_MAX_AGE_MILLIS)
+        if (!live) return null
+        val stopped = record.state.withoutBackgroundMarker()
+        return if (stopped in setOf(AgentState.BLOCKED, AgentState.DONE) && transcriptWrittenAfter(record)) AgentState.WORKING else stopped
+    }
 
     private fun transcriptWrittenAfter(record: AgentSessionRecord): Boolean {
         val modifiedAt = record.transcriptPath?.let(transcriptModifiedAt) ?: return false
@@ -313,12 +333,6 @@ class DetectRunningAgentsUseCase(
         const val HERDR_TIMEOUT_MILLIS = 5_000L
         const val HERDR_BACK_OFF_MILLIS = 30_000L
     }
-}
-
-private typealias Detected = Map<String, List<DetectedAgent>>
-
-private data class ProcessScan(val agents: Detected = emptyMap()) {
-    val claudePids: Set<Long> get() = agents.values.flatten().mapNotNull { it.pid }.toSet()
 }
 
 data class AgentSearch(val agentCommands: List<String>, val worktrees: List<Worktree>, val exact: Boolean = false) {

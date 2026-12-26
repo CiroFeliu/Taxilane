@@ -6,6 +6,7 @@ import dev.taxilane.infrastructure.NioUserFolderStore
 import dev.taxilane.infrastructure.NotificationHelperLocator
 import dev.taxilane.ui.shell.LegacyLeftoversActions
 import dev.taxilane.ui.shell.LegacyLeftoversState
+import dev.taxilane.diagnostics.diagnosticsRedactor
 import dev.taxilane.domain.io.AgentRunner
 import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.usecase.HerdrAppFolder
@@ -42,8 +43,8 @@ import dev.taxilane.domain.executor.ClipboardWriter
 import dev.taxilane.domain.io.ResourceLimitsRepository
 import dev.taxilane.domain.model.ResourceKind
 import dev.taxilane.domain.usecase.DeviceStart
+import dev.taxilane.domain.usecase.AgentDetection
 import dev.taxilane.domain.usecase.AgentSearch
-import dev.taxilane.domain.usecase.keepsWorktreeInUse
 import dev.taxilane.ui.machine.MachineProject
 import dev.taxilane.infrastructure.PmsetPowerSource
 import dev.taxilane.ui.isMacOs
@@ -55,6 +56,7 @@ import dev.taxilane.domain.usecase.DetectInstallChannelUseCase
 import dev.taxilane.infrastructure.GitHubReleaseSource
 import dev.taxilane.infrastructure.JsonUpdatePreferenceRepository
 import dev.taxilane.ui.shell.ClaudeHooksState
+import dev.taxilane.ui.shell.NoticeDismissal
 import dev.taxilane.ui.shell.TourActions
 import dev.taxilane.ui.shell.TourState
 import dev.taxilane.domain.model.CommandLineToolState
@@ -108,7 +110,6 @@ import dev.taxilane.domain.model.HerdrOpening
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.ProvisionDrift
 import dev.taxilane.domain.model.WorktreeEnvironment
-import dev.taxilane.domain.model.RunningAgent
 import dev.taxilane.domain.model.SimulatorDevice
 import dev.taxilane.domain.model.SimulatorRuntime
 import dev.taxilane.domain.model.Worktree
@@ -136,7 +137,6 @@ import dev.taxilane.domain.usecase.CheckMultireposUseCase
 import dev.taxilane.domain.usecase.CheckProviderToolsUseCase
 import dev.taxilane.ui.shell.InstallationCheckState
 import dev.taxilane.domain.usecase.DiagnosticReport
-import dev.taxilane.domain.model.Redactor
 import dev.taxilane.domain.usecase.ListGradleDaemonsUseCase
 import dev.taxilane.domain.usecase.FetchRemoteUseCase
 import dev.taxilane.domain.usecase.ListBranchesUseCase
@@ -190,18 +190,17 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
     private val environmentCache = WorktreeEnvironmentCache()
     private val hostPorts = hostEnginePorts(hostEnvironment, files, settingsFile, sdkRepository = { hostEnvironment.home }, shareDeviceStates = true)
     val projectRepository = ReportingProjectRepository(hostPorts.projectRepository)
-    private val engine = TaxilaneEngine(hostPorts.copy(projectRepository = projectRepository), EngineOptions(environmentCache = environmentCache))
-    private val ports = engine.ports
 
     fun projectCatalogModifiedAt(): Long? = fileManager.lastModifiedMillis(files.projects.toString())
     var loadedBranches: () -> Collection<String> = { emptyList() }
-    private val redactor = Redactor(
+    private val redactor = diagnosticsRedactor(
         home = hostEnvironment.home,
-        userName = System.getProperty("user.name").orEmpty(),
-        projectNames = { runCatching { projectRepository.list().map { it.name } }.getOrDefault(emptyList()) },
-        branchNames = { runCatching { loadedBranches() }.getOrDefault(emptyList()) },
+        projects = projectRepository::list,
+        branches = { loadedBranches() },
     )
     val diagnosticsLog: DiagnosticsLog = RotatingFileDiagnosticsLog(files.logs, redact = redactor::redact)
+    private val engine = TaxilaneEngine(hostPorts.copy(projectRepository = projectRepository), EngineOptions(environmentCache = environmentCache, reportDiagnostic = diagnosticsLog::record))
+    private val ports = engine.ports
     val diagnosticReport = DiagnosticReport(BuildInfo.VERSION, diagnosticsLog, installation = { checkInstallation() }, redact = redactor::redact)
     val shownErrorLog = ShownErrorLog(diagnosticsLog)
     fun settingsProblem() = settingsFile.lastReadProblem
@@ -289,8 +288,8 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         hooks = ClaudeCodeHooks(fileManager),
         settingsPath = { ClaudeCodeHooks.userSettingsPath(hostEnvironment.variable("CLAUDE_CONFIG_DIR"), hostEnvironment.home) },
         tool = commandLineTool,
-        noticeDismissedStore = { settingsFile.read().claudeHooksNoticeDismissed },
-        rememberNoticeDismissed = { settingsFile.update { it.copy(claudeHooksNoticeDismissed = true) } },
+        installNotice = NoticeDismissal({ settingsFile.read().claudeHooksNoticeDismissed }) { value -> settingsFile.update { it.copy(claudeHooksNoticeDismissed = value) } },
+        repairNotice = NoticeDismissal({ settingsFile.read().claudeHooksRepairDismissed }) { value -> settingsFile.update { it.copy(claudeHooksRepairDismissed = value) } },
     )
     val tourLocation = TourLocation(hostEnvironment.home)
     val tour = TourState(
@@ -380,7 +379,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
             commandLineTool = commandLineTool::status,
             hooks = ClaudeCodeHooks(fileManager),
             hooksSettingsPath = ClaudeCodeHooks.userSettingsPath(hostEnvironment.variable("CLAUDE_CONFIG_DIR"), hostEnvironment.home),
-            herdrLocation = herdrClient::location,
+            herdr = herdrClient,
             orcaLocation = orcaClient::location,
             notificationHelper = { NotificationHelperLocator.installed(hostEnvironment.os, System.getProperty("compose.application.resources.dir"), System.getProperty("java.home"), hostEnvironment.home) },
             projects = projectRepository,
@@ -546,12 +545,12 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         trimDerivedData = { quotaBytes, declaring, listing ->
             runCatching {
                 val searches = agentSearches(declaring)
-                engine.trimDerivedData(quotaBytes, searches.flatMap { it.worktrees }, activeWorktrees(searches), measured = listing).getOrThrow()
+                engine.trimDerivedData(quotaBytes, searches.flatMap { it.worktrees }, detectRunningAgents.detectOnce(searches), measured = listing).getOrThrow()
             }
         },
         deleteUnusedSwiftBuilds = { declaring ->
             val searches = agentSearches(declaring)
-            engine.deleteUnusedSwiftBuilds(searches.flatMap { it.worktrees }, activeWorktrees(searches))
+            engine.deleteUnusedSwiftBuilds(searches.flatMap { it.worktrees }, detectRunningAgents.detectOnce(searches))
         },
         resolveDerivedDataQuota = { settings, usage -> engine.resolveDerivedDataQuota(settings, usage) },
     )
@@ -562,18 +561,13 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         AgentSearch(machineProject.project.config.agents.map { it.agentCommand }, machineProject.worktrees.orEmpty().filterNot { it.isPrunable })
     }
 
-    private suspend fun activeWorktrees(searches: List<AgentSearch>): Set<String> {
-        val agents = detectRunningAgents(searches).getOrNull().orEmpty()
-        return agents.filterValues { running -> running.any { it.keepsWorktreeInUse } }.keys
-    }
-
     val repositoryApproval = DialogRepositoryApproval()
 
     private val multirepoSource = ports.multirepos
     private val resolveMultirepo = engine.resolveMultirepo
     private val configureMultirepo = engine.configureMultirepo
 
-    fun knownMultirepos(): KnownMultirepos = resolveMultirepo.listing()
+    fun knownMultirepos(): KnownMultirepos = runBlocking { resolveMultirepo.listing() }
 
     fun registerWorkspaceProject(multirepo: Multirepo): Boolean {
         val workspace = multirepo.workspaceRepository ?: return false
@@ -701,7 +695,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         resolveRecordedBases = { project.resolveRecordedBases() },
         readStatus = engine.readWorktreeStatus,
         cleanUp = project.cleanUp,
-        detectAgents = { worktrees -> detectRunningAgents(config, worktrees) },
+        detectAgents = { worktrees -> detectRunningAgents.detectOnce(config, worktrees) },
         measureSize = MeasureWorktreeSizeUseCase(fileManager),
         readFingerprint = ReadGitMetadataFingerprintUseCase(config, fileManager),
         invalidateEnvironments = environmentCache::invalidate,
@@ -869,7 +863,7 @@ data class WorktreeUseCases(
     val resolveRecordedBases: suspend () -> Map<String, MainBranch> = { emptyMap() },
     val readStatus: ReadWorktreeStatusUseCase,
     val cleanUp: CleanUpWorktreesUseCase,
-    val detectAgents: suspend (List<Worktree>) -> Result<Map<String, List<RunningAgent>>>,
+    val detectAgents: suspend (List<Worktree>) -> AgentDetection,
     val measureSize: MeasureWorktreeSizeUseCase,
     val readFingerprint: ReadGitMetadataFingerprintUseCase,
     val invalidateEnvironments: () -> Unit = {},

@@ -63,7 +63,7 @@ internal fun ViewHeaderRow(
     viewMenu: List<MenuEntry>,
     cleanUp: ActionSpec?,
     overflow: List<MenuEntry>,
-    primary: ActionSpec?,
+    primary: ActionSpec,
     onPerform: (ActionSpec) -> Unit,
     summary: String? = null,
     icons: @Composable RowScope.() -> Unit = {},
@@ -104,7 +104,7 @@ internal fun ViewHeaderRow(
                 }
             }
             if (overflow.isNotEmpty()) MoreMenuButton(label = strings.moreActions, entries = overflow)
-            primary?.let { spec -> PrimaryAction(spec, compact) { onPerform(spec) } }
+            PrimaryAction(primary, compact) { onPerform(primary) }
         }
     }
 }
@@ -164,7 +164,7 @@ private fun TextFilterField(filter: HeaderFilterState, focusOnStart: Boolean, on
         textStyle = MaterialTheme.typography.bodySmall,
         modifier = Modifier.width(FilterFieldWidth),
         inputModifier = Modifier.focusRequester(focusRequester).onFocusChanged { state ->
-            if (hadFocus && !state.isFocused) onFocusLost()
+            if (hadFocus) onFocusLost()
             hadFocus = state.isFocused
         },
     )

@@ -1,5 +1,38 @@
 package dev.taxilane.ui.worktree
 
+import dev.taxilane.domain.usecase.AgentDetection
+import kotlin.test.assertFalse
+import dev.taxilane.domain.usecase.WorktreeResourcePlan
+import dev.taxilane.domain.usecase.StopHeadlessAppUseCase
+import dev.taxilane.domain.usecase.RepairWorktreesUseCase
+import dev.taxilane.domain.usecase.RemoveWorktreeUseCase
+import dev.taxilane.domain.usecase.ReleasedResources
+import dev.taxilane.domain.usecase.HeadlessAppWorktrees
+import dev.taxilane.domain.usecase.CloseOrcaTerminalsUseCase
+import dev.taxilane.domain.usecase.CloseHerdrWorkspacesUseCase
+import dev.taxilane.domain.usecase.CloseHerdrAppSpacesUseCase
+import dev.taxilane.domain.model.WorktreeError
+import dev.taxilane.domain.model.RepositoryProvisioning
+import dev.taxilane.domain.model.RepositoryProviders
+import dev.taxilane.domain.model.OrcaTerminal
+import dev.taxilane.domain.model.HerdrAppTerminal
+import dev.taxilane.domain.model.HerdrAppSpace
+import dev.taxilane.domain.model.HerdrAppError
+import dev.taxilane.domain.model.DesktopAppProvider
+import dev.taxilane.domain.FakeRepositoryProvisioningSource
+import dev.taxilane.domain.FakeOrcaClient
+import dev.taxilane.domain.FakeHerdrClient
+import dev.taxilane.domain.FakeHerdrAppClient
+import dev.taxilane.domain.FakeHeadlessAppLauncher
+import dev.taxilane.domain.FakeAppWindowService
+import dev.taxilane.WorktreeUseCases
+import dev.taxilane.ReleaseResourcesUseCases
+import dev.taxilane.HerdrUseCases
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.withKeyDown
+import androidx.compose.ui.test.isFocusable
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.hasText
 import dev.taxilane.domain.ScriptedShellCommandExecutor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -318,5 +351,177 @@ class WorktreeListPaneUiTest {
         waitForText(strings.openAllInHerdr)
         onAllNodesWithText(strings.openAllInHerdr).onLast().performClick()
         waitForIdle()
+    }
+
+    private val loosePath = "/home/dev/projects/app-loose"
+
+    private fun ComposeUiTest.assertNotice(
+        raise: (ProjectWorktrees) -> Unit,
+        dismiss: (ProjectWorktrees) -> Unit,
+        customize: (FakeWorktreeRepository, WorktreeUseCases) -> WorktreeUseCases = { _, useCases -> useCases },
+    ) {
+        val board = uiBoard(listOf(app), customize = customize)
+        board.updateGrouping(Grouping.BY_PROJECT)
+        show(board)
+        val holder = board.holder("app")!!
+        runOnIdle { board.toggleCollapsed("app") }
+        waitForIdle()
+        runOnIdle { assertFalse(listItems(board).any { it is ListItem.GroupState }) }
+
+        runOnIdle { raise(holder) }
+        waitUntil(timeoutMillis = 5_000) { listItems(board).any { it is ListItem.GroupState } }
+        waitForIdle()
+
+        runOnIdle { dismiss(holder) }
+        runOnIdle { assertFalse(listItems(board).any { it is ListItem.GroupState }) }
+    }
+
+    private fun ProjectWorktrees.removeLoose() = remove(worktrees.first { it.path == loosePath }, branchToDelete = null)
+
+    @Test
+    fun `a collapsed project shows an error of its own until dismissed`() = runComposeUiTest {
+        assertNotice(raise = { it.repairAfterMove("/home/dev/old") }, dismiss = { it.dismissError() }) { repository, useCases ->
+            useCases.copy(repair = RepairWorktreesUseCase(repository.config, repository.executor, FakeFileManager()))
+        }
+    }
+
+    @Test
+    fun `a collapsed project shows a Herdr workspace that couldn't be closed`() = runComposeUiTest {
+        val herdr = FakeHerdrClient(openWorkspaces = mapOf(loosePath to "w2"), closeFailures = mapOf("w2" to WorktreeError.HerdrNotInstalled))
+        assertNotice(raise = { it.removeLoose() }, dismiss = { it.dismissHerdrCloseFailures() }) { repository, useCases ->
+            useCases.copy(remove = RemoveWorktreeUseCase(repository.config, repository.executor, CloseHerdrWorkspacesUseCase(repository.config, herdr)))
+        }
+    }
+
+    @Test
+    fun `a collapsed project shows Orca terminals that couldn't be closed`() = runComposeUiTest {
+        val orca = FakeOrcaClient(
+            terminals = mapOf(loosePath to listOf(OrcaTerminal("term_1", loosePath))),
+            closeFailures = mapOf(loosePath to WorktreeError.OrcaCommandFailed(listOf("orca"), "busy")),
+        )
+        assertNotice(raise = { it.removeLoose() }, dismiss = { it.dismissOrcaCloseFailures() }) { repository, useCases ->
+            useCases.copy(remove = RemoveWorktreeUseCase(repository.config, repository.executor, closeOrcaTerminals = CloseOrcaTerminalsUseCase(orca)))
+        }
+    }
+
+    @Test
+    fun `a collapsed project shows a Herdr app space that couldn't be closed`() = runComposeUiTest {
+        val client = FakeHerdrAppClient(
+            terminals = listOf(HerdrAppTerminal("t1", loosePath, shownAs = "TASK / 1")),
+            spaces = listOf(HerdrAppSpace("sp1", "TASK", loosePath, listOf("t1"))),
+            closeFailures = mapOf("sp1" to HerdrAppError.CommandFailed(listOf("herdr-app"), "no space")),
+        )
+        val close = CloseHerdrAppSpacesUseCase(client, {}, { _, _ -> }) { path, root -> path == root }
+        assertNotice(raise = { it.removeLoose() }, dismiss = { it.herdrApp.dismissCloseFailures() }) { repository, useCases ->
+            useCases.copy(remove = RemoveWorktreeUseCase(repository.config, repository.executor, closeHerdrAppSpaces = close))
+        }
+    }
+
+    @Test
+    fun `a collapsed project shows a headless app that couldn't be stopped`() = runComposeUiTest {
+        val files = FakeFileManager()
+        val pidFile = "$loosePath/desktopApp/build/run/main/main.pid"
+        files.writtenProperties[pidFile] = mapOf("pid" to "4242")
+        val launcher = FakeHeadlessAppLauncher(files, pidFile)
+        launcher.alive += 4242L
+        launcher.failStop = IllegalStateException("operation not permitted")
+        val provisioning = FakeRepositoryProvisioningSource(
+            mapOf(loosePath to RepositoryProvisioning(providers = RepositoryProviders(desktopApp = DesktopAppProvider(":desktopApp")))),
+        )
+        val stop = StopHeadlessAppUseCase(HeadlessAppWorktrees(provisioning, { "${app.base}/.git/worktrees/app-loose" }, launcher, FakeAppWindowService(), files), launcher)
+        assertNotice(raise = { it.removeLoose() }, dismiss = { it.dismissHeadlessStopFailures() }) { repository, useCases ->
+            useCases.copy(remove = RemoveWorktreeUseCase(repository.config, repository.executor, stopHeadlessApp = stop))
+        }
+    }
+
+    @Test
+    fun `a collapsed project shows resources that couldn't be released`() = runComposeUiTest {
+        assertNotice(raise = { it.removeLoose() }, dismiss = { it.resourceReleases.dismiss() }) { _, useCases ->
+            useCases.copy(
+                releaseResources = ReleaseResourcesUseCases(
+                    plan = { _, _ -> WorktreeResourcePlan(emulatorSerial = "emulator-5554") },
+                    release = { ReleasedResources(failures = listOf("adb failed")) },
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun `a collapsed project shows what its cleanup couldn't remove`() = runComposeUiTest {
+        app.respond = { command -> if (command.take(3) == listOf("git", "worktree", "remove")) failure(command, stderr = "Permission denied") else null }
+        val board = uiBoard(listOf(app))
+        board.updateGrouping(Grouping.BY_PROJECT)
+        show(board)
+        val holder = board.holder("app")!!
+        runOnIdle {
+            board.toggleCollapsed("app")
+            board.openCleanup()
+            board.confirmCleanup()
+        }
+        waitUntil(timeoutMillis = 5_000) { holder.cleanupIssues != null && !board.isCleaningUp }
+        runOnIdle { assertTrue(listItems(board).any { it is ListItem.GroupState }) }
+
+        runOnIdle { holder.dismissCleanupIssues() }
+        runOnIdle { assertFalse(listItems(board).any { it is ListItem.GroupState }) }
+    }
+
+    @Test
+    fun `a list filtered by project has no header and keeps the selection fully in view`() = runComposeUiTest {
+        val many = FakeWorktreeRepository("many", (1..40).map { "/home/dev/projects/many-TASK-$it" to "feature/TASK-$it" })
+        val board = uiBoard(listOf(many))
+        board.updateGrouping(Grouping.BY_PROJECT)
+        board.updateViewProjectFilter("many")
+        show(board)
+        runOnIdle { assertEquals(setOf<Any>(ListItem.WorktreeItem::class), listItems(board).map { it::class }.toSet()) }
+
+        runOnIdle { board.select(WorktreeRef("many", many.base)) }
+        repeat(30) {
+            runOnIdle { board.selectNext() }
+            waitForIdle()
+            val branch = board.selectedWorktree!!.worktree.branch!!.substringAfterLast('/')
+            val row = onAllNodes(hasText(branch, substring = true) and isFocusable()).onFirst().getBoundsInRoot()
+            assertTrue(row.bottom <= 700.dp, "$branch ends at ${row.bottom}")
+        }
+    }
+
+    @Test
+    fun `enter goes to the selected worktree's agent only without modifiers`() = runComposeUiTest {
+        val focused = mutableListOf<String>()
+        val board = uiBoard(listOf(app)) { _, useCases ->
+            useCases.copy(
+                detectAgents = { AgentDetection.of(mapOf(loosePath to listOf(RunningAgent("claude", AgentState.BLOCKED, herdrPaneId = "w1:p1")))) },
+                herdr = HerdrUseCases.NONE.copy(focusAgent = { pane -> focused += pane; Result.success(Unit) }),
+            )
+        }
+        show(board)
+        waitUntil(timeoutMillis = 5_000) { board.holder("app")!!.agents?.get(loosePath) != null }
+        runOnIdle { board.select(WorktreeRef("app", loosePath)) }
+        waitForIdle()
+        val row = onAllNodes(hasText("loose", substring = true) and isFocusable()).onFirst()
+        row.requestFocus()
+
+        listOf(Key.MetaLeft, Key.CtrlLeft, Key.ShiftLeft, Key.AltLeft).forEach { modifier ->
+            row.performKeyInput { withKeyDown(modifier) { pressKey(Key.Enter) } }
+        }
+        waitForIdle()
+        assertTrue(focused.isEmpty())
+
+        row.performKeyInput { pressKey(Key.Enter) }
+        waitUntil(timeoutMillis = 5_000) { focused == listOf("w1:p1") }
+    }
+
+    @Test
+    fun `a row copies its launch command`() = runComposeUiTest {
+        val board = uiBoard(listOf(app))
+        show(board)
+        runOnIdle { board.select(WorktreeRef("app", loosePath)) }
+        waitForIdle()
+
+        val row = onAllNodes(hasText("loose", substring = true) and isFocusable()).onFirst()
+        row.requestFocus()
+        waitForIdle()
+        onAllNodesWithContentDescription(strings.copyLaunchCommand, useUnmergedTree = true).onFirst().performClick()
+
+        waitUntil(timeoutMillis = 5_000) { board.holder("app")!!.copiedWorktreePath != null }
     }
 }

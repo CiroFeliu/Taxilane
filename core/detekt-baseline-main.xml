@@ -211,14 +211,12 @@
     <ID>ReturnCount:MacDerivedDataSource.kt:MacDerivedDataSource$private fun plistEntry: PlistEntry?</ID>
     <ID>ReturnCount:MacDerivedDataSource.kt:MacDerivedDataSource$private suspend fun location: String</ID>
     <ID>ReturnCount:MachineUninstall.kt:MachineUninstall$private suspend fun launcher: UninstallItem?</ID>
-    <ID>ReturnCount:MergedChanges.kt:internal suspend fun holdsChangesOf: Boolean</ID>
     <ID>ReturnCount:MigrateUserFolderUseCase.kt:MigrateUserFolderUseCase$operator fun invoke: Result&lt;UserFolderMigration&gt;</ID>
     <ID>ReturnCount:Multirepo.kt:fun relativeMultirepoPath: String</ID>
     <ID>ReturnCount:NioCustomPoolLeaseStore.kt:NioCustomPoolLeaseStore$override fun read: CustomPoolLeases</ID>
     <ID>ReturnCount:NioDeviceWaitQueue.kt:ProcessHandleLiveness$internal fun isAlive: Boolean</ID>
     <ID>ReturnCount:NioFileManager.kt:NioFileManager$override fun readProperties: Map&lt;String, String&gt;</ID>
     <ID>ReturnCount:NioPhysicalDeviceStores.kt:NioPhysicalDeviceLeaseStore.LossEntry$fun toLoss: DeviceLoss?</ID>
-    <ID>ReturnCount:NioProvisioningRecordStore.kt:NioProvisioningRecordStore$private fun adminDirectory: Path?</ID>
     <ID>ReturnCount:OrcaAgentLauncher.kt:OrcaAgentLauncher$private suspend fun focusUnreportedClaude: OrcaOpening?</ID>
     <ID>ReturnCount:OrcaAgentLauncher.kt:OrcaAgentLauncher$private suspend fun started: Boolean</ID>
     <ID>ReturnCount:OrcaComputerUse.kt:OrcaComputerUse$private fun segmentDrivesDesktop: Boolean</ID>
@@ -271,7 +269,6 @@
     <ID>ReturnCount:VersionedJsonFile.kt:VersionedJsonFile$private fun updateLocked: WorktreeError.LocalFileUnreadable?</ID>
     <ID>ReturnCount:WorktreeAvdRemoval.kt:WorktreeAvdRemoval$suspend fun delete: AvdDeletion</ID>
     <ID>ReturnCount:WorktreeComposeTeardown.kt:WorktreeComposeTeardown$suspend operator fun invoke: ComposeTeardown?</ID>
-    <ID>ReturnCount:WorktreeCreation.kt:internal suspend fun settleApproval: Boolean</ID>
     <ID>ReturnCount:WorktreeFolderRemoval.kt:WorktreeFolderRemoval$private suspend fun removeFolder: HolderClosing</ID>
     <ID>ReturnCount:WorktreeOverview.kt:fun activityDate: ActivityDate?</ID>
     <ID>ReturnCount:WorktreeOverview.kt:fun isInactive: Boolean</ID>
@@ -282,7 +279,6 @@
     <ID>SwallowedException:AvdFolders.kt:AvdFolders$error: CommandExecutionException</ID>
     <ID>SwallowedException:AvdFolders.kt:AvdFolders$error: IOException</ID>
     <ID>SwallowedException:AvdFolders.kt:AvdFolders$error: UncheckedIOException</ID>
-    <ID>SwallowedException:CheckMultireposUseCase.kt:CheckMultireposUseCase$error: Exception</ID>
     <ID>SwallowedException:ClaudeCodeHooks.kt:ClaudeCodeHooks$error: SerializationException</ID>
     <ID>SwallowedException:ClaudeSessionNaming.kt:ClaudeSessionNaming$error: Exception</ID>
     <ID>SwallowedException:CliAndroidCli.kt:CliAndroidCli$error: CommandExecutionException</ID>
@@ -339,7 +335,6 @@
     <ID>SwallowedException:TourUseCases.kt:CreateTourUseCase.SampleBuilder$error: CommandExecutionException</ID>
     <ID>SwallowedException:VersionedJsonFile.kt:VersionedJsonFile$error: IOException</ID>
     <ID>SwallowedException:WindowsTerminalLauncher.kt:WindowsTerminalLauncher$failure: ToolCommandFailed</ID>
-    <ID>SwallowedException:WorktreeCreation.kt:error: CommandExecutionException</ID>
     <ID>SwallowedException:WorktreeCreation.kt:unsupported: SymbolicLinksNotSupported</ID>
     <ID>SwallowedException:WorktreeFolderRemoval.kt:WorktreeFolderRemoval$error: IOException</ID>
     <ID>ThrowsCount:AvdFolders.kt:AvdFolders$suspend fun clone: String</ID>
@@ -364,7 +359,6 @@
     <ID>ThrowsCount:WorktreeFolderRemoval.kt:WorktreeFolderRemoval$private suspend fun finishLeftover</ID>
     <ID>ThrowsCount:WorktreeFolderRemoval.kt:WorktreeFolderRemoval$private suspend fun removeFolder: HolderClosing</ID>
     <ID>TooGenericExceptionCaught:AcquireWorktreeResourceUseCase.kt:AcquireWorktreeResourceUseCase$error: Throwable</ID>
-    <ID>TooGenericExceptionCaught:CheckMultireposUseCase.kt:CheckMultireposUseCase$error: Exception</ID>
     <ID>TooGenericExceptionCaught:CheckProviderToolsUseCase.kt:CheckProviderToolsUseCase$error: Exception</ID>
     <ID>TooGenericExceptionCaught:ClaudeSessionNaming.kt:ClaudeSessionNaming$error: Exception</ID>
     <ID>TooGenericExceptionCaught:CloseHerdrAppSpacesUseCase.kt:CloseHerdrAppSpacesUseCase$error: Exception</ID>

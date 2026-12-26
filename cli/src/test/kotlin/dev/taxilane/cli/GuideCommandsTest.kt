@@ -103,6 +103,7 @@ class GuideCommandsTest {
         androidCli: FakeAndroidCli = FakeAndroidCli(),
         androidCliPreferences: FakeAndroidCliPreferences = FakeAndroidCliPreferences(),
         herdrApp: dev.taxilane.domain.io.HerdrAppClient = dev.taxilane.domain.io.HerdrAppClient.NONE,
+        findExecutable: (String) -> String? = { null },
     ) = TaxilaneCli(
         engine = TaxilaneEngine(
             cliEnginePorts(
@@ -136,6 +137,7 @@ class GuideCommandsTest {
         readInput = { input },
         canonicalPath = { it.trimEnd('/') },
         environment = hostEnvironment(home, environment),
+        findExecutable = findExecutable,
         toolPreferences = runner,
         readAnswer = { answer },
     )
@@ -224,7 +226,7 @@ class GuideCommandsTest {
         assertEquals(0, cli().run(listOf("guide", "worktrees")))
 
         assertTrue(out.contains("Before opening a pull request, run `taxilane overlap`"), out.toString())
-        assertTrue(out.contains("tell the person which files and worktrees your change shares"), out.toString())
+        assertTrue(out.contains("tell the person which files and worktrees your change shares and which of them it says would conflict"), out.toString())
     }
 
     @Test
@@ -742,6 +744,58 @@ class GuideCommandsTest {
 
         val inapplicable = out.lines().dropWhile { !it.startsWith("Not applicable") }
         assertTrue(inapplicable.any { it.contains("`android run`") && it.contains("Google's `android` CLI is installed") }, out.toString())
+    }
+
+    private val agentDeviceOnPath: (String) -> String? = { name -> "/home/dev/tools/bin/agent-device".takeIf { name == "agent-device" } }
+
+    @Test
+    fun `session-start with agent-device passes the worktree's devices without running it`() {
+        val exitCode = cli(everything(), input = """{"cwd": "$linked"}""", findExecutable = agentDeviceOnPath).run(listOf("hook", "session-start"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(out.contains("`--platform android --serial \"\$ANDROID_SERIAL\"`"), out.toString())
+        assertTrue(out.contains("to `agent-device open`"), out.toString())
+        assertTrue(out.contains("never run `agent-device boot`"), out.toString())
+        assertFalse(executor.timeouts.keys.flatten().any { "agent-device" in it }, executor.timeouts.keys.toString())
+    }
+
+    @Test
+    fun `session-start says nothing about agent-device when it is missing or no device provider is declared`() {
+        cli(everything(), input = """{"cwd": "$linked"}""").run(listOf("hook", "session-start"))
+        cli(declaring(), input = """{"cwd": "$linked"}""", findExecutable = agentDeviceOnPath).run(listOf("hook", "session-start"))
+
+        assertFalse(out.contains("agent-device"), out.toString())
+    }
+
+    @Test
+    fun `guide resources has the agent-device rule for the declared platform`() {
+        val android = declaring(RepositoryProviders(emulator = EmulatorProvider()))
+
+        assertEquals(0, cli(android, findExecutable = agentDeviceOnPath).run(listOf("guide", "resources")), err.toString())
+
+        val rule = out.lines().takeWhile { !it.startsWith("Not applicable") }.single { it.contains("`agent-device` is installed") }
+        assertTrue(rule.contains("TAXILANE_ANDROID_DEVICE_SERIAL"), rule)
+        assertFalse(rule.contains("--udid"), rule)
+    }
+
+    @Test
+    fun `session-start with only the simulator provider passes agent-device its udid`() {
+        val ios = declaring(RepositoryProviders(iosSimulator = IosSimulatorProvider()))
+
+        cli(ios, input = """{"cwd": "$linked"}""", findExecutable = agentDeviceOnPath).run(listOf("hook", "session-start"))
+
+        assertTrue(out.contains("`--udid \"\$IOS_SIMULATOR_UDID\"` to `agent-device open`"), out.toString())
+        assertFalse(out.contains("--serial"), out.toString())
+    }
+
+    @Test
+    fun `guide resources leaves the agent-device rule out when it is missing and guide --plain keeps it`() {
+        assertEquals(0, cli(everything()).run(listOf("guide", "resources")), err.toString())
+        assertFalse(out.contains("agent-device"), out.toString())
+        out.setLength(0)
+
+        assertEquals(0, cli().run(listOf("guide", "resources", "--plain")), err.toString())
+        assertTrue(out.contains("ios-simulator provider and `agent-device` is installed"), out.toString())
     }
 
     @Test

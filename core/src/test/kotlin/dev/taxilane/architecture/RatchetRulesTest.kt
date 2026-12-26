@@ -79,6 +79,21 @@ class RatchetRulesTest {
     }
 
     @Test
+    fun `discarded failure counts never grow`() {
+        fun text(vararg entries: String) = "val DISCARDED_FAILURE_EXCEPTIONS: Map<String, Int> = mapOf(\n${entries.joinToString("\n") { "    $it," }}\n)\n"
+        val base = text("domain(\"usecase/A.kt\") to 1", "domain(\"usecase/B.kt\") to 2")
+        val head = text("domain(\"usecase/A.kt\") to 2", "domain(\"usecase/B.kt\") to 1", "domain(\"usecase/C.kt\") to 1")
+
+        assertEquals(
+            listOf(
+                "DISCARDED_FAILURE_EXCEPTIONS[usecase/A.kt]: raised from 1 to 2; exception counts never grow",
+                "DISCARDED_FAILURE_EXCEPTIONS[usecase/C.kt]: added with 1; exception counts never grow",
+            ),
+            Ratchet.loosenedCounts(Ratchet.counts(base), Ratchet.counts(head)),
+        )
+    }
+
+    @Test
     fun `count lists missing in the base are adopted`() {
         val head = "val USE_CASE_DEFAULT_EXCEPTIONS: Map<String, Int> = mapOf(\n    \"AUseCase\" to 3,\n)\n\nconst val LEGACY_FILE_MANAGER_FAKE_USERS = 100\n"
         assertEquals(emptyList(), Ratchet.loosenedCounts(Ratchet.counts("val FILE_LENGTH_CAPS = mapOf(\n)\n"), Ratchet.counts(head)))

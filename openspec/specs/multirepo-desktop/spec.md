@@ -368,7 +368,7 @@ Loading or reloading the known multirepos SHALL NOT change `~/.taxilane/multirep
 - **THEN** the sidebar shows the multirepo with its projects as before, approved and with its local agent
 
 ### Requirement: Unavailable multirepos in the sidebar
-The sidebar SHALL list each known multirepo whose declaration can't be read, named after its folder, marked as unavailable with the reason (the folder can't be reached, the folder has no declaration, or the declaration is invalid) and with no projects nested under it.
+The sidebar SHALL list each known multirepo that `taxilane multirepo list` reports as unavailable, with the same rules, named after its folder, marked as unavailable with the reason (the folder can't be reached, the folder has no declaration, the declaration is invalid, or it couldn't be read) and with no projects nested under it.
 
 #### Scenario: Folder unreachable
 - **WHEN** the known multirepo `/Volumes/External/main-multirepo` can't be reached
@@ -381,6 +381,18 @@ The sidebar SHALL list each known multirepo whose declaration can't be read, nam
 #### Scenario: Declaration invalid
 - **WHEN** the known multirepo's declaration isn't valid JSON
 - **THEN** the sidebar shows it as unavailable with the problem found in the declaration
+
+#### Scenario: Declaration that breaks a rule
+- **WHEN** the known multirepo's declaration is valid JSON but names a default repository it doesn't declare
+- **THEN** the sidebar shows it as unavailable with that problem, as `taxilane multirepo list` does
+
+#### Scenario: Read that fails
+- **WHEN** the app opens and Git doesn't answer in time while a healthy multirepo is checked
+- **THEN** the sidebar shows it as unavailable because it couldn't be read, with the error and without saying that its declaration is invalid, and "Try again" checks it again
+
+#### Scenario: Later read that fails
+- **WHEN** a multirepo is shown in the sidebar, the user returns to the window and Git doesn't answer in time
+- **THEN** the multirepo stays as it was, its settings stay open with their unsaved edits, and reading the list doesn't block the window
 
 ### Requirement: Remove an unavailable multirepo
 Selecting an unavailable multirepo SHALL show its folder, why it's unavailable and the actions "Try again", which reloads the known multirepos, and "Remove", which after a confirmation forgets the entry with its approval and local agent and touches no file in its folder.

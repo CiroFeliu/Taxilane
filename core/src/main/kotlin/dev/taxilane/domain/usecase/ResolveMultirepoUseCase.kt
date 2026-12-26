@@ -1,5 +1,7 @@
 package dev.taxilane.domain.usecase
 
+import dev.taxilane.domain.executor.CommandExecutionException
+import dev.taxilane.domain.executor.CommandTimeouts
 import dev.taxilane.domain.executor.ShellCommandExecutor
 import dev.taxilane.domain.io.FileManager
 import dev.taxilane.domain.io.MultirepoSource
@@ -20,6 +22,10 @@ import dev.taxilane.domain.model.isValidMultirepoPath
 import dev.taxilane.domain.model.normalizePath
 import dev.taxilane.domain.model.sameDirectory
 import dev.taxilane.domain.model.runSuspendCatching
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import java.nio.file.Path
 
 data class MultirepoContext(
@@ -42,12 +48,15 @@ class ResolveMultirepoUseCase(
     private val isValidPath: (String) -> Boolean = ::isValidMultirepoPath,
 ) {
     suspend operator fun invoke(directory: String): Result<MultirepoContext?> = runSuspendCatching {
+        locate(directory).getOrThrow()?.also { validate(it.multirepo) }
+    }
+
+    suspend fun locate(directory: String): Result<MultirepoContext?> = runSuspendCatching {
         val known = source.knownFolders().map(::normalizePath)
         if (known.isEmpty()) return@runSuspendCatching null
         val above = approvedAbove(directory, known)
-        val repository = ResolveRepositoryUseCase(executor)(directory).getOrNull()
+        val repository = ResolveRepositoryUseCase(executor)(directory).getOrElse { if (it is WorktreeError) null else throw it }
         val multirepo = above ?: repository?.let(::declaring) ?: return@runSuspendCatching null
-        validate(multirepo)
         MultirepoContext(multirepo, directory, repository)
     }
 
@@ -66,13 +75,13 @@ class ResolveMultirepoUseCase(
         return null
     }
 
-    fun listing(): KnownMultirepos {
+    private fun parsedListing(): KnownMultirepos {
         val available = mutableListOf<Multirepo>()
         val unavailable = mutableListOf<UnavailableMultirepo>()
         source.knownFolders().forEach { folder ->
             val normalized = normalizePath(folder)
             val declaration = runSuspendCatching { source.read(folder) }.getOrElse { error ->
-                unavailable += UnavailableMultirepo(normalized, MultirepoUnavailability.InvalidDeclaration(invalidDetailOf(error)))
+                unavailable += UnavailableMultirepo(normalized, unavailabilityOf(error))
                 return@forEach
             }
             when {
@@ -84,14 +93,30 @@ class ResolveMultirepoUseCase(
         return KnownMultirepos(available, unavailable)
     }
 
-    fun known(): List<Multirepo> = listing().available
+    suspend fun listing(): KnownMultirepos = coroutineScope {
+        val parsed = parsedListing()
+        val rejections = parsed.available.map { multirepo -> async { rejectionOf(multirepo) } }.awaitAll()
+        KnownMultirepos(
+            available = parsed.available.zip(rejections).filter { (_, rejection) -> rejection == null }.map { (multirepo, _) -> multirepo },
+            unavailable = parsed.unavailable + rejections.filterNotNull(),
+        )
+    }
+
+    private suspend fun rejectionOf(multirepo: Multirepo): UnavailableMultirepo? {
+        val outcome = withTimeoutOrNull(CommandTimeouts.LISTING) { runSuspendCatching { validateDeclaration(multirepo) } }
+            ?: Result.failure(CommandExecutionException.TimedOut(listOf("git", "rev-parse"), CommandTimeouts.LISTING))
+        return outcome.exceptionOrNull()?.let { UnavailableMultirepo(multirepo.folder, unavailabilityOf(it)) }
+    }
+
+    fun known(): List<Multirepo> = parsedListing().available
 
     fun unavailableAt(folder: String): UnavailableMultirepo? =
-        listing().unavailable.firstOrNull { sameDirectory(it.folder, folder) }
+        parsedListing().unavailable.firstOrNull { sameDirectory(it.folder, folder) }
 
-    private fun invalidDetailOf(error: Throwable): String = when (error) {
-        is WorktreeError.InvalidMultirepo -> error.detail
-        else -> error.message.orEmpty()
+    private fun unavailabilityOf(error: Throwable): MultirepoUnavailability = when (error) {
+        is WorktreeError.InvalidMultirepo -> MultirepoUnavailability.InvalidDeclaration(error.detail)
+        is WorktreeError.LocalFileUnreadable -> MultirepoUnavailability.ReadFailed(error.reason.orEmpty())
+        else -> MultirepoUnavailability.ReadFailed(error.message.orEmpty())
     }
 
     fun approved(): List<Multirepo> = known().filter { it.approved }
@@ -128,9 +153,22 @@ class ResolveMultirepoUseCase(
         }
     }
 
-    suspend fun missingRepositories(multirepo: Multirepo): List<MultirepoRepository> = multirepo.repositories.filter { repository ->
-        val resolved = if (fileManager.exists(repository.path)) ResolveRepositoryUseCase(executor)(repository.path).getOrNull() else null
-        resolved == null || !sameDirectory(resolved, repository.path)
+    private suspend fun missingRepositories(multirepo: Multirepo): List<MultirepoRepository> = multirepo.repositories.filter { isMissing(it) }
+
+    suspend fun isMissing(repository: MultirepoRepository): Boolean {
+        val resolved = if (fileManager.exists(repository.path)) repositoryAt(repository.path) else null
+        return resolved == null || !sameDirectory(resolved, repository.path)
+    }
+
+    private suspend fun repositoryAt(directory: String): String? = ResolveRepositoryUseCase(executor)(directory).getOrElse { error ->
+        if (meansNoRepository(directory, error)) null else throw error
+    }
+
+    private fun meansNoRepository(directory: String, error: Throwable): Boolean = when (error) {
+        is WorktreeError.RepositoryNotFound, is WorktreeError.BareRepositoryNotSupported -> true
+        is CommandExecutionException.TimedOut -> false
+        is CommandExecutionException -> !fileManager.isDirectory(directory)
+        else -> false
     }
 
     suspend fun validateDeclaration(multirepo: Multirepo) {
@@ -171,7 +209,7 @@ class ResolveMultirepoUseCase(
                 invalid("workspace alias '${workspace.alias}' is already a repository")
             }
         }
-        val enclosing = ResolveRepositoryUseCase(executor)(multirepo.folder).getOrNull()
+        val enclosing = repositoryAt(multirepo.folder)
         if (enclosing != null && !sameDirectory(enclosing, multirepo.folder)) {
             invalid("a multirepo can't be declared inside the repository $enclosing")
         }

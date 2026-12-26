@@ -40,7 +40,7 @@ fun ClaudeHooksSection(state: ClaudeHooksState, os: HostOs = HostOs.current(), h
             NeutralTextButton(onClick = { state.request(HooksAction.REMOVE) }) { Text(strings.claudeHooksRemove) }
         }
     }
-    if (state.installAction != null && !state.canChangeHooks) {
+    if (state.installAction != null && state.toolNeedsAttention) {
         Text(strings.claudeHooksNeedsTool, style = MaterialTheme.typography.bodySmall)
     }
     CommandLineToolPrerequisite(state, os, showWhenReady = true)
@@ -60,7 +60,11 @@ private fun HooksActionButton(state: ClaudeHooksState, action: HooksAction, stri
 
 @Composable
 internal fun CommandLineToolPrerequisite(state: ClaudeHooksState, os: HostOs, showWhenReady: Boolean) {
-    val status = state.toolStatus ?: return
+    val status = state.toolStatus
+    if (status == null) {
+        if (showWhenReady) CommandLineToolUnread(state)
+        return
+    }
     val strings = LocalStrings.current
     val scope = rememberCoroutineScope()
     val needsAttention = state.toolNeedsAttention
@@ -68,6 +72,7 @@ internal fun CommandLineToolPrerequisite(state: ClaudeHooksState, os: HostOs, sh
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs), modifier = Modifier.padding(top = if (showWhenReady) Spacing.sm else 0.dp)) {
         if (showWhenReady) Text(strings.commandLineToolLabel, style = MaterialTheme.typography.labelLarge)
         Text(strings.commandLineToolStatus(status), style = MaterialTheme.typography.bodyMedium)
+        if (showWhenReady) CommandLineToolReadError(state)
         if (needsAttention && showWhenReady) {
             Text(strings.commandLineToolNeededByHooks, style = MaterialTheme.typography.bodySmall)
         }
@@ -83,8 +88,8 @@ internal fun CommandLineToolPrerequisite(state: ClaudeHooksState, os: HostOs, sh
             if (!status.canInstall || needsAttention) Text(strings.commandLineToolManualSteps(os), style = MaterialTheme.typography.bodySmall)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            if (needsAttention && status.canInstall && status.state != CommandLineToolState.INSTALLED_NOT_ON_PATH) {
-                val label = if (status.state == CommandLineToolState.BROKEN) strings.commandLineToolRepair else strings.commandLineToolInstall
+            if (state.offersToolInstallation) {
+                val label = if (state.toolNeedsRepair) strings.commandLineToolRepair else strings.commandLineToolInstall
                 PrimaryButton(onClick = { scope.launch { state.installTool() } }) { Text(label) }
             }
             if (status.installedByApp) {
@@ -92,6 +97,22 @@ internal fun CommandLineToolPrerequisite(state: ClaudeHooksState, os: HostOs, sh
             }
         }
     }
+}
+
+@Composable
+private fun CommandLineToolUnread(state: ClaudeHooksState) {
+    val strings = LocalStrings.current
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs), modifier = Modifier.padding(top = Spacing.sm)) {
+        Text(strings.commandLineToolLabel, style = MaterialTheme.typography.labelLarge)
+        if (state.toolReadError == null) Text(strings.commandLineToolChecking, style = MaterialTheme.typography.bodyMedium)
+        CommandLineToolReadError(state)
+    }
+}
+
+@Composable
+private fun CommandLineToolReadError(state: ClaudeHooksState) {
+    val scope = rememberCoroutineScope()
+    state.toolReadError?.let { ErrorNotice(error = it, onDismiss = null, onRetry = { scope.launch { state.refreshTool() } }) }
 }
 
 @Composable
@@ -118,23 +139,47 @@ fun ClaudeHooksNotice(
     modifier: Modifier = Modifier,
     os: HostOs = HostOs.current(),
 ) {
-    if (!claudeWithoutState || !state.suggestsInstalling) return
+    when {
+        state.suggestsRepairing -> HooksRepairNotice(state, os, modifier)
+        claudeWithoutState && state.suggestsInstalling -> HooksInstallNotice(state, os, modifier)
+    }
+}
+
+@Composable
+private fun HooksRepairNotice(state: ClaudeHooksState, os: HostOs, modifier: Modifier) {
+    Notice(
+        kind = NoticeKind.WARNING,
+        message = LocalStrings.current.claudeHooksRepairMessage,
+        onDismiss = state.repairNotice::dismiss,
+        modifier = modifier,
+        details = { HooksNoticeDetails(state, os, state.repairNotice) },
+    )
+}
+
+@Composable
+private fun HooksInstallNotice(state: ClaudeHooksState, os: HostOs, modifier: Modifier) {
     val strings = LocalStrings.current
-    val action = state.installAction ?: HooksAction.INSTALL
     Notice(
         kind = NoticeKind.INFO,
         message = if (state.canChangeHooks) strings.claudeHooksNoticeMessage else strings.claudeHooksNoticeToolMessage,
-        onDismiss = state::dismissNotice,
+        onDismiss = state.installNotice::dismiss,
         modifier = modifier,
         details = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                CommandLineToolPrerequisite(state, os, showWhenReady = false)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    HooksActionButton(state, action, strings, prominent = true)
-                    NeutralTextButton(onClick = state::dismissNotice) { Text(strings.claudeHooksNoticeDismiss) }
-                }
+            HooksNoticeDetails(state, os, state.installNotice) {
+                state.installAction?.let { HooksActionButton(state, it, strings, prominent = true) }
             }
         },
     )
     state.pending?.let { ClaudeHooksConfirmDialog(it, state, strings) }
+}
+
+@Composable
+private fun HooksNoticeDetails(state: ClaudeHooksState, os: HostOs, dismissal: NoticeDismissal, action: @Composable () -> Unit = {}) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        CommandLineToolPrerequisite(state, os, showWhenReady = false)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            action()
+            NeutralTextButton(onClick = dismissal::dismiss) { Text(LocalStrings.current.claudeHooksNoticeDismiss) }
+        }
+    }
 }

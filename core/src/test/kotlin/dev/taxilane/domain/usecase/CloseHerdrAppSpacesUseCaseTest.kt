@@ -48,7 +48,7 @@ class CloseHerdrAppSpacesUseCaseTest {
     )
 
     private fun removal(executor: FakeShellCommandExecutor, app: HerdrAppClient) =
-        RemoveWorktreeUseCase(config, executor, closeHerdrAppSpaces = CloseHerdrAppSpacesUseCase(app, recordRemoval = {}))
+        RemoveWorktreeUseCase(config, executor, closeHerdrAppSpaces = CloseHerdrAppSpacesUseCase(app, recordRemoval = {}, onUnrecorded = { _, _ -> }))
 
     @Test
     fun `removing a worktree closes its space and the app terminals outside it`() = runTest {
@@ -67,7 +67,7 @@ class CloseHerdrAppSpacesUseCaseTest {
         val removedWhenRecorded = mutableListOf<Boolean>()
         val close = CloseHerdrAppSpacesUseCase(HerdrAppClient.NONE, recordRemoval = {
             removedWhenRecorded += executor.executedCommands.any { command -> command.take(3) == listOf("git", "worktree", "remove") }
-        })
+        }, onUnrecorded = { _, _ -> })
 
         RemoveWorktreeUseCase(config, executor, closeHerdrAppSpaces = close)(path).getOrThrow()
 
@@ -77,7 +77,7 @@ class CloseHerdrAppSpacesUseCaseTest {
     @Test
     fun `a removal that fails is still recorded, which only keeps its branch`() = runTest {
         val recorded = mutableListOf<String>()
-        val close = CloseHerdrAppSpacesUseCase(HerdrAppClient.NONE, recordRemoval = { recorded += it })
+        val close = CloseHerdrAppSpacesUseCase(HerdrAppClient.NONE, recordRemoval = { recorded += it }, onUnrecorded = { _, _ -> })
         val executor = FakeShellCommandExecutor { if (it.take(3) == listOf("git", "worktree", "remove")) failure(it, stderr = "fatal: contains modified files") else success(it) }
 
         val result = RemoveWorktreeUseCase(config, executor, closeHerdrAppSpaces = close)(path)
@@ -87,12 +87,18 @@ class CloseHerdrAppSpacesUseCaseTest {
     }
 
     @Test
-    fun `a removal that can't be recorded still goes ahead`() = runTest {
-        val close = CloseHerdrAppSpacesUseCase(HerdrAppClient.NONE, recordRemoval = { error("unwritable") })
+    fun `a removal that can't be recorded is reported and still goes ahead`() = runTest {
+        val unrecorded = mutableListOf<Pair<String, String?>>()
+        val close = CloseHerdrAppSpacesUseCase(
+            HerdrAppClient.NONE,
+            recordRemoval = { error("unwritable") },
+            onUnrecorded = { removed, error -> unrecorded += removed to error.message },
+        )
 
         val result = RemoveWorktreeUseCase(config, FakeShellCommandExecutor { success(it) }, closeHerdrAppSpaces = close)(path)
 
         assertTrue(result.isSuccess)
+        assertEquals(listOf<Pair<String, String?>>(path to "unwritable"), unrecorded)
     }
 
     @Test
@@ -220,28 +226,28 @@ class CloseHerdrAppSpacesUseCaseTest {
     fun `a failed lookup counts as nothing to close`() = runTest {
         val app = FakeHerdrAppClient(terminals = listOf(terminal("t1", path)), readFailure = HerdrAppError.CommandFailed(listOf("hc"), "boom"))
 
-        assertTrue(CloseHerdrAppSpacesUseCase(app, recordRemoval = {}).holders(listOf(path)).isEmpty())
+        assertTrue(CloseHerdrAppSpacesUseCase(app, recordRemoval = {}, onUnrecorded = { _, _ -> }).holders(listOf(path)).isEmpty())
     }
 
     @Test
     fun `a cancelled lookup is cancelled`() = runTest {
         val app = FakeHerdrAppClient(readFailure = CancellationException("stop"))
 
-        assertFailsWith<CancellationException> { CloseHerdrAppSpacesUseCase(app, recordRemoval = {}).holders(listOf(path)) }
+        assertFailsWith<CancellationException> { CloseHerdrAppSpacesUseCase(app, recordRemoval = {}, onUnrecorded = { _, _ -> }).holders(listOf(path)) }
     }
 
     @Test
     fun `a cancelled close is cancelled`() = runTest {
         val app = appWith(closeFailures = mapOf("sp1" to CancellationException("stop")))
 
-        assertFailsWith<CancellationException> { CloseHerdrAppSpacesUseCase(app, recordRemoval = {}).closeOne(HerdrAppHolders(listOf("sp1"), emptyList())) }
+        assertFailsWith<CancellationException> { CloseHerdrAppSpacesUseCase(app, recordRemoval = {}, onUnrecorded = { _, _ -> }).closeOne(HerdrAppHolders(listOf("sp1"), emptyList())) }
     }
 
     @Test
     fun `no paths read nothing`() = runTest {
         val app = appWith()
 
-        assertTrue(CloseHerdrAppSpacesUseCase(app, recordRemoval = {}).holders(emptyList()).isEmpty())
+        assertTrue(CloseHerdrAppSpacesUseCase(app, recordRemoval = {}, onUnrecorded = { _, _ -> }).holders(emptyList()).isEmpty())
         assertTrue(app.events.isEmpty())
     }
 
@@ -250,7 +256,7 @@ class CloseHerdrAppSpacesUseCaseTest {
         val app = appWith()
         val executor = FakeShellCommandExecutor { command -> if (command == removeCommand) failure(command) else success(command) }
 
-        val report = CleanUpWorktreesUseCase(config, executor, closeHerdrAppSpaces = CloseHerdrAppSpacesUseCase(app, recordRemoval = {}))(
+        val report = CleanUpWorktreesUseCase(config, executor, closeHerdrAppSpaces = CloseHerdrAppSpacesUseCase(app, recordRemoval = {}, onUnrecorded = { _, _ -> }))(
             listOf(Worktree(path = path, branch = "feature/TASK-123"), Worktree(path = other, branch = "feature/TASK-124")),
             MainBranch("develop", "origin/develop"),
             deleteBranches = false,
@@ -267,7 +273,7 @@ class CloseHerdrAppSpacesUseCaseTest {
         val error = HerdrAppError.CommandFailed(listOf("herdr-app"), "no space")
         val app = appWith(closeFailures = mapOf("sp1" to error))
 
-        val report = CleanUpWorktreesUseCase(config, FakeShellCommandExecutor { success(it) }, closeHerdrAppSpaces = CloseHerdrAppSpacesUseCase(app, recordRemoval = {}))(
+        val report = CleanUpWorktreesUseCase(config, FakeShellCommandExecutor { success(it) }, closeHerdrAppSpaces = CloseHerdrAppSpacesUseCase(app, recordRemoval = {}, onUnrecorded = { _, _ -> }))(
             listOf(Worktree(path = path, branch = "feature/TASK-123")),
             MainBranch("develop", "origin/develop"),
             deleteBranches = false,
@@ -284,7 +290,7 @@ class CloseHerdrAppSpacesUseCaseTest {
             if (command == removeCommand && attempts++ == 0) failure(command, exitCode = 255, stderr = locked) else success(command)
         }
 
-        val report = CleanUpWorktreesUseCase(config, executor, closeHerdrAppSpaces = CloseHerdrAppSpacesUseCase(app, recordRemoval = {}))(
+        val report = CleanUpWorktreesUseCase(config, executor, closeHerdrAppSpaces = CloseHerdrAppSpacesUseCase(app, recordRemoval = {}, onUnrecorded = { _, _ -> }))(
             listOf(Worktree(path = path, branch = "feature/TASK-123")),
             MainBranch("develop", "origin/develop"),
             deleteBranches = false,
@@ -303,7 +309,7 @@ class CloseHerdrAppSpacesUseCaseTest {
             if (command == removeCommand && attempts++ == 0) failure(command, exitCode = 255, stderr = locked) else success(command)
         }
 
-        val report = CleanUpWorktreesUseCase(config, executor, closeHerdrAppSpaces = CloseHerdrAppSpacesUseCase(app, recordRemoval = {}))(
+        val report = CleanUpWorktreesUseCase(config, executor, closeHerdrAppSpaces = CloseHerdrAppSpacesUseCase(app, recordRemoval = {}, onUnrecorded = { _, _ -> }))(
             listOf(Worktree(path = path, branch = "feature/TASK-123")),
             MainBranch("develop", "origin/develop"),
             deleteBranches = false,

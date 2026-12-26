@@ -22,7 +22,7 @@ internal class WorktreeFolderRemoval(
     private val releasePhysicalDevices: ReleasePhysicalDeviceUseCase? = null,
     private val releaseCustomPools: ReleaseCustomPoolUseCase? = null,
     private val removeAvds: WorktreeAvdRemoval? = null,
-    private val closeHerdrAppSpaces: CloseHerdrAppSpacesUseCase = CloseHerdrAppSpacesUseCase(HerdrAppClient.NONE, recordRemoval = {}),
+    private val closeHerdrAppSpaces: CloseHerdrAppSpacesUseCase = CloseHerdrAppSpacesUseCase(HerdrAppClient.NONE, recordRemoval = {}, onUnrecorded = { _, _ -> }),
 ) {
     suspend fun remove(path: String, force: Boolean, workspaceId: String?, hasOrcaTerminals: Boolean, appHolders: HerdrAppHolders?): HolderClosing {
         val headlessAppFailure = stopHeadlessApp?.beforeRemoving(path)

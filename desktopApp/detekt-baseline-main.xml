@@ -9,12 +9,10 @@
     <ID>ComplexCondition:WorktreeBoard.kt:WorktreeBoard$(isTextFiltering || isActiveView) &amp;&amp; rows.isEmpty() &amp;&amp; holder.listFailure == null</ID>
     <ID>ComplexCondition:WorktreeBoard.kt:WorktreeBoard$collapsing &amp;&amp; stateGroups.any { group -&gt; group.items.any { it is StateItem.Change &amp;&amp; it.group.key == key &amp;&amp; it.holds(selected) } }</ID>
     <ID>ComplexCondition:WorktreeBoard.kt:WorktreeBoard$isCreateDialogOpen || isCleanupDialogOpen || pendingRemoval != null || keptBranchDeletion != null || terminalChoice != null || TextInputFocus.isActive</ID>
-    <ID>CyclomaticComplexMethod:ActionPresentation.kt:fun ActionIcon.vector: ImageVector</ID>
     <ID>CyclomaticComplexMethod:AddMultirepoDialog.kt:@Composable private fun AddMultirepoContent</ID>
     <ID>CyclomaticComplexMethod:AppShell.kt:@Composable fun AppShell</ID>
     <ID>CyclomaticComplexMethod:ClaudeHooksViews.kt:@Composable internal fun CommandLineToolPrerequisite</ID>
     <ID>CyclomaticComplexMethod:CleanupDialog.kt:@Composable fun CleanupDialog</ID>
-    <ID>CyclomaticComplexMethod:CommandPalette.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun CommandPalette</ID>
     <ID>CyclomaticComplexMethod:EnglishErrors.kt:private fun englishWorktreeTexts: ErrorTexts</ID>
     <ID>CyclomaticComplexMethod:EnglishInstallationTexts.kt:internal fun englishInstallationFix: String?</ID>
     <ID>CyclomaticComplexMethod:EnglishInstallationTexts.kt:internal fun englishInstallationSummary: String</ID>
@@ -110,7 +108,6 @@
     <ID>LongParameterList:ResourcesSection.kt:@Composable private fun ComposeRow</ID>
     <ID>LongParameterList:ResourcesSection.kt:@Composable private fun EmulatorRow</ID>
     <ID>LongParameterList:ResourcesSection.kt:@Composable private fun SimulatorRow</ID>
-    <ID>LongParameterList:SectionCard.kt:@Composable fun SectionCard</ID>
     <ID>LongParameterList:Selector.kt:@Composable fun &lt;T&gt; SegmentedSelector</ID>
     <ID>LongParameterList:Selector.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun &lt;T&gt; DropdownSelector</ID>
     <ID>LongParameterList:ShellActions.kt:internal fun runPaletteAction</ID>
@@ -174,7 +171,6 @@
     <ID>NoNameShadowing:SpanishErrors.kt:{ it is UnavailableReason.Unreadable }</ID>
     <ID>NoNameShadowing:SpanishErrors.kt:{ it.origin == LocalFileOrigin.PROJECT }</ID>
     <ID>NoNameShadowing:SpanishErrors.kt:{ it.origin == LocalFileOrigin.REPOSITORY }</ID>
-    <ID>NoNameShadowing:ViewActionCatalog.kt:specs</ID>
     <ID>NoNameShadowing:WorktreeListPane.kt:{ it.index == index }</ID>
     <ID>NoNameShadowing:WorktreeListPane.kt:{ it.key.isHeaderKey() }</ID>
     <ID>NoNameShadowing:WorktreeRow.kt:compact</ID>
@@ -330,10 +326,8 @@
     <ID>UnusedParameter:SimulatorSettingsSection.kt:modifier: Modifier = Modifier</ID>
     <ID>UnusedPrivateProperty:AppContainer.kt:AppContainer$private val gradleUserHome = ports.gradleUserHome</ID>
     <ID>UnusedPrivateProperty:WorktreeBoard.kt:WorktreeBoard$val</ID>
-    <ID>UseOrEmpty:ActionSurfaces.kt:PaletteEntry$agent?.let { ":$it" } ?: ""</ID>
     <ID>UseOrEmpty:ProjectSettingsView.kt:state.detail?.let { "\n$it" } ?: ""</ID>
     <ID>UseOrEmpty:RepositoryConfigSection.kt:state.detail?.let { "\n$it" } ?: ""</ID>
-    <ID>UseOrEmpty:Selector.kt:selected?.let(label) ?: ""</ID>
     <ID>UselessCallOnNotNull:CleanupDialog.kt:it.error.message.orEmpty()</ID>
     <ID>VarCouldBeVal:ProjectConfigViewModel.kt:ProjectConfigViewModel$private var initialAgents = agents</ID>
     <ID>VarCouldBeVal:ProjectConfigViewModel.kt:ProjectConfigViewModel$private var initialEditorOverride = editorOverride</ID>

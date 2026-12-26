@@ -7,3 +7,7 @@
 -keep class * implements com.sun.jna.** { *; }
 -keep class io.github.vinceglb.filekit.dialogs.platform.** { *; }
 -keep class org.freedesktop.dbus.** { *; }
+
+-keep class dev.taxilane.cli.MainKt {
+    public static void main(java.lang.String[]);
+}

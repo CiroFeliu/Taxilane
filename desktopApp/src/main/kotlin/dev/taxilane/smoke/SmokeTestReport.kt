@@ -32,6 +32,7 @@ data class SmokeTestReport(
     val steps: List<SmokeStep>,
     val commandLineTool: CommandLineToolStatus? = null,
     val hooksState: HooksInstallState? = null,
+    val repairSuggested: Boolean = false,
     val tourReached: TourStep? = null,
     val tourToolStepShown: Boolean = false,
     val worktreePath: String? = null,
@@ -63,7 +64,10 @@ data class SmokeTestReport(
                 put("installedByApp", tool.installedByApp)
                 put("usableByHooks", tool.usableByHooks)
             }
-            putJsonObject("hooks") { put("state", hooksState?.name.let(::JsonPrimitive)) }
+            putJsonObject("hooks") {
+                put("state", hooksState?.name.let(::JsonPrimitive))
+                put("repairSuggested", repairSuggested)
+            }
             putJsonObject("tour") {
                 put("reached", tourReached?.name.let(::JsonPrimitive))
                 put("toolStepShown", tourToolStepShown)

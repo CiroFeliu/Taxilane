@@ -1,5 +1,6 @@
 package dev.taxilane.ui.worktree
 
+import dev.taxilane.domain.usecase.AgentDetection
 import dev.taxilane.domain.ScriptedShellCommandExecutor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -14,12 +15,14 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.taxilane.ComposeUseCases
 import dev.taxilane.EmulatorUseCases
 import dev.taxilane.GradleUseCases
+import dev.taxilane.HerdrAppUseCases
 import dev.taxilane.HerdrUseCases
 import dev.taxilane.MavenUseCases
 import dev.taxilane.OrcaUseCases
@@ -83,7 +86,7 @@ class CleanupDialogUiTest {
             useCases
         } else {
             useCases.copy(
-                detectAgents = { Result.success(mapOf("/home/dev/projects/api-TASK-2" to listOf(RunningAgent("claude")))) },
+                detectAgents = { AgentDetection.of(mapOf("/home/dev/projects/api-TASK-2" to listOf(RunningAgent("claude")))) },
                 gradle = GradleUseCases(
                     provider = { GradleProvider() },
                     listDaemons = ListGradleDaemonsUseCase(FakeGradleDaemonSource(), FakeFileManager()),
@@ -200,5 +203,49 @@ class CleanupDialogUiTest {
         waitForText(strings.alsoDeleteSimulators)
 
         runOnIdle { assertTrue(board.cleanupProjects.single().worktrees.isEmpty()) }
+    }
+
+    @Test
+    fun `a single project's cleanup marks what the Herdr app has open and counts an unmeasured orphan as empty`() = runComposeUiTest {
+        val gate = CompletableDeferred<Unit>()
+        gate.complete(Unit)
+        val unreadable = DerivedDataFolder("/home/dev/DerivedData/App-b", "/home/dev/gone/Other.xcodeproj", null, null)
+        val derivedData = FakeDerivedDataSource(existing = listOf(unreadable)).apply { failSizeFor = setOf(unreadable.path) }
+        val board = uiBoard(listOf(api)) { repository, useCases ->
+            everyProvider(repository, useCases, gate).copy(
+                detectAgents = { AgentDetection.of(emptyMap()) },
+                herdrApp = HerdrAppUseCases.NONE.copy(withHolders = { paths -> paths.toSet() }),
+                xcode = XcodeUseCases(
+                    provider = { XcodeProvider() },
+                    supported = { true },
+                    list = ListDerivedDataUseCase(derivedData),
+                    deleteOrphans = DeleteOrphanedDerivedDataUseCase(derivedData),
+                ),
+            )
+        }
+        board.show("api")
+        show(board)
+        waitUntil(timeoutMillis = 5_000) { board.holder("api")!!.derivedDataOrphans.isNotEmpty() }
+
+        runOnIdle { board.openCleanup() }
+        waitForText(strings.openInHerdrAppMark)
+
+        waitForText(strings.orphanedDerivedData(1, formatSize(0L)))
+    }
+
+    @Test
+    fun `a cleanup that couldn't check the agents says so until it's dismissed`() = runComposeUiTest {
+        val board = uiBoard(listOf(docs)) { _, useCases ->
+            useCases.copy(detectAgents = { AgentDetection.of(emptyMap(), IllegalStateException("ps failed")) })
+        }
+        show(board)
+        waitUntil(timeoutMillis = 5_000) { board.holder("docs")!!.cleanupCandidates.isNotEmpty() }
+
+        runOnIdle { board.openCleanup() }
+        runOnIdle { board.confirmCleanup() }
+        waitForText(strings.cleanupAgentsUnchecked)
+
+        runOnIdle { board.holder("docs")!!.cleanupAgents.dismissUncheckedNotice() }
+        onNodeWithText(strings.cleanupAgentsUnchecked).assertDoesNotExist()
     }
 }

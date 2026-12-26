@@ -61,7 +61,9 @@ import java.nio.file.Files
 import kotlin.io.path.readText
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -376,6 +378,20 @@ class MultirepoCommandsTest {
     }
 
     @Test
+    fun `status with the multirepo folder as path prints its groups from another directory`() {
+        groupTask1()
+        cli().run(listOf("status", "--json"))
+        val inside = out.toString()
+        out.clear()
+        val files = FakeFileManager(existing = listOf(folder, appBase, apiBase, docsBase), directories = setOf(folder))
+
+        val exitCode = cli(workingDirectory = "/home/dev", files = files).run(listOf("status", "--json", folder))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals(inside, out.toString())
+    }
+
+    @Test
     fun `status with no groups says so`() {
         cli().run(listOf("status"))
 
@@ -647,6 +663,43 @@ class MultirepoCommandsTest {
     }
 
     @Test
+    fun `open without focus opens a group and the multirepo agent in the background`() {
+        groupTask1()
+        source.agents[folder] = AgentLaunchConfig(agentCommand = "claude", useHeadroom = false)
+
+        assertEquals(0, cli().run(listOf("open", "TASK-1", "--herdr", "--no-focus")), err.toString())
+        assertEquals(0, cli().run(listOf("open", "--herdr", "--no-focus")), err.toString())
+
+        assertEquals(2, herdr.opened.size)
+        assertEquals(1, herdr.createdWorkspaces.size)
+        assertTrue(herdr.focusRequests.none { it }, herdr.focusRequests.toString())
+    }
+
+    @Test
+    fun `open without focus reports a running multirepo agent as already open`() {
+        val running = FakeHerdrClient(
+            workspaces = listOf(HerdrWorkspace("w5", "product", null)),
+            panes = listOf(HerdrPane("w5:p1", "w5", folder, agent = "claude", agentStatus = "idle")),
+        )
+
+        assertEquals(0, cli(herdrClient = running).run(listOf("open", "--herdr", "--no-focus", "--json")), err.toString())
+
+        assertEquals("already-open", json()["herdr"]!!.jsonPrimitive.content)
+        assertEquals("false", json()["opened"]!!.jsonPrimitive.content)
+        assertTrue(running.focusedAgents.isEmpty())
+    }
+
+    @Test
+    fun `open without focus in another runner opens nothing of the multirepo`() {
+        groupTask1()
+
+        assertEquals(2, cli().run(listOf("open", "TASK-1", "--orca", "--no-focus")))
+        assertEquals(2, cli().run(listOf("open", "--orca", "--no-focus")))
+
+        assertTrue(err.contains("--no-focus only works with Herdr"), err.toString())
+    }
+
+    @Test
     fun `open without a target opens the multirepo agent in its own workspace`() {
         source.agents[folder] = AgentLaunchConfig(agentCommand = "claude", useHeadroom = false)
 
@@ -710,6 +763,31 @@ class MultirepoCommandsTest {
         groupTask1(merged = true)
         cli().run(listOf("clean", "--yes", "--delete-branches"))
         assertTrue(git.calls.any { it.first.take(2) == listOf("git", "branch") && it.second == apiBase })
+    }
+
+    private fun scanFailingWith(failure: (List<String>) -> Exception) = object : ScriptedShellCommandExecutor() {
+        override suspend fun respond(command: List<String>, workingDirectory: String?) =
+            if (command.first() == "ps") throw failure(command) else git.respond(command, workingDirectory)
+    }
+
+    @Test
+    fun `clean removes no group when listing the processes runs out of time`() {
+        groupTask1(merged = true)
+
+        assertEquals(1, cli(executor = scanFailingWith { CommandExecutionException.TimedOut(it, 10.seconds) }).run(listOf("clean", "--yes")))
+
+        assertTrue(err.contains("couldn't check for running agents, so nothing was cleaned up"), err.toString())
+        assertFalse(git.calls.any { it.first.take(3) == listOf("git", "worktree", "remove") })
+    }
+
+    @Test
+    fun `clean of groups says when the processes can't be listed and goes on`() {
+        groupTask1(merged = true)
+
+        assertEquals(0, cli(executor = scanFailingWith { CommandExecutionException(it, java.io.IOException("No such file")) }).run(listOf("clean")))
+
+        assertTrue(err.contains("couldn't check for running agents, so none were taken into account"), err.toString())
+        assertTrue(out.contains("would remove the group feature/TASK-1"), out.toString())
     }
 
     @Test
@@ -1360,7 +1438,7 @@ class MultirepoCommandsTest {
         val silent = "/home/dev/projects/silent"
         source.known += listOf(invalid, silent)
         source.unreadable[invalid] = WorktreeError.InvalidMultirepo("$invalid/.taxilane-multirepo.json", "unexpected end of input")
-        source.unreadable[silent] = IllegalStateException()
+        source.unreadable[silent] = WorktreeError.InvalidMultirepo("$silent/.taxilane-multirepo.json", "")
 
         assertEquals(0, cli().run(listOf("multirepo", "trust", invalid, "--revoke")))
         assertEquals(0, cli().run(listOf("multirepo", "trust", silent, "--revoke")))
@@ -1368,6 +1446,18 @@ class MultirepoCommandsTest {
         assertEquals(listOf(folder), source.known)
         assertTrue(out.contains("forgot $invalid/.taxilane-multirepo.json; its declaration is invalid: unexpected end of input"))
         assertTrue(out.lines().contains("forgot $silent/.taxilane-multirepo.json; its declaration is invalid"))
+    }
+
+    @Test
+    fun `trust --revoke forgets a known multirepo whose declaration can't be opened and says so`() {
+        val locked = "/home/dev/projects/locked"
+        source.known += locked
+        source.unreadable[locked] = WorktreeError.LocalFileUnreadable("$locked/.taxilane-multirepo.json", "permission denied")
+
+        assertEquals(0, cli().run(listOf("multirepo", "trust", locked, "--revoke")))
+
+        assertEquals(listOf(folder), source.known)
+        assertTrue(out.contains("forgot $locked/.taxilane-multirepo.json; its declaration couldn't be read: permission denied"))
     }
 
     @Test
@@ -1388,7 +1478,7 @@ class MultirepoCommandsTest {
         assertEquals("$unreachable/.taxilane-multirepo.json", reports[0]["declaration"]!!.jsonPrimitive.content)
         assertEquals("false", reports[0]["approved"]!!.jsonPrimitive.content)
         assertEquals("true", reports[0]["changed"]!!.jsonPrimitive.content)
-        assertEquals(listOf("folder-unreachable", "declaration-missing", "invalid-declaration"), reports.map { it["unavailable"]!!.jsonPrimitive.content })
+        assertEquals(listOf("folder-unreachable", "declaration-missing", "read-failed"), reports.map { it["unavailable"]!!.jsonPrimitive.content })
         assertEquals("permission denied", reports[2]["detail"]!!.jsonPrimitive.content)
         assertNull(reports[0]["detail"])
         assertEquals(listOf(folder), source.known)
@@ -1997,5 +2087,127 @@ class MultirepoCommandsTest {
 
         assertTrue(out.lines().first().startsWith("Taxilane multirepo product"), out.toString())
         assertFalse(out.contains("in the group"), out.toString())
+    }
+
+    @Test
+    fun `multirepo list json groups the registered projects by multirepo from any folder`() {
+        projects.delete("docs")
+
+        assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list", "--json")))
+
+        val multirepo = json()["multirepos"]!!.jsonArray.single().jsonObject
+        assertEquals("product", multirepo["name"]!!.jsonPrimitive.content)
+        assertEquals(folder, multirepo["path"]!!.jsonPrimitive.content)
+        assertEquals("true", multirepo["approved"]!!.jsonPrimitive.content)
+        val repos = multirepo["repos"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(listOf("app", "api", "docs"), repos.map { it["alias"]!!.jsonPrimitive.content })
+        assertEquals(appBase, repos[0]["path"]!!.jsonPrimitive.content)
+        assertEquals("app", repos[0]["projectId"]!!.jsonPrimitive.content)
+        assertEquals(JsonNull, repos[2]["projectId"])
+        assertEquals(JsonArray(emptyList()), json()["unavailableMultirepos"])
+    }
+
+    @Test
+    fun `multirepo list text shows each multirepo with its repositories and marks one not approved`() {
+        projects.delete("docs")
+        source.approveAll = false
+
+        assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list")))
+
+        assertEquals(
+            listOf(
+                "product  $folder  not approved",
+                "  app  $appBase  project=product-app",
+                "  api  $apiBase  project=product-api",
+                "  docs  $docsBase  no-project",
+            ),
+            out.lines().filter { it.isNotBlank() },
+        )
+    }
+
+    @Test
+    fun `multirepo list reports the known multirepos it can't read apart`() {
+        val unreachable = "/Volumes/External/main-multirepo"
+        val nested = "$folder/stray"
+        val invalid = "/home/dev/projects/invalid"
+        source.known += listOf(unreachable, nested, invalid)
+        source.unreadable[invalid] = IllegalStateException("permission denied")
+
+        assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list", "--json")))
+        val unavailable = json()["unavailableMultirepos"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(listOf(unreachable, nested, invalid), unavailable.map { it["path"]!!.jsonPrimitive.content })
+        assertEquals(listOf("folder-unreachable", "declaration-missing", "read-failed"), unavailable.map { it["reason"]!!.jsonPrimitive.content })
+        assertEquals(listOf(JsonNull, JsonNull), unavailable.take(2).map { it["detail"] })
+        assertEquals("permission denied", unavailable[2]["detail"]!!.jsonPrimitive.content)
+
+        out.clear()
+        assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list")))
+        assertTrue(out.contains("$unreachable  unavailable: folder-unreachable\n"))
+        assertTrue(out.contains("$invalid  unavailable: read-failed (permission denied)"))
+    }
+
+    @Test
+    fun `multirepo list reports a multirepo whose check timed out as read-failed, not as an invalid declaration`() {
+        val timingOut = object : ShellCommandExecutor by git {
+            override suspend fun executeWithin(
+                command: List<String>,
+                timeout: Duration,
+                workingDirectory: String?,
+                environment: Map<String, String>,
+            ): CommandResult = throw CommandExecutionException.TimedOut(command, timeout)
+        }
+
+        assertEquals(0, cli(workingDirectory = "/home/dev", executor = timingOut).run(listOf("multirepo", "list", "--json")))
+
+        val unavailable = json()["unavailableMultirepos"]!!.jsonArray.single().jsonObject
+        assertEquals(folder, unavailable["path"]!!.jsonPrimitive.content)
+        assertEquals("read-failed", unavailable["reason"]!!.jsonPrimitive.content)
+        assertTrue(unavailable["detail"]!!.jsonPrimitive.content.startsWith("The command did not finish within"))
+    }
+
+    @Test
+    fun `multirepo list without multirepos says so`() {
+        val empty = FakeMultirepoSource()
+
+        assertEquals(0, cli(workingDirectory = "/home/dev", multirepos = empty).run(listOf("multirepo", "list", "--json")))
+        assertEquals("{\"multirepos\":[],\"unavailableMultirepos\":[]}", out.toString().trim())
+
+        out.clear()
+        assertEquals(0, cli(workingDirectory = "/home/dev", multirepos = empty).run(listOf("multirepo", "list")))
+        assertEquals("no multirepos", out.toString().trim())
+    }
+
+    @Test
+    fun `multirepo list reports a declaration that breaks the rules as invalid and escapes what it prints`() {
+        source.declarations[folder] = declaration.copy(repos = linkedMapOf("app" to "product-app\u001b]52;c;x\u0007"), defaultRepos = listOf("app"))
+
+        assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list", "--json")))
+        val unavailable = json()["unavailableMultirepos"]!!.jsonArray.single().jsonObject
+        assertEquals(JsonArray(emptyList()), json()["multirepos"])
+        assertEquals("invalid-declaration", unavailable["reason"]!!.jsonPrimitive.content)
+
+        out.clear()
+        assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list")))
+        assertEquals("$folder  unavailable: invalid-declaration (the path of 'app' contains control characters)", out.toString().trim())
+    }
+
+    @Test
+    fun `multirepo list escapes control characters in the repositories it prints`() {
+        source.declarations[folder] = declaration.copy(name = "product")
+        projects.save(Project("app", "product\u001b[2Japp", ProjectConfig(appBase, "$worktreesRoot/app", emptyList())))
+
+        assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list")))
+
+        assertTrue(out.contains("  app  $appBase  project=product\\u001b[2Japp"))
+    }
+
+    @Test
+    fun `multirepo list escapes an invisible character outside the basic plane`() {
+        source.declarations[folder] = declaration.copy(name = "product")
+        projects.save(Project("app", "product\uDB40\uDC67app", ProjectConfig(appBase, "$worktreesRoot/app", emptyList())))
+
+        assertEquals(0, cli(workingDirectory = "/home/dev").run(listOf("multirepo", "list")))
+
+        assertTrue(out.contains("  app  $appBase  project=product\\udb40\\udc67app"))
     }
 }

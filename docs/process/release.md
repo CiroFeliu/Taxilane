@@ -9,7 +9,7 @@ graph LR
     R["Design review"] --> A
     A["Create branch release/X.X.X"] --> B["Push to release/X.X.X"]
     B --> C["Tests + Release candidate"]
-    C --> D["PR release/X.X.X → main + rehearsal"]
+    C --> D["PR release/X.X.X → main"]
     D --> E["Merge"]
     E --> F["Release: test + build + smoke test + tag + publish"]
 ```
@@ -18,11 +18,11 @@ Before creating the branch, review the design of everything that goes into the r
 
 1. **Create the branch** `release/X.X.X` (where `X.X.X` is the version to publish) from `develop`. First, open a pull request to `develop` that sets `version` in `integrations/herdr/herdr-plugin.toml` to `X.X.X`, and cut the branch once it's merged: Herdr installs and updates the plugin, and builds its card, from the default branch (`develop`), and the release branch only goes back to `develop` once its fixes are in, so a bump made only on the release branch would reach Herdr users late. Then, on the branch, write the headline feature of the release in `.github/release-title` (see [Release title](#release-title)) and its notes in `.github/release-notes/X.X.X.md` and `X.X.X.es.md` (see [Release notes](#release-notes)).
 2. **Validate** — every push to `release/**` triggers two workflows, used to iterate and fix issues before opening the PR:
-      - `Tests` (`.github/workflows/tests.yml`), which runs `./gradlew test` on Linux and Windows and `./gradlew test koverVerify` on macOS, in a single Gradle invocation so the task graph is calculated once. In parallel, a `Static analysis` job on Linux runs `./gradlew detektAll detektBaselineCheck` and, on pull requests, the ratchet against the base branch (`RatchetTest`). When `koverVerify` fails, the run uploads every module's Kover XML and HTML reports as the `kover-reports-macos-latest` artifact (kept 14 days), to find the uncovered lines. The same workflow also runs on every pull request targeting `develop`, an `epic/**` branch or a `release/**` branch, and on every push to `develop`, so regressions are caught before they reach a release branch, and a fix for a release is checked before it lands on it. Pull requests that only change documentation (`docs/`, `openspec/`, `scripts/mkdocs/`, `.github/release-notes/`, `mkdocs.yml`, `requirements-docs.txt` and Markdown files anywhere) skip it, since no test reads those files; pushes, manual runs and releases always run it. Both jobs keep Gradle's configuration cache between runs, encrypted with the `GRADLE_ENCRYPTION_KEY` repository secret: pushes to `develop` save it and every other run restores it, and a run without the secret (a fork) just calculates the task graph from scratch.
+      - `Tests` (`.github/workflows/tests.yml`), which runs `./gradlew test` on Linux and Windows and `./gradlew test koverVerify` on macOS, in a single Gradle invocation so the task graph is calculated once. In parallel, a `Static analysis` job on Linux runs `./gradlew detektAll detektBaselineCheck` and, on pull requests, the ratchet against the merge-base with the base branch (`RatchetTest`), which is why that job checks out the full history. When `koverVerify` fails, the run uploads every module's Kover XML and HTML reports as the `kover-reports-macos-latest` artifact (kept 14 days), to find the uncovered lines. The same workflow also runs on every pull request targeting `develop`, an `epic/**` branch or a `release/**` branch, and on every push to `develop`, so regressions are caught before they reach a release branch, and a fix for a release is checked before it lands on it. Pull requests that only change documentation (`docs/`, `openspec/`, `scripts/mkdocs/`, `.github/release-notes/`, `mkdocs.yml`, `requirements-docs.in`, `requirements-docs.txt` and Markdown files anywhere) skip the test suite, since no test reads those files; pushes, manual runs and releases always run it. On every pull request, a last `Tests verdict` job passes when the suite passed or was skipped for that reason, and it is the check `develop` requires (see [Branches](branching.md#merging-into-develop)). Both jobs keep Gradle's configuration cache between runs, encrypted with the `GRADLE_ENCRYPTION_KEY` repository secret: pushes to `develop` save it and every other run restores it, and a run without the secret (a fork) just calculates the task graph from scratch.
       - `Release candidate` (`.github/workflows/release-candidate.yml`), which builds the installers for the version in the branch name and runs the [packaged smoke test](#packaged-smoke-test) on them. It never creates a tag, a release or a package manifest. On a `release/X.X.X` branch it also fails when the Herdr plugin manifest's `version` isn't `X.X.X`, naming both values. It can also be started by hand from the Actions tab on any branch, giving the version to package; the plugin version check only runs on `release/` branches.
 
       A fix the release needs is made on a branch from `release/X.X.X` and goes back to it through a pull request; once the fixes are in, the release branch goes back to `develop` with a merge (see [Release branches](branching.md#release-branches)).
-3. **Open the PR** from `release/X.X.X` to `main` and review it like any other. While it is open, go through the [clean account rehearsal](clean-account-rehearsal.md) with the `.dmg` built from the branch: the `installer-macos-latest` (Apple Silicon) or `installer-macos-26-intel` artifact of its latest `Release candidate` run, signed and notarized like the published one.
+3. **Open the PR** from `release/X.X.X` to `main` and review it like any other. Merge it once `Tests` and `Release candidate` are green on the branch's last commit: the [packaged smoke test](#packaged-smoke-test) is what decides whether the installed app works, with no manual rehearsal.
 4. **Merge** — when a PR whose source branch matches `release/*` is merged, the `Release` workflow (`.github/workflows/release.yml`):
       1. validates the version taken from the branch name (or the tag): it must be `X.Y.Z` with digits only, otherwise the run fails before building anything,
       2. runs the full test suite on the release commit on Linux, macOS and Windows (`.github/workflows/test-suite.yml`, the same one `Tests` uses). Nothing else runs until it passes,
@@ -33,7 +33,7 @@ Before creating the branch, review the design of everything that goes into the r
       7. once every attestation exists, the only job that writes to the repository writes `SHA256SUMS` with the checksum of every asset, uploads everything to the draft and publishes the release (takes it out of draft),
       8. regenerates the Homebrew Cask from `.github/homebrew/taxilane.rb` with `.github/homebrew/render-cask.sh`, the same rendering the smoke test installed, with the new version and the `.dmg` checksums read from `SHA256SUMS`, and pushes it to the `CiroFeliu/homebrew-taxilane` tap. The Cask installs the app and links its launcher as the `taxilane` command,
       9. regenerates `bucket/taxilane.json` in the `CiroFeliu/scoop-taxilane` bucket from `.github/scoop/taxilane.json` with `.github/scoop/render-manifest.sh`, the same rendering the smoke test installed, with the new version and the `.msi` checksum read from `SHA256SUMS`, and pushes it,
-      10. opens a pull request to `microsoft/winget-pkgs` updating `CiroFeliu.Taxilane` to the new `.msi` (`winget-releaser` action). While the package isn't in `winget-pkgs` yet, the job logs a warning and skips it instead of failing.
+      10. opens a pull request to `microsoft/winget-pkgs` updating `CiroFeliu.Taxilane` to the new `.msi` with [`komac`](https://github.com/russellbanks/Komac), in a fixed version whose checksum it verifies before running it (see [Updating komac](#updating-komac)). While the package isn't in `winget-pkgs` yet, the job logs a warning and skips it instead of failing.
 
 Steps 8, 9 and 10 run in parallel and are independent: if one fails, the release stays published and the others still run.
 
@@ -51,18 +51,34 @@ The test suite runs the code from Gradle on a machine set up like the developer'
 
 The app does the work in its smoke-test mode: started with `TAXILANE_SMOKE_TEST_REPORT=<file>`, it opens no window and, with the same objects its buttons use, installs the command and Claude Code's hooks, goes through the start of the guided tour and ends it, adds the sample repository (`TAXILANE_SMOKE_TEST_REPOSITORY`) as a project with its local files (`TAXILANE_SMOKE_TEST_LOCAL_FILES`), creates a worktree and checks the copied files. It writes a JSON report of every step and exits with a non-zero status when a step failed. Each script then compares the report with what its machine should show, and checks the files `taxilane new` copied (a `.env.local` listed in the project and a `config/local.json` declared in the repository's `.taxilane.json`).
 
-Last, each script runs `taxilane hook session-start` as inside a Herdr pane, to check that the installed app can start its [background commands](../architecture/notifications.md#background-commands), which the test suite can't see because it runs on a JDK. On macOS and Linux a stand-in `herdr` on the `PATH` records what the background command reports; on Windows, where Taxilane looks for `herdr.exe`, the script checks that the diagnostics log has no background failure.
+Each script then checks what the test suite can't see because it runs on a JDK:
+
+- **The window** (`check-window.sh`). The app is started as a user does, with `TAXILANE_SMOKE_TEST_WINDOW=<file>` added. Once its window is showing and drawn, it writes its version to the file and quits. The job fails when that takes more than three minutes, the version isn't the installer's or the diagnostics log has an unhandled error. On Linux the app runs under `xvfb-run`.
+- **The installation** (`check-doctor.sh`). `taxilane doctor` must have no failed check. Tools the runner doesn't have, such as Claude Code, don't count.
+- **The hooks** (`check-hooks.sh`). The commands of `SessionStart`, `Notification` and `Stop` are read from Claude Code's settings and run with the shell Claude Code uses (`sh`, or Git Bash on Windows) as inside a Herdr pane. A stand-in `herdr` records that the session's start, "needs you" and "done" arrive, which also checks that the installed app can start its [background commands](../architecture/notifications.md#background-commands). On Windows the stand-in is a small `herdr.exe` the script compiles.
+- **Uninstalling** (`check-uninstall.sh`), last. `taxilane uninstall --yes` must leave no hooks, agents' guides, Gradle init script, `taxilane` command or `~/.taxilane`, nor its folder on Windows' `PATH`, and running it again must find nothing.
+
+`smoke-windows.ps1` has its own version of these checks, and one more before uninstalling: an install updated from 1.4.1.
+It puts back the `taxilane.cmd` that version wrote, without the shell script Git Bash needs, and marks the notice that suggests installing the hooks as dismissed.
+`taxilane doctor` must then say that the command is incomplete, and the app, started again in its smoke-test mode, must suggest the repair (`hooks.repairSuggested` in its report) and do it, after which the hooks must run in Git Bash.
 
 Two more jobs install the package manager manifests the release will push, rendered by the same scripts from the installers just built, before anything is published:
 
 | Runner | Installs | Then checks |
 |---|---|---|
 | macOS Apple Silicon and Intel | the Homebrew Cask, from a local tap, with `brew install --cask` | the Cask downloads the `.dmg` the release publishes for that architecture, with its checksum; the app in `/Applications`; `taxilane --version` from a login shell; `brew uninstall --cask` removes the app and the `taxilane` link and keeps the hooks, the Gradle init script and `~/.taxilane` that `taxilane` installed; after reinstalling, `brew uninstall --zap --cask` removes all of them too |
-| Windows | the Scoop manifest, with `scoop install` from the local file, after installing Scoop | the manifest downloads the `.msi` the release publishes, with its checksum; the Start menu shortcut; `taxilane --version` from a new session with no Java on the `PATH`; `scoop uninstall` removes the app, the command, the shortcut, and the hooks, the Gradle init script and `~/.taxilane` that `taxilane` installed (the manifest's `pre_uninstall` runs `taxilane uninstall --yes` only on `scoop uninstall`, never on `scoop update`) |
+| Windows | the Scoop manifest, with `scoop install` from the local file, after installing Scoop | the manifest downloads the `.msi` the release publishes, with its checksum; the Start menu shortcut; `taxilane --version` from a new session with no Java on the `PATH`, in `cmd` and in Git Bash; `scoop uninstall` removes the app, the command, the shortcut, and the hooks, the Gradle init script and `~/.taxilane` that `taxilane` installed (the manifest's `pre_uninstall` runs `taxilane uninstall --yes` only on `scoop uninstall`, never on `scoop update`) |
 
 The release's download URLs don't exist yet, so each script copies the built installer into the package manager's download cache, where it looks for that URL (`brew --cache --cask`, Scoop's `cache_path`), and the package manager checks its checksum as it would a download. winget isn't smoke tested: its manifest is generated from the published release, and it installs the same `.msi`.
 
 A failure fails its job with the step or file that went wrong. Every job uploads a `smoke-test-<runner>` artifact (`smoke-test-homebrew-<runner>` and `smoke-test-scoop` for the manifests) with the report, the app's log and the installer's or package manager's log, to diagnose it. In the `Release` workflow a failure means no tag, no release, no attestation and no updated manifest: fix it on a new `release/` branch (or the same one, before merging) and release again.
+
+### Failures that escape to the installed app
+
+The smoke test replaces a manual rehearsal, so it has to grow with every failure it missed.
+When a bug shows only in the installed app, its fix adds the check that would have caught it to `.github/smoke/`, on every operating system it affects, and the check is seen failing on an app packaged without the fix.
+A tool the runner doesn't have is replaced by a stand-in, as `check-hooks.sh` does with `herdr`.
+When the check can't be automated, the change's `design.md` says why.
 
 ### When GitHub has no runner
 
@@ -89,7 +105,7 @@ Every release has notes written by hand for its users, in English and Spanish, i
 
 The same files build the documentation site's [Changelog](../changelog.md), newest release first, in each reader's language (English when a release has no Spanish file). It is regenerated on every `mkdocs build` and `mkdocs serve` by the hook in `scripts/mkdocs/changelog_hook.py`, so there is no page to update by hand: `docs/changelog.md` and `docs/changelog.es.md` are generated and ignored by Git. Its tests run with `python3 -m unittest discover -s scripts/mkdocs`.
 
-The `Docs` workflow (`.github/workflows/docs.yml`) runs those tests and `mkdocs build --strict` on every pull request that touches `docs/`, `mkdocs.yml`, `requirements-docs.txt`, `scripts/mkdocs/` or `.github/release-notes/`, release pull requests included, so a broken hook or a broken link fails the check.
+The `Docs` workflow (`.github/workflows/docs.yml`) runs those tests and `mkdocs build --strict` on every pull request that touches `docs/`, `mkdocs.yml`, `requirements-docs.in`, `requirements-docs.txt`, `scripts/mkdocs/` or `.github/release-notes/`, release pull requests included, so a broken hook or a broken link fails the check.
 
 How to write them:
 
@@ -164,12 +180,18 @@ One-time setup by the maintainer, before the first release that runs steps 8 and
 
 1. Create the public repository `CiroFeliu/scoop-taxilane` with a `bucket/` folder and a README with the install commands.
 2. Create a fine-grained token with `Contents: read and write` on that repository only and store it as the `SCOOP_BUCKET_TOKEN` secret.
-3. Submit the first winget version by hand with `wingetcreate new https://github.com/CiroFeliu/Taxilane/releases/download/v<version>/Taxilane-<version>.msi`, using the identifier `CiroFeliu.Taxilane` and `https://taxilane.dev/` as its package URL, and wait for it to be merged (the action can only update an existing package; until then the release job skips winget with a warning).
-4. Create a classic token with `public_repo` on the `CiroFeliu` account, which owns the `winget-pkgs` fork the action pushes to, and store it as the `WINGET_TOKEN` secret.
+3. Submit the first winget version by hand with `wingetcreate new https://github.com/CiroFeliu/Taxilane/releases/download/v<version>/Taxilane-<version>.msi`, using the identifier `CiroFeliu.Taxilane` and `https://taxilane.dev/` as its package URL, and wait for it to be merged (`komac update` can only update an existing package; until then the release job skips winget with a warning).
+4. Create a classic token with `public_repo` on the `CiroFeliu` account, which owns the `winget-pkgs` fork `komac` pushes to, and store it as the `WINGET_TOKEN` secret.
 
 The `.msi` declares a fixed upgrade code (`upgradeUuid` in `desktopApp/build.gradle.kts`), so a newer `.msi` replaces the installed version; don't change it. jpackage strips `java.exe` from the bundled runtime, so `desktopApp/build.gradle.kts` copies it back from the build JDK after `createRuntimeImage`: the Scoop `taxilane` command runs it.
 
 The Scoop job of the [packaged smoke test](#packaged-smoke-test) checks that the `.msi` layout still matches the manifest on every release candidate, so a Compose Desktop or jpackage upgrade that changes it fails there.
+
+### Updating komac
+
+`.github/winget/komac.sha256` holds the version of `komac` the release uses, in the name of its archive, and the archive's checksum. `.github/winget/install-komac.sh` refuses any other file, and only the step that opens the pull request receives `WINGET_TOKEN`, once the archive has been verified.
+
+Dependabot doesn't update it. To move to another version, read its [release notes and open issues](https://github.com/russellbanks/Komac/releases), replace the line with the one its `SHA256SUMS` gives for `komac-X.Y.Z-x86_64-unknown-linux-gnu.tar.gz` (without the `*` before the name) and open a pull request. The `winget tool` job of `Release candidate` downloads it and starts it before the next release.
 
 ## Linux package
 
@@ -185,11 +207,16 @@ Every installer and the CLI zip have a signed build provenance attestation that 
 
 ## Pinned actions
 
-Actions outside `actions/*` and `gradle/*` are referenced by commit SHA, because they receive secrets. Dependabot (`.github/dependabot.yml`) proposes updates weekly.
+Every action in the workflows, GitHub's own included, is referenced by its full commit SHA with its version in a comment on the same line (`uses: actions/checkout@<sha> # v7.0.1`), because a tag can be moved to other code. Every `curl` only accepts HTTPS, redirects included (`--proto '=https'`).
 
-| Action | Tag | Commit |
-|---|---|---|
-| `vedantmgoyal9/winget-releaser` | `v2` | `b7370d4d152efdce803a26cc6ca9eee58cb2ad54` |
+Workflows only use actions from `actions/*` and `gradle/*`. Pinning an action to a commit doesn't pin what it downloads or the other actions it runs, so a tool from anyone else is downloaded in a fixed version and verified against a checksum kept in the repository, as the winget job does with `komac`.
+
+- `.github/tests/workflow-supply-chain.sh` checks the commits and the HTTPS downloads on every pull request, in the `Scope` job of the `Tests` workflow, and names the file and the line that fail. It also runs locally, from the root of the repository.
+- `.github/tests/action-publishers.sh` checks who publishes the actions, in the same job. Accepting another publisher means adding it there, with the reason in the change's design.
+- A local action must live under `.github/`, where its own actions are checked too.
+- To add an action, read the commit of its version from its official repository with `git ls-remote --tags https://github.com/<owner>/<repo>`. When the version has a second line ending in `^{}`, the commit is that one.
+- Dependabot (`.github/dependabot.yml`) proposes the updates of all the actions in one weekly pull request, and changes the commit and the comment together.
+- Dependabot raises no vulnerability alerts for actions pinned by commit, so don't leave that pull request waiting.
 
 ## Installer version
 

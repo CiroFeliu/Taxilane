@@ -59,7 +59,7 @@ class CliHerdrClientTest {
     fun `a worktree is opened focused under its repository`() = runTest {
         val executor = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, fixture("worktree-open.json")) }
 
-        val opening = client(executor).openWorktree("/home/dev/projects/main-repo", worktree, "TASK-9")
+        val opening = client(executor).openWorktree("/home/dev/projects/main-repo", worktree, "TASK-9", focus = true)
 
         assertEquals(HerdrWorktreeOpening(workspaceId = "w5", rootPaneId = "w5:p1", alreadyOpen = false), opening)
         assertEquals(
@@ -76,7 +76,7 @@ class CliHerdrClientTest {
     fun `an already open worktree is reported as such`() = runTest {
         val executor = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, fixture("worktree-open-already.json")) }
 
-        val opening = client(executor).openWorktree("/home/dev/projects/main-repo", worktree, "TASK-9")
+        val opening = client(executor).openWorktree("/home/dev/projects/main-repo", worktree, "TASK-9", focus = true)
 
         assertTrue(opening.alreadyOpen)
         assertEquals("w5:p1", opening.rootPaneId)
@@ -86,7 +86,7 @@ class CliHerdrClientTest {
     fun `a pane is split to the right with its directory and environment`() = runTest {
         val executor = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, fixture("pane-split.json")) }
 
-        val pane = client(executor).splitPane("w5:p1", worktree, listOf("PORT" to "3100", "APP_SUFFIX" to "-a b=c"))
+        val pane = client(executor).splitPane("w5:p1", worktree, listOf("PORT" to "3100", "APP_SUFFIX" to "-a b=c"), focus = true)
 
         assertEquals("w5:p2", pane)
         assertEquals(
@@ -102,7 +102,7 @@ class CliHerdrClientTest {
     fun `a tab is created focused in a workspace with its directory and environment`() = runTest {
         val executor = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, fixture("tab-create.json")) }
 
-        val pane = client(executor).createTab("w5", worktree, listOf("PORT" to "3100", "APP_SUFFIX" to "-a b=c"))
+        val pane = client(executor).createTab("w5", worktree, listOf("PORT" to "3100", "APP_SUFFIX" to "-a b=c"), focus = true)
 
         assertEquals("w5:p3", pane)
         assertEquals(
@@ -115,9 +115,37 @@ class CliHerdrClientTest {
     }
 
     @Test
+    fun `every command that opens something can leave the focus where it is`() = runTest {
+        val executor = FakeShellCommandExecutor {
+            FakeShellCommandExecutor.success(it, """{"result":{"workspace":{"workspace_id":"w5"},"root_pane":{"pane_id":"w5:p1"},"pane":{"pane_id":"w5:p2"}}}""")
+        }
+        val herdr = client(executor)
+
+        herdr.openWorktree("/repo", worktree, "TASK-9", focus = false)
+        herdr.splitPane("w5:p1", worktree, listOf("PORT" to "3100"), focus = false)
+        herdr.createTab("w5", worktree, listOf("PORT" to "3100"), focus = false)
+        herdr.createWorkspace("/repo", "repo", focus = false)
+
+        assertEquals(listOf("worktree", "pane", "tab", "workspace"), executor.executedCommands.map { it[1] })
+        executor.executedCommands.forEach { command ->
+            assertEquals("--no-focus", command.last())
+            assertFalse("--focus" in command, command.toString())
+        }
+    }
+
+    @Test
+    fun `the pane with the focus is told apart from the others`() = runTest {
+        val panes = client(
+            replying("""{"panes":[{"pane_id":"p1","workspace_id":"w1","focused":true},{"pane_id":"p2","workspace_id":"w1","focused":false},{"pane_id":"p3","workspace_id":"w1"}]}"""),
+        ).listPanes()
+
+        assertEquals(listOf("p1"), panes.filter { it.focused }.map { it.paneId })
+    }
+
+    @Test
     fun `a tab created without a root pane is an unexpected response`() = runTest {
-        assertFailsWith<WorktreeError.HerdrCommandFailed> { client(replying("""{"tab":{"tab_id":"w5:t2"}}""")).createTab("w5", worktree, emptyList()) }
-        assertFailsWith<WorktreeError.HerdrCommandFailed> { client(replying("""{"root_pane":{}}""")).createTab("w5", worktree, emptyList()) }
+        assertFailsWith<WorktreeError.HerdrCommandFailed> { client(replying("""{"tab":{"tab_id":"w5:t2"}}""")).createTab("w5", worktree, emptyList(), focus = true) }
+        assertFailsWith<WorktreeError.HerdrCommandFailed> { client(replying("""{"root_pane":{}}""")).createTab("w5", worktree, emptyList(), focus = true) }
     }
 
     @Test
@@ -330,6 +358,18 @@ class CliHerdrClientTest {
     }
 
     @Test
+    fun `a Herdr that is found but can't be started is reported as failed, not as missing`() = runTest {
+        val executor = object : ScriptedShellCommandExecutor() {
+            override suspend fun respond(command: List<String>, workingDirectory: String?): CommandResult =
+                throw CommandExecutionException(command, IOException("Bad CPU type in executable"))
+        }
+
+        val error = assertFailsWith<WorktreeError.HerdrCommandFailed> { client(executor, onPath = mapOf("herdr" to "/usr/local/bin/herdr")).listPlugins() }
+
+        assertEquals("couldn't start it: Bad CPU type in executable", error.detail)
+    }
+
+    @Test
     fun `a Herdr command that times out is reported as failed, not as missing`() = runTest {
         val executor = FakeShellCommandExecutor { throw CommandExecutionException.TimedOut(it, CommandTimeouts.LOCAL_TOOL) }
 
@@ -343,7 +383,7 @@ class CliHerdrClientTest {
         val executor = FakeShellCommandExecutor { CommandResult(it, 1, "", fixture("server-not-running.json")) }
 
         val error = assertFailsWith<WorktreeError.HerdrCommandFailed> {
-            client(executor).openWorktree("/home/dev/projects/main-repo", worktree, "TASK-9")
+            client(executor).openWorktree("/home/dev/projects/main-repo", worktree, "TASK-9", focus = true)
         }
 
         assertEquals("no herdr server is running at /home/dev/.config/herdr/herdr.sock; run `herdr` to start or attach it", error.detail)
@@ -371,8 +411,8 @@ class CliHerdrClientTest {
     fun `responses without ids fail`() = runTest {
         val executor = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, """{"id":"x","result":{"type":"ok"}}""") }
 
-        assertFailsWith<WorktreeError.HerdrCommandFailed> { client(executor).openWorktree("/r", "/w", "w") }
-        assertFailsWith<WorktreeError.HerdrCommandFailed> { client(executor).splitPane("w1:p1", "/w", emptyList()) }
+        assertFailsWith<WorktreeError.HerdrCommandFailed> { client(executor).openWorktree("/r", "/w", "w", focus = true) }
+        assertFailsWith<WorktreeError.HerdrCommandFailed> { client(executor).splitPane("w1:p1", "/w", emptyList(), focus = true) }
     }
 
     @Test
@@ -388,7 +428,7 @@ class CliHerdrClientTest {
     fun `a plain workspace is created focused in a folder with a label`() = runTest {
         val executor = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, fixture("workspace-create.json")) }
 
-        val opening = client(executor).createWorkspace("/home/dev/projects/product", "product")
+        val opening = client(executor).createWorkspace("/home/dev/projects/product", "product", focus = true)
 
         assertEquals(HerdrWorktreeOpening(workspaceId = "w9", rootPaneId = "w9:p1", alreadyOpen = false), opening)
         assertEquals(
@@ -461,12 +501,12 @@ class CliHerdrClientTest {
     @Test
     fun `openings without a workspace or a root pane are unexpected and already open is read only when boolean`() = runTest {
         listOf("{}", """{"workspace":{"workspace_id":"w1"}}""", """{"root_pane":{"pane_id":"p1"}}""").forEach { result ->
-            assertFailsWith<WorktreeError.HerdrCommandFailed>(result) { client(replying(result)).openWorktree("/repo", worktree, "TASK-9") }
-            assertFailsWith<WorktreeError.HerdrCommandFailed>(result) { client(replying(result)).createWorkspace("/repo", "TASK-9") }
+            assertFailsWith<WorktreeError.HerdrCommandFailed>(result) { client(replying(result)).openWorktree("/repo", worktree, "TASK-9", focus = true) }
+            assertFailsWith<WorktreeError.HerdrCommandFailed>(result) { client(replying(result)).createWorkspace("/repo", "TASK-9", focus = true) }
         }
         val opened = """{"workspace":{"workspace_id":"w1"},"root_pane":{"pane_id":"p1"},"already_open":"yes"}"""
-        assertEquals(false, client(replying(opened)).openWorktree("/repo", worktree, "TASK-9").alreadyOpen)
-        assertFailsWith<WorktreeError.HerdrCommandFailed> { client(replying("""{"pane":{}}""")).splitPane("p1", worktree, emptyList()) }
+        assertEquals(false, client(replying(opened)).openWorktree("/repo", worktree, "TASK-9", focus = true).alreadyOpen)
+        assertFailsWith<WorktreeError.HerdrCommandFailed> { client(replying("""{"pane":{}}""")).splitPane("p1", worktree, emptyList(), focus = true) }
         assertFailsWith<WorktreeError.HerdrCommandFailed> { client(replying("{}")).listWorkspaces() }
         assertFailsWith<WorktreeError.HerdrCommandFailed> { client(replying("{}")).listPanes(null) }
     }

@@ -1,5 +1,13 @@
 package dev.taxilane.ui.components
 
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.test.hasProgressBarRangeInfo
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.FolderOpen
@@ -82,5 +90,45 @@ class ActionBarUiTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun `a split button is disabled with its reason or while its action runs`() = runComposeUiTest {
+        setContent {
+            MaterialTheme {
+                Column {
+                    SplitButton(label = "Missing", onClick = { ran += "missing" }, menuLabel = "Missing menu", menu = emptyList(), disabledReason = "The worktree's folder is missing", tooltip = "Open ⌘O")
+                    SplitButton(label = "Opening", onClick = { ran += "opening" }, menuLabel = "Opening menu", menu = emptyList(), enabled = false, busy = true)
+                    SplitButton(label = "Ready", onClick = { ran += "ready" }, menuLabel = "Ready menu", menu = emptyList())
+                }
+            }
+        }
+
+        onNodeWithText("Missing").assertIsNotEnabled()
+        onNodeWithText("Opening").assertIsNotEnabled()
+        onNodeWithText("Ready").assertIsEnabled()
+        onNode(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "The worktree's folder is missing")).assertExists()
+        onAllNodes(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate), useUnmergedTree = true).assertCountEquals(1)
+    }
+
+    @Test
+    fun `a request from outside opens the split button's menu`() = runComposeUiTest {
+        var requests by mutableIntStateOf(0)
+        setContent {
+            MaterialTheme {
+                SplitButton(
+                    label = "Open in Herdr",
+                    onClick = {},
+                    menuLabel = "Open with…",
+                    menu = listOf(MenuEntry.Item("Open in Orca", { ran += "orca" })),
+                    openMenuRequests = requests,
+                )
+            }
+        }
+        onNodeWithText("Open in Orca").assertDoesNotExist()
+
+        requests++
+
+        onNodeWithText("Open in Orca").assertIsDisplayed()
     }
 }

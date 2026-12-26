@@ -38,6 +38,8 @@ class FakeHerdrClient(
     private val metadataFailure: Throwable? = null,
     private val laterAgents: List<List<HerdrAgent>?> = emptyList(),
     private val acceptsConfig: Boolean = true,
+    private val location: String? = null,
+    private val focusedFromListing: Map<String, Int> = emptyMap(),
 ) : HerdrClient {
 
     data class Split(val paneId: String, val cwd: String, val environment: List<Pair<String, String>>)
@@ -54,6 +56,7 @@ class FakeHerdrClient(
     var agentListings = 0
         private set
     val focusedAgents = mutableListOf<String>()
+    val focusRequests = mutableListOf<Boolean>()
     val ran = mutableListOf<Pair<String, String>>()
     val paneListings = mutableListOf<String?>()
     val processReads = mutableListOf<String>()
@@ -85,9 +88,10 @@ class FakeHerdrClient(
         }
     }
 
-    override suspend fun openWorktree(repository: String, path: String, label: String): HerdrWorktreeOpening {
+    override suspend fun openWorktree(repository: String, path: String, label: String, focus: Boolean): HerdrWorktreeOpening {
         failure?.let { throw it }
         openFailures[path]?.let { throw it }
+        focusRequests += focus
         opened += Triple(repository, path, label)
         val reopened = path in workspacesByPath
         val workspaceId = workspacesByPath.getOrPut(path) { "w${workspacesByPath.size + 1}" }
@@ -95,12 +99,14 @@ class FakeHerdrClient(
         return HerdrWorktreeOpening(workspaceId = workspaceId, rootPaneId = "$workspaceId:p1", alreadyOpen = reopened || path in alreadyOpen)
     }
 
-    override suspend fun splitPane(paneId: String, cwd: String, environment: List<Pair<String, String>>): String {
+    override suspend fun splitPane(paneId: String, cwd: String, environment: List<Pair<String, String>>, focus: Boolean): String {
+        focusRequests += focus
         splits += Split(paneId, cwd, environment)
         return (paneId.substringBefore(':') + ":p${splits.size + 1}").also { addPane(it, cwd) }
     }
 
-    override suspend fun createTab(workspaceId: String, cwd: String, environment: List<Pair<String, String>>): String {
+    override suspend fun createTab(workspaceId: String, cwd: String, environment: List<Pair<String, String>>, focus: Boolean): String {
+        focusRequests += focus
         tabs += Tab(workspaceId, cwd, environment)
         val used = (panes + createdPanes).filter { it.workspaceId == workspaceId }.mapNotNull { it.paneId.substringAfter(":p").toIntOrNull() }
         return "$workspaceId:p${(used.maxOrNull() ?: 0) + 1}".also { addPane(it, cwd) }
@@ -159,8 +165,9 @@ class FakeHerdrClient(
     val createdWorkspaces = mutableListOf<Pair<String, String>>()
     val focusedWorkspaces = mutableListOf<String>()
 
-    override suspend fun createWorkspace(cwd: String, label: String): HerdrWorktreeOpening {
+    override suspend fun createWorkspace(cwd: String, label: String, focus: Boolean): HerdrWorktreeOpening {
         failure?.let { throw it }
+        focusRequests += focus
         createdWorkspaces += cwd to label
         val workspaceId = "plain${createdWorkspaces.size}"
         addPane("$workspaceId:p1", cwd)
@@ -187,6 +194,7 @@ class FakeHerdrClient(
         val live = createdPanes.associateBy { it.paneId }
         val all = panes.map { live[it.paneId] ?: it } + createdPanes.filter { created -> panes.none { it.paneId == created.paneId } }
         return all.filter { workspaceId == null || it.workspaceId == workspaceId }
+            .map { pane -> focusedFromListing[pane.paneId]?.let { pane.copy(focused = paneListings.size >= it) } ?: pane }
     }
 
     override suspend fun focusWorkspace(workspaceId: String) {
@@ -214,6 +222,8 @@ class FakeHerdrClient(
         paneReads += paneId
         return paneOutputs[paneId]
     }
+
+    override fun location(): String? = location
 
     override suspend fun listPlugins(): List<HerdrPlugin> {
         pluginsFailure?.let { throw it }

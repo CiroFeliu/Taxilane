@@ -3,8 +3,12 @@ package dev.taxilane.domain.usecase
 import dev.taxilane.domain.FakeLauncherFiles
 import dev.taxilane.domain.FakeShellCommandExecutor
 import dev.taxilane.domain.FakeUserPath
+import dev.taxilane.domain.model.CheckState
 import dev.taxilane.domain.model.CommandLineToolState
+import dev.taxilane.domain.model.HooksInstallState
 import dev.taxilane.domain.model.HostOs
+import dev.taxilane.domain.model.InstallationCheck
+import dev.taxilane.domain.model.InstallationFinding
 import dev.taxilane.infrastructure.SystemHostEnvironment
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -194,11 +198,142 @@ class CommandLineToolTest {
 
         val body = files.texts["C:\\Users\\dev\\.taxilane\\bin\\taxilane.cmd"]
         assertEquals(
-            "@\"C:\\Users\\dev\\AppData\\Local\\Taxilane\\runtime\\bin\\java.exe\" -cp \"C:\\Users\\dev\\AppData\\Local\\Taxilane\\app\\*\" dev.taxilane.MainKt %*\r\n",
+            "@goto #_undefined_# 2>NUL || title %COMSPEC% & \"C:\\Users\\dev\\AppData\\Local\\Taxilane\\runtime\\bin\\java.exe\" -cp \"C:\\Users\\dev\\AppData\\Local\\Taxilane\\app\\*\" dev.taxilane.MainKt %*\r\n",
             body,
         )
         assertEquals(listOf("C:\\Users\\dev\\.taxilane\\bin"), userPath.entries)
         assertTrue(installed.restartNeeded)
+    }
+
+    @Test
+    fun `writes a shell script next to the Windows one, for the hooks Claude Code runs in Git Bash`() = runTest {
+        windows(launcher = "C:\\Users\\O'Neil ${'$'}1\\Taxilane\\Taxilane.exe").install().getOrThrow()
+
+        assertEquals(
+            "#!/bin/sh\nexec 'C:/Users/O'\\''Neil ${'$'}1/Taxilane/runtime/bin/java.exe' -cp 'C:/Users/O'\\''Neil ${'$'}1/Taxilane/app/*' dev.taxilane.MainKt \"$@\"\n",
+            files.texts["C:\\Users\\dev\\.taxilane\\bin\\taxilane"],
+        )
+    }
+
+    @Test
+    fun `a Windows script without its shell script is incomplete until it is installed again`() = runTest {
+        files.others += "C:\\Users\\dev\\AppData\\Local\\Taxilane\\runtime\\bin\\java.exe"
+        windows().install().getOrThrow()
+        files.texts.remove("C:\\Users\\dev\\.taxilane\\bin\\taxilane")
+
+        assertEquals(CommandLineToolState.INCOMPLETE, windows().status().state)
+        assertFalse(windows().status().usableByHooks)
+
+        windows().install().getOrThrow()
+
+        assertTrue(windows().status().usableByHooks)
+    }
+
+    @Test
+    fun `a Windows script from before the shell script isn't reported as pointing to an app that is gone`() = runTest {
+        files.others += "C:\\Program Files\\Taxilane\\runtime\\bin\\java.exe"
+        files.texts["C:\\Users\\dev\\.taxilane\\bin\\taxilane.cmd"] =
+            "@\"C:\\Program Files\\Taxilane\\runtime\\bin\\java.exe\" -cp \"C:\\Program Files\\Taxilane\\app\\*\" dev.taxilane.MainKt %*\r\n"
+
+        val hooks = InstallationFinding.Hooks("/home/dev/.claude/settings.json", HooksInstallState.INSTALLED, taxilane = windows().status().state)
+
+        assertEquals("Claude Code hooks run 'taxilane', which is incomplete", InstallationReportText.summary(InstallationCheck(CheckState.FAILED, hooks)))
+    }
+
+    @Test
+    fun `the hooks can use another taxilane on the PATH while the app's launcher needs repair`() = runTest {
+        files.others += "C:\\Users\\dev\\AppData\\Local\\Taxilane\\runtime\\bin\\java.exe"
+        windows().install().getOrThrow()
+        files.texts.remove("C:\\Users\\dev\\.taxilane\\bin\\taxilane")
+        val path = listOf("C:\\Users\\dev\\.taxilane\\bin", "C:\\Users\\dev\\scoop\\shims")
+
+        files.others += "C:\\Users\\dev\\scoop\\shims\\taxilane.cmd"
+        assertFalse(windows(path = path).status().usableByHooks)
+
+        files.others += "C:\\Users\\dev\\scoop\\shims\\taxilane"
+        val status = windows(path = path).status()
+
+        assertEquals(CommandLineToolState.INCOMPLETE, status.state)
+        assertTrue(status.usableByHooks)
+    }
+
+    @Test
+    fun `the hooks can use another taxilane on the PATH while the app's link is broken`() = runTest {
+        files.links["/usr/local/bin/taxilane"] = "/Applications/Taxilane.app/Contents/MacOS/Taxilane"
+        assertFalse(unix().status().usableByHooks)
+
+        files.others += "/usr/bin/taxilane"
+
+        assertEquals(CommandLineToolState.BROKEN, unix().status().state)
+        assertTrue(unix().status().usableByHooks)
+    }
+
+    @Test
+    fun `a shell script that runs another install than the Windows script is incomplete`() = runTest {
+        files.others += "C:\\Users\\dev\\AppData\\Local\\Taxilane\\runtime\\bin\\java.exe"
+        windows().install().getOrThrow()
+        files.texts["C:\\Users\\dev\\.taxilane\\bin\\taxilane"] = "exec 'C:/Old/runtime/bin/java.exe' dev.taxilane.MainKt"
+
+        assertEquals(CommandLineToolState.INCOMPLETE, windows().status().state)
+    }
+
+    @Test
+    fun `a shell script left without its Windows script is incomplete and can be removed`() = runTest {
+        val script = "C:\\Users\\dev\\.taxilane\\bin\\taxilane"
+        windows().install().getOrThrow()
+        files.texts.remove("$script.cmd")
+
+        val status = windows(found = script).status()
+
+        assertEquals(CommandLineToolState.INCOMPLETE, status.state)
+        assertEquals(script, status.launcher)
+        assertTrue(status.installedByApp)
+
+        windows().remove().getOrThrow()
+
+        assertTrue(files.texts.isEmpty())
+        assertTrue(userPath.entries.isEmpty())
+    }
+
+    @Test
+    fun `is missing on Windows when nothing provides taxilane`() = runTest {
+        val status = windows().status()
+
+        assertEquals(CommandLineToolState.MISSING, status.state)
+        assertFalse(status.installedByApp)
+    }
+
+    @Test
+    fun `a Windows script the user wrote over the app's one is theirs, and removing keeps it on the PATH`() = runTest {
+        val script = "C:\\Users\\dev\\.taxilane\\bin\\taxilane"
+        windows().install().getOrThrow()
+        files.texts["$script.cmd"] = "@echo mine"
+
+        val status = windows(found = "$script.cmd").status()
+
+        assertTrue(status.usableByHooks)
+        assertFalse(status.installedByApp)
+
+        windows().remove().getOrThrow()
+
+        assertEquals("@echo mine", files.texts["$script.cmd"])
+        assertEquals(listOf("C:\\Users\\dev\\.taxilane\\bin"), userPath.entries)
+    }
+
+    @Test
+    fun `a shell script the user wrote on Windows is kept and usable`() = runTest {
+        val script = "C:\\Users\\dev\\.taxilane\\bin\\taxilane"
+        files.others += "C:\\Users\\dev\\AppData\\Local\\Taxilane\\runtime\\bin\\java.exe"
+        files.texts[script] = "taxilane.cmd \"$@\""
+
+        windows().install().getOrThrow()
+
+        assertEquals("taxilane.cmd \"$@\"", files.texts[script])
+        assertTrue(windows().status().usableByHooks)
+
+        windows().remove().getOrThrow()
+
+        assertEquals(setOf(script), files.texts.keys)
     }
 
     @Test
@@ -234,6 +369,16 @@ class CommandLineToolTest {
     }
 
     @Test
+    fun `a Windows script written by an earlier version still names its runtime`() = runTest {
+        val java = "C:\\Users\\dev\\AppData\\Local\\Taxilane\\runtime\\bin\\java.exe"
+        files.others += java
+        windows().install().getOrThrow()
+        files.texts["C:\\Users\\dev\\.taxilane\\bin\\taxilane.cmd"] = "@\"$java\" -cp \"app\" dev.taxilane.MainKt %*\r\n"
+
+        assertTrue(windows().status().usableByHooks)
+    }
+
+    @Test
     fun `Windows script is broken when the runtime it points at is gone`() = runTest {
         windows().install().getOrThrow()
 
@@ -254,7 +399,7 @@ class CommandLineToolTest {
 
         tool.remove().getOrThrow()
 
-        assertNull(files.texts["C:\\Users\\dev\\.taxilane\\bin\\taxilane.cmd"])
+        assertTrue(files.texts.isEmpty())
         assertTrue(userPath.entries.isEmpty())
     }
 
@@ -305,10 +450,10 @@ class CommandLineToolTest {
     }
 
     @Test
-    fun `a Windows script that doesn't name its runtime is broken`() = runTest {
+    fun `a Windows script that doesn't name its runtime is incomplete`() = runTest {
         files.texts["C:\\Users\\dev\\.taxilane\\bin\\taxilane.cmd"] = "@echo dev.taxilane.MainKt"
 
-        assertEquals(CommandLineToolState.BROKEN, windows().status().state)
+        assertEquals(CommandLineToolState.INCOMPLETE, windows().status().state)
     }
     @Test
     fun `scripts and links that aren't Taxilane's are found but not owned`() = runTest {
@@ -488,7 +633,7 @@ class CommandLineToolTest {
     fun `replacing on a Windows machine without leftovers only installs taxilane`() = runTest {
         windows().replaceLegacyLauncher().getOrThrow()
 
-        assertEquals(setOf("C:\\Users\\dev\\.taxilane\\bin\\taxilane.cmd"), files.texts.keys)
+        assertEquals(setOf("C:\\Users\\dev\\.taxilane\\bin\\taxilane.cmd", "C:\\Users\\dev\\.taxilane\\bin\\taxilane"), files.texts.keys)
     }
 
     @Test

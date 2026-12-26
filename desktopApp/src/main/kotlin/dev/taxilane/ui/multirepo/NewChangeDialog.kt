@@ -18,6 +18,7 @@ import dev.taxilane.domain.model.BranchType
 import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.RunnerOpening
 import dev.taxilane.domain.model.RunnerOutcome
+import dev.taxilane.domain.model.foundLiveAgent
 import dev.taxilane.domain.usecase.GroupRepositoryOutcome
 import dev.taxilane.domain.usecase.GroupRepositoryResult
 import dev.taxilane.ui.components.DialogSize
@@ -161,22 +162,22 @@ fun Strings.multirepoNoticeMessage(notice: MultirepoNotice): String = when (noti
         RunnerId.HERDR -> when (notice.outcome) {
             RunnerOutcome.OPENED -> multirepoAgentOpened
             RunnerOutcome.STARTED_AGENT -> multirepoAgentStarted
-            RunnerOutcome.FOCUSED -> multirepoAgentFocused
+            RunnerOutcome.FOCUSED, RunnerOutcome.ALREADY_OPEN -> multirepoAgentFocused
         }
         RunnerId.ORCA -> when (notice.outcome) {
             RunnerOutcome.OPENED, RunnerOutcome.STARTED_AGENT -> multirepoAgentStartedInOrca
-            RunnerOutcome.FOCUSED -> multirepoAgentFocusedInOrca
+            RunnerOutcome.FOCUSED, RunnerOutcome.ALREADY_OPEN -> multirepoAgentFocusedInOrca
         }
         RunnerId.HERDR_APP -> when (notice.outcome) {
             RunnerOutcome.OPENED -> multirepoAgentOpenedInHerdrApp
             RunnerOutcome.STARTED_AGENT -> multirepoAgentStartedInHerdrApp
-            RunnerOutcome.FOCUSED -> multirepoAgentFocusedInHerdrApp
+            RunnerOutcome.FOCUSED, RunnerOutcome.ALREADY_OPEN -> multirepoAgentFocusedInHerdrApp
         }
     }
     is MultirepoNotice.GroupOpened -> (if (notice.runner == RunnerId.HERDR_APP) ::groupOpenedInHerdrApp else ::groupOpenedInOrca)(
         notice.title,
-        notice.outcomes.filter { it.second != RunnerOutcome.FOCUSED }.map { it.first },
-        notice.outcomes.filter { it.second == RunnerOutcome.FOCUSED }.map { it.first },
+        notice.outcomes.filterNot { it.second.foundLiveAgent }.map { it.first },
+        notice.outcomes.filter { it.second.foundLiveAgent }.map { it.first },
     )
     is MultirepoNotice.Failed -> describe(notice.error).summary
 }
@@ -186,7 +187,7 @@ private fun Result<RunnerOpening>.label(strings: Strings): String = fold(
         when (opening.outcome) {
             RunnerOutcome.OPENED -> strings.runnerOpened
             RunnerOutcome.STARTED_AGENT -> strings.runnerAgentStarted
-            RunnerOutcome.FOCUSED -> strings.runnerAgentFocused
+            RunnerOutcome.FOCUSED, RunnerOutcome.ALREADY_OPEN -> strings.runnerAgentFocused
         }
     },
     onFailure = { strings.runnerOpenFailed(strings.describe(it).summary) },

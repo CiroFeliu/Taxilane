@@ -10,7 +10,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DesktopMac
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SmartToy
@@ -36,7 +35,6 @@ fun ActionIcon.vector(): ImageVector = when (this) {
     ActionIcon.RELOAD -> Icons.Default.Refresh
     ActionIcon.CLEAN -> Icons.Default.CleaningServices
     ActionIcon.AGENT -> Icons.Default.SmartToy
-    ActionIcon.MORE -> Icons.Default.MoreHoriz
 }
 
 fun shortcutLabel(shortcut: ActionShortcut, mac: Boolean = isMacOs): String {
@@ -64,17 +62,9 @@ fun ActionEntry.toMenu(strings: Strings, perform: PerformAction): MenuEntry = wh
         label = label,
         entries = entries.toMenu(strings, perform),
         onClick = run?.let { run -> { perform(run.spec, run.agent) } },
-        shortcut = run?.spec?.shortcut?.let { shortcutLabel(it) },
+        shortcut = run?.let { it.spec.shortcut }?.let { shortcutLabel(it) },
         mark = strings.defaultRunnerMark.takeIf { run?.marked == true },
     )
     is ActionEntry.Heading -> MenuEntry.Section(title)
     ActionEntry.Divider -> MenuEntry.Separator
 }
-
-fun ActionSpec.toMenuItem(perform: PerformAction): MenuEntry.Item = MenuEntry.Item(
-    label = label,
-    onClick = { perform(this, null) },
-    shortcut = shortcut?.let { shortcutLabel(it) },
-    disabledReason = disabledReason,
-    danger = isDestructive,
-)

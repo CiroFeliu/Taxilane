@@ -10,14 +10,6 @@ on:
       - develop
       - "epic/**"
       - "release/**"
-    paths-ignore:
-      - "docs/**"
-      - "mkdocs.yml"
-      - "requirements-docs.txt"
-      - "scripts/mkdocs/**"
-      - "openspec/**"
-      - "**/*.md"
-      - ".github/release-notes/**"
   workflow_dispatch:
 
 permissions:
@@ -28,8 +20,79 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    name: Scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs-only: ${{ steps.scope.outputs.docs-only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Test the workflow scripts
+        shell: bash
+        run: |
+          .github/tests/docs-only-test.sh
+          .github/tests/tests-verdict-test.sh
+          .github/tests/action-publishers-test.sh
+          .github/tests/install-komac-test.sh
+          .github/tests/scoop-manifests-test.sh
+          .github/tests/workflow-supply-chain-test.sh
+
+      - name: Check who publishes the actions
+        shell: bash
+        run: .github/tests/action-publishers.sh .
+
+      - name: Check that actions are pinned and downloads only use HTTPS
+        shell: bash
+        run: .github/tests/workflow-supply-chain.sh
+
+      - name: Test the dependency checksums script
+        shell: bash
+        run: python3 -m unittest discover -s scripts -p 'test_update_dependency_checksums.py'
+
+      - name: Tell whether only documentation changed
+        id: scope
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            docs_only=false
+          else
+            files="$(git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD)"
+            docs_only="$(printf '%s\n' "$files" | .github/tests/docs-only.sh)"
+          fi
+          echo "Only documentation changed: $docs_only"
+          echo "docs-only=$docs_only" >> "$GITHUB_OUTPUT"
+
   test:
     name: Tests
+    needs: scope
+    if: needs.scope.outputs.docs-only != 'true'
     uses: ./.github/workflows/test-suite.yml
     secrets:
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+  verdict:
+    name: Tests verdict
+    needs: [scope, test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/tests
+
+      - name: Judge the test suite
+        shell: bash
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          DOCS_ONLY: ${{ needs.scope.outputs.docs-only }}
+          SUITE_RESULT: ${{ needs.test.result }}
+        run: .github/tests/tests-verdict.sh "$SCOPE_RESULT" "$DOCS_ONLY" "$SUITE_RESULT"

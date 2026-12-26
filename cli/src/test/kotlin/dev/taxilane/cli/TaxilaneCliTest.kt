@@ -106,6 +106,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.delay
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -1986,6 +1987,79 @@ class TaxilaneCliTest {
         assertEquals("taxilane: Base repository doesn't exist: $base\n", err.toString())
     }
 
+    private fun statusFrom(workingDirectory: String, vararg args: String, executor: Executor = repositoryExecutor(), folders: Set<String> = emptySet()): Int {
+        out.clear()
+        err.clear()
+        val files = FakeFileManager(existing = listOf(base, "$base/local.properties"), directories = folders)
+        return cli(executor, fileManager = files, workingDirectory = workingDirectory).run(listOf("status", *args))
+    }
+
+    @Test
+    fun `status json with a path prints what it prints inside that path`() {
+        statusFrom(base, "--json")
+        val inside = out.toString()
+
+        val exitCode = statusFrom("/home/dev", "--json", base, folders = setOf(base))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals(inside, out.toString())
+    }
+
+    @Test
+    fun `status with a path prints the same lines as inside that path`() {
+        statusFrom(base)
+        val inside = out.toString()
+
+        val exitCode = statusFrom("/home/dev", base, folders = setOf(base))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals(inside, out.toString())
+    }
+
+    @Test
+    fun `status reads the repository containing a linked worktree's subfolder`() {
+        val executor = repositoryExecutor()
+
+        val exitCode = statusFrom("/home/dev", "--json", "$merged/src", executor = executor, folders = setOf("$merged/src"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals(base, Json.parseToJsonElement(out.toString()).jsonObject.getValue("repository").jsonPrimitive.content)
+        assertTrue(executor.calls.any { (command, directory) -> "--git-common-dir" in command && directory == "$merged/src" }, executor.calls.toString())
+    }
+
+    @Test
+    fun `status resolves a relative path against the current directory`() {
+        val executor = repositoryExecutor()
+
+        val exitCode = statusFrom("/home/dev/projects/other-repo", "../main-repo", executor = executor, folders = setOf(base))
+
+        assertEquals(0, exitCode, err.toString())
+        assertTrue(executor.calls.any { (command, directory) -> "--git-common-dir" in command && directory == base }, executor.calls.toString())
+    }
+
+    @Test
+    fun `status with a folder outside any repository fails naming it`() {
+        val outside = repositoryExecutor { command, directory -> if (directory == "/tmp/notes") Executor.fail(command, "fatal: not a git repository", 128) else null }
+
+        val exitCode = statusFrom("/home/dev", "--json", "/tmp/notes", executor = outside, folders = setOf("/tmp/notes"))
+
+        assertEquals(1, exitCode)
+        assertEquals("", out.toString())
+        assertEquals("taxilane: No Git repository found at /tmp/notes\n", err.toString())
+    }
+
+    @Test
+    fun `status with a path that isn't a folder fails before running git`() {
+        val executor = repositoryExecutor()
+
+        val exitCode = statusFrom("/home/dev", "/home/dev/projects/missing", executor = executor)
+
+        assertEquals(1, exitCode)
+        assertEquals("", out.toString())
+        assertEquals("taxilane: no folder at /home/dev/projects/missing\n", err.toString())
+        assertTrue(executor.calls.isEmpty(), executor.calls.toString())
+    }
+
     private class ConcurrencyRecordingExecutor(private val delegate: ScriptedShellCommandExecutor) : ScriptedShellCommandExecutor() {
         private var inFlight = 0
         var maxInFlight = 0
@@ -2953,6 +3027,38 @@ class TaxilaneCliTest {
 
         assertEquals(0, exitCode)
         assertTrue(err.startsWith("taxilane: couldn't check for running agents"), err.toString())
+        assertTrue(out.contains("would remove $merged"), out.toString())
+    }
+
+    private fun scanFailingWith(failure: (List<String>) -> Exception) = repositoryExecutor { command, _ ->
+        if (command.first() == "ps") throw failure(command) else null
+    }
+
+    private fun codexInDirty() = FakeHerdrClient(agents = listOf(HerdrAgent("codex", AgentState.WORKING, dirty, "w1:p1")))
+
+    @Test
+    fun `clean removes nothing when listing the processes runs out of time`() {
+        listOf(FakeHerdrClient(), codexInDirty()).forEach { herdr ->
+            listOf(listOf("clean"), listOf("clean", "--yes"), listOf("clean", "--yes", "--json")).forEach { arguments ->
+                err.setLength(0)
+                val executor = scanFailingWith { CommandExecutionException.TimedOut(it, 10.seconds) }
+
+                assertEquals(1, cli(executor, herdr = herdr).run(arguments))
+
+                assertTrue(err.startsWith("taxilane: couldn't check for running agents, so nothing was cleaned up; try again: "), err.toString())
+                assertEquals("", out.toString())
+                assertFalse(executor.calls.any { it.first.take(3) == listOf("git", "worktree", "remove") })
+            }
+        }
+    }
+
+    @Test
+    fun `clean says when only the agents a runner reports were checked`() {
+        val executor = scanFailingWith { CommandExecutionException(it, java.io.IOException("No such file")) }
+
+        assertEquals(0, cli(executor, herdr = codexInDirty()).run(listOf("clean")))
+
+        assertTrue(err.startsWith("taxilane: couldn't check for running agents, so only the ones Herdr, the Herdr app or Orca report were taken into account: "), err.toString())
         assertTrue(out.contains("would remove $merged"), out.toString())
     }
 
@@ -4083,7 +4189,7 @@ class TaxilaneCliTest {
         val exitCode = cli(repositoryExecutor()).run(listOf("open", "--help"))
 
         assertEquals(0, exitCode)
-        assertTrue(out.contains("--herdr [--agent <name>] [--new] [--json]"), out.toString())
+        assertTrue(out.contains("--herdr [--agent <name>] [--new] [--no-focus] [--json]"), out.toString())
         assertTrue(out.contains("--orca [--agent <name>] [--new] [--json]"), out.toString())
         assertTrue(out.contains("--new starts another agent session in a new tab"), out.toString())
         assertTrue(out.contains("--new starts another agent session in a new terminal"), out.toString())
@@ -4099,6 +4205,67 @@ class TaxilaneCliTest {
         assertEquals("started Claude in $merged's open Herdr workspace (pane w1:p2)\n", out.toString())
         assertEquals(listOf(FakeHerdrClient.Tab("w1", merged, emptyList())), herdr.tabs)
         assertTrue(herdr.focusedAgents.isEmpty())
+    }
+
+    @Test
+    fun `open in herdr without focus starts the agent in the background`() {
+        listOf(listOf("--herdr", "--no-focus"), listOf("--no-focus")).forEach { options ->
+            val herdr = FakeHerdrClient()
+
+            val exitCode = cli(repositoryExecutor(), herdr = herdr).run(listOf("open", "TASK-1") + options)
+
+            assertEquals(0, exitCode, err.toString())
+            assertEquals(listOf("w1:p1"), herdr.ran.map { it.first })
+            assertEquals(listOf(false), herdr.focusRequests)
+        }
+        assertEquals("opened $merged in Herdr with Claude (pane w1:p1)\n".repeat(2), out.toString())
+    }
+
+    @Test
+    fun `open in herdr takes the focus unless told otherwise`() {
+        val herdr = FakeHerdrClient()
+
+        cli(repositoryExecutor(), herdr = herdr).run(listOf("open", "TASK-1", "--herdr"))
+
+        assertEquals(listOf(true), herdr.focusRequests)
+    }
+
+    @Test
+    fun `open in herdr without focus reports a live agent and leaves it alone`() {
+        val herdr = FakeHerdrClient(alreadyOpen = setOf(merged), panes = listOf(HerdrPane("w1:p3", "w1", merged, agent = "claude", agentStatus = "idle")))
+
+        assertEquals(0, cli(repositoryExecutor(), herdr = herdr).run(listOf("open", "TASK-1", "--herdr", "--no-focus")), err.toString())
+        assertEquals("$merged is already open in Herdr with its agent running (pane w1:p3)\n", out.toString())
+        out.clear()
+        cli(repositoryExecutor(), herdr = herdr).run(listOf("open", "TASK-1", "--herdr", "--no-focus", "--json"))
+
+        val result = Json.parseToJsonElement(out.toString()).jsonObject
+        assertEquals(JsonPrimitive("already-open"), result.getValue("herdr"))
+        assertEquals(JsonPrimitive("w1:p3"), result.getValue("pane_id"))
+        assertTrue(herdr.focusedAgents.isEmpty() && herdr.ran.isEmpty())
+    }
+
+    @Test
+    fun `open without focus is refused where Herdr wouldn't open it`() {
+        val cases = listOf(
+            Triple(listOf("--orca"), RunnerId.HERDR, "Orca"),
+            Triple(listOf("--herdr-app"), RunnerId.HERDR, "Herdr app"),
+            Triple(emptyList(), RunnerId.ORCA, "Orca"),
+            Triple(emptyList(), RunnerId.HERDR_APP, "Herdr app"),
+        )
+        cases.forEach { (options, inUse, name) ->
+            val orca = FakeOrcaClient()
+            val herdrApp = FakeHerdrAppClient()
+            val herdr = FakeHerdrClient()
+            err.clear()
+
+            val exitCode = cli(repositoryExecutor(), herdr = herdr, orca = orca, herdrApp = herdrApp, runner = FakeToolPreferenceRepository(runner = inUse))
+                .run(listOf("open", "TASK-1", "--no-focus") + options)
+
+            assertEquals(2, exitCode)
+            assertEquals("taxilane: --no-focus only works with Herdr, and this would open in $name\n", err.toString())
+            assertTrue(orca.created.isEmpty() && herdrApp.launched.isEmpty() && herdr.opened.isEmpty())
+        }
     }
 
     @Test
@@ -4461,6 +4628,34 @@ class TaxilaneCliTest {
 
         assertEquals(1, exitCode)
         assertEquals("taxilane: claude is running in $merged; use --force to remove it anyway\n", err.toString())
+    }
+
+    @Test
+    fun `remove keeps the worktree when listing the processes runs out of time, unless forced`() {
+        listOf(FakeHerdrClient(), codexInDirty()).forEach { herdr ->
+            err.setLength(0)
+            val executor = scanFailingWith { CommandExecutionException.TimedOut(it, 10.seconds) }
+
+            assertEquals(1, cli(executor, herdr = herdr).run(listOf("remove", "TASK-1")))
+
+            assertTrue(err.startsWith("taxilane: couldn't check for running agents, so $merged was kept; try again, or use --force to remove it anyway, even with uncommitted changes: "), err.toString())
+            assertEquals("", out.toString())
+            assertFalse(executor.calls.any { it.first.take(3) == listOf("git", "worktree", "remove") })
+        }
+        val forced = scanFailingWith { CommandExecutionException.TimedOut(it, 10.seconds) }
+        assertEquals(0, cli(forced).run(listOf("remove", "TASK-1", "--force")), err.toString())
+        assertTrue(forced.ran("git", "worktree", "remove", "--force", merged))
+    }
+
+    @Test
+    fun `remove refuses a worktree with an agent only a runner reports`() {
+        val executor = scanFailingWith { CommandExecutionException(it, java.io.IOException("No such file")) }
+        val herdr = FakeHerdrClient(agents = listOf(HerdrAgent("codex", AgentState.WORKING, merged, "w1:p1")))
+
+        assertEquals(1, cli(executor, herdr = herdr).run(listOf("remove", "TASK-1")))
+
+        assertEquals("taxilane: codex is running in $merged; use --force to remove it anyway\n", err.toString())
+        assertFalse(executor.calls.any { it.first.take(3) == listOf("git", "worktree", "remove") })
     }
 
     @Test

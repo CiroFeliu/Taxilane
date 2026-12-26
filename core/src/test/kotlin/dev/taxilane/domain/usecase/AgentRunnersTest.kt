@@ -15,6 +15,7 @@ import dev.taxilane.domain.model.OrcaTerminal
 import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.RunnerOpening
 import dev.taxilane.domain.model.RunnerOutcome
+import dev.taxilane.domain.model.foundLiveAgent
 import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.model.WorktreeError
 import kotlinx.coroutines.test.runTest
@@ -51,8 +52,13 @@ class AgentRunnersTest {
 
     @Test
     fun `every Herdr and Orca outcome maps to the runner's outcome`() {
-        assertEquals(listOf(RunnerOutcome.OPENED, RunnerOutcome.STARTED_AGENT, RunnerOutcome.FOCUSED), HerdrOutcome.entries.map { it.toRunnerOutcome() })
+        assertEquals(listOf(RunnerOutcome.OPENED, RunnerOutcome.STARTED_AGENT, RunnerOutcome.FOCUSED, RunnerOutcome.ALREADY_OPEN), HerdrOutcome.entries.map { it.toRunnerOutcome() })
         assertEquals(listOf(RunnerOutcome.STARTED_AGENT, RunnerOutcome.FOCUSED), OrcaOutcome.entries.map { it.toRunnerOutcome() })
+    }
+
+    @Test
+    fun `an agent is found live whether or not it takes the focus`() {
+        assertEquals(listOf(RunnerOutcome.FOCUSED, RunnerOutcome.ALREADY_OPEN), RunnerOutcome.entries.filter { it.foundLiveAgent })
     }
 
     @Test

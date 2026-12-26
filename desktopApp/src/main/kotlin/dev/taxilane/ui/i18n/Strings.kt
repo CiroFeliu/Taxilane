@@ -12,6 +12,7 @@ import dev.taxilane.domain.model.ProvisionDriftState
 import dev.taxilane.domain.model.AppLanguage
 import dev.taxilane.domain.model.AgentStateSource
 import dev.taxilane.domain.model.RunnerId
+import dev.taxilane.domain.model.SlotAmount
 import dev.taxilane.ui.components.AgentPhase
 import dev.taxilane.domain.usecase.HookEntry
 import dev.taxilane.domain.usecase.HookReplacement
@@ -266,6 +267,7 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     val herdrPluginDialogIntro: String
     val herdrPluginRun: String
     val commandLineToolLabel: String
+    val commandLineToolChecking: String
     fun commandLineToolStatus(status: CommandLineToolStatus): String
     val commandLineToolNeededByHooks: String
     val commandLineToolInstall: String
@@ -281,6 +283,7 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     fun claudeHooksReplaced(replacement: HookReplacement): String
     fun claudeHooksRemoved(entry: HookEntry): String
     val claudeHooksNoticeMessage: String
+    val claudeHooksRepairMessage: String
     val claudeHooksNoticeDismiss: String
     val allProjects: String
     val projectLabel: String
@@ -485,7 +488,9 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     val buildSlotsLabel: String
     val buildSlotsTitle: String
     val machineStatusBuilds: String
-    fun buildSlotsSummary(running: Int, limit: Int?, waiting: Int): String
+    fun slotsSummary(inUse: SlotAmount, limit: Int): String
+    fun buildSlotsSummary(inUse: String, waiting: Int): String
+    val smallBuild: String
     val buildSlotsExplanation: String
     fun buildSlotsLimit(limit: Int?): String
     val buildSlotsIdle: String
@@ -740,6 +745,7 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     fun composeProjectsTakenDown(count: Int): String
     fun composeProjectDownFailed(name: String, detail: String): String
     val alsoTakeDownComposeProjects: String
+    val cleanupAgentsUnchecked: String
     fun cleanupComposeKept(reason: String?): String
     val composeSectionTitle: String
     val composeNotStarted: String
@@ -895,6 +901,7 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     fun multirepoFolderUnreachable(folder: String): String
     fun multirepoDeclarationMissing(folder: String): String
     fun multirepoDeclarationInvalid(detail: String): String
+    fun multirepoReadFailed(detail: String): String
     val removeMultirepoTitle: String
     fun removeMultirepoMessage(name: String): String
     val trustMultirepo: String

@@ -95,6 +95,28 @@ class WorktreeEndToEndTest {
     }
 
     @Test
+    fun `status with a path prints from anywhere what it prints inside that path`() {
+        sandbox.taxilaneSucceeds(repository, "project", "add")
+        sandbox.taxilaneSucceeds(repository, "new", "TASK-1")
+        val inside = sandbox.taxilaneSucceeds(repository, "status", "--json").stdout
+
+        val fromHome = sandbox.taxilaneSucceeds(sandbox.home, "status", "--json", repository.toString()).stdout
+
+        assertEquals(inside, fromHome)
+    }
+
+    @Test
+    fun `status with a folder outside any repository fails with exit code 1`() {
+        val notes = sandbox.root.resolve("notes").also { Files.createDirectories(it) }
+
+        val result = sandbox.taxilane(sandbox.home, "status", "--json", notes.toString())
+
+        assertEquals(1, result.exitCode, result.describe())
+        assertEquals("", result.stdout)
+        assertTrue(result.stderr.contains("No Git repository found at $notes"), result.describe())
+    }
+
+    @Test
     fun `remove deletes a worktree and its merged branch`() {
         sandbox.taxilaneSucceeds(repository, "project", "add")
         sandbox.taxilaneSucceeds(repository, "new", "TASK-1")

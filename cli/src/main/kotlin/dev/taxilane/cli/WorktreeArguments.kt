@@ -84,6 +84,7 @@ internal fun parseOpen(rest: List<String>): CliCommand.Open {
     val runners = mutableSetOf<RunnerId>()
     var agent: String? = null
     var newSession = false
+    var noFocus = false
     val remaining = ArrayDeque(rest)
     while (remaining.isNotEmpty()) {
         val argument = remaining.removeFirst()
@@ -91,6 +92,7 @@ internal fun parseOpen(rest: List<String>): CliCommand.Open {
         when {
             runner != null -> runners += runner
             argument == "--new" -> newSession = true
+            argument == "--no-focus" -> noFocus = true
             argument == "--agent" -> agent = remaining.valueOf(argument)
             argument.startsWith("-") -> throw UsageException("unknown option '$argument' for 'open'")
             target != null -> throw UsageException("'open' takes a single target, got '$target' and '$argument'")
@@ -98,19 +100,7 @@ internal fun parseOpen(rest: List<String>): CliCommand.Open {
         }
     }
     if (runners.size > 1) throw UsageException("'open' opens in one place at a time: pass one of --herdr, --orca or --herdr-app")
-    return CliCommand.Open(target, runners.singleOrNull(), agent, newSession = newSession)
-}
-
-internal fun parseStatus(rest: List<String>): CliCommand.Status {
-    var json = false
-    rest.forEach { argument ->
-        when {
-            argument == "--json" -> json = true
-            argument.startsWith("-") -> throw UsageException("unknown option '$argument' for 'status'")
-            else -> throw UsageException("'status' takes no arguments, got '$argument'")
-        }
-    }
-    return CliCommand.Status(json)
+    return CliCommand.Open(target, runners.singleOrNull(), agent, newSession = newSession, noFocus = noFocus)
 }
 
 internal fun parseBase(rest: List<String>): CliCommand.Base {

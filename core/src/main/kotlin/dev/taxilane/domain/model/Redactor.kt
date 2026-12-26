@@ -5,21 +5,23 @@ class Redactor(
     private val userName: String,
     private val projectNames: () -> Collection<String>,
     private val branchNames: () -> Collection<String>,
+    private val folders: () -> Collection<String>,
 ) {
-    fun redact(text: String): String =
-        text.lineSequence().joinToString("\n") { line ->
-            if (STACK_FRAME.containsMatchIn(line)) line else redactLine(line)
+    fun redact(text: String, knownPaths: Collection<String> = emptyList()): String {
+        val paths = PathFinder(knownPaths, folders() + home)
+        return text.lineSequence().joinToString("\n") { line ->
+            if (STACK_FRAME.containsMatchIn(line)) line else paths.replace(line, PATH_PLACEHOLDER, ::redactNames)
         }
+    }
 
-    private fun redactLine(line: String): String {
-        var result = line
+    private fun redactNames(text: String): String {
+        var result = text
         branchNames().filter { it.isNotBlank() }.sortedByDescending { it.length }.forEach { branch ->
             result = result.replace(branch, BRANCH)
         }
         projectNames().filter(::isDistinctiveName).sortedByDescending { it.length }.forEach { name ->
             result = result.replace(wholeWord(name), PROJECT)
         }
-        result = PATH.replace(result, PATH_PLACEHOLDER)
         if (home.length > 1) result = result.replace(home, USER)
         if (userName.length >= MIN_NAME_LENGTH) result = result.replace(wholeWord(userName), USER)
         return result
@@ -30,14 +32,13 @@ class Redactor(
 
     private fun wholeWord(name: String): Regex = Regex("(?<![\\w-])${Regex.escape(name)}(?![\\w-])")
 
-    private companion object {
-        const val BRANCH = "<branch>"
-        const val PROJECT = "<project>"
+    companion object {
         const val PATH_PLACEHOLDER = "<path>"
-        const val USER = "<user>"
-        const val MIN_NAME_LENGTH = 3
-        private val STACK_FRAME = Regex("^\\s*(at |\\.\\.\\. \\d+ (more|common))")
-        private val PATH = Regex("(?<![\\w:/.<>~-])(?:~|[A-Za-z]:[\\\\/]|/)[^\\s'\"`,;()\\[\\]{}]*")
+        private const val BRANCH = "<branch>"
+        private const val PROJECT = "<project>"
+        private const val USER = "<user>"
+        private const val MIN_NAME_LENGTH = 3
+        private val STACK_FRAME = Regex("^\\s*(at [\\w$][^\\s(:\\\\]*\\(|\\.\\.\\. \\d+ (more|common))")
         private val COMMON_NAMES = setOf(
             "app", "apps", "src", "main", "test", "tests", "core", "lib", "api", "web", "ios", "android",
             "build", "docs", "data", "common", "shared", "client", "server", "project", "repo", "demo",

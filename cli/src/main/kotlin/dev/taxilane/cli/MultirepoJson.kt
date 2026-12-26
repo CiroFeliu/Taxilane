@@ -3,7 +3,6 @@ package dev.taxilane.cli
 import dev.taxilane.domain.model.GroupRunnerOpening
 import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.Multirepo
-import dev.taxilane.domain.model.MultirepoUnavailability
 import dev.taxilane.domain.model.UnavailableMultirepo
 import dev.taxilane.domain.model.RunnerOpening
 import dev.taxilane.domain.model.ProjectConfig
@@ -11,7 +10,7 @@ import dev.taxilane.domain.usecase.AddedRepository
 import dev.taxilane.domain.usecase.GroupCleanupSelection
 import dev.taxilane.domain.usecase.GroupCreation
 import dev.taxilane.domain.usecase.GroupKeptReason
-import dev.taxilane.domain.model.RunnerOutcome
+import dev.taxilane.domain.model.foundLiveAgent
 import dev.taxilane.domain.model.jsonKey
 import dev.taxilane.domain.usecase.GroupRepositoryOutcome
 import dev.taxilane.domain.usecase.GroupWorktreeState
@@ -78,14 +77,8 @@ fun forgottenMultirepoJson(multirepo: UnavailableMultirepo): JsonObject = buildJ
     put("declaration", multirepo.declarationPath)
     put("approved", false)
     put("changed", true)
-    when (val reason = multirepo.reason) {
-        MultirepoUnavailability.FolderUnreachable -> put("unavailable", "folder-unreachable")
-        MultirepoUnavailability.DeclarationMissing -> put("unavailable", "declaration-missing")
-        is MultirepoUnavailability.InvalidDeclaration -> {
-            put("unavailable", "invalid-declaration")
-            put("detail", reason.detail)
-        }
-    }
+    put("unavailable", multirepo.reason.label)
+    multirepo.reason.detail?.let { put("detail", it) }
 }
 
 fun sharedVariablesListJson(multirepo: Multirepo): JsonObject = buildJsonObject {
@@ -259,7 +252,7 @@ fun groupOpenJson(branch: String, runner: RunnerId, openings: List<GroupRunnerOp
 
 fun multirepoAgentOpenJson(multirepo: Multirepo, opening: RunnerOpening): JsonObject = buildJsonObject {
     put("path", multirepo.folder)
-    if (opening.runner != RunnerId.ORCA) put("opened", opening.outcome != RunnerOutcome.FOCUSED)
+    if (opening.runner != RunnerId.ORCA) put("opened", !opening.outcome.foundLiveAgent)
     put(opening.runner.jsonKey, opening.outcome.jsonValue)
     put(opening.runner.handleKey, opening.handle)
     put("agent", opening.agent ?: multirepo.agent.displayName)

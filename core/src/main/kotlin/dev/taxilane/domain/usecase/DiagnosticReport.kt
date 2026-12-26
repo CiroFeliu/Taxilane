@@ -10,7 +10,7 @@ class DiagnosticReport(
     private val log: DiagnosticsLog,
     private val systemProperty: (String) -> String? = System::getProperty,
     private val installation: (suspend () -> InstallationReport)? = null,
-    private val redact: (String) -> String = { it },
+    private val redact: (String, Collection<String>) -> String = { text, _ -> text },
 ) {
     suspend fun build(): String {
         val installationLines = installation?.let { installationLines(it) }
@@ -24,7 +24,7 @@ class DiagnosticReport(
             appendLine()
             installationLines?.let { lines ->
                 appendLine("Installation:")
-                lines.forEach { appendLine(redact(it)) }
+                lines.forEach { appendLine(it) }
                 appendLine()
             }
             if (entries.isEmpty()) {
@@ -37,11 +37,13 @@ class DiagnosticReport(
     }
 
     private suspend fun installationLines(check: suspend () -> InstallationReport): List<String> = try {
-        InstallationReportText.lines(check())
+        val report = check()
+        val paths = report.checks.flatMap { it.finding.paths() }
+        InstallationReportText.lines(report).map { redact(it, paths) }
     } catch (error: CancellationException) {
         throw error
     } catch (error: Exception) {
-        listOf("The installation check couldn't run: ${error.message ?: error::class.simpleName}")
+        listOf(redact("The installation check couldn't run: ${error.message ?: error::class.simpleName}", emptyList()))
     }
 
     private fun property(name: String): String = systemProperty(name).orEmpty().ifBlank { "unknown" }

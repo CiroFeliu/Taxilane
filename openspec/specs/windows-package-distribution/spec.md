@@ -28,8 +28,12 @@ The release workflow SHALL open a pull request to `microsoft/winget-pkgs` with t
 - **THEN** a job opens a pull request to `microsoft/winget-pkgs` updating `CiroFeliu.Taxilane` to that version and that `.msi`
 
 #### Scenario: winget update fails
-- **WHEN** the winget job fails, e.g. because its token is invalid or `CiroFeliu.Taxilane` isn't in winget's repository yet
+- **WHEN** the winget job fails, e.g. because its token is invalid
 - **THEN** the job fails visibly in GitHub Actions, the release stays published and the Homebrew and Scoop updates still run
+
+#### Scenario: Package not in winget yet
+- **WHEN** a release is published while `CiroFeliu.Taxilane` isn't in winget's repository
+- **THEN** the job logs a warning, opens no pull request and finishes without error
 
 ### Requirement: Install with Scoop
 The system SHALL offer a Scoop bucket `CiroFeliu/scoop-taxilane` with a `taxilane` manifest that installs the app from the release's `.msi` without running the Windows installer, adds a Start menu shortcut, and provides a `taxilane` command and, during the transition, the `shogun` transition command, both running the CLI with the runtime bundled in the app.
@@ -77,14 +81,19 @@ Every `.msi` the release builds SHALL declare the same Windows Installer upgrade
 - **THEN** ShogunAi is removed and only Taxilane remains installed
 
 ### Requirement: Existing Scoop installations keep upgrading
-During the transition, the bucket's `shogunai` manifest SHALL install the latest Taxilane release, so `scoop update shogunai` keeps working. Its notes SHALL tell the user to move to the `taxilane` manifest with `scoop uninstall shogunai` and `scoop install taxilane`.
+During the transition, the bucket's `shogunai` manifest SHALL install the latest Taxilane release, so `scoop update shogunai` keeps working. Its notes SHALL tell the user to run `taxilane migrate` and then move to the `taxilane` manifest with `scoop uninstall shogunai` and `scoop install taxilane`. Uninstalling it SHALL keep `~/.taxilane`.
 
 #### Scenario: Update from ShogunAi
 - **WHEN** a user who installed `shogunai` from the renamed bucket runs `scoop update shogunai` after the release
 - **THEN** Scoop installs Taxilane, `taxilane` and `shogun` work from a new terminal, and Scoop shows the note about moving to the `taxilane` manifest
 
+#### Scenario: Moving to the taxilane manifest
+- **GIVEN** the latest `shogunai` manifest installed and a setup in `~/.taxilane`
+- **WHEN** the user runs `scoop uninstall shogunai` and `scoop install taxilane`
+- **THEN** the latest Taxilane is installed and it lists the same projects
+
 ### Requirement: Uninstalling with Scoop removes everything Taxilane added
-The Scoop manifest SHALL run `taxilane uninstall --yes` before Scoop removes the app when the command is `scoop uninstall`, and SHALL NOT run it on `scoop update`.
+The `taxilane` Scoop manifest SHALL run `taxilane uninstall --yes` before Scoop removes the app when the command is `scoop uninstall`, and SHALL NOT run it on `scoop update`.
 
 #### Scenario: Scoop uninstall
 - **GIVEN** Taxilane installed with Scoop, with its Claude Code hooks, guide blocks, Gradle init script and `~/.taxilane`
@@ -94,3 +103,18 @@ The Scoop manifest SHALL run `taxilane uninstall --yes` before Scoop removes the
 #### Scenario: Scoop update keeps the setup
 - **WHEN** the user runs `scoop update taxilane`
 - **THEN** the hooks, guide blocks, init script and `~/.taxilane` are kept
+
+### Requirement: The winget job only runs verified code
+The job that updates the winget package SHALL run no code from a branch, a movable tag or an unspecified version. It SHALL check any tool it downloads against a checksum kept in this repository before running it, and SHALL give the winget token only to the step that opens the pull request, after that check.
+
+#### Scenario: Expected download
+- **WHEN** the downloaded tool matches the checksum in the repository
+- **THEN** the job runs it and opens the pull request
+
+#### Scenario: Altered download
+- **WHEN** the downloaded tool doesn't match the checksum
+- **THEN** the job fails without running the tool, and no step has received the winget token
+
+#### Scenario: New version of the tool published
+- **WHEN** the tool's authors publish a newer version
+- **THEN** releases keep using the version in the repository until a pull request changes it with its checksum

@@ -4,6 +4,9 @@ import dev.taxilane.domain.model.HostPathSource
 import dev.taxilane.domain.model.AgentToolId
 import dev.taxilane.domain.model.CheckState
 import dev.taxilane.domain.model.CommandLineToolState
+import dev.taxilane.domain.model.HerdrPlugin
+import dev.taxilane.domain.model.HerdrPluginState
+import dev.taxilane.domain.model.HerdrPluginStatus
 import dev.taxilane.domain.model.HooksInstallState
 import dev.taxilane.domain.model.InstallationCheck
 import dev.taxilane.domain.model.HostOs
@@ -78,6 +81,8 @@ class InstallationReportTextTest {
 
         val broken = InstallationFinding.TaxilaneCommand(CommandLineToolState.BROKEN, launcher, folder, false)
         assertEquals("The taxilane command at $launcher points to a Taxilane app that no longer exists", summary(CheckState.FAILED, broken))
+        assertEquals("The taxilane command at $launcher is incomplete", summary(CheckState.FAILED, broken.copy(state = CommandLineToolState.INCOMPLETE)))
+        assertEquals(fix(CheckState.FAILED, broken), fix(CheckState.FAILED, broken.copy(state = CommandLineToolState.INCOMPLETE)))
         assertEquals("Install the command again from the desktop app's Preferences › Claude Code", fix(CheckState.FAILED, broken))
 
         val missing = InstallationFinding.TaxilaneCommand(CommandLineToolState.MISSING, null, null, false)
@@ -108,6 +113,10 @@ class InstallationReportTextTest {
             summary(CheckState.FAILED, noTaxilane.copy(taxilane = CommandLineToolState.BROKEN)),
         )
         assertEquals(
+            "Claude Code hooks run 'taxilane', which is incomplete",
+            summary(CheckState.FAILED, noTaxilane.copy(taxilane = CommandLineToolState.INCOMPLETE)),
+        )
+        assertEquals(
             "Claude Code hooks run 'taxilane', which isn't on the PATH",
             summary(CheckState.WARNING, noTaxilane.copy(taxilane = CommandLineToolState.INSTALLED_NOT_ON_PATH)),
         )
@@ -123,6 +132,35 @@ class InstallationReportTextTest {
         val orca = InstallationFinding.AgentTool(AgentToolId.ORCA, null)
         assertEquals("Orca not found", summary(CheckState.NOT_FOUND, orca))
         assertEquals("Install Orca if you use it: https://www.onorca.dev", fix(CheckState.NOT_FOUND, orca))
+    }
+
+    @Test
+    fun `Herdr plugin texts`() {
+        fun finding(state: HerdrPluginState, plugin: HerdrPlugin? = null, error: String? = null) =
+            InstallationFinding.HerdrPluginCheck(HerdrPluginStatus(state, plugin, error))
+
+        assertEquals("Taxilane's Herdr plugin is installed", summary(CheckState.PASSED, finding(HerdrPluginState.INSTALLED)))
+        assertNull(fix(CheckState.PASSED, finding(HerdrPluginState.INSTALLED)))
+        assertEquals("Taxilane's Herdr plugin is disabled in Herdr", summary(CheckState.PASSED, finding(HerdrPluginState.DISABLED)))
+
+        val plugin = HerdrPlugin(HerdrPlugin.TAXILANE_PLUGIN_ID, enabled = true, sourceKind = "local", root = "/home/dev/gone", warnings = listOf("manifest unavailable", "hooks skipped"))
+        val broken = finding(HerdrPluginState.BROKEN, plugin)
+        assertEquals("Taxilane's Herdr plugin in /home/dev/gone is broken: manifest unavailable; hooks skipped", summary(CheckState.WARNING, broken))
+        assertEquals("Run 'taxilane hooks install --herdr', or reinstall it from the desktop app's Preferences › Claude Code", fix(CheckState.WARNING, broken))
+        assertEquals(
+            "Taxilane's Herdr plugin is broken: manifest unavailable; hooks skipped",
+            summary(CheckState.WARNING, finding(HerdrPluginState.BROKEN, plugin.copy(root = null))),
+        )
+        assertEquals("Taxilane's Herdr plugin is broken", summary(CheckState.WARNING, finding(HerdrPluginState.BROKEN)))
+
+        val missing = finding(HerdrPluginState.MISSING)
+        assertEquals("Taxilane's Herdr plugin isn't installed", summary(CheckState.WARNING, missing))
+        assertEquals("Run 'taxilane hooks install --herdr', or install it from the desktop app's Preferences › Claude Code", fix(CheckState.WARNING, missing))
+
+        val unknown = finding(HerdrPluginState.UNKNOWN, error = "server unavailable")
+        assertEquals("Couldn't check Taxilane's Herdr plugin: server unavailable", summary(CheckState.WARNING, unknown))
+        assertEquals("Couldn't check Taxilane's Herdr plugin", summary(CheckState.WARNING, finding(HerdrPluginState.UNKNOWN)))
+        assertEquals("Make 'herdr plugin list' work, then check again", fix(CheckState.WARNING, unknown))
     }
 
     @Test
@@ -380,16 +418,18 @@ class InstallationReportTextTest {
         val broken = healthy.copy(
             problems = listOf(
                 MultirepoProblem.InvalidDeclaration("$folder/.taxilane-multirepo.json", "worktreesRoot is missing"),
+                MultirepoProblem.ReadFailed("$folder/.taxilane-multirepo.json", "permission denied"),
                 MultirepoProblem.RepositoryMissing("api", "$folder/product-api"),
                 MultirepoProblem.NotTrusted,
                 MultirepoProblem.ListingFailed("app", "boom"),
                 MultirepoProblem.GroupWorktreeMissing("feature/TASK-123", "app", "/home/dev/worktrees/app/TASK-123"),
             ),
         )
-        assertEquals("Multirepo product (/home/dev/projects/product): 5 problems", summary(CheckState.FAILED, broken))
+        assertEquals("Multirepo product (/home/dev/projects/product): 6 problems", summary(CheckState.FAILED, broken))
         assertEquals(
             listOf(
                 "/home/dev/projects/product/.taxilane-multirepo.json: worktreesRoot is missing; correct it, or forget it with 'taxilane multirepo trust /home/dev/projects/product --revoke'",
+                "Couldn't read /home/dev/projects/product/.taxilane-multirepo.json: permission denied; check you can read it and run the check again",
                 "'api': /home/dev/projects/product/product-api isn't a Git repository; restore it, or change its path in /home/dev/projects/product/.taxilane-multirepo.json",
                 "It isn't trusted on this machine; review it and run 'taxilane multirepo trust /home/dev/projects/product'",
                 "Couldn't list the worktrees of 'app': boom; check it's a Git repository you can read",

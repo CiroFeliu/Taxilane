@@ -3,11 +3,11 @@ package dev.taxilane.domain.usecase
 import dev.taxilane.domain.executor.CommandResult
 import dev.taxilane.domain.executor.CommandTimeouts
 import dev.taxilane.domain.executor.ShellCommandExecutor
+import dev.taxilane.domain.io.FileManager
 import dev.taxilane.domain.io.RepositoryProvisioningSource
 import dev.taxilane.domain.model.MainBranch
 import dev.taxilane.domain.model.OverlapSkipReason
 import dev.taxilane.domain.model.OverlapWorktree
-import dev.taxilane.domain.model.OverlappingFile
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.SkippedWorktree
 import dev.taxilane.domain.model.Worktree
@@ -23,9 +23,11 @@ class ReadWorktreeOverlapUseCase(
     private val config: ProjectConfig,
     private val executor: ShellCommandExecutor,
     private val provisioningSource: RepositoryProvisioningSource,
+    fileManager: FileManager,
 ) {
     private val resolveMainBranch = ResolveMainBranchUseCase(config, executor)
     private val resolveRecordedBases = ResolveRecordedBasesUseCase(config, executor)
+    private val forecastMerges = OverlapMergeForecaster(config.baseRepositoryPath, executor, fileManager)
 
     suspend operator fun invoke(
         worktrees: List<Worktree>,
@@ -47,18 +49,17 @@ class ReadWorktreeOverlapUseCase(
         }
         val changed = reads.filterIsInstance<WorktreeChanges.Changed>()
         WorktreeOverlap(
-            files = overlappingFiles(changed, target?.path),
+            files = forecastMerges(sharedFiles(changed, target?.path), target?.path),
             skipped = reads.filterIsInstance<WorktreeChanges.Skipped>().map { it.skipped },
         )
     }
 
-    private fun overlappingFiles(changed: List<WorktreeChanges.Changed>, targetPath: String?): List<OverlappingFile> =
+    private fun sharedFiles(changed: List<WorktreeChanges.Changed>, targetPath: String?): Map<String, List<OverlapWorktree>> =
         changed.flatMap { change -> change.files.map { it to change.worktree } }
             .groupBy({ it.first }, { it.second })
             .filterValues { it.size > 1 }
             .filterValues { worktrees -> targetPath == null || worktrees.any { it.path == targetPath } }
-            .map { (path, worktrees) -> OverlappingFile(path, worktrees) }
-            .sortedBy { it.path }
+            .toSortedMap()
 
     private suspend fun changesOf(worktree: Worktree, base: MainBranch?, pathspecs: List<String>): WorktreeChanges {
         val skip = { reason: OverlapSkipReason, detail: String? ->
@@ -90,7 +91,9 @@ class ReadWorktreeOverlapUseCase(
     }
 }
 
-private fun nulSeparated(output: String): List<String> = output.split('\u0000').filter { it.isNotEmpty() }
+internal fun nulSeparated(output: String): List<String> = output.split('\u0000').filter { it.isNotEmpty() }
 
-private fun failureDetail(result: CommandResult): String =
-    result.stderr.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "exit code ${result.exitCode}"
+internal fun failureDetail(result: CommandResult): String = failureDetail(result.stderr, result.exitCode)
+
+internal fun failureDetail(stderr: String, exitCode: Int): String =
+    stderr.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "exit code $exitCode"

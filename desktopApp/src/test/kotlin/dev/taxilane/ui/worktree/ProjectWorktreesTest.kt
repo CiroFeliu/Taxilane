@@ -1,5 +1,6 @@
 package dev.taxilane.ui.worktree
 
+import dev.taxilane.domain.usecase.AgentDetection
 import dev.taxilane.domain.FakeHerdrAppClient
 import dev.taxilane.domain.model.HerdrAppError
 import dev.taxilane.domain.model.HerdrAppSpace
@@ -303,7 +304,7 @@ class ProjectWorktreesTest {
             resolveRecordedBases = { ResolveRecordedBasesUseCase(config, executor)() },
             readStatus = ReadWorktreeStatusUseCase(executor, FakeFileManager()),
             cleanUp = CleanUpWorktreesUseCase(config, executor),
-            detectAgents = { worktrees -> DetectRunningAgentsUseCase(executor)(config, worktrees) },
+            detectAgents = { worktrees -> DetectRunningAgentsUseCase(executor).detectOnce(config, worktrees) },
             measureSize = MeasureWorktreeSizeUseCase(fileManager, dispatcher),
             readFingerprint = ReadGitMetadataFingerprintUseCase(config, fileManager, dispatcher),
             readPorts = { worktree -> Result.success(portsByWorktree[worktree.path].orEmpty()) },
@@ -3930,6 +3931,7 @@ class ProjectWorktreesTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.pendingRemovalHasOrcaTerminals)
+        assertEquals(listOf(EnglishStrings.orcaTerminalsWillClose), viewModel.removalRunnerNotices(EnglishStrings))
     }
 
     @Test
@@ -4000,7 +4002,7 @@ class ProjectWorktreesTest {
 
     private fun withHerdrApp(responder: (List<String>) -> CommandResult, app: FakeHerdrAppClient): WorktreeUseCases {
         val executor = FakeShellCommandExecutor(responder)
-        val close = CloseHerdrAppSpacesUseCase(app, {}) { path, root -> path == root || path.startsWith("$root/") }
+        val close = CloseHerdrAppSpacesUseCase(app, {}, { _, _ -> }) { path, root -> path == root || path.startsWith("$root/") }
         return useCasesWith(executor).copy(
             remove = RemoveWorktreeUseCase(config, executor, closeHerdrAppSpaces = close),
             cleanUp = CleanUpWorktreesUseCase(config, executor, closeHerdrAppSpaces = close),
@@ -4062,7 +4064,7 @@ class ProjectWorktreesTest {
             open = { target, _, terminal -> calls += target.path to terminal; Result.success(RunnerOpening(RunnerId.HERDR_APP, RunnerOutcome.FOCUSED, "t2", "codex")) },
         )
         val viewModel = projectWorktrees(
-            useCases(listingResponder()).copy(herdrApp = app, detectAgents = { Result.success(mapOf(worktreePath to herdrAppAgents())) }),
+            useCases(listingResponder()).copy(herdrApp = app, detectAgents = { AgentDetection.of(mapOf(worktreePath to herdrAppAgents())) }),
         )
         advanceUntilIdle()
 
@@ -4080,7 +4082,7 @@ class ProjectWorktreesTest {
         )
         var detected = herdrAppAgents()
         val viewModel = projectWorktrees(
-            useCases(listingResponder()).copy(herdrApp = app, detectAgents = { Result.success(mapOf(worktreePath to detected)) }),
+            useCases(listingResponder()).copy(herdrApp = app, detectAgents = { AgentDetection.of(mapOf(worktreePath to detected)) }),
         )
         advanceUntilIdle()
         val target = viewModel.worktrees.first { it.path == worktreePath }
@@ -4125,6 +4127,25 @@ class ProjectWorktreesTest {
         assertEquals(failure, viewModel.herdrApp.closeFailures.single().error)
         viewModel.herdrApp.dismissCloseFailures()
         assertTrue(viewModel.herdrApp.closeFailures.isEmpty())
+        assertTrue(viewModel.removalRunnerNotices(EnglishStrings).isEmpty())
+    }
+
+    @Test
+    fun `the Herdr app opens a worktree whose agents couldn't be read without focusing a terminal`() = runTest(dispatcher) {
+        val terminals = mutableListOf<String?>()
+        val app = HerdrAppUseCases.NONE.copy(
+            open = { _, _, terminal -> terminals += terminal; Result.success(RunnerOpening(RunnerId.HERDR_APP, RunnerOutcome.OPENED, "t1", "Claude")) },
+        )
+        val viewModel = projectWorktrees(
+            useCases(listingResponder()).copy(herdrApp = app, detectAgents = { AgentDetection.of(emptyMap(), IllegalStateException("ps failed")) }),
+        )
+        advanceUntilIdle()
+
+        assertNull(viewModel.agents)
+        viewModel.openInHerdrApp(viewModel.worktrees.first { it.path == worktreePath })
+        advanceUntilIdle()
+
+        assertEquals(listOf<String?>(null), terminals)
     }
 
     @Test
@@ -4182,6 +4203,7 @@ class ProjectWorktreesTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.pendingRemovalOpenInHerdr)
+        assertEquals(listOf(EnglishStrings.herdrWorkspaceWillClose), viewModel.removalRunnerNotices(EnglishStrings))
     }
 
     @Test
@@ -5149,6 +5171,8 @@ class ProjectWorktreesTest {
         onNodeWithText("Released for main-repo · TASK-9", substring = true).assertIsDisplayed()
         onNodeWithText(EnglishStrings.startEmulator).performClick()
         waitUntil { worktreePath in holder.startingEmulators }
+        waitUntil { onAllNodesWithText(EnglishStrings.startEmulator).fetchSemanticsNodes().isEmpty() }
+        onNodeWithText(EnglishStrings.notAcquired).assertDoesNotExist()
         gate.complete(Unit)
         waitUntil { onAllNodesWithText(EnglishStrings.stopEmulator).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(EnglishStrings.stopEmulator).performClick()
@@ -5171,6 +5195,8 @@ class ProjectWorktreesTest {
         waitUntil { onAllNodesWithText(EnglishStrings.notAcquired).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(EnglishStrings.startSimulator).performClick()
         waitUntil { worktreePath in holder.startingSimulators }
+        waitUntil { onAllNodesWithText(EnglishStrings.startSimulator).fetchSemanticsNodes().isEmpty() }
+        onNodeWithText(EnglishStrings.notAcquired).assertDoesNotExist()
         gate.complete(Unit)
         waitUntil { onAllNodesWithText(EnglishStrings.stopSimulator).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(EnglishStrings.stopSimulator).performClick()

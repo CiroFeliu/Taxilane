@@ -128,4 +128,7 @@ fun DataHeader(
 }
 
 private fun RowScope.cellModifier(spec: ColumnSpec, compact: Boolean): Modifier =
-    spec.widthFor(compact)?.let { Modifier.width(it) } ?: Modifier.weight(spec.weight)
+    when (val width = spec.widthFor(compact)) {
+        null -> Modifier.weight(spec.weight)
+        else -> Modifier.width(width)
+    }
