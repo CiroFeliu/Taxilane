@@ -6,7 +6,7 @@ Runs the automated test suite in CI on every branch and pull request that feeds 
 ## Requirements
 
 ### Requirement: Tests run on every pull request to develop
-The system SHALL run the full test suite in CI for every pull request targeting `develop` that changes at least one file other than documentation, and report the result on the pull request. Documentation is the files under `docs/`, `openspec/`, `scripts/mkdocs/` and `.github/release-notes/`, `mkdocs.yml`, `requirements-docs.in`, `requirements-docs.txt` and Markdown files anywhere; no test reads them. Pull requests to `epic/**` and `release/**` branches follow the same rule.
+The system SHALL run the full test suite in CI for every pull request targeting `develop` that changes at least one file other than documentation, and report the result on the pull request. Documentation is the files under `docs/`, `openspec/`, `scripts/mkdocs/` and `.github/release-notes/`, `mkdocs.yml`, `requirements-docs.in`, `requirements-docs.txt` and Markdown files anywhere, unless a test reads them. Pull requests to `epic/**` and `release/**` branches follow the same rule.
 
 #### Scenario: Pull request with passing tests
 - **WHEN** a pull request targeting `develop` is opened or updated and every test passes
@@ -17,7 +17,7 @@ The system SHALL run the full test suite in CI for every pull request targeting 
 - **THEN** the CI check for that pull request fails visibly
 
 #### Scenario: Pull request that only changes documentation
-- **WHEN** a pull request targeting `develop` changes only pages under `docs/` and an OpenSpec change
+- **WHEN** a pull request targeting `develop` changes only pages under `docs/` that no test reads and an OpenSpec change
 - **THEN** the test suite does not run for that pull request
 
 #### Scenario: Pull request that changes documentation and code
@@ -26,6 +26,10 @@ The system SHALL run the full test suite in CI for every pull request targeting 
 
 #### Scenario: Pull request that turns a source into documentation
 - **WHEN** a pull request targeting `develop` only moves a Kotlin source to a page under `docs/`
+- **THEN** the full test suite runs for that pull request
+
+#### Scenario: Pull request with a very long list of changed files
+- **WHEN** a pull request targeting `develop` changes 3,000 Kotlin sources
 - **THEN** the full test suite runs for that pull request
 
 ### Requirement: Tests run on pushes to integration and release branches
@@ -178,7 +182,7 @@ The system SHALL report a check named `Tests verdict` on every pull request targ
 - **THEN** `Tests verdict` fails
 
 #### Scenario: Documentation-only pull request
-- **WHEN** a pull request changes only pages under `docs/`
+- **WHEN** a pull request changes only pages under `docs/` that no test reads
 - **THEN** `Tests verdict` passes without running the test suite
 
 #### Scenario: The run is cancelled
@@ -279,3 +283,18 @@ The `Release candidate` workflow SHALL download, verify and start the same versi
 #### Scenario: Tool ready
 - **WHEN** the version and the checksum match the official release
 - **THEN** the tool prints its version and the job passes
+
+### Requirement: A page a test reads doesn't count as documentation
+The system SHALL run the full test suite for a pull request that changes a documentation file a test of the suite reads, which today are `docs/guide/cli.md` and `docs/guide/cli.es.md`. The test suite SHALL fail, naming the file, when a test reads a documentation file that would skip the suite or whose edits wouldn't run that test again, or when a file is kept as an exception and no test reads it.
+
+#### Scenario: Pull request that only changes a page a test reads
+- **WHEN** a pull request targeting `develop` changes only `docs/guide/cli.es.md`
+- **THEN** the full test suite runs for that pull request
+
+#### Scenario: A test starts reading another page
+- **WHEN** a change adds a test that reads a page under `docs/` which isn't one of the exceptions
+- **THEN** the test suite fails and names that page
+
+#### Scenario: No test reads an exception any more
+- **WHEN** a change removes the last test that reads one of those pages and leaves it as an exception
+- **THEN** the test suite fails and names that page

@@ -28,6 +28,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 import java.io.File
 import kotlin.time.Duration.Companion.seconds
 
@@ -185,7 +186,7 @@ class CliOrcaClient(
     private fun agent(agent: JsonObject): OrcaAgent? {
         val name = agent.string("agentType") ?: return null
         val state = agentState(agent.string("state"))
-        return OrcaAgent(name, state, activity(agent, state))
+        return OrcaAgent(name, state, activity(agent, state), agent.string("paneKey"), (agent["stateStartedAt"] as? JsonPrimitive)?.longOrNull)
     }
 
     private fun activity(agent: JsonObject, state: AgentState?): AgentActivity? {
@@ -204,7 +205,12 @@ class CliOrcaClient(
     private fun terminal(terminal: JsonObject, workspace: OrcaWorkspace): OrcaTerminal? {
         val handle = terminal.string("handle") ?: return null
         val fallback = (workspace as? OrcaWorkspace.Worktree)?.path.orEmpty()
-        return OrcaTerminal(handle, terminal.string("worktreePath")?.takeIf { it.isNotEmpty() } ?: fallback, terminal.string("title"))
+        return OrcaTerminal(handle, terminal.string("worktreePath")?.takeIf { it.isNotEmpty() } ?: fallback, terminal.string("title"), paneKey(terminal))
+    }
+
+    private fun paneKey(terminal: JsonObject): String? {
+        val tab = terminal.string("tabId") ?: return null
+        return terminal.string("leafId")?.let { leaf -> "$tab:$leaf" }
     }
 
     private fun agentState(state: String?): AgentState? = when (state) {

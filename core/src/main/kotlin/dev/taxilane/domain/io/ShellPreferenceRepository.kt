@@ -19,6 +19,8 @@ interface ShellPreferenceRepository {
     fun saveCollapsedProjects(projectIds: Set<String>)
     fun loadCollapsedMultirepos(): Set<String>
     fun saveCollapsedMultirepos(folders: Set<String>)
+    fun loadExpandedSessions(): Set<String>
+    fun saveExpandedSessions(worktreePaths: Set<String>)
     fun loadSidebarOrder(): SidebarOrder
     fun saveSidebarOrder(order: SidebarOrder)
     fun loadLastCreateProject(): String?

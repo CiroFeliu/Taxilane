@@ -13,6 +13,7 @@ import dev.taxilane.domain.model.HerdrPaneProcesses
 import dev.taxilane.domain.model.HerdrShellDirectory
 import dev.taxilane.domain.model.HerdrPlugin
 import dev.taxilane.domain.model.HerdrPluginStep
+import dev.taxilane.domain.model.HerdrTab
 import dev.taxilane.domain.model.HerdrWorkspace
 import dev.taxilane.domain.model.AgentState
 import dev.taxilane.domain.model.AppLanguage
@@ -207,8 +208,8 @@ class CliHerdrClientTest {
 
         assertEquals(
             listOf(
-                HerdrAgent("claude", AgentState.WORKING, "/home/dev/projects/TASK-1/app", "w1:p1", sessionId = "0b6f2c1e-1111-4a2b-9c3d-000000000001"),
-                HerdrAgent("claude", AgentState.BLOCKED, "/home/dev/projects/TASK-2", "w2:p1", focused = true, displayAgent = "claude · needs you"),
+                HerdrAgent("claude", AgentState.WORKING, "/home/dev/projects/TASK-1/app", "w1:p1", sessionId = "0b6f2c1e-1111-4a2b-9c3d-000000000001", tabId = "w1:t9", terminalTitle = "Prepare the release"),
+                HerdrAgent("claude", AgentState.BLOCKED, "/home/dev/projects/TASK-2", "w2:p1", focused = true, displayAgent = "claude · needs you", tabId = "w2:tD"),
                 HerdrAgent("codex", AgentState.DONE, "/home/dev/projects/TASK-3", "w3:p1"),
                 HerdrAgent("gemini", AgentState.IDLE, "/home/dev/projects/TASK-4", "w4:p1"),
                 HerdrAgent("aider", null, "/home/dev/projects/TASK-5", "w5:p1"),
@@ -217,6 +218,21 @@ class CliHerdrClientTest {
             agents,
         )
         assertEquals(listOf("herdr", "agent", "list"), executor.executedCommands.single())
+    }
+
+    @Test
+    fun `tabs are listed with their label`() = runTest {
+        val executor = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, fixture("tab-list.json")) }
+
+        assertEquals(listOf(HerdrTab("w1:t9", "release notes"), HerdrTab("w2:tD", "2"), HerdrTab("w3:t1", "")), client(executor).listTabs())
+        assertEquals(listOf("herdr", "tab", "list"), executor.executedCommands.single())
+    }
+
+    @Test
+    fun `a response without tabs is unexpected`() = runTest {
+        val executor = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, fixture("pane-close.json")) }
+
+        assertFailsWith<WorktreeError.HerdrCommandFailed> { client(executor).listTabs() }
     }
 
     @Test

@@ -98,6 +98,7 @@ fun WorktreeListPane(
 ) {
     val listState = rememberLazyListState()
     val items = listItems(board)
+    val sessionFocus = remember { SessionKeyboardFocus() }
     KeepTopInView(listState, items.firstOrNull()?.key)
     LaunchedEffect(board.selected) {
         val selected = board.selected ?: return@LaunchedEffect
@@ -114,14 +115,16 @@ fun WorktreeListPane(
                 if (event.type == KeyEventType.KeyDown) {
                     when (event.key) {
                         Key.DirectionDown -> {
+                            sessionFocus.release()
                             board.selectNext()
                             true
                         }
                         Key.DirectionUp -> {
+                            sessionFocus.release()
                             board.selectPrevious()
                             true
                         }
-                        Key.Enter, Key.NumPadEnter -> !event.hasModifiers() && board.focusSelectedAgent()
+                        Key.Enter, Key.NumPadEnter -> !event.hasModifiers() && !sessionFocus.isHeld && board.focusSelectedAgent()
                         else -> false
                     }
                 } else {
@@ -164,7 +167,7 @@ fun WorktreeListPane(
                     is ListItem.StateRow -> item(key = item.key) {
                         val entry = item.entry
                         WorktreeRowFor(
-                            board, entry.project, entry.holder, entry.worktree,
+                            board, sessionFocus, entry.project, entry.holder, entry.worktree,
                             projectName = entry.project.name.takeIf { board.shownProjects.size > 1 && !board.isMultirepoView },
                             compact = compact,
                             showExecution = showExecution,
@@ -183,7 +186,7 @@ fun WorktreeListPane(
                     }
                     is ListItem.ChangeRow -> item(key = item.key) {
                         val entry = item.aliased.entry
-                        WorktreeRowFor(board, entry.project, entry.holder, entry.worktree, projectName = null, compact = compact, showExecution = showExecution, alias = item.aliased.alias, aliasWidth = aliasWidth, stateLabelWidth = stateLabelWidth)
+                        WorktreeRowFor(board, sessionFocus, entry.project, entry.holder, entry.worktree, projectName = null, compact = compact, showExecution = showExecution, alias = item.aliased.alias, aliasWidth = aliasWidth, stateLabelWidth = stateLabelWidth)
                         HorizontalDivider()
                     }
                     is ListItem.ActiveChange -> item(key = item.key) {
@@ -193,7 +196,7 @@ fun WorktreeListPane(
                     is ListItem.ChangeChild -> item(key = item.key) {
                         val entry = item.aliased.entry
                         WorktreeRowFor(
-                            board, entry.project, entry.holder, entry.worktree,
+                            board, sessionFocus, entry.project, entry.holder, entry.worktree,
                             projectName = null,
                             compact = compact,
                             showExecution = showExecution,
@@ -208,8 +211,12 @@ fun WorktreeListPane(
                     is ListItem.GroupState -> item(key = item.key) {
                         GroupState(item.group.holder, item.group.project.id, projectName = item.group.project.name.takeIf { item.showsProjectName })
                     }
+                    is ListItem.SessionLine -> item(key = item.key) {
+                        AgentSessionLineFor(board, item, compact, SessionLineColumns(aliasWidth.takeIf { item.hasAlias }, stateLabelWidth), sessionFocus)
+                        HorizontalDivider()
+                    }
                     is ListItem.WorktreeItem -> item(key = item.key) {
-                        WorktreeRowFor(board, item.group.project, item.group.holder, item.worktree, projectName = null, compact = compact, showExecution = showExecution, onOpenGroup = onOpenGroup, stateLabelWidth = stateLabelWidth)
+                        WorktreeRowFor(board, sessionFocus, item.group.project, item.group.holder, item.worktree, projectName = null, compact = compact, showExecution = showExecution, onOpenGroup = onOpenGroup, stateLabelWidth = stateLabelWidth)
                         HorizontalDivider()
                     }
                 }
@@ -249,146 +256,6 @@ internal fun scrollDeltaToReveal(itemOffset: Int, itemSize: Int, headerHeight: I
     itemOffset + itemSize > viewportBottom -> itemOffset + itemSize - viewportBottom
     else -> 0
 }
-
-private fun Any.isHeaderKey(): Boolean {
-    val key = toString()
-    return key == UNGROUPED_HEADER_KEY || HeaderKeyPrefixes.any(key::startsWith)
-}
-
-private val HeaderKeyPrefixes = listOf("header:", "state-header:", "change-header:")
-
-private const val UNGROUPED_HEADER_KEY = "ungrouped-header"
-
-internal sealed interface ListItem {
-    val key: String
-
-    data class Header(val group: WorktreeGroup) : ListItem {
-        override val key = "header:${group.project.id}"
-    }
-
-    data class StateHeader(val group: StateGroup<StateItem>) : ListItem {
-        override val key = "state-header:${group.kind}"
-    }
-
-    data class StateRow(val group: StateGroup<StateItem>, val entry: WorktreeEntry) : ListItem {
-        val ref = entry.ref
-        override val key = "state-row:${entry.project.id}:${entry.worktree.path}"
-    }
-
-    data class GroupState(val group: WorktreeGroup, val showsProjectName: Boolean = false) : ListItem {
-        override val key = "state:${group.project.id}"
-    }
-
-    data class WorktreeItem(val group: WorktreeGroup, val worktree: Worktree) : ListItem {
-        val ref = WorktreeRef(group.project.id, worktree.path)
-        override val key = "worktree:${group.project.id}:${worktree.path}"
-    }
-
-    data class ChangeHeader(val group: ChangeGroup) : ListItem {
-        override val key = "change-header:${group.branch}"
-    }
-
-    data class UngroupedHeader(val count: Int) : ListItem {
-        override val key = UNGROUPED_HEADER_KEY
-    }
-
-    data class ChangeRow(val aliased: AliasedEntry) : ListItem {
-        val ref = aliased.ref
-        override val key = "change-row:${aliased.entry.project.id}:${aliased.entry.worktree.path}"
-    }
-
-    data class ActiveChange(val group: ChangeGroup, val expanded: Boolean) : ListItem {
-        override val key = "active-change:${group.multirepoFolder}:${group.branch}"
-    }
-
-    data class ChangeChild(val aliased: AliasedEntry) : ListItem {
-        val ref = aliased.ref
-        override val key = "change-child:${aliased.entry.project.id}:${aliased.entry.worktree.path}"
-    }
-}
-
-internal fun usesExecution(items: List<ListItem>, board: WorktreeBoard, now: Instant, strings: Strings): Boolean =
-    items.flatMap { it.rowEntries() }.any { (holder, worktree) -> !executionCellOf(board, holder, worktree, now, strings).isEmpty }
-
-private fun ListItem.rowEntries(): List<Pair<ProjectWorktrees, Worktree>> = when (this) {
-    is ListItem.StateRow -> listOf(entry.holder to entry.worktree)
-    is ListItem.ChangeRow -> listOf(aliased.entry.holder to aliased.entry.worktree)
-    is ListItem.ChangeChild -> listOf(aliased.entry.holder to aliased.entry.worktree)
-    is ListItem.ActiveChange -> group.members.map { it.entry.holder to it.entry.worktree }
-    is ListItem.WorktreeItem -> listOf(group.holder to worktree)
-    else -> emptyList()
-}
-
-private fun executionCellOf(board: WorktreeBoard, holder: ProjectWorktrees, worktree: Worktree, now: Instant, strings: Strings): ExecutionCell =
-    executionCell(
-        agents = holder.agents.orEmpty()[worktree.path].orEmpty(),
-        agentsReadAt = holder.agentsReadAt,
-        now = now,
-        desktopTurn = board.desktopTurn.rowTurn(worktree.path),
-        emulator = holder.emulators[worktree.path],
-        simulator = holder.simulators[worktree.path],
-        headlessApp = holder.headlessApps[worktree.path],
-        strings = strings,
-    )
-
-internal fun listItems(board: WorktreeBoard): List<ListItem> = when {
-    board.isGroupedByChange -> changeListItems(board)
-    board.isGroupedByState -> stateListItems(board)
-    else -> projectListItems(board)
-}
-
-private fun changeListItems(board: WorktreeBoard): List<ListItem> {
-    val notices = board.shownHolders
-        .filter { it.holder.hasNotice || it.holder.loadState !is ProjectLoadState.Loaded }
-        .map(::noticeItem)
-    val view = board.changeView
-    val groups = view.groups.flatMap { group ->
-        listOf<ListItem>(ListItem.ChangeHeader(group)) + if (group.collapsed) emptyList() else group.entries.map(ListItem::ChangeRow)
-    }
-    val ungrouped = if (view.ungrouped.isEmpty()) {
-        emptyList()
-    } else {
-        listOf<ListItem>(ListItem.UngroupedHeader(view.ungrouped.size)) + view.ungrouped.map(ListItem::ChangeRow)
-    }
-    return notices + groups + ungrouped
-}
-
-private fun stateListItems(board: WorktreeBoard): List<ListItem> {
-    val notices = board.shownHolders.filter { it.holder.hasNotice }.map(::noticeItem)
-    return notices + board.stateGroups.flatMap { group ->
-        listOf<ListItem>(ListItem.StateHeader(group)) + if (group.collapsed) emptyList() else group.items.flatMap { stateRowItems(group, it) }
-    }
-}
-
-private fun noticeItem(shown: ProjectHolder): ListItem =
-    ListItem.GroupState(WorktreeGroup(shown.project, shown.holder, emptyList(), collapsed = false), showsProjectName = true)
-
-private fun stateRowItems(group: StateGroup<StateItem>, item: StateItem): List<ListItem> = when (item) {
-    is StateItem.Single -> listOf(ListItem.StateRow(group, item.entry))
-    is StateItem.Change -> listOf<ListItem>(ListItem.ActiveChange(item.group, item.expanded)) +
-        if (item.expanded) item.group.entries.map(ListItem::ChangeChild) else emptyList()
-}
-
-private fun projectListItems(board: WorktreeBoard): List<ListItem> = board.groups.flatMap { group ->
-    buildList {
-        if (!board.isFiltered) add(ListItem.Header(group))
-        val holder = group.holder
-        if (group.collapsed) {
-            if (holder.hasNotice) add(ListItem.GroupState(group, showsProjectName = true))
-            return@buildList
-        }
-        if (holder.hasGroupState) add(ListItem.GroupState(group))
-        group.worktrees.forEach { add(ListItem.WorktreeItem(group, it)) }
-    }
-}
-
-private val ProjectWorktrees.hasNotice: Boolean
-    get() = loadState is ProjectLoadState.Failed || error != null || cleanupIssues != null || cleanupAgents.hasNotice || herdrCloseFailures.isNotEmpty() || orcaCloseFailures.isNotEmpty() || herdrApp.closeFailures.isNotEmpty() ||
-        headlessStopFailures.isNotEmpty() || resourceReleases.failures.isNotEmpty() ||
-        keptBranchNotice != null
-
-private val ProjectWorktrees.hasGroupState: Boolean
-    get() = loadState !is ProjectLoadState.Loaded || hasNotice
 
 @Composable
 private fun ProjectGroupHeader(
@@ -624,6 +491,7 @@ internal fun StateGroupKind.label(strings: Strings): String = when (this) {
 @Composable
 private fun WorktreeRowFor(
     board: WorktreeBoard,
+    sessionFocus: SessionKeyboardFocus,
     project: Project,
     holder: ProjectWorktrees,
     worktree: Worktree,
@@ -673,6 +541,7 @@ private fun WorktreeRowFor(
             holder.copyLaunchCommand(worktree)
         },
         contextMenu = worktreeContextMenu(holder, worktree),
+        sessions = sessionsToggle(board, holder, worktree, sessionFocus),
         onOpenGroupTag = groupTagOpener(groupTag, onOpenGroup),
         onFocusAgent = {
             board.select(ref)

@@ -41,6 +41,8 @@ jobs:
           .github/tests/install-komac-test.sh
           .github/tests/scoop-manifests-test.sh
           .github/tests/workflow-supply-chain-test.sh
+          .github/tests/tag-release-commit-test.sh
+          .github/tests/create-draft-release-test.sh
 
       - name: Check who publishes the actions
         shell: bash

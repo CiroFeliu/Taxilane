@@ -317,6 +317,8 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
     override val orcaPortsTitle = "Escuchando, según Orca"
     override fun agentInRunner(runner: RunnerId) = "en ${runner.displayName}"
     override val clickToFocus = "clic para enfocar"
+    override val showSessions = "Mostrar sus sesiones"
+    override val hideSessions = "Ocultar sus sesiones"
     override fun agentStateSource(source: AgentStateSource?) = if (source == null) "Solo se ha encontrado su proceso" else when (source) {
         AgentStateSource.HERDR -> "Estado de Herdr"
         AgentStateSource.ORCA -> "Estado de Orca"
