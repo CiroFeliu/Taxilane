@@ -33,12 +33,13 @@ class DetectAgentsAfterFailedScanTest {
 
     private val failing = mutableSetOf<String>()
     private var processes = "500 claude"
+    private var lsofExitCode = 0
     private var workingDirectories = "p500\ncclaude\nfcwd\nn${task.path}"
 
     private val executor = FakeShellCommandExecutor { command ->
         when {
             command.first() in failing -> failure(command, exitCode = 127)
-            command.first() == "lsof" -> success(command, stdout = workingDirectories)
+            command.first() == "lsof" -> success(command, stdout = workingDirectories).copy(exitCode = lsofExitCode)
             command.last() == "pid=,comm=" -> success(command, stdout = processes)
             else -> success(command, stdout = gradleShell)
         }
@@ -72,6 +73,22 @@ class DetectAgentsAfterFailedScanTest {
             assertNull(last.scanFailure)
             assertEquals(1, store.list(task.path).size)
         }
+    }
+
+    @Test
+    fun `lsof finding no process keeps the last known agents and the session records`() = runTest {
+        val store = store(AgentState.BLOCKED)
+        val detect = useCase(store)
+        val first = detect.detect(searches, AgentDetection.NONE).getOrThrow()
+
+        lsofExitCode = 1
+        workingDirectories = ""
+        val failed = detect.detect(searches, first).getOrThrow()
+
+        assertEquals(setOf(task.path), first.agents.keys)
+        assertEquals(first.agents, failed.agents)
+        assertIs<WorktreeError.ProcessListingFailed>(failed.scanFailure)
+        assertEquals(1, store.list(task.path).size)
     }
 
     @Test

@@ -22,6 +22,7 @@ import dev.taxilane.domain.model.RepositoryApprovalSubject
 import dev.taxilane.domain.model.BranchOption
 import dev.taxilane.domain.model.BranchType
 import dev.taxilane.domain.model.ShellQuoting
+import dev.taxilane.domain.model.printable
 import dev.taxilane.domain.model.withoutLocalTwins
 import dev.taxilane.ui.components.DialogSize
 import dev.taxilane.ui.components.DropdownSelector
@@ -136,24 +137,24 @@ internal fun RepositoryApprovalStep(request: DialogRepositoryApproval.Request, a
 @Composable
 fun ApprovalSubjectLines(subject: RepositoryApprovalSubject, strings: Strings) {
     subject.commands.forEach { command ->
-        Text(ShellQuoting.posixCommand(command), style = TaxilaneTheme.typography.data)
+        Text(ShellQuoting.shownCommand(command), style = TaxilaneTheme.typography.data)
     }
     if (subject.variables.isNotEmpty()) {
         Text(strings.approvalVariablesTitle, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = Spacing.xs))
         subject.variables.forEach { (name, template) ->
-            Text("$name = $template", style = TaxilaneTheme.typography.data)
+            Text("${printable(name)} = ${printable(template)}", style = TaxilaneTheme.typography.data)
         }
     }
     subject.envFile?.let { envFile ->
-        Text(strings.approvalEnvFile(envFile), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = Spacing.xs))
+        Text(strings.approvalEnvFile(printable(envFile)), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = Spacing.xs))
     }
     if (subject.pools.isNotEmpty()) {
         Text(strings.approvalPoolsTitle, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = Spacing.xs))
         subject.pools.forEach { pool ->
-            Text(strings.approvalPool(pool.name, pool.max), style = MaterialTheme.typography.bodySmall)
-            Text("acquire: ${ShellQuoting.posixCommand(pool.acquireSource)}", style = TaxilaneTheme.typography.data)
-            pool.releaseSource?.let { Text("release: ${ShellQuoting.posixCommand(it)}", style = TaxilaneTheme.typography.data) }
-            pool.variables.forEach { Text("${it.name} = ${it.template.source}", style = TaxilaneTheme.typography.data) }
+            Text(strings.approvalPool(printable(pool.name), pool.max), style = MaterialTheme.typography.bodySmall)
+            Text("acquire: ${ShellQuoting.shownCommand(pool.acquireSource)}", style = TaxilaneTheme.typography.data)
+            pool.releaseSource?.let { Text("release: ${ShellQuoting.shownCommand(it)}", style = TaxilaneTheme.typography.data) }
+            pool.variables.forEach { Text("${printable(it.name)} = ${printable(it.template.source)}", style = TaxilaneTheme.typography.data) }
         }
     }
     if (subject.nodeInstall) {

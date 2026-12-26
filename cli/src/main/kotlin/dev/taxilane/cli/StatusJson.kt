@@ -45,9 +45,10 @@ val WorktreeOrigin.label: String
         WorktreeOrigin.OTHER -> "other"
     }
 
-fun statusJson(repository: String, mainBranch: String?, entries: List<WorktreeEntry>): JsonObject = buildJsonObject {
+fun statusJson(repository: String, mainBranch: String?, entries: List<WorktreeEntry>, agentsProblem: String? = null): JsonObject = buildJsonObject {
     put("repository", repository)
     put("mainBranch", mainBranch)
+    agentsProblem?.let { put("agentsProblem", it) }
     put("worktrees", buildJsonArray { entries.forEach { add(worktreeJson(it)) } })
 }
 

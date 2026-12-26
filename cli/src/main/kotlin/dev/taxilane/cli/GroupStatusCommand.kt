@@ -35,7 +35,9 @@ internal class GroupStatusCommand(
     }
 
     private fun printOnce(multirepo: Multirepo, state: MultirepoState, json: Boolean): Int {
-        if (json) out.append(groupStatusJson(multirepo, state).compact()).append('\n') else printLines(state)
+        val problem = agentsProblem(state.detection)
+        if (json) out.append(groupStatusJson(multirepo, state, problem).compact()).append('\n') else printLines(state)
+        noteUncheckedAgents(err, problem)
         return TaxilaneCli.EXIT_OK
     }
 

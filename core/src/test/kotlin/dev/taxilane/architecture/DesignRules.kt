@@ -49,28 +49,32 @@ object ModelVocabulary {
 
 object RunnerConstruction {
 
+    private const val RUNNER_PIECES = """\w+AgentLauncher|Open\w+In(?:HerdrApp|Herdr|Orca)UseCase"""
+
     fun runners(tree: SourceTree): Set<String> = tree.kotlinSources.filter { it.isProduction }
         .flatMap { Declarations.classes(it) }
         .filter { declaration -> declaration.supertypes.any { it.substringAfterLast('.') == "AgentRunner" } }
         .map { it.name }
         .toSet()
 
-    fun violations(tree: SourceTree, exceptions: Set<String>): List<String> {
+    fun violations(tree: SourceTree): List<String> {
         val runners = runners(tree)
-        if (runners.isEmpty()) return exceptions.map { stale(it, "no longer constructs a runner, remove it from the runner construction exceptions") }
-        val names = runners.joinToString("|")
+        val outsideEngine = tree.kotlinSources.filter { it.isProduction && !it.packageName.isInPackage(ENGINE_PACKAGE) }
+        val built = if (runners.isEmpty()) emptyList() else constructions(outsideEngine, runners.joinToString("|"), "runners are constructed only in the engine")
+        val outsideCore = tree.kotlinSources.filter { it.isProduction && it.module != "core" }
+        return built + constructions(outsideCore, RUNNER_PIECES, "open through a runner of the engine's AgentRunnerFactory")
+    }
+
+    private fun constructions(sources: List<KotlinSource>, names: String, advice: String): List<String> {
         val construction = Regex("""(?<!\w)(?<!class )($names)\s*\(|::($names)\b""")
-        val found = tree.kotlinSources.filter { it.isProduction && !it.packageName.isInPackage(ENGINE_PACKAGE) }.flatMap { source ->
+        return sources.flatMap { source ->
             source.scanned.code.withIndex().flatMap { (index, code) ->
-                construction.findAll(code).map { Triple(source, index + 1, it.groupValues[1].ifEmpty { it.groupValues[2] }) }
+                construction.findAll(code).map { match ->
+                    val name = match.groupValues[1].ifEmpty { match.groupValues[2] }
+                    "${source.location(index + 1)}: constructs $name; $advice"
+                }
             }
         }
-        val unlisted = found.filterNot { (source, _, _) -> source.path in exceptions }
-            .map { (source, line, runner) -> "${source.location(line)}: constructs $runner; runners are constructed only in the engine" }
-        val paths = found.map { it.first.path }.toSet()
-        val staleEntries = exceptions.filterNot { it in paths }
-            .map { stale(it, "no longer constructs a runner, remove it from the runner construction exceptions") }
-        return unlisted + staleEntries
     }
 
     private fun String.isInPackage(packageName: String): Boolean = this == packageName || startsWith("$packageName.")

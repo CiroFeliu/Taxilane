@@ -57,7 +57,7 @@ sealed class WorktreeError(override val message: String, cause: Throwable? = nul
         WorktreeError("$path is not a linked worktree of this repository")
 
     class InvalidRepositoryConfig(val path: String, val detail: String?) :
-        WorktreeError("Can't read $path" + if (detail.isNullOrBlank()) "" else ": $detail")
+        WorktreeError("Can't read ${printable(path)}" + if (detail.isNullOrBlank()) "" else ": ${printable(detail)}")
 
     class RepositoryConfigChanged(val path: String) :
         WorktreeError("$path changed on disk since it was read")

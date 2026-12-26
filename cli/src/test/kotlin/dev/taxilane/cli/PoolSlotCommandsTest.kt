@@ -393,6 +393,22 @@ class PoolSlotCommandsTest {
     }
 
     @Test
+    fun `trust shows the invisible characters of a pool's commands escaped and json keeps them`() {
+        val command = listOf("up", "a\u202Eb")
+        val hidden = db.copy(acquire = command.map(::parsePoolTemplate), release = command.map(::parsePoolTemplate))
+        trust = FakeRepositoryTrust()
+        provisioning = FakeRepositoryProvisioningSource(mapOf(base to RepositoryProvisioning(pools = listOf(hidden))))
+
+        assertEquals(0, run("trust", "--yes", workingDirectory = base), err.toString())
+        assertTrue("    acquire: up 'a\\u202eb'\n    release: up 'a\\u202eb'\n" in out, out.toString())
+
+        out.clear()
+        assertEquals(0, run("trust", "--json", workingDirectory = base), err.toString())
+        val pool = json().getValue("pools").jsonArray.single().jsonObject
+        assertEquals(command, pool.getValue("acquire").jsonArray.map { it.jsonPrimitive.content })
+    }
+
+    @Test
     fun `removing a worktree reports a failing release and frees the slot`() {
         holding(admin2, task2)
         failing += "./scripts/db-down.sh"

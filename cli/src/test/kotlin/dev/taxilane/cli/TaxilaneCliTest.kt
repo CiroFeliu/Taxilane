@@ -3668,6 +3668,28 @@ class TaxilaneCliTest {
     }
 
     @Test
+    fun `trust and the approval prompt show a command's invisible characters escaped`() {
+        val hidden = FakeRepositoryProvisioningSource(mapOf(base to RepositoryProvisioning(postCreateCommands = listOf(listOf("sh", "-c", "a\u202Eb\nc")))))
+        val shown = "  sh -c 'a\\u202eb\\u000ac'\n"
+
+        assertEquals(0, cli(linkingExecutor(), provisioning = hidden, trust = FakeRepositoryTrust(), answer = "n").run(listOf("trust")), err.toString())
+        assertTrue(out.contains(shown), out.toString())
+
+        cli(linkingExecutor(), provisioning = hidden, trust = FakeRepositoryTrust(), answer = "n").run(listOf("new", "TASK-8"))
+        assertTrue(err.contains(shown), err.toString())
+    }
+
+    @Test
+    fun `trust json keeps a command's exact characters`() {
+        val command = listOf("sh", "-c", "a\u202Eb\nc")
+        val hidden = FakeRepositoryProvisioningSource(mapOf(base to RepositoryProvisioning(postCreateCommands = listOf(command))))
+
+        assertEquals(0, cli(linkingExecutor(), provisioning = hidden, trust = FakeRepositoryTrust()).run(listOf("trust", "--json")), err.toString())
+
+        assertEquals(command, jsonOut().getValue("commands").jsonArray.single().jsonArray.map { (it as JsonPrimitive).content })
+    }
+
+    @Test
     fun `trust asks on a console and approves only on yes`() {
         val declined = FakeRepositoryTrust()
         cli(linkingExecutor(), provisioning = linkingProvisioning, trust = declined, answer = "n").run(listOf("trust"))

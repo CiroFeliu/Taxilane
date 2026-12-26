@@ -27,7 +27,7 @@ class StatusJsonReferenceTest {
         statusProblem = "git failed",
     )
 
-    private val output: JsonObject = statusJson("/repo", "main", listOf(entry))
+    private val output: JsonObject = statusJson("/repo", "main", listOf(entry), agentsProblem = "ps failed")
 
     private val worktree: JsonObject = output.getValue("worktrees").jsonArray.single().jsonObject
 
