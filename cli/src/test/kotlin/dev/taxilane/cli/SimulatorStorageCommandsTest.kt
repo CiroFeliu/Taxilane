@@ -1,5 +1,6 @@
 package dev.taxilane.cli
 
+import dev.taxilane.engine.fakeEngine
 import dev.taxilane.domain.FakeAndroidSdk
 import dev.taxilane.domain.FakeAppleSimulators
 import dev.taxilane.domain.FakeDerivedDataSource
@@ -22,7 +23,6 @@ import dev.taxilane.domain.model.SimulatorDevice
 import dev.taxilane.domain.model.SimulatorRuntime
 import dev.taxilane.domain.model.SimulatorRuntimeImage
 import dev.taxilane.domain.model.SimulatorState
-import dev.taxilane.engine.TaxilaneEngine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
@@ -60,7 +60,7 @@ class SimulatorStorageCommandsTest {
     }
 
     private fun cli() = TaxilaneCli(
-        engine = TaxilaneEngine(
+        engine = fakeEngine(
             cliEnginePorts(
                 executor = executor,
                 fileManager = FakeFileManager(),

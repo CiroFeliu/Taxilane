@@ -1,7 +1,6 @@
 package dev.taxilane.domain.usecase
 
 import dev.taxilane.domain.io.OrcaClient
-import dev.taxilane.domain.model.AGENT_START_SECONDS
 import dev.taxilane.domain.model.ClaudeSession
 import dev.taxilane.domain.model.OrcaOpening
 import dev.taxilane.domain.model.OrcaOutcome
@@ -17,15 +16,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 
 class OrcaAgentLauncher(
     private val orca: OrcaClient,
-    private val naming: ClaudeSessionNaming = ClaudeSessionNaming(),
+    private val naming: ClaudeSessionNaming,
+    private val timeout: Duration,
+    val takesFocus: Boolean,
     val samePath: (String, String) -> Boolean = ::sameDirectory,
-    private val timeout: Duration = AGENT_START_SECONDS.seconds,
     private val pollInterval: Duration = 500.milliseconds,
-    val takesFocus: Boolean = true,
 ) {
     private val liveOutcome = if (takesFocus) OrcaOutcome.FOCUSED else OrcaOutcome.ALREADY_OPEN
 

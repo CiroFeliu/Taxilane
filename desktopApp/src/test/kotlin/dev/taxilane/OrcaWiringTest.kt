@@ -1,5 +1,6 @@
 package dev.taxilane
 
+import dev.taxilane.engine.fakeEngine
 import dev.taxilane.domain.FakeOrcaClient
 import dev.taxilane.domain.FakePhysicalDeviceLeaseStore
 import dev.taxilane.domain.FakePhysicalDevices
@@ -19,7 +20,6 @@ import dev.taxilane.domain.model.PhysicalDeviceListing
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.Worktree
 import dev.taxilane.engine.AgentRunnerFactory
-import dev.taxilane.engine.TaxilaneEngine
 import dev.taxilane.engine.fakeEnginePorts
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -47,7 +47,7 @@ class OrcaWiringTest {
         override suspend fun respond(command: List<String>, workingDirectory: String?) =
             FakeShellCommandExecutor.success(command, "$admin\n$repository/.git\n")
     }
-    private val engine = TaxilaneEngine(
+    private val engine = fakeEngine(
         fakeEnginePorts(
             executor = git,
             trust = FakeRepositoryTrust(approvesEverything = true),

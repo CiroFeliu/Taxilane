@@ -1,5 +1,6 @@
 package dev.taxilane.cli
 
+import dev.taxilane.engine.fakeEngineOptions
 import dev.taxilane.domain.FakeAndroidSdk
 import dev.taxilane.domain.FakeAppleSimulators
 import dev.taxilane.domain.FakeCustomPoolLeaseStore
@@ -36,7 +37,6 @@ import dev.taxilane.domain.model.WaitTicket
 import dev.taxilane.domain.model.customPoolTicketRequest
 import dev.taxilane.domain.model.parsePoolTemplate
 import dev.taxilane.domain.model.toLocalClockTime
-import dev.taxilane.engine.EngineOptions
 import dev.taxilane.engine.TaxilaneEngine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -145,7 +145,7 @@ class PoolSlotCommandsTest {
                 deviceLeases = FakePhysicalDeviceLeaseStore(),
                 poolLeases = leases,
             ),
-            EngineOptions(clock = { now }, pauseWhileWaiting = { pause -> now += pause }),
+            fakeEngineOptions(clock = { now }, pauseWhileWaiting = { pause -> now += pause }),
         ),
         workingDirectory = workingDirectory,
         out = out,

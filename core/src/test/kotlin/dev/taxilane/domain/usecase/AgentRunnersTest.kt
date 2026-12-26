@@ -46,9 +46,17 @@ class AgentRunnersTest {
 
     private suspend fun group() = DetectGroupsUseCase(world.git)(world.members()).groups.single()
 
-    private fun herdr(client: FakeHerdrClient) = HerdrAgentRunner(client, resolveEnvironment)
+    private fun herdr(client: FakeHerdrClient) = HerdrAgentRunner(client, resolveEnvironment, herdrLauncher(client))
 
-    private fun orca(client: FakeOrcaClient) = OrcaAgentRunner(client, resolveEnvironment, OrcaAgentLauncher(client, samePath = samePath), usesPowerShell = false)
+    private fun orca(client: FakeOrcaClient, emulator: String? = null, simulator: String? = null) = OrcaAgentRunner(
+        client,
+        resolveEnvironment,
+        orcaLauncher(client, samePath = samePath),
+        usesPowerShell = false,
+        runningEmulator = { _, _ -> emulator },
+        runningSimulator = { _, _ -> simulator },
+        heldPhysicalDevice = { null },
+    )
 
     @Test
     fun `every Herdr and Orca outcome maps to the runner's outcome`() {
@@ -116,7 +124,7 @@ class AgentRunnersTest {
     @Test
     fun `a worktree opened in Orca reports the simulator it shows`() = runTest {
         val client = FakeOrcaClient()
-        val runner = OrcaAgentRunner(client, resolveEnvironment, OrcaAgentLauncher(client, samePath = samePath), usesPowerShell = false, runningSimulator = { _, _ -> "SIM-UDID-1" })
+        val runner = orca(client, simulator = "SIM-UDID-1")
 
         val opening = runner.openWorktree(world.appProject.config, Worktree(appTask, "feature/TASK-1")).getOrThrow()
 
@@ -128,14 +136,7 @@ class AgentRunnersTest {
     @Test
     fun `a worktree opened in Orca with both devices running reports them skipped`() = runTest {
         val client = FakeOrcaClient()
-        val runner = OrcaAgentRunner(
-            client,
-            resolveEnvironment,
-            OrcaAgentLauncher(client, samePath = samePath),
-            usesPowerShell = false,
-            runningEmulator = { _, _ -> "emulator-5556" },
-            runningSimulator = { _, _ -> "SIM-UDID-1" },
-        )
+        val runner = orca(client, emulator = "emulator-5556", simulator = "SIM-UDID-1")
 
         val opening = runner.openWorktree(world.appProject.config, Worktree(appTask, "feature/TASK-1")).getOrThrow()
 

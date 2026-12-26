@@ -1,8 +1,8 @@
 package dev.taxilane.cli
 
+import dev.taxilane.engine.fakeEngine
 import dev.taxilane.domain.model.AvdProblem
 import dev.taxilane.domain.model.AvdFailure
-import dev.taxilane.engine.TaxilaneEngine
 import dev.taxilane.domain.ScriptedShellCommandExecutor
 import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.model.FlutterProvider
@@ -219,7 +219,7 @@ class TaxilaneCliTest {
         runner: dev.taxilane.domain.io.ToolPreferenceRepository = FakeToolPreferenceRepository(),
         onShutdown: (Thread) -> () -> Unit = { hook -> Runtime.getRuntime().addShutdownHook(hook); { Runtime.getRuntime().removeShutdownHook(hook) } },
     ) = TaxilaneCli(
-        engine = TaxilaneEngine(
+        engine = fakeEngine(
             cliEnginePorts(
                 executor = executor,
                 fileManager = fileManager,

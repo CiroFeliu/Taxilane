@@ -1,6 +1,6 @@
 package dev.taxilane.cli
 
-import dev.taxilane.engine.EngineOptions
+import dev.taxilane.engine.fakeEngineOptions
 import dev.taxilane.engine.TaxilaneEngine
 import dev.taxilane.domain.FakeAndroidSdk
 import dev.taxilane.domain.FakeAppleSimulators
@@ -151,7 +151,7 @@ class DeviceCommandsTest {
                 deviceInventory = inventory,
                 deviceLeases = leases,
             ),
-            EngineOptions(
+            fakeEngineOptions(
                 clock = { now },
                 pauseWhileWaiting = { pause ->
             now += pause
@@ -482,7 +482,7 @@ class DeviceCommandsTest {
                         deviceInventory = inventory,
                         deviceLeases = leases,
                     ),
-                    EngineOptions(
+                    fakeEngineOptions(
                         clock = { now },
                     ),
                 ),

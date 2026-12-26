@@ -60,7 +60,7 @@ class OpenInAppsWithoutFocusTest {
     private fun herdrApp(app: FakeHerdrAppClient): AgentRunner = HerdrAppAgentRunner(
         app,
         resolveEnvironment,
-        HerdrAppAgentLauncher(
+        herdrAppLauncher(
             app,
             usesPowerShell = false,
             inside = { path, root -> path == root || path.startsWith("$root/") },
@@ -77,7 +77,7 @@ class OpenInAppsWithoutFocusTest {
     ): AgentRunner = OrcaAgentRunner(
         client,
         resolveEnvironment,
-        OrcaAgentLauncher(client, naming, samePath = { first, second -> first == second }, takesFocus = false),
+        orcaLauncher(client, naming, samePath = { first, second -> first == second }, takesFocus = false),
         usesPowerShell = false,
         runningEmulator = { _, _ -> emulator },
         runningSimulator = { _, _ -> simulator },

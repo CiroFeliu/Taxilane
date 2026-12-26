@@ -1,5 +1,6 @@
 package dev.taxilane.cli
 
+import dev.taxilane.engine.fakeEngine
 import dev.taxilane.domain.FakeAndroidSdk
 import dev.taxilane.domain.FakeAppleSimulators
 import dev.taxilane.domain.FakeDerivedDataSource
@@ -20,7 +21,6 @@ import dev.taxilane.domain.io.HotMcpLaunchReader
 import dev.taxilane.domain.model.DesktopAppProvider
 import dev.taxilane.domain.model.RepositoryProviders
 import dev.taxilane.domain.model.RepositoryProvisioning
-import dev.taxilane.engine.TaxilaneEngine
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -82,7 +82,7 @@ class McpCommandsTest {
             workingDirectory = workingDirectory,
             environment = environment,
         ).copy(hotMcpLaunchReader = launchReader)
-        return TaxilaneCli(TaxilaneEngine(ports), workingDirectory, out, err, environment = environment)
+        return TaxilaneCli(fakeEngine(ports), workingDirectory, out, err, environment = environment)
     }
 
     @Test

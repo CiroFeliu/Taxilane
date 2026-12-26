@@ -1,5 +1,6 @@
 package dev.taxilane.cli
 
+import dev.taxilane.engine.fakeEngine
 import dev.taxilane.domain.FakeAndroidSdk
 import dev.taxilane.domain.FakeAppleSimulators
 import dev.taxilane.domain.FakeDerivedDataSource
@@ -20,7 +21,6 @@ import dev.taxilane.domain.model.Project
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.RepositoryProvisioning
 import dev.taxilane.domain.model.ResourceSettings
-import dev.taxilane.engine.TaxilaneEngine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -141,7 +141,7 @@ class OverlapCommandTest {
         executor: RepositoryGit = git(),
         provisioning: FakeRepositoryProvisioningSource = FakeRepositoryProvisioningSource(),
     ) = TaxilaneCli(
-        engine = TaxilaneEngine(
+        engine = fakeEngine(
             cliEnginePorts(
                 executor = executor,
                 fileManager = FakeFileManager(existing = listOf(base, task1, task2, task3, review)),

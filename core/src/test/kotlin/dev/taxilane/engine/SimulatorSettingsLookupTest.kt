@@ -19,7 +19,7 @@ class SimulatorSettingsLookupTest {
 
     private fun project(base: String) = Project("1", "main-repo", ProjectConfig(base, "", emptyList(), simulator = settings))
 
-    private fun engine(projects: ProjectRepository) = TaxilaneEngine(fakeEnginePorts(projectRepository = projects))
+    private fun engine(projects: ProjectRepository) = fakeEngine(fakeEnginePorts(projectRepository = projects))
 
     @Test
     fun `a project registered through a symbolic link keeps its simulator settings`() {

@@ -1,5 +1,11 @@
 package dev.taxilane.engine
 
+import dev.taxilane.domain.io.HotMcpLaunchReader
+import dev.taxilane.domain.io.HerdrAppPreferenceRepository
+import dev.taxilane.domain.io.HerdrAppWorktreeStore
+import dev.taxilane.domain.io.HerdrAppConfigSource
+import dev.taxilane.domain.io.HerdrAppClient
+import dev.taxilane.domain.model.HostOs
 import dev.taxilane.domain.FakeAgentSessionStore
 import dev.taxilane.domain.FakeAndroidCli
 import dev.taxilane.domain.FakeAndroidCliPreferences
@@ -126,6 +132,12 @@ fun fakeEnginePorts(
     androidCli: AndroidCli = FakeAndroidCli(),
     androidCliPreferences: AndroidCliPreferenceRepository = FakeAndroidCliPreferences(),
     dyldCaches: DyldCacheSource = DyldCacheSource.NONE,
+    hostOs: HostOs = HostOs.MACOS,
+    herdrApp: HerdrAppClient = HerdrAppClient.NONE,
+    herdrAppConfig: HerdrAppConfigSource = HerdrAppConfigSource.NONE,
+    herdrAppWorktrees: HerdrAppWorktreeStore = HerdrAppWorktreeStore.NONE,
+    herdrAppPreferences: HerdrAppPreferenceRepository = HerdrAppPreferenceRepository.NONE,
+    hotMcpLaunchReader: HotMcpLaunchReader = HotMcpLaunchReader.NONE,
 ): EnginePorts = EnginePorts(
     executor = executor,
     fileManager = fileManager,
@@ -172,4 +184,10 @@ fun fakeEnginePorts(
     androidCli = androidCli,
     androidCliPreferences = androidCliPreferences,
     dyldCaches = dyldCaches,
+    hostOs = hostOs,
+    herdrApp = herdrApp,
+    herdrAppConfig = herdrAppConfig,
+    herdrAppWorktrees = herdrAppWorktrees,
+    herdrAppPreferences = herdrAppPreferences,
+    hotMcpLaunchReader = hotMcpLaunchReader,
 )

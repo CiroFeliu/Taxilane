@@ -1,5 +1,6 @@
 package dev.taxilane.cli
 
+import dev.taxilane.engine.fakeEngine
 import dev.taxilane.domain.FakeAndroidSdk
 import dev.taxilane.domain.FakeAppleSimulators
 import dev.taxilane.domain.FakeDerivedDataSource
@@ -20,7 +21,6 @@ import dev.taxilane.domain.model.MultirepoDeclaration
 import dev.taxilane.domain.model.Project
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.ResourceSettings
-import dev.taxilane.engine.TaxilaneEngine
 
 internal class MultirepoStatusFixture {
 
@@ -58,7 +58,7 @@ internal class MultirepoStatusFixture {
 
     fun repositoryNamed(path: String): FakeGitRepositories.Repository = git.repositories.single { it.base == path }
 
-    fun engine() = TaxilaneEngine(
+    fun engine() = fakeEngine(
         cliEnginePorts(
             executor = git,
             fileManager = files,

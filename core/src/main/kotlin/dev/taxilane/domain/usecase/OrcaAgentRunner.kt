@@ -4,7 +4,6 @@ import dev.taxilane.domain.io.AgentRunner
 import dev.taxilane.domain.io.OrcaClient
 import dev.taxilane.domain.model.AgentLaunchConfig
 import dev.taxilane.domain.model.GroupRunnerOpening
-import dev.taxilane.domain.model.HostOs
 import dev.taxilane.domain.model.Multirepo
 import dev.taxilane.domain.model.OrcaOpening
 import dev.taxilane.domain.model.OrcaOutcome
@@ -18,11 +17,11 @@ import dev.taxilane.domain.model.WorktreeGroup
 class OrcaAgentRunner(
     private val orca: OrcaClient,
     private val resolveEnvironment: ResolveWorktreeEnvironmentUseCase,
-    private val launcher: OrcaAgentLauncher = OrcaAgentLauncher(orca),
-    private val usesPowerShell: Boolean = HostOs.current().isWindows,
-    private val runningEmulator: suspend (ProjectConfig, String) -> String? = { _, _ -> null },
-    private val runningSimulator: suspend (ProjectConfig, String) -> String? = { _, _ -> null },
-    private val heldPhysicalDevice: suspend (String) -> String? = { null },
+    private val launcher: OrcaAgentLauncher,
+    private val usesPowerShell: Boolean,
+    private val runningEmulator: suspend (ProjectConfig, String) -> String?,
+    private val runningSimulator: suspend (ProjectConfig, String) -> String?,
+    private val heldPhysicalDevice: suspend (String) -> String?,
 ) : AgentRunner {
 
     override val id: RunnerId = RunnerId.ORCA

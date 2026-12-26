@@ -1,5 +1,6 @@
 package dev.taxilane.cli
 
+import dev.taxilane.engine.fakeEngineOptions
 import dev.taxilane.domain.FakeAndroidSdk
 import dev.taxilane.domain.FakeAppleSimulators
 import dev.taxilane.domain.FakeDerivedDataSource
@@ -24,7 +25,6 @@ import dev.taxilane.domain.model.EmulatorProvider
 import dev.taxilane.domain.model.RepositoryProviders
 import dev.taxilane.domain.model.RepositoryProvisioning
 import dev.taxilane.domain.model.ResourceSettings
-import dev.taxilane.engine.EngineOptions
 import dev.taxilane.engine.TaxilaneEngine
 import dev.taxilane.infrastructure.LocalAndroidSdk
 import java.nio.file.Files
@@ -143,7 +143,7 @@ class HungEmulatorCommandsTest {
                 processLiveness = FakeProcessLiveness(),
                 physicalDevices = emptyList(),
             ),
-            EngineOptions(clock = { Instant.parse("2026-01-05T14:00:00Z") }),
+            fakeEngineOptions(clock = { Instant.parse("2026-01-05T14:00:00Z") }),
         ),
         workingDirectory = workingDirectory,
         out = out,

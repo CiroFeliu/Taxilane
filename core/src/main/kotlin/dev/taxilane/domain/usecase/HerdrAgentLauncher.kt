@@ -2,13 +2,11 @@ package dev.taxilane.domain.usecase
 
 import dev.taxilane.domain.io.ClaudeSessionRegistry
 import dev.taxilane.domain.io.HerdrClient
-import dev.taxilane.domain.model.AGENT_START_SECONDS
 import dev.taxilane.domain.model.HerdrOpening
 import dev.taxilane.domain.model.FolderCommand
 import dev.taxilane.domain.model.HerdrPane
 import dev.taxilane.domain.model.HerdrPaneChoice
 import dev.taxilane.domain.model.HerdrShellDirectory
-import dev.taxilane.domain.model.HostOs
 import dev.taxilane.domain.model.HerdrOutcome
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.sameDirectory
@@ -16,15 +14,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 
 class HerdrAgentLauncher(
     private val herdr: HerdrClient,
-    private val timeout: Duration = AGENT_START_SECONDS.seconds,
-    registry: ClaudeSessionRegistry? = null,
-    isClaudeProcessAlive: (Long) -> Boolean = ::isLiveClaudeProcess,
-    private val usesPowerShell: Boolean = HostOs.current().isWindows,
-    val takesFocus: Boolean = true,
+    private val timeout: Duration,
+    registry: ClaudeSessionRegistry?,
+    isClaudeProcessAlive: (Long) -> Boolean,
+    private val usesPowerShell: Boolean,
+    val takesFocus: Boolean,
 ) {
     private val naming = ClaudeSessionNaming(registry, isClaudeProcessAlive, timeout, POLL_INTERVAL)
 

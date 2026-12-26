@@ -22,7 +22,7 @@ class HerdrAgentLauncherTest {
     fun `an agent detected after a few polls is launched`() = runTest {
         val herdr = FakeHerdrClient(panes = listOf(HerdrPane("w1:p1", "w1", "/home/dev/projects/main-repo")), agentDetectedAfterListings = 4)
 
-        val opening = HerdrAgentLauncher(herdr).launch("w1", "w1:p1", "claude", "Claude", HerdrOutcome.OPENED)
+        val opening = herdrLauncher(herdr).launch("w1", "w1:p1", "claude", "Claude", HerdrOutcome.OPENED)
 
         assertEquals(HerdrOpening(HerdrOutcome.OPENED, "w1:p1", "Claude"), opening)
         assertEquals(listOf("w1:p1" to "claude"), herdr.ran)
@@ -34,7 +34,7 @@ class HerdrAgentLauncherTest {
     fun `an agent never detected fails after 10 seconds`() = runTest {
         val herdr = FakeHerdrClient(panes = listOf(HerdrPane("w1:p1", "w1", "/home/dev/projects/main-repo")), startsAgents = false)
 
-        val error = runCatching { HerdrAgentLauncher(herdr).launch("w1", "w1:p1", "claude", "Claude", HerdrOutcome.OPENED) }.exceptionOrNull()
+        val error = runCatching { herdrLauncher(herdr).launch("w1", "w1:p1", "claude", "Claude", HerdrOutcome.OPENED) }.exceptionOrNull()
 
         assertIs<WorktreeError.HerdrAgentNotStarted>(error)
         assertEquals("w1:p1", error.paneId)
@@ -54,7 +54,7 @@ class HerdrAgentLauncherTest {
                 ),
             )
 
-            val opening = HerdrAgentLauncher(herdr).useLiveAgent("w1")
+            val opening = herdrLauncher(herdr).useLiveAgent("w1")
 
             assertEquals(HerdrOpening(HerdrOutcome.FOCUSED, "w1:p2", "claude"), opening)
             assertEquals(listOf("w1:p2"), herdr.focusedAgents)
@@ -66,7 +66,7 @@ class HerdrAgentLauncherTest {
     fun `a workspace without a live agent has nothing to focus`() = runTest {
         val herdr = FakeHerdrClient(panes = listOf(HerdrPane("w1:p1", "w1", "/home/dev/projects/main-repo")))
 
-        assertNull(HerdrAgentLauncher(herdr).useLiveAgent("w1"))
+        assertNull(herdrLauncher(herdr).useLiveAgent("w1"))
         assertTrue(herdr.focusedAgents.isEmpty())
     }
 
@@ -74,7 +74,7 @@ class HerdrAgentLauncherTest {
     fun `the workspace's only pane idle in the folder is reusable`() = runTest {
         val herdr = FakeHerdrClient(panes = listOf(HerdrPane("w1:p1", "w1", "$folder/")))
 
-        assertEquals(HerdrPaneChoice.Reuse("w1:p1"), HerdrAgentLauncher(herdr).paneForAgent("w1", folder))
+        assertEquals(HerdrPaneChoice.Reuse("w1:p1"), herdrLauncher(herdr).paneForAgent("w1", folder))
         assertEquals(listOf("w1:p1"), herdr.processReads)
     }
 
@@ -88,7 +88,7 @@ class HerdrAgentLauncherTest {
             "no pane" to FakeHerdrClient(panes = listOf(HerdrPane("w2:p1", "w2", folder))),
         )
         cases.forEach { (case, herdr) ->
-            assertEquals(HerdrPaneChoice.Split, HerdrAgentLauncher(herdr).paneForAgent("w1", folder), case)
+            assertEquals(HerdrPaneChoice.Split, herdrLauncher(herdr).paneForAgent("w1", folder), case)
             assertTrue(herdr.processReads.isEmpty(), case)
         }
         listOf(
@@ -96,7 +96,7 @@ class HerdrAgentLauncherTest {
             FakeHerdrClient(panes = listOf(idle), unknownProcessPanes = setOf("w1:p1")),
             FakeHerdrClient(panes = listOf(idle.copy(directory = null))),
         ).forEach { herdr ->
-            assertEquals(HerdrPaneChoice.Split, HerdrAgentLauncher(herdr).paneForAgent("w1", folder))
+            assertEquals(HerdrPaneChoice.Split, herdrLauncher(herdr).paneForAgent("w1", folder))
             assertEquals(listOf("w1:p1"), herdr.processReads)
         }
     }
@@ -107,7 +107,7 @@ class HerdrAgentLauncherTest {
         listOf(HerdrShellDirectory.Lost, HerdrShellDirectory.At("/home/dev/projects/other")).forEach { shell ->
             val herdr = FakeHerdrClient(panes = listOf(idle), shellDirectories = mapOf("w1:p1" to shell))
 
-            assertEquals(HerdrPaneChoice.Replace("w1:p1"), HerdrAgentLauncher(herdr).paneForAgent("w1", folder), shell.toString())
+            assertEquals(HerdrPaneChoice.Replace("w1:p1"), herdrLauncher(herdr).paneForAgent("w1", folder), shell.toString())
         }
     }
 
@@ -116,10 +116,10 @@ class HerdrAgentLauncherTest {
         val idle = HerdrPane("w1:p1", "w1", folder)
         val unlisted = mapOf("w1:p1" to HerdrShellDirectory.Unknown)
 
-        assertEquals(HerdrPaneChoice.Reuse("w1:p1"), HerdrAgentLauncher(FakeHerdrClient(panes = listOf(idle), shellDirectories = unlisted)).paneForAgent("w1", folder))
+        assertEquals(HerdrPaneChoice.Reuse("w1:p1"), herdrLauncher(FakeHerdrClient(panes = listOf(idle), shellDirectories = unlisted)).paneForAgent("w1", folder))
         assertEquals(
             HerdrPaneChoice.Reuse("w1:p1"),
-            HerdrAgentLauncher(FakeHerdrClient(panes = listOf(idle.copy(directory = null)), shellDirectories = mapOf("w1:p1" to HerdrShellDirectory.At(folder))))
+            herdrLauncher(FakeHerdrClient(panes = listOf(idle.copy(directory = null)), shellDirectories = mapOf("w1:p1" to HerdrShellDirectory.At(folder))))
                 .paneForAgent("w1", folder),
         )
     }
@@ -130,8 +130,8 @@ class HerdrAgentLauncherTest {
         val posix = FakeHerdrClient(panes = listOf(HerdrPane("w1:p1", "w1", spaced)))
         val windows = FakeHerdrClient(panes = listOf(HerdrPane("w1:p1", "w1", spaced)))
 
-        HerdrAgentLauncher(posix, usesPowerShell = false).launch("w1", "w1:p1", "claude", "Claude", HerdrOutcome.OPENED, folder = spaced)
-        HerdrAgentLauncher(windows, usesPowerShell = true).launch("w1", "w1:p1", "claude", "Claude", HerdrOutcome.OPENED, folder = spaced)
+        herdrLauncher(posix, usesPowerShell = false).launch("w1", "w1:p1", "claude", "Claude", HerdrOutcome.OPENED, folder = spaced)
+        herdrLauncher(windows, usesPowerShell = true).launch("w1", "w1:p1", "claude", "Claude", HerdrOutcome.OPENED, folder = spaced)
 
         assertEquals(listOf("w1:p1" to "cd -- '/home/dev/projects/it'\\''s a TASK-123' && claude"), posix.ran)
         assertEquals(listOf("w1:p1" to "Set-Location -LiteralPath '/home/dev/projects/it''s a TASK-123' -ErrorAction Stop; claude"), windows.ran)
@@ -146,7 +146,7 @@ class HerdrAgentLauncherTest {
         )
 
         val error = runCatching {
-            HerdrAgentLauncher(herdr, usesPowerShell = false).launch("w1", "w1:p1", "claude", "Claude", HerdrOutcome.OPENED, folder = folder)
+            herdrLauncher(herdr, usesPowerShell = false).launch("w1", "w1:p1", "claude", "Claude", HerdrOutcome.OPENED, folder = folder)
         }.exceptionOrNull()
 
         assertIs<WorktreeError.HerdrAgentNotStarted>(error)
@@ -166,7 +166,7 @@ class HerdrAgentLauncherTest {
         listOf(mapOf("w1:p1" to "zsh: command not found: claude"), emptyMap()).forEach { outputs ->
             val herdr = FakeHerdrClient(panes = listOf(HerdrPane("w1:p1", "w1", folder)), startsAgents = false, paneOutputs = outputs)
 
-            val error = runCatching { HerdrAgentLauncher(herdr).launch("w1", "w1:p1", "claude", "Claude", HerdrOutcome.OPENED, folder = folder) }.exceptionOrNull()
+            val error = runCatching { herdrLauncher(herdr).launch("w1", "w1:p1", "claude", "Claude", HerdrOutcome.OPENED, folder = folder) }.exceptionOrNull()
 
             assertIs<WorktreeError.HerdrAgentNotStarted>(error)
             assertNull(error.lostFolder)
@@ -178,7 +178,7 @@ class HerdrAgentLauncherTest {
     private val inFolder = "cd -- '$folder' && "
 
     private fun launcher(herdr: FakeHerdrClient, registry: FakeClaudeSessionRegistry?) =
-        HerdrAgentLauncher(herdr, registry = registry, isClaudeProcessAlive = { it != dead }, usesPowerShell = false)
+        herdrLauncher(herdr, registry = registry, isClaudeProcessAlive = { it != dead }, usesPowerShell = false)
 
     private fun startingRegistry(herdr: FakeHerdrClient, vararg existing: ClaudeSession) =
         FakeClaudeSessionRegistry(existing.toList(), started = herdr::startedClaudeSessions)
@@ -377,7 +377,7 @@ class HerdrAgentLauncherTest {
     fun `a named launch without a folder doesn't wait for the session`() = runTest {
         val herdr = FakeHerdrClient(panes = listOf(HerdrPane("w1:p1", "w1", "/home/dev/projects/main-repo")))
 
-        val opening = HerdrAgentLauncher(herdr).launch("w1", "w1:p1", "claude", "Claude", HerdrOutcome.OPENED, sessionName = "task")
+        val opening = herdrLauncher(herdr).launch("w1", "w1:p1", "claude", "Claude", HerdrOutcome.OPENED, sessionName = "task")
 
         assertEquals(HerdrOpening(HerdrOutcome.OPENED, "w1:p1", "Claude"), opening)
         assertEquals(listOf("w1:p1" to "claude -n task"), herdr.ran)

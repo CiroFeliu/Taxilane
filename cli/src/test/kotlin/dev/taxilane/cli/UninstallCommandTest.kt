@@ -1,5 +1,6 @@
 package dev.taxilane.cli
 
+import dev.taxilane.engine.fakeEngine
 import dev.taxilane.domain.FakeAndroidSdk
 import dev.taxilane.domain.FakeAppleSimulators
 import dev.taxilane.domain.FakeDerivedDataSource
@@ -28,7 +29,6 @@ import dev.taxilane.domain.model.ResourceSettings
 import dev.taxilane.domain.usecase.AgentInstructionsBlock
 import dev.taxilane.domain.usecase.ClaudeCodeHooks
 import dev.taxilane.domain.usecase.CommandLineTool
-import dev.taxilane.engine.TaxilaneEngine
 import dev.taxilane.infrastructure.TaxilaneFiles
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -79,7 +79,7 @@ class UninstallCommandTest {
     ): TaxilaneCli {
         val environment = hostEnvironment(home)
         return TaxilaneCli(
-            engine = TaxilaneEngine(
+            engine = fakeEngine(
                 cliEnginePorts(
                     executor = executor,
                     fileManager = files,
