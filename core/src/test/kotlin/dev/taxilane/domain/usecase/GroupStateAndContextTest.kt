@@ -173,9 +173,9 @@ class GroupStateAndContextTest {
     fun `the multirepo context names the runner in use`() {
         assertTrue("`taxilane open <id> --herdr --no-focus`" in GroupContext(FakeFileManager()).multirepoLines(world.multirepo).last())
         val withOrca = GroupContext(FakeFileManager()).multirepoLines(world.multirepo, RunnerId.ORCA).last()
-        assertTrue("`taxilane open <id> --orca`" in withOrca, withOrca)
+        assertTrue("`taxilane open <id> --orca --no-focus`" in withOrca, withOrca)
         val withApp = GroupContext(FakeFileManager()).multirepoLines(world.multirepo, RunnerId.HERDR_APP).last()
-        assertTrue("`taxilane open <id> --herdr-app`" in withApp, withApp)
+        assertTrue("`taxilane open <id> --herdr-app --no-focus`" in withApp, withApp)
     }
 
     @Test

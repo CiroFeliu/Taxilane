@@ -179,7 +179,7 @@ class WorkflowRulesTest {
         val orca = worktree.copy(runner = RunnerId.ORCA)
         val text = WorkflowRules.sessionStartLines(orca).joinToString("\n")
 
-        assertTrue("`taxilane open <id> --orca`" in text, text)
+        assertTrue("`taxilane open <id> --orca --no-focus`" in text, text)
         assertFalse("--herdr" in text)
         assertTrue(WorkflowRules.forRunner(RunnerId.ORCA).none { "--herdr" in it.text })
         assertEquals(WorkflowRules.all, WorkflowRules.forRunner(RunnerId.HERDR))
@@ -189,22 +189,22 @@ class WorkflowRulesTest {
     fun `with the Herdr app in use the open rules name --herdr-app`() {
         val text = WorkflowRules.sessionStartLines(worktree.copy(runner = RunnerId.HERDR_APP)).joinToString("\n")
 
-        assertTrue("`taxilane open <id> --herdr-app`" in text, text)
+        assertTrue("`taxilane open <id> --herdr-app --no-focus`" in text, text)
         assertTrue(WorkflowRules.forRunner(RunnerId.HERDR_APP).any { "--herdr-app --new" in it.text })
         assertTrue(WorkflowRules.forRunner(RunnerId.HERDR_APP).none { "--herdr`" in it.text || "--herdr " in it.text })
     }
 
     @Test
-    fun `only with Herdr do the open rules leave the person's focus alone`() {
-        val session = WorkflowRules.sessionStartLines(worktree)
-        val guide = WorkflowRules.rulesFor(worktree, WorkflowTopic.PARALLEL).applicable.single { it.id == "parallel.open" }
+    fun `with every runner the open rules leave the person's focus alone`() {
+        RunnerId.entries.forEach { runner ->
+            val context = worktree.copy(runner = runner)
+            val session = WorkflowRules.sessionStartLines(context)
+            val guide = WorkflowRules.rulesFor(context, WorkflowTopic.PARALLEL).applicable.single { it.id == "parallel.open" }
 
-        assertTrue("Open another session with `taxilane open <id> --herdr --no-focus`." in session, session.toString())
-        assertTrue("`taxilane open <id> --herdr --no-focus`" in guide.text, guide.text)
-        assertTrue("leave --no-focus out when the person asks to be taken there" in guide.text, guide.text)
-        listOf(RunnerId.ORCA, RunnerId.HERDR_APP).forEach { runner ->
-            assertTrue(WorkflowRules.forRunner(runner).none { "--no-focus" in it.text })
-            assertTrue(WorkflowRules.sessionStartLines(worktree.copy(runner = runner)).none { "--no-focus" in it })
+            assertTrue("Open another session with `taxilane open <id> --${runner.flag} --no-focus`." in session, session.toString())
+            assertTrue("`taxilane open <id> --${runner.flag} --no-focus`" in guide.text, guide.text)
+            assertTrue("leave --no-focus out when the person asks to be taken there" in guide.text, guide.text)
+            assertEquals(runner != RunnerId.HERDR, "has to be open already; when it's closed, ask the person to open it" in guide.text, guide.text)
         }
     }
 
@@ -214,7 +214,7 @@ class WorkflowRulesTest {
         val orca = WorkflowRules.rulesFor(worktree.copy(runner = RunnerId.ORCA), WorkflowTopic.PARALLEL).applicable.single { it.id == "parallel.open-new" }
 
         assertTrue("`taxilane open <id | path> --herdr --new --no-focus`" in herdr.text, herdr.text)
-        assertTrue("`taxilane open <id | path> --orca --new`" in orca.text, orca.text)
+        assertTrue("`taxilane open <id | path> --orca --new --no-focus`" in orca.text, orca.text)
         assertEquals(WorkflowCondition.RUNNER, herdr.condition)
         assertFalse(WorkflowRules.sessionStartLines(worktree).any { "--new" in it })
         assertFalse(WorkflowRules.sessionStartLines(worktree.copy(runner = RunnerId.ORCA)).any { "--new" in it })

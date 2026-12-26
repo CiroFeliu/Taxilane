@@ -54,7 +54,7 @@ data class OrcaWorktreeUpdate(
 
 data class OrcaTerminal(val handle: String, val worktreePath: String, val title: String? = null, val paneKey: String? = null)
 
-enum class OrcaOutcome { STARTED_AGENT, FOCUSED }
+enum class OrcaOutcome { STARTED_AGENT, FOCUSED, ALREADY_OPEN }
 
 data class OrcaOpening(
     val outcome: OrcaOutcome,

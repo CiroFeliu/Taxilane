@@ -32,7 +32,7 @@ class OpenWorktreeInHerdrAppUseCase(
         val folder = worktree.path
         val exact = normalizePath(folder) == normalizePath(config.baseRepositoryPath)
         val terminals = launcher.terminalsIn(folder, exact)
-        if (!newSession) launcher.focusLiveAgent(terminals, folder, sessionName, terminal)?.let { return@runSuspendCatching it }
+        if (!newSession) launcher.useLiveAgent(terminals, folder, sessionName, terminal)?.let { return@runSuspendCatching it }
         val variables = resolveEnvironment(config.baseRepositoryPath, folder).getOrThrow().variables
         val space = launcher.spaceOf(terminals, folder, exact)
         launcher.start(folder, space, folderName(folder), agent.resolvedCommand(), agent.displayName, sessionName, variables)
@@ -45,7 +45,8 @@ class OpenGroupInHerdrAppUseCase(
     private val launcher: HerdrAppAgentLauncher,
 ) {
     suspend operator fun invoke(group: WorktreeGroup): Result<List<GroupRunnerOpening>> {
-        if (!app.isInstalled()) return Result.failure(HerdrAppError.NotInstalled)
+        val failure = if (app.isInstalled()) launcher.closedFailure() else HerdrAppError.NotInstalled
+        if (failure != null) return Result.failure(failure)
         return Result.success(
             group.worktrees.map { member ->
                 val open = OpenWorktreeInHerdrAppUseCase(member.config, resolveEnvironment, launcher)
@@ -63,7 +64,7 @@ class OpenMultirepoAgentInHerdrAppUseCase(private val launcher: HerdrAppAgentLau
         val folder = multirepo.folder
         val sessionName = multirepoSessionName(multirepo)
         val terminals = launcher.terminalsIn(folder, exact = true)
-        launcher.focusLiveAgent(terminals, folder, sessionName)
+        launcher.useLiveAgent(terminals, folder, sessionName)
             ?: launcher.start(
                 folder,
                 launcher.spaceOf(terminals, folder, exact = true),

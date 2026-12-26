@@ -130,7 +130,7 @@ class ShowEmulatorInOrcaUseCaseTest {
     @Test
     fun `an Orca that doesn't answer in time fails naming the wait`() = runTest {
         val silent = object : OrcaClient by FakeOrcaClient(psRows = listed) {
-            override suspend fun attachEmulator(workspace: OrcaWorkspace, device: String) = awaitCancellation()
+            override suspend fun attachEmulator(workspace: OrcaWorkspace, device: String, focus: Boolean) = awaitCancellation()
         }
 
         assertEquals(OrcaEmulatorView.Failed("Orca didn't answer within 30 seconds"), ShowEmulatorInOrcaUseCase(silent)(worktree, "emulator-5556"))

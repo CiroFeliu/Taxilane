@@ -1,28 +1,29 @@
 package dev.taxilane.ui.i18n
 
+import dev.taxilane.domain.executor.CommandExecutionException
+import dev.taxilane.domain.model.AGENT_START_SECONDS
 import dev.taxilane.domain.model.AvdFailure
 import dev.taxilane.domain.model.AvdProblem
 import dev.taxilane.domain.model.CustomPoolFailure
+import dev.taxilane.domain.model.FetchChoiceNotSaved
+import dev.taxilane.domain.model.HerdrAppError
 import dev.taxilane.domain.model.HotMcpLaunchFailure
 import dev.taxilane.domain.model.HotMcpLaunchProblem
-import dev.taxilane.domain.model.FetchChoiceNotSaved
+import dev.taxilane.domain.model.LegacyNames
+import dev.taxilane.domain.model.LocalFileOrigin
+import dev.taxilane.domain.model.MULTIREPO_FILE_NAME
+import dev.taxilane.domain.model.MacPermission
+import dev.taxilane.domain.model.ORCA_START_SECONDS
+import dev.taxilane.domain.model.OrcaTerminalNotFound
 import dev.taxilane.domain.model.ProjectsFileReplaced
+import dev.taxilane.domain.model.RunnerClosed
+import dev.taxilane.domain.model.RunningAgentsUnchecked
+import dev.taxilane.domain.model.ShellQuoting
 import dev.taxilane.domain.model.SimulatorRuntimeFailure
 import dev.taxilane.domain.model.SimulatorRuntimeProblem
-import dev.taxilane.domain.model.AGENT_START_SECONDS
-import dev.taxilane.domain.model.ORCA_START_SECONDS
-import dev.taxilane.domain.model.ShellQuoting
-import dev.taxilane.domain.model.MacPermission
-import dev.taxilane.domain.executor.CommandExecutionException
-import dev.taxilane.domain.model.HerdrAppError
-import dev.taxilane.domain.model.LegacyNames
-import dev.taxilane.domain.model.MULTIREPO_FILE_NAME
-import dev.taxilane.domain.model.OrcaTerminalNotFound
-import dev.taxilane.domain.model.RunningAgentsUnchecked
-import dev.taxilane.domain.model.WorktreeError
-import dev.taxilane.domain.model.UnavailableReason
 import dev.taxilane.domain.model.UnavailableLocalFile
-import dev.taxilane.domain.model.LocalFileOrigin
+import dev.taxilane.domain.model.UnavailableReason
+import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.printable
 import dev.taxilane.domain.model.toLocalClockTime
 import dev.taxilane.domain.usecase.GitFailureCause
@@ -458,6 +459,7 @@ private fun spanishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
         "Su panel sigue abierto en Herdr: revísalo y lanza allí el agente, o vuelve a abrirlo en Herdr.",
     )
     is HerdrAppError -> spanishHerdrAppTexts(error)
+    is RunnerClosed -> spanishRunnerClosedTexts(error)
     WorktreeError.OrcaNotInstalled -> ErrorTexts(
         "Orca no está instalado.",
         "Instálalo desde https://onorca.dev y vuelve a intentarlo.",

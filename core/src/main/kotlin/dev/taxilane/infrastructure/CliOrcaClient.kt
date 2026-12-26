@@ -148,8 +148,8 @@ class CliOrcaClient(
         }
     }
 
-    override suspend fun attachEmulator(workspace: OrcaWorkspace, device: String) {
-        run(listOf("emulator", "attach", device, "--worktree", workspace.selector, "--focus"))
+    override suspend fun attachEmulator(workspace: OrcaWorkspace, device: String, focus: Boolean) {
+        run(listOf("emulator", "attach", device, "--worktree", workspace.selector) + listOfNotNull("--focus".takeIf { focus }))
     }
 
     private fun repo(repo: JsonObject): OrcaRepo? {

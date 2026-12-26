@@ -16,6 +16,7 @@ import dev.taxilane.domain.usecase.HerdrAgentRunner
 import dev.taxilane.engine.EngineOptions
 import dev.taxilane.engine.TaxilaneEngine
 import dev.taxilane.infrastructure.hostEnginePorts
+import dev.taxilane.domain.usecase.OrcaAgentLauncher
 import dev.taxilane.domain.usecase.OrcaAgentRunner
 import dev.taxilane.domain.usecase.HerdrAppAgentLauncher
 import dev.taxilane.domain.usecase.HerdrAppAgentRunner
@@ -125,7 +126,6 @@ import dev.taxilane.domain.model.WorktreeComposeState
 import dev.taxilane.domain.usecase.COMPOSE_PROJECT_NAME
 import dev.taxilane.domain.usecase.worktreeComposeProjectName
 import dev.taxilane.domain.usecase.ClaudeSessionNaming
-import dev.taxilane.domain.usecase.OpenWorktreeInOrcaUseCase
 import dev.taxilane.domain.usecase.OrcaSyncItem
 import dev.taxilane.domain.usecase.OrcaWorktreeSync
 import dev.taxilane.domain.usecase.CopyWorktreeLaunchCommandUseCase
@@ -429,6 +429,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
     private val processEnvironment = SystemProcessEnvironmentReader(shellCommandExecutor)
 
     private fun orcaSessionNaming() = ClaudeSessionNaming(claudeSessions, processEnvironment = processEnvironment)
+    private val orcaLauncher by lazy { OrcaAgentLauncher(orcaClient, orcaSessionNaming()) }
     private val herdrAppLauncher by lazy { HerdrAppAgentLauncher(herdrAppClient, orcaSessionNaming(), hostEnvironment.os.isWindows) }
 
     private val agentRunners: Map<RunnerId, AgentRunner> = listOf(
@@ -436,7 +437,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         OrcaAgentRunner(
             orcaClient,
             resolveEnvironment,
-            orcaSessionNaming(),
+            orcaLauncher,
             runningEmulator = { config, path -> readEmulatorStates.runningSerial(config, path) },
             runningSimulator = { config, path -> readSimulatorStates.runningUdid(config, path) },
             heldPhysicalDevice = { path -> physicalDeviceLedger.connectedAndroidSerial(path) },
@@ -764,14 +765,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
             focusAgent = { paneId -> runCatching { herdrClient.focusAgent(paneId) } },
         ),
         orca = OrcaUseCases(
-            open = OpenWorktreeInOrcaUseCase(
-                config,
-                orcaClient,
-                resolveEnvironment,
-                orcaSessionNaming(),
-                runningEmulator = { path -> readEmulatorStates.runningSerial(config, path) },
-                runningSimulator = { path -> readSimulatorStates.runningUdid(config, path) },
-            )::invoke,
+            open = openWorktreeInOrca(config, engine, orcaClient, orcaLauncher)::invoke,
             withTerminals = { paths -> withContext(Dispatchers.IO) { engine.closeOrcaTerminals.withTerminals(paths) } },
             origins = orcaReader::origins,
             ports = orcaReader::ports,

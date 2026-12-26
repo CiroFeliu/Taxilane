@@ -10,6 +10,7 @@ import dev.taxilane.domain.FakeEnvironmentStateStore
 import dev.taxilane.domain.FakeFileManager
 import dev.taxilane.domain.FakeGitRepositories
 import dev.taxilane.domain.FakeGradleDaemonSource
+import dev.taxilane.domain.FakeHerdrAppClient
 import dev.taxilane.domain.FakeHerdrClient
 import dev.taxilane.domain.FakeHerdrConfigSource
 import dev.taxilane.domain.FakeOrcaClient
@@ -117,6 +118,7 @@ class MultirepoCommandsTest {
         provisioning: FakeRepositoryProvisioningSource = FakeRepositoryProvisioningSource(),
         trust: RepositoryTrust = RepositoryTrust.NONE,
         orca: FakeOrcaClient = FakeOrcaClient(installed = false),
+        herdrApp: FakeHerdrAppClient = FakeHerdrAppClient(installed = false),
         runner: FakeToolPreferenceRepository = FakeToolPreferenceRepository(),
         executor: ShellCommandExecutor = git,
         files: dev.taxilane.domain.io.FileManager = fileManager,
@@ -139,6 +141,7 @@ class MultirepoCommandsTest {
                 derivedData = FakeDerivedDataSource(),
                 herdrConfig = FakeHerdrConfigSource(),
                 orca = orca,
+                herdrApp = herdrApp,
                 workingDirectory = workingDirectory,
                 environment = hostEnvironment(variables = mapOf("CLAUDE_ENV_FILE" to envFile.toString())),
                 herdr = herdrClient,
@@ -691,13 +694,41 @@ class MultirepoCommandsTest {
     }
 
     @Test
-    fun `open without focus in another runner opens nothing of the multirepo`() {
+    fun `open without focus opens a group and the multirepo agent in the background in every app`() {
         groupTask1()
+        source.agents[folder] = AgentLaunchConfig(agentCommand = "claude", useHeadroom = false)
+        val orca = FakeOrcaClient(psRows = listOf(OrcaWorktree(folder, createdByOrca = false)))
+        val herdrApp = FakeHerdrAppClient()
 
-        assertEquals(2, cli().run(listOf("open", "TASK-1", "--orca", "--no-focus")))
-        assertEquals(2, cli().run(listOf("open", "--orca", "--no-focus")))
+        listOf("--orca", "--herdr-app").forEach { runner ->
+            assertEquals(0, cli(orca = orca, herdrApp = herdrApp).run(listOf("open", "TASK-1", runner, "--no-focus")), err.toString())
+            assertEquals(0, cli(orca = orca, herdrApp = herdrApp).run(listOf("open", runner, "--no-focus")), err.toString())
+        }
+        out.clear()
+        assertEquals(0, cli(orca = orca, herdrApp = herdrApp).run(listOf("open", "TASK-1", "--orca", "--no-focus", "--json")), err.toString())
+        val group = json()["repos"]!!.jsonArray.map { it.jsonObject["result"]!!.jsonPrimitive.content }
+        out.clear()
+        assertEquals(0, cli(orca = orca, herdrApp = herdrApp).run(listOf("open", "--herdr-app", "--no-focus", "--json")), err.toString())
 
-        assertTrue(err.contains("--no-focus only works with Herdr"), err.toString())
+        assertEquals(listOf("already-open", "already-open"), group)
+        assertEquals("already-open", json()["herdr_app"]!!.jsonPrimitive.content)
+        assertEquals("false", json()["opened"]!!.jsonPrimitive.content)
+        assertEquals(3, orca.created.size)
+        assertTrue(orca.created.none { it.focus } && orca.switched.isEmpty() && orca.raised == 0)
+        assertEquals(3, herdrApp.launched.size)
+        assertTrue(herdrApp.focusRequests.none { it } && herdrApp.focused.isEmpty())
+    }
+
+    @Test
+    fun `open without focus says once that the app is closed and opens nothing of the group`() {
+        groupTask1()
+        val orca = FakeOrcaClient(running = false)
+
+        assertEquals(1, cli(orca = orca).run(listOf("open", "TASK-1", "--orca", "--no-focus")))
+
+        assertEquals(1, Regex("Orca is closed").findAll(err.toString()).count(), err.toString())
+        assertEquals(0, orca.starts)
+        assertTrue(orca.created.isEmpty())
     }
 
     @Test
@@ -877,7 +908,7 @@ class MultirepoCommandsTest {
     fun `session start in the multirepo folder names the runner in use`() {
         cli(input = """{"cwd": "$folder"}""", orca = FakeOrcaClient(), runner = FakeToolPreferenceRepository(runner = RunnerId.ORCA)).run(listOf("hook", "session-start"))
 
-        assertTrue(out.contains("`taxilane open <id> --orca` to open its worktrees"), out.toString())
+        assertTrue(out.contains("`taxilane open <id> --orca --no-focus` to open its worktrees"), out.toString())
         assertFalse(out.contains("--herdr"), out.toString())
     }
 
