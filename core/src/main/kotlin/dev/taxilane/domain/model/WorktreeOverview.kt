@@ -17,6 +17,7 @@ data class RunningAgent(
     val backgroundShells: List<BackgroundShell> = emptyList(),
     val herdrAppTerminal: String? = null,
     val pid: Long? = null,
+    val details: AgentSessionDetails = AgentSessionDetails(),
 )
 
 data class BackgroundShell(val command: String?)

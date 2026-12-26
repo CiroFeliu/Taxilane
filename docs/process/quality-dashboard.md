@@ -6,7 +6,7 @@ Taxilane's code quality figures (coverage, duplication, complexity, issues) are 
 
 - It is a **history**: the dashboard keeps one analysis per push to `develop` and shows how each figure moves from one to the next.
 - It is **informative only**: its quality gate never fails the workflow, it is not a required check, and pull requests, merges and releases never wait for it. Don't add it to branch protection.
-- The **barriers** that stop new debt are elsewhere: the architecture tests, Kover's coverage rules (`./gradlew koverVerify`) and, once it lands, detekt with baselines that only shrink. When the dashboard and a barrier disagree, the barrier is the one that counts.
+- The **barriers** that stop new debt are elsewhere: the architecture tests, Kover's coverage rules (`./gradlew koverVerify`) and detekt with baselines that only shrink. When the dashboard and a barrier disagree, the barrier is the one that counts.
 
 ## What it shows
 
@@ -16,6 +16,9 @@ Taxilane's code quality figures (coverage, duplication, complexity, issues) are 
   Code that Kover leaves out of its rules (the desktop app's composables, `cli`'s entry point) may still count as lines to cover on the dashboard, so a module's figure there can be lower than `koverVerify`'s.
 - **Duplication, complexity and size**, measured by SonarQube Cloud on the production sources.
 - **Issues** found by the project's Kotlin quality profile (see [Quality profile](#quality-profile)).
+- **detekt's findings** in production and test code, including the ones accepted in a baseline, shown as external issues of the `detekt` engine.
+  The baselines hold over a thousand of them, so they are most of the open issues: their number should only go down.
+  They are managed in detekt, not on the dashboard: they go away when the code is fixed.
 
 Test sources (`src/test`, `core`'s `src/testFixtures`, `cli`'s `src/e2eTest`) are analysed as test code, not as uncovered production code. Generated sources (`build/generated/**`, such as `core`'s `BuildInfo`) are left out.
 
@@ -39,8 +42,12 @@ The project's new code period is **Previous version**: it starts again when an a
 
 The `Quality` workflow (`.github/workflows/quality.yml`) runs on every push to `develop` (pull request merges included) and can be started by hand from the Actions tab (**Quality** → **Run workflow**, on `develop`).
 
-- One Linux job checks out the full history (SonarQube Cloud needs it for blame and the new code period), then runs `xvfb-run -a ./gradlew koverXmlReport sonar koverVerify --continue`: the tests, every module's Kover XML report, the upload to SonarQube Cloud, and the coverage rules.
+- One Linux job checks out the full history (SonarQube Cloud needs it for blame and the new code period), then runs `xvfb-run -a ./gradlew detektAll koverXmlReport sonar koverVerify --continue -Ptaxilane.detektFullReports=true`: detekt, the tests, every module's Kover XML report, the upload to SonarQube Cloud, and the coverage rules.
   A module below its rules on Linux fails the run after the upload, so a macOS-only path that doesn't take the system as a parameter shows up as a red `Quality` run on `develop`; like any other failure of this workflow, it never blocks a change.
+- `taxilane.detektFullReports` makes detekt ignore the baselines, accept every finding and write paths relative to each module, which is how SonarQube Cloud looks them up.
+  Without it detekt's reports leave the baseline's findings out, so the build passes no detekt report to the analysis.
+  The pull requests' detekt check never uses it.
+- `sonar` runs after detekt but doesn't depend on it: if detekt crashes in a module, the analysis is published without that report and the run then fails.
 - The scanner uploads the report and ends without waiting for the quality gate, so a failed gate can't fail the job.
 - If another push arrives while an analysis is running, the running one is cancelled and only the latest commit is analysed.
 - It never runs for pull requests, whatever their source, or for other branches, so no analysis secret is ever available to code from a pull request. A run started by hand on another branch skips the job.
@@ -52,14 +59,14 @@ A broken analysis property would otherwise only show up after merge, when the `Q
 The `Sonar configuration` workflow (`.github/workflows/sonar-config.yml`) catches it on the pull request instead.
 
 - It runs on pull requests to `develop` or an `epic/**` branch that change a `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`, `gradle/libs.versions.toml`, `gradle/wrapper/`, `buildSrc/`, `integrations/herdr/herdr-plugin.toml`, `quality.yml` or the workflow itself.
-- It runs the SonarQube Gradle plugin with `sonar.scanner.internal.dumpToFile`, which writes the configuration the scanner would receive and stops before contacting SonarQube Cloud, and then `sonarConfigCheck`, which fails listing every `sonar.sources` or `sonar.tests` path in it that doesn't exist, or when the analysis has no `X.Y.Z` version.
+- It runs the SonarQube Gradle plugin with `sonar.scanner.internal.dumpToFile`, which writes the configuration the scanner would receive and stops before contacting SonarQube Cloud, and then `sonarConfigCheck`, which fails listing every `sonar.sources` or `sonar.tests` path in it that doesn't exist, when the analysis has no `X.Y.Z` version, or when a module passes no detekt report.
 - It needs no secret and never sees `SONAR_TOKEN`; the server and API URLs point at an unreachable local address, so it can't reach SonarQube Cloud whatever the plugin does.
 - It is not a required check, since it only runs on the pull requests that touch those files.
 
 To run it locally:
 
 ```bash
-./gradlew sonar sonarConfigCheck -x test -x koverXmlReport "-Dsonar.scanner.internal.dumpToFile=$PWD/build/sonar/scanner.properties" -Dsonar.host.url=http://127.0.0.1:9 -Dsonar.scanner.apiBaseUrl=http://127.0.0.1:9
+./gradlew sonar sonarConfigCheck -x test -x koverXmlReport -Ptaxilane.detektFullReports=true "-Dsonar.scanner.internal.dumpToFile=$PWD/build/sonar/scanner.properties" -Dsonar.host.url=http://127.0.0.1:9 -Dsonar.scanner.apiBaseUrl=http://127.0.0.1:9
 ```
 
 ## One-time setup
@@ -92,5 +99,4 @@ Complexity and duplication are measures, not rules: they stay on the dashboard w
 
 ## Follow-ups
 
-- **detekt's reports**: once detekt is in `develop`, the workflow runs its tasks before `sonar` and each module passes its XML reports in `sonar.kotlin.detekt.reportPaths`, so the baseline's findings show up on the dashboard too.
 - **CodeScene Community**: a free edition for open-source projects that reads the Git history through a GitHub App and shows hotspots (files that change often and are complex) and code health trends. It would complement SonarQube Cloud with a behavioural view, at the cost of a second dashboard; installing it is the maintainer's call.

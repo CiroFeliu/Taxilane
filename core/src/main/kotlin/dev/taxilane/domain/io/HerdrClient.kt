@@ -6,6 +6,7 @@ import dev.taxilane.domain.model.HerdrPaneMetadata
 import dev.taxilane.domain.model.HerdrPaneProcesses
 import dev.taxilane.domain.model.HerdrPlugin
 import dev.taxilane.domain.model.HerdrPluginStep
+import dev.taxilane.domain.model.HerdrTab
 import dev.taxilane.domain.model.HerdrWorkspace
 import dev.taxilane.domain.model.HerdrWorktreeOpening
 
@@ -30,6 +31,8 @@ interface HerdrClient {
     suspend fun closeWorkspace(workspaceId: String)
 
     suspend fun listAgents(): List<HerdrAgent>
+
+    suspend fun listTabs(): List<HerdrTab>
 
     suspend fun focusAgent(paneId: String)
 

@@ -1,17 +1,25 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-docs_only=false
+docs=false
+suite=false
 while IFS= read -r file; do
   [ -z "$file" ] && continue
   case "$file" in
+    docs/guide/cli.md | docs/guide/cli.es.md)
+      suite=true
+      ;;
     docs/* | openspec/* | scripts/mkdocs/* | .github/release-notes/* | mkdocs.yml | requirements-docs.in | requirements-docs.txt | *.md)
-      docs_only=true
+      docs=true
       ;;
     *)
-      echo false
-      exit 0
+      suite=true
       ;;
   esac
 done
-echo "$docs_only"
+
+if [ "$docs" = true ] && [ "$suite" = false ]; then
+  echo true
+else
+  echo false
+fi
