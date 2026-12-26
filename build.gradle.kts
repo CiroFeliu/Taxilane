@@ -42,7 +42,7 @@ tasks.named("sonar") {
 
 tasks.register("sonarConfigCheck") {
     group = "verification"
-    description = "Fails when SonarQube's configuration dump names a source or test path that doesn't exist or has no version."
+    description = "Fails when SonarQube's configuration dump names a source or test path that doesn't exist, has no version or passes no detekt reports for a module."
     mustRunAfter("sonar")
     val dumpPath = sonarDumpProperty
     doLast {
@@ -71,6 +71,10 @@ tasks.register("sonarConfigCheck") {
         if (missing.isNotEmpty()) {
             throw GradleException("SonarQube's configuration names paths that don't exist:\n" + missing.joinToString("\n"))
         }
+        val withoutDetekt = values("sonar.modules").filter { values("$it.sonar.kotlin.detekt.reportPaths").isEmpty() }
+        if (withoutDetekt.isNotEmpty()) {
+            throw GradleException("SonarQube's configuration passes no detekt reports for: ${withoutDetekt.joinToString()}. Run it with -Ptaxilane.detektFullReports=true.")
+        }
         val version = properties.getProperty("sonar.projectVersion")
         if (version == null || !Regex("""\d+\.\d+\.\d+""").matches(version)) {
             throw GradleException("SonarQube's configuration needs an X.Y.Z sonar.projectVersion, found: ${version ?: "none"}. It's read from integrations/herdr/herdr-plugin.toml.")
@@ -80,6 +84,8 @@ tasks.register("sonarConfigCheck") {
 
 val testSourceSets = setOf("test", "testFixtures")
 val extraSonarTestSourceSets = setOf("testFixtures", "e2eTest")
+
+val detektFullReports = providers.gradleProperty("taxilane.detektFullReports").map(String::toBoolean).getOrElse(false)
 
 fun detektSourceSet(taskName: String, prefix: String): String? =
     taskName.removePrefix(prefix).takeIf { taskName.startsWith(prefix) && it.isNotEmpty() && !it.endsWith("SourceSet") }
@@ -100,10 +106,27 @@ subprojects {
                 baseline.set(freshBaselines.map { it.file("detekt-baseline-$sourceSet.xml") })
             }
         }
+        val sourceSetDetektTasks = tasks.withType<Detekt>().matching { detektSourceSet(it.name, "detekt") != null }
+        if (detektFullReports) {
+            sourceSetDetektTasks.configureEach {
+                baseline.set(provider { null })
+                ignoreFailures.set(true)
+                basePath.set(projectDir.path)
+            }
+            extensions.configure<SonarExtension> {
+                properties {
+                    val reports = sourceSetDetektTasks.toList().filter { !it.source.isEmpty }.map { it.reports.checkstyle.outputLocation.get().asFile.path }
+                    property("sonar.kotlin.detekt.reportPaths", reports)
+                }
+            }
+        }
+        rootProject.tasks.named("sonar") {
+            mustRunAfter(sourceSetDetektTasks)
+        }
         tasks.register("detektAll") {
             group = "verification"
             description = "Runs detekt with type resolution on every source set."
-            dependsOn(tasks.withType<Detekt>().matching { detektSourceSet(it.name, "detekt") != null })
+            dependsOn(sourceSetDetektTasks)
         }
         tasks.named<Detekt>("detekt") {
             enabled = false

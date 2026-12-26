@@ -52,7 +52,7 @@ About 280 of the findings are in test code. They are in the baselines like the r
 - [The dashboard's issue count jumps from about 95 to about 1,430] → expected, and stated in the documentation page; the maintainability rating is the figure to compare from then on.
 - [Existing findings might count as new code in the first analysis and turn the quality gate red] → the gate blocks nothing; it is checked after merging.
 - [SonarQube Cloud's engine resolves paths differently from the published one] → checked after merging in the scanner's log, which names every file it can't find.
-- [External issues can't be marked as false positives or have their severity changed on the dashboard the way Sonar's own can] → they are managed in detekt, where the barrier is.
+- [External issues don't follow the dashboard's quality profile] → they are managed in detekt, where the barrier is.
 - [detekt adds time to the workflow] → about 40 seconds locally; the job allows 30 minutes.
 
 ## Migration Plan

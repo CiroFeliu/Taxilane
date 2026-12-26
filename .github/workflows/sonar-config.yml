@@ -47,6 +47,7 @@ jobs:
         shell: bash
         run: >-
           ./gradlew sonar sonarConfigCheck -x test -x koverXmlReport
+          -Ptaxilane.detektFullReports=true
           "-Dsonar.scanner.internal.dumpToFile=$PWD/build/sonar/scanner.properties"
           -Dsonar.host.url=http://127.0.0.1:9
           -Dsonar.scanner.apiBaseUrl=http://127.0.0.1:9
