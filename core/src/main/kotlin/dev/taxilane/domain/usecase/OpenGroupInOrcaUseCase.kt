@@ -1,11 +1,9 @@
 package dev.taxilane.domain.usecase
 
 import dev.taxilane.domain.io.OrcaClient
-import dev.taxilane.domain.model.HostOs
 import dev.taxilane.domain.model.Multirepo
 import dev.taxilane.domain.model.OrcaOpening
 import dev.taxilane.domain.model.OrcaWorkspace
-import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.WorktreeGroup
 import dev.taxilane.domain.model.groupMemberSessionName
@@ -18,24 +16,15 @@ class OpenGroupInOrcaUseCase(
     private val orca: OrcaClient,
     private val resolveEnvironment: ResolveWorktreeEnvironmentUseCase,
     private val launcher: OrcaAgentLauncher,
-    private val usesPowerShell: Boolean = HostOs.current().isWindows,
-    private val runningEmulator: suspend (ProjectConfig, String) -> String? = { _, _ -> null },
-    private val runningSimulator: suspend (ProjectConfig, String) -> String? = { _, _ -> null },
+    private val usesPowerShell: Boolean,
+    private val devices: OrcaDeviceLookups,
 ) {
     suspend operator fun invoke(group: WorktreeGroup): Result<List<GroupOrcaOpening>> {
         val failure = if (orca.isInstalled()) launcher.closedFailure() else WorktreeError.OrcaNotInstalled
         if (failure != null) return Result.failure(failure)
         return Result.success(
             group.worktrees.map { member ->
-                val open = OpenWorktreeInOrcaUseCase(
-                    member.config,
-                    orca,
-                    resolveEnvironment,
-                    launcher,
-                    usesPowerShell,
-                    runningEmulator = { path -> runningEmulator(member.config, path) },
-                    runningSimulator = { path -> runningSimulator(member.config, path) },
-                )
+                val open = OpenWorktreeInOrcaUseCase(member.config, orca, resolveEnvironment, launcher, usesPowerShell, devices)
                 val opening = open(member.worktree, member.config.agentLaunchConfig, groupMemberSessionName(member.alias, group.title))
                 GroupOrcaOpening(member.alias, member.worktree.path, opening)
             },

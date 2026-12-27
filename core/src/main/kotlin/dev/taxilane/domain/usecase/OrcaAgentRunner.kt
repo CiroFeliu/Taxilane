@@ -19,9 +19,7 @@ class OrcaAgentRunner(
     private val resolveEnvironment: ResolveWorktreeEnvironmentUseCase,
     private val launcher: OrcaAgentLauncher,
     private val usesPowerShell: Boolean,
-    private val runningEmulator: suspend (ProjectConfig, String) -> String?,
-    private val runningSimulator: suspend (ProjectConfig, String) -> String?,
-    private val heldPhysicalDevice: suspend (String) -> String?,
+    private val devices: OrcaDeviceLookups,
 ) : AgentRunner {
 
     override val id: RunnerId = RunnerId.ORCA
@@ -29,22 +27,13 @@ class OrcaAgentRunner(
     override fun isInstalled(): Boolean = orca.isInstalled()
 
     suspend fun open(config: ProjectConfig, worktree: Worktree, agent: AgentLaunchConfig, newSession: Boolean): Result<OrcaOpening> =
-        OpenWorktreeInOrcaUseCase(
-            config,
-            orca,
-            resolveEnvironment,
-            launcher,
-            usesPowerShell,
-            runningEmulator = { path -> runningEmulator(config, path) },
-            runningSimulator = { path -> runningSimulator(config, path) },
-            heldPhysicalDevice = heldPhysicalDevice,
-        )(worktree, agent, newSession = newSession)
+        OpenWorktreeInOrcaUseCase(config, orca, resolveEnvironment, launcher, usesPowerShell, devices)(worktree, agent, newSession = newSession)
 
     override suspend fun openWorktree(config: ProjectConfig, worktree: Worktree, agent: AgentLaunchConfig, newSession: Boolean): Result<RunnerOpening> =
         open(config, worktree, agent, newSession).map { it.toRunnerOpening() }
 
     override suspend fun openGroup(group: WorktreeGroup): Result<List<GroupRunnerOpening>> =
-        OpenGroupInOrcaUseCase(orca, resolveEnvironment, launcher, usesPowerShell, runningEmulator, runningSimulator)(group).map { openings ->
+        OpenGroupInOrcaUseCase(orca, resolveEnvironment, launcher, usesPowerShell, devices)(group).map { openings ->
             openings.map { opening -> GroupRunnerOpening(opening.alias, opening.path, opening.result.map { it.toRunnerOpening() }) }
         }
 
