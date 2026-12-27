@@ -22,7 +22,6 @@ import dev.taxilane.domain.model.RunningAgent
 import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.canonicalDirectory
-import dev.taxilane.domain.model.withoutBackgroundMarker
 import dev.taxilane.domain.model.normalizePath
 import dev.taxilane.domain.model.parseLsofWorkingDirectories
 import dev.taxilane.domain.model.runSuspendCatching
@@ -37,7 +36,6 @@ class DetectRunningAgentsUseCase(
     private val executor: ShellCommandExecutor,
     private val herdr: HerdrClient? = null,
     private val sessionStore: AgentSessionStore? = null,
-    private val transcriptModifiedAt: (String) -> Long? = ::fileModifiedAt,
     private val now: () -> Long = System::currentTimeMillis,
     private val hasGitEntry: (String) -> Boolean = { directory -> File(directory, ".git").exists() },
     private val claudeSessions: ClaudeSessionRegistry? = null,
@@ -87,6 +85,7 @@ class DetectRunningAgentsUseCase(
             .let { merged -> mergeOrca(merged, runnerRows.first, worktrees) }
             .let { merged -> mergeHerdrApp(merged, runnerRows.second, worktrees, exact) }
             .let { merged -> withRegistryStates(merged, sessions) }
+            .mapValues { (_, detected) -> detected.map(::withSubagentWait) }
         val shells = shellsOfStopped(merged) ?: last.processes.shells
         val agents = withBackgroundShells(merged, shells).mapValues { (_, detected) -> detected.map { it.agent.copy(pid = it.pid, details = it.agent.details.copy(guessed = it.guessed)) } }
         AgentDetection(agents, processes.copy(shells = shells), located.exceptionOrNull())
@@ -137,7 +136,7 @@ class DetectRunningAgentsUseCase(
         val store = sessionStore ?: return scan.agents
         val claudeWorktrees = scan.agents.filterValues { agents -> agents.any { it.agent.name == CLAUDE } }.keys
         val records = worktrees.associate { worktree ->
-            val sessions = runSuspendCatching { store.list(worktree.path) }.getOrDefault(emptyList()).associateWith { liveState(it, scan.claudePids, worktree.path in claudeWorktrees) }
+            val sessions = runSuspendCatching { store.list(worktree.path) }.getOrDefault(emptyList()).associateWith { record -> if (isLive(record, scan.claudePids, worktree.path in claudeWorktrees)) store.stateNow(record) else null }
             if (discardStale) sessions.filterValues { it == null }.keys.forEach { runSuspendCatching { store.remove(worktree.path, it.sessionId) } }
             worktree.path to sessions.mapNotNull { (record, state) -> state?.let { record to it } }
         }
@@ -146,16 +145,13 @@ class DetectRunningAgentsUseCase(
             val withRecords = agents.map { detected ->
                 val own = live.filter { it.first.pid != null && it.first.pid == detected.pid }.maxByOrNull { it.first.updatedAt }
                 if (detected.agent.name != CLAUDE || own == null) return@map detected
-                withSessionState(detected, own.second).copy(sessionId = own.first.sessionId, known = true)
+                detected.withRecordedState(own.first, own.second).copy(sessionId = own.first.sessionId, known = true)
             }
-            val withoutPid = live.filter { it.first.pid == null }.maxByOrNull { urgencyOf(it.second) }?.second
+            val withoutPid = live.filter { it.first.pid == null }.maxByOrNull { urgencyOf(it.second) }
             val heir = withRecords.indexOfFirst { it.agent.name == CLAUDE && !it.known }
-            if (withoutPid == null || heir < 0) withRecords else withRecords.toMutableList().also { it[heir] = withSessionState(it[heir], withoutPid) }
+            if (withoutPid == null || heir < 0) withRecords else withRecords.toMutableList().also { it[heir] = it[heir].withRecordedState(withoutPid.first, withoutPid.second) }
         }
     }
-
-    private fun withSessionState(detected: DetectedAgent, state: AgentState): DetectedAgent =
-        detected.copy(agent = detected.agent.copy(state = state, stateSource = AgentStateSource.CLAUDE_CODE))
 
     private fun withoutUnknownClaudes(agents: List<DetectedAgent>): List<DetectedAgent> {
         val first = agents.indexOfFirst { it.agent.name == CLAUDE && !it.known }
@@ -215,17 +211,8 @@ class DetectRunningAgentsUseCase(
         }
     }
 
-    private fun liveState(record: AgentSessionRecord, claudePids: Set<Long>, hasClaudeProcess: Boolean): AgentState? {
-        val live = record.pid?.let { it in claudePids } ?: (hasClaudeProcess && now() - record.updatedAt < UNKNOWN_PID_MAX_AGE_MILLIS)
-        if (!live) return null
-        val stopped = record.state.withoutBackgroundMarker()
-        return if (stopped in setOf(AgentState.BLOCKED, AgentState.DONE) && transcriptWrittenAfter(record)) AgentState.WORKING else stopped
-    }
-
-    private fun transcriptWrittenAfter(record: AgentSessionRecord): Boolean {
-        val modifiedAt = record.transcriptPath?.let(transcriptModifiedAt) ?: return false
-        return modifiedAt > record.updatedAt + TRANSCRIPT_GRACE_MILLIS
-    }
+    private fun isLive(record: AgentSessionRecord, claudePids: Set<Long>, hasClaudeProcess: Boolean): Boolean =
+        record.pid?.let { it in claudePids } ?: (hasClaudeProcess && now() - record.updatedAt < UNKNOWN_PID_MAX_AGE_MILLIS)
 
     private suspend fun readHerdrAgents(): List<HerdrAgent> {
         val client = herdr ?: return emptyList()
@@ -256,7 +243,7 @@ class DetectRunningAgentsUseCase(
     }
 
     private fun withHerdrPane(detected: DetectedAgent, pane: HerdrAgent): DetectedAgent =
-        detected.copy(agent = withHerdrPane(detected.agent, pane), sessionId = detected.sessionId ?: pane.sessionId)
+        detected.copy(agent = withHerdrPane(detected.agent, pane), sessionId = detected.sessionId ?: pane.sessionId).waitEndedBy(pane)
 
     private fun withHerdrPane(agent: RunningAgent, pane: HerdrAgent): RunningAgent {
         val details = agent.details.copy(herdrTabId = pane.tabId, terminalTitle = pane.terminalTitle)
@@ -337,8 +324,7 @@ class DetectRunningAgentsUseCase(
         const val CLAUDE = "claude"
         const val APP_AGENT = "agent"
         const val LSOF_SOME_NOT_FOUND = 1
-        const val TRANSCRIPT_GRACE_MILLIS = 1_000L
-        private val TURN_ENDED = setOf(AgentState.DONE, AgentState.IDLE)
+        private val TURN_ENDED = setOf(AgentState.DONE, AgentState.IDLE, AgentState.BACKGROUND)
         const val UNKNOWN_PID_MAX_AGE_MILLIS = 12 * 60 * 60 * 1_000L
         private val KNOWN_AGENTS = setOf("claude", "codex", "gemini", "cursor-agent", "opencode", "aider", "copilot")
         const val HERDR_TIMEOUT_MILLIS = 5_000L
@@ -352,8 +338,6 @@ data class AgentSearch(val agentCommands: List<String>, val worktrees: List<Work
             AgentSearch(listOf(agentCommand), listOf(Worktree(path = folder, branch = null)), exact = true)
     }
 }
-
-internal fun fileModifiedAt(path: String): Long? = File(path).lastModified().takeIf { it > 0 }
 
 fun owningWorktree(cwd: String, worktrees: List<Worktree>): Worktree? {
     val path = normalizePath(cwd)

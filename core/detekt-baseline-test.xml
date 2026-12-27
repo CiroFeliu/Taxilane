@@ -87,7 +87,6 @@
     <ID>UseCheckOrError:WorktreeSimulatorUseCasesTest.kt:WorktreeSimulatorUseCasesTest.&lt;no name provided&gt;$throw IllegalStateException("simctl failed")</ID>
     <ID>UseEmptyCounterpart:HostNotificationSetupTest.kt:HostNotificationSetupTest$listOf&lt;PendingSession&gt;()</ID>
     <ID>UseEmptyCounterpart:PendingAgentNotificationsTest.kt:PendingAgentNotificationsTest$setOf&lt;Long&gt;()</ID>
-    <ID>UseEmptyCounterpart:ReadAgentActivityUseCaseTest.kt:ReadAgentActivityUseCaseTest$mapOf&lt;String, Long&gt;()</ID>
     <ID>UselessCallOnNotNull:DesktopTurnUseCasesTest.kt:DesktopTurnUseCasesTest$error.message.orEmpty()</ID>
     <ID>UselessCallOnNotNull:DeviceCapacityWaitTest.kt:DeviceCapacityWaitTest$error.message.orEmpty()</ID>
     <ID>UselessCallOnNotNull:EditorLaunchersTest.kt:EditorLaunchersTest$error.message.orEmpty()</ID>

@@ -234,6 +234,7 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     fun agentPhaseName(phase: AgentPhase): String
     fun agentStateSource(source: AgentStateSource?): String
     val backgroundStateSource: String
+    val subagentStateSource: String
     fun agentInRunner(runner: RunnerId): String
     val clickToFocus: String
     val showSessions: String
