@@ -171,14 +171,14 @@ class MachineResourcesTest {
             calls.stoppedDaemons += pids
             Result.success(stopReport)
         },
-    ) = MachineUseCases(
-        listDaemons = { calls.recordDispatcher(); calls.daemonListings++; calls.daemonFailure?.let { Result.failure(it) } ?: Result.success(calls.listDaemonsNow()) },
-        stopDaemons = stopDaemons,
-        listDerivedData = {
+    ) = machineUseCases { fake ->
+        fake.listDaemons = { calls.recordDispatcher(); calls.daemonListings++; calls.daemonFailure?.let { Result.failure(it) } ?: Result.success(calls.listDaemonsNow()) }
+        fake.stopDaemons = stopDaemons
+        fake.listDerivedData = {
             calls.derivedDataListings++
             Result.success(derivedData)
-        },
-        measureDerivedData = { folders, remeasure ->
+        }
+        fake.measureDerivedData = { folders, remeasure ->
             calls.remeasures += remeasure
             flow {
                 folders.forEach { folder -> remembered[folder.path]?.let { emit(MeasuredSize(folder.path, it, provisional = remeasure)) } }
@@ -188,14 +188,14 @@ class MachineResourcesTest {
                     emit(MeasuredSize(folder.path, sizes[folder.path] ?: 1_000L, packagesBytes = packages[folder.path]))
                 }
             }
-        },
-        measureCompilationCache = { calls.cacheMeasurements++; Result.success(7_000L) },
-        measurePackageCaches = { Result.success(packageCaches) },
-        deleteOrphanedDerivedData = { calls.derivedDataDeletions++; Result.success(DerivedDataDeletion()) },
-        readEmulatorStates = { _, _ -> calls.recordDispatcher(); calls.emulatorReads++; Result.success(emulators) },
-        readRunningEmulators = { calls.recordDispatcher(); Result.success(running) },
-        startEmulator = startEmulator,
-        readPool = { kind, _, _, listed ->
+        }
+        fake.measureCompilationCache = { calls.cacheMeasurements++; Result.success(7_000L) }
+        fake.measurePackageCaches = { Result.success(packageCaches) }
+        fake.deleteOrphanedDerivedData = { calls.derivedDataDeletions++; Result.success(DerivedDataDeletion()) }
+        fake.readEmulatorStates = { _, _ -> calls.recordDispatcher(); calls.emulatorReads++; Result.success(emulators) }
+        fake.readRunningEmulators = { calls.recordDispatcher(); Result.success(running) }
+        fake.startEmulator = startEmulator
+        fake.readPool = { kind, _, _, listed ->
             calls.recordDispatcher()
             val gradleLimit = calls.gradleLimit
             if (kind == ResourceKind.GRADLE_DAEMON && gradleLimit != null) {
@@ -203,20 +203,20 @@ class MachineResourcesTest {
             } else {
                 pools[kind]?.let { Result.success(it) } ?: Result.failure(IllegalStateException())
             }
-        },
-        trimGradleDaemons = { calls.recordDispatcher(); calls.trims++; Result.success(nextTrim()) },
-        resourceSettings = settingsOf,
-        trimDerivedData = { quota, _, _ -> calls.derivedDataTrims += quota; Result.success(derivedDataTrim(quota)) },
-        stopEmulator = { _, _ -> Result.success(null) },
-        stopEmulatorSerials = { _, serials -> calls.stoppedSerials += serials; Result.success(emptyList()) },
-        readSimulatorStates = { _, _ -> calls.recordDispatcher(); calls.simulatorReads++; Result.success(simulators) },
-        startSimulator = { _, _ -> Result.failure(IllegalStateException()) },
-        stopSimulator = { _, _ -> Result.success(null) },
-        readSimulatorOrphans = { Result.success(orphans) },
-        deleteSimulators = { udids -> calls.deletedSimulators += udids; Result.success(udids) },
-        resolveDerivedDataQuota = resolveQuota,
-        readBuildTurn = { runCatching { buildTurn() } },
-    )
+        }
+        fake.trimGradleDaemons = { calls.recordDispatcher(); calls.trims++; Result.success(nextTrim()) }
+        fake.resourceSettings = settingsOf
+        fake.trimDerivedData = { quota, _, _ -> calls.derivedDataTrims += quota; Result.success(derivedDataTrim(quota)) }
+        fake.stopEmulator = { _, _ -> Result.success(null) }
+        fake.stopEmulatorSerials = { _, serials -> calls.stoppedSerials += serials; Result.success(emptyList()) }
+        fake.readSimulatorStates = { _, _ -> calls.recordDispatcher(); calls.simulatorReads++; Result.success(simulators) }
+        fake.startSimulator = { _, _ -> Result.failure(IllegalStateException()) }
+        fake.stopSimulator = { _, _ -> Result.success(null) }
+        fake.readSimulatorOrphans = { Result.success(orphans) }
+        fake.deleteSimulators = { udids -> calls.deletedSimulators += udids; Result.success(udids) }
+        fake.resolveDerivedDataQuota = resolveQuota
+        fake.readBuildTurn = { runCatching { buildTurn() } }
+    }
 
     private fun gradlePool(limit: Int, daemons: List<DaemonProcess>) = PoolUsage(
         ResourceKind.GRADLE_DAEMON,
@@ -974,20 +974,29 @@ class MachineResourcesTest {
         val machine = machine(
             useCases(calls, derivedData = DerivedDataListing(derivedFolders, null), sizes = mapOf("/dd/A" to 300L, "/dd/B" to 200L))
                 .let { base ->
-                    MachineUseCases(
-                        listDaemons = base.listDaemons, stopDaemons = base.stopDaemons, listDerivedData = base.listDerivedData,
-                        measureDerivedData = { folders, _ ->
+                    machineUseCases { fake ->
+                        fake.listDaemons = base.listDaemons
+                        fake.stopDaemons = base.stopDaemons
+                        fake.listDerivedData = base.listDerivedData
+                        fake.measureDerivedData = { folders, _ ->
                             flow { folders.forEach { gates[next++].await(); emit(MeasuredSize(it.path, if (it.path == "/dd/A") 300L else 200L)) } }
-                        },
-                        measureCompilationCache = base.measureCompilationCache,
-                        deleteOrphanedDerivedData = base.deleteOrphanedDerivedData, readEmulatorStates = base.readEmulatorStates,
-                        readRunningEmulators = base.readRunningEmulators, startEmulator = base.startEmulator,
-                        stopEmulator = base.stopEmulator, stopEmulatorSerials = base.stopEmulatorSerials,
-                        readSimulatorStates = base.readSimulatorStates, startSimulator = base.startSimulator,
-                        stopSimulator = base.stopSimulator, readSimulatorOrphans = base.readSimulatorOrphans,
-                        deleteSimulators = base.deleteSimulators,
-                        readPool = base.readPool, trimGradleDaemons = base.trimGradleDaemons, resourceSettings = base.resourceSettings,
-                    )
+                        }
+                        fake.measureCompilationCache = base.measureCompilationCache
+                        fake.deleteOrphanedDerivedData = base.deleteOrphanedDerivedData
+                        fake.readEmulatorStates = base.readEmulatorStates
+                        fake.readRunningEmulators = base.readRunningEmulators
+                        fake.startEmulator = base.startEmulator
+                        fake.stopEmulator = base.stopEmulator
+                        fake.stopEmulatorSerials = base.stopEmulatorSerials
+                        fake.readSimulatorStates = base.readSimulatorStates
+                        fake.startSimulator = base.startSimulator
+                        fake.stopSimulator = base.stopSimulator
+                        fake.readSimulatorOrphans = base.readSimulatorOrphans
+                        fake.deleteSimulators = base.deleteSimulators
+                        fake.readPool = base.readPool
+                        fake.trimGradleDaemons = base.trimGradleDaemons
+                        fake.resourceSettings = base.resourceSettings
+                    }
                 },
             listOf(machineProject("main-repo", listOf(mainWorktree), MachineResource.XCODE_DERIVED_DATA)),
         )

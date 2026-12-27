@@ -33,7 +33,7 @@ class ToolsPreferences(
     val defaultRunner: RunnerId?
         get() = (chosenRunner ?: RunnerId.HERDR).takeIf { it in installedRunners } ?: installedRunners.firstOrNull()
 
-    val herdrAppInstalled: Boolean get() = detected?.runners?.contains(RunnerId.HERDR_APP) == true
+    val herdrAppInstalled: Boolean get() = detected.let { it != null && RunnerId.HERDR_APP in it.runners }
 
     val availableTerminals: List<TerminalId> get() = detected?.terminals.orEmpty()
     val availableEditors: List<EditorId> get() = detected?.editors.orEmpty()

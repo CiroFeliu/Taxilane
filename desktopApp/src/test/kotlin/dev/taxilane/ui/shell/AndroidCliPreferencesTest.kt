@@ -111,4 +111,16 @@ class AndroidCliPreferencesTest {
         assertEquals("At $location", EnglishStrings.androidCliFound(null, location))
         assertEquals("1.2.3 en $location", SpanishStrings.androidCliFound("1.2.3", location))
     }
+
+    @Test
+    fun `without the Android CLI nothing is found nor saved`() = runBlocking {
+        val none = AndroidCliPreferences.NONE
+
+        none.refresh()
+        none.changeMetrics(true)
+
+        assertEquals(AndroidCliInstallation(null, null), none.installation)
+        assertNull(NoAndroidCli.version(location))
+        assertFalse(NoAndroidCliPreferences.metricsAllowed())
+    }
 }
