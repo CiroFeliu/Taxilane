@@ -4147,6 +4147,25 @@ class TaxilaneCliTest {
         assertTrue(orca.attachedEmulators.isEmpty())
     }
 
+    @Test
+    fun `simulator start leaves Orca alone while the worktree holds a phone and says why`() {
+        holdPixel()
+        val provisioning = FakeRepositoryProvisioningSource(
+            byRepository = mapOf(base to RepositoryProvisioning(providers = RepositoryProviders(iosSimulator = IosSimulatorProvider()))),
+        )
+        val orca = FakeOrcaClient(psRows = listOf(OrcaWorktree(merged, false)), terminals = mapOf(merged to listOf(OrcaTerminal("term_1", merged))))
+
+        val exitCode = cli(executorWithAdminDirectories(), provisioning = provisioning, orca = orca).run(listOf("simulator", "start", merged, "--json"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals("skipped", Json.parseToJsonElement(out.toString()).jsonObject["orcaView"]?.jsonPrimitive?.content)
+        assertTrue(
+            err.contains("taxilane: didn't show the simulator in Orca: the worktree's emulator is running too or it holds a physical device, and Orca shows one device per worktree"),
+            err.toString(),
+        )
+        assertTrue(orca.attachedEmulators.isEmpty())
+    }
+
     private fun holdPixel() {
         val pixel = dev.taxilane.domain.model.PhysicalDevice(
             dev.taxilane.domain.model.DevicePlatform.ANDROID, "3A281FDJH000AB", "3A281FDJH000AB", dev.taxilane.domain.model.DeviceConnection.USB, model = "Pixel 8",

@@ -20,7 +20,7 @@ Focusing an agent's own pane and opening the multirepo agent never look up devic
 - Texts that are true for every combination that sets the flag, for a worktree and for a group, before and after #543.
 
 **Non-Goals:**
-- Which devices are shown, `devicesSkipped` in the JSON, and the messages of `emulator start`, `simulator start` and `device acquire`.
+- Which devices are shown, `devicesSkipped` in the JSON, and the messages of `emulator start` and `device acquire`.
 - The held device of a group's members (#543).
 
 ## Decisions
@@ -31,6 +31,8 @@ Focusing an agent's own pane and opening the multirepo agent never look up devic
 - **Command line**: `skippedDevicesLine(path, opening)` in `RunnerOpeningLines.kt` returns the line or `null`, and escapes invisible characters in the path like `openingLine`. `TaxilaneCli.kt` keeps only the two dispatch lines.
 - **App**: `WorktreeSuccess.OpenedInOrca` gets `devicesSkipped` and `MultirepoNotice.GroupOpened` gets the aliases without devices, both **without a default value**. The texts are joined to today's with " · ", as other success messages do. Alternative: a separate warning notice that stays until dismissed. Nothing failed and nothing needs doing, so it would weigh more than the fact deserves.
 - **Long messages stay 8 seconds**, decided by length in `AppMessages`. The new text has about 200 characters, too many for 4 seconds. Alternative: each caller passes its duration. Every caller would have to know its text's length in each language.
+- **A started simulator is skipped while a phone is held** (added after the first review). `simulator start` and the app's start only looked for a running emulator, so the simulator replaced the phone in Orca's view, while opening the same worktree showed neither. Both now ask `HasDeviceBesideSimulatorUseCase`, wired once in the engine. A failing lookup counts as no device and doesn't stop the other one. Starting an emulator while a phone is held still shows the emulator: nothing is shut down, and it was started on purpose.
+- **The app's simulator start moves from `AppContainer` to `OrcaWiring.kt`**, where a test can reach it.
 
 ## Barrier
 

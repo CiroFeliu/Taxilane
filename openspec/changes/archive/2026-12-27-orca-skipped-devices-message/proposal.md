@@ -13,6 +13,7 @@ A worktree whose iOS simulator is booted, and which also has an Android emulator
 - "New change", when it opens the worktrees in Orca, says it next to each repository it happened in.
 - The command line's message covers a held physical device as well as an emulator, for one worktree and for a group.
 - The app's messages of more than 100 characters stay 8 seconds instead of 4, so the reason can be read.
+- Starting a simulator, from the command line or the app, no longer replaces in Orca the Android physical device the worktree holds: it is skipped, as when the emulator runs, and the command line says why.
 - An opening without skipped devices keeps today's messages. Which devices are shown, and the JSON, don't change.
 
 ## Capabilities
@@ -23,12 +24,12 @@ None.
 
 ### Modified Capabilities
 
-- `orca-integration`: a new requirement to say, from the command line and the desktop app, why an open showed no device, also when the other device is a held physical one.
+- `orca-integration`: a new requirement to say, from the command line and the desktop app, why an open showed no device, also when the other device is a held physical one; a started simulator isn't shown while the worktree holds an Android physical device.
 - `ui-consistency`: how long a success message stays on screen.
 
 ## Impact
 
 - `cli`: the message moves from `TaxilaneCli.kt` to `RunnerOpeningLines.kt`.
 - `desktopApp`: the success and multirepo notices, the "New change" dialog, `AppMessages` and the texts in both languages.
-- `core`: no change.
+- `core`: one lookup for the devices beside a simulator, `HasDeviceBesideSimulatorUseCase`.
 - Documentation in `docs/`, English and Spanish. No new dependencies.

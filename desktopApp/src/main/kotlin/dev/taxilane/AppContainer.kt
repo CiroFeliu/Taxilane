@@ -333,11 +333,6 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
             showEmulatorInOrca(worktreePath, it.device.serial) { readSimulatorStates.runningUdid(config, worktreePath) != null }
         }
 
-    private suspend fun startSimulatorShownInOrca(config: ProjectConfig, worktreePath: String): Result<DeviceStart<WorktreeSimulator>> =
-        startSimulator(config, worktreePath).onSuccess {
-            showEmulatorInOrca(worktreePath, it.device.udid) { readEmulatorStates.runningSerial(config, worktreePath) != null }
-        }
-
     val simulatorSetup = object : SimulatorSetup {
         override fun isAvailable(repositoryPath: String): Boolean =
             declaresSupportedProvider(appleSimulators.isSupported(), repositoryProvisioningSource, repositoryPath, RepositoryProviders::iosSimulator)
@@ -431,7 +426,6 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
     private val readPool = engine.readPool
     private val trimGradleDaemons = engine.trimGradleDaemons
     val resources = ResourcePreferences(resourceLimitsRepository, resolveResourceLimits, showsSimulators = appleSimulators.isSupported(), showsDerivedDataQuota = derivedDataSource.isSupported())
-    private val startSimulator = engine.startSimulator
     private val startEmulator = engine.startEmulator
     private val showEmulatorInOrca = engine.showEmulatorInOrca
     private val stopEmulator = engine.stopEmulator
@@ -526,7 +520,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         stopEmulator = { config, worktreePath -> stopEmulator(config, worktreePath) },
         stopEmulatorSerials = { config, serials -> runCatching { stopEmulator.stopSerials(config, serials) } },
         readSimulatorStates = { config, worktrees -> readSimulatorStates(config, worktrees) },
-        startSimulator = { config, worktreePath -> startSimulatorShownInOrca(config, worktreePath) },
+        startSimulator = { config, worktreePath -> engine.startSimulatorShownInOrca(config, worktreePath) },
         stopSimulator = { config, worktreePath -> stopSimulator(config, worktreePath) },
         readSimulatorOrphans = { config -> deleteSimulators.orphans(config) },
         deleteSimulators = { udids -> deleteSimulators(udids) },
@@ -715,7 +709,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         simulator = SimulatorUseCases(
             declared = { withContext(Dispatchers.IO) { simulatorSetup.isAvailable(config.baseRepositoryPath) } },
             readStates = { worktrees -> readSimulatorStates(config, worktrees) },
-            start = { worktreePath -> startSimulatorShownInOrca(config, worktreePath) },
+            start = { worktreePath -> engine.startSimulatorShownInOrca(config, worktreePath) },
             stop = { worktreePath -> stopSimulator(config, worktreePath) },
             orphans = { deleteSimulators.orphans(config) },
             delete = { udids -> deleteSimulators(udids) },

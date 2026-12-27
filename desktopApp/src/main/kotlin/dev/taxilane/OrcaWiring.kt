@@ -1,6 +1,8 @@
 package dev.taxilane
 
 import dev.taxilane.domain.model.ProjectConfig
+import dev.taxilane.domain.model.WorktreeSimulator
+import dev.taxilane.domain.usecase.DeviceStart
 import dev.taxilane.domain.usecase.FocusOrcaTerminalUseCase
 import dev.taxilane.domain.usecase.OrcaAgentRunner
 import dev.taxilane.engine.TaxilaneEngine
@@ -15,3 +17,8 @@ internal fun orcaUseCases(config: ProjectConfig, engine: TaxilaneEngine, runner:
     ports = engine.orcaReader::ports,
     focus = FocusOrcaTerminalUseCase(engine.ports.orca)::invoke,
 )
+
+internal suspend fun TaxilaneEngine.startSimulatorShownInOrca(config: ProjectConfig, worktreePath: String): Result<DeviceStart<WorktreeSimulator>> =
+    startSimulator(config, worktreePath).onSuccess {
+        showEmulatorInOrca(worktreePath, it.device.udid) { hasDeviceBesideSimulator(config, worktreePath) }
+    }

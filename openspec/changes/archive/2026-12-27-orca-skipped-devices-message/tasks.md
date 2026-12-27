@@ -12,6 +12,10 @@
 - [x] 2.3 "New change": add a UI test, seen failing, then add the reason to the opening's label
 - [x] 2.4 Keep messages of more than 100 characters 8 seconds; `AppMessagesTest` covers 100 and 101 characters, the second seen failing
 
+## 2b. Simulator started while a phone is held
+
+- [x] 2b.1 Add tests for `simulator start` and the app's start with a held phone, seen failing because the simulator is shown in Orca, then use one shared lookup in both; `HasDeviceBesideSimulatorUseCaseTest` covers each device and failing lookups
+
 ## 3. Documentation
 
 - [x] 3.1 Update `docs/agents.md`, `docs/guide/cli.md`, `docs/architecture/domain.md` and `docs/architecture/ui.md` with their Spanish translations; `mkdocs build --strict` passes

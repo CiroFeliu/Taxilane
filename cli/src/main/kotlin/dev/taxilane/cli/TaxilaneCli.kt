@@ -1416,7 +1416,7 @@ class TaxilaneCli(
                 ).getOrThrow()
                 acquisition = started.acquisition
                 orcaView = showEmulatorInOrca(worktree.path, started.device.udid) {
-                    readEmulatorStates.runningSerial(config, worktree.path) != null
+                    engine.hasDeviceBesideSimulator(config, worktree.path)
                 }
                 started.device
             }
@@ -1552,8 +1552,8 @@ class TaxilaneCli(
     }
 
     private fun otherDeviceRunning(kind: String): String {
-        val other = if (kind == "emulator") "simulator" else "emulator"
-        return "the worktree's $other is running too, and Orca shows one device per worktree"
+        val other = if (kind == "emulator") "simulator is running too" else "emulator is running too or it holds a physical device"
+        return "the worktree's $other, and Orca shows one device per worktree"
     }
 
     private fun deviceWait(timeout: Duration): DeviceWait {
