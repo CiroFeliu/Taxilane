@@ -296,7 +296,8 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
         HooksAction.UPDATE -> "Actualizar los hooks"
         HooksAction.REMOVE -> "Quitar los hooks"
     }
-    override fun claudeHooksChangesIn(path: String) = "Cambios en $path:"
+    override fun claudeHooksChangesIn(path: String, linkTarget: String?) =
+        if (linkTarget == null) "Cambios en $path:" else "Cambios en $path (un enlace a ${printable(linkTarget)}):"
     override fun claudeHooksAdded(entry: HookEntry) = "Añadir a ${entry.event}: ${entry.command}"
     override fun claudeHooksReplaced(replacement: HookReplacement) =
         "Reemplazar en ${replacement.event}: ${replacement.from.joinToString()} por ${replacement.to}"

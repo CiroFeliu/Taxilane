@@ -184,6 +184,59 @@ abstract class FileManagerContract {
     }
 
     @Test
+    fun `a broken link or a loop inside the root is not inside`() {
+        createDirectory(at("work"))
+        link(at("work/gone.txt"), at("work/broken.txt"))
+        link(at("work/loop.txt"), at("work/loop.txt"))
+        assertFalse(files.isInside(at("work"), at("work/broken.txt")))
+        assertFalse(files.isInside(at("work"), at("work/loop.txt")))
+    }
+
+    @Test
+    fun `a chain is inside the root only when it ends inside`() {
+        files.writeText(at("outside/file.txt"), "o")
+        files.writeText(at("work/file.txt"), "i")
+        link(at("outside/file.txt"), at("work/leaving.txt"))
+        link(at("work/leaving.txt"), at("work/first.txt"))
+        link(at("work/file.txt"), at("work/staying.txt"))
+        link(at("work/staying.txt"), at("work/second.txt"))
+        assertFalse(files.isInside(at("work"), at("work/first.txt")))
+        assertTrue(files.isInside(at("work"), at("work/second.txt")))
+    }
+
+    @Test
+    fun `writing through a chain updates its last target and keeps every link`() {
+        files.writeText(at("dotfiles/settings.json"), "first")
+        link(at("dotfiles/settings.json"), at("middle.json"))
+        link(at("middle.json"), at("app/settings.json"))
+        files.writeTextThroughLink(at("app/settings.json"), "second")
+        assertEquals("second", files.readText(at("dotfiles/settings.json")))
+        assertTrue(files.isSymbolicLink(at("middle.json")))
+        assertTrue(files.isSymbolicLink(at("app/settings.json")))
+    }
+
+    @Test
+    fun `the real path is the end of the links, also those of its folders`() {
+        files.writeText(at("dotfiles/settings.json"), "s")
+        link(at("dotfiles/settings.json"), at("middle.json"))
+        link(at("middle.json"), at("first.json"))
+        link(at("dotfiles"), at("app"))
+        assertEquals("dotfiles/settings.json", files.realPath(at("first.json"))?.let(::relative))
+        assertEquals("dotfiles/settings.json", files.realPath(at("app/settings.json"))?.let(::relative))
+        assertEquals("dotfiles/settings.json", files.realPath(at("dotfiles/settings.json"))?.let(::relative))
+    }
+
+    @Test
+    fun `a missing file, a broken link and a loop have no real path`() {
+        createDirectory(at("work"))
+        link(at("gone.txt"), at("work/broken.txt"))
+        link(at("work/loop.txt"), at("work/loop.txt"))
+        assertNull(files.realPath(at("missing.txt")))
+        assertNull(files.realPath(at("work/broken.txt")))
+        assertNull(files.realPath(at("work/loop.txt")))
+    }
+
+    @Test
     fun `a folder lists its files and skips its links`() {
         files.writeText(at("tree/a.txt"), "a")
         files.writeText(at("tree/sub/b.txt"), "b")

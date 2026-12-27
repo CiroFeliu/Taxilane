@@ -23,6 +23,10 @@ The migration SHALL name the files to commit: the repository files it wrote (`.t
 - **WHEN** the home folder is a Git repository whose `.claude/settings.json`, which is also the user settings, has ShogunAi hooks, and the user runs `taxilane migrate --yes` there
 - **THEN** the report asks to commit `.claude/settings.json`
 
+#### Scenario: Versioned home folder with settings linked outside it
+- **WHEN** the home folder is a Git repository, the user settings are a link to a file outside it with ShogunAi hooks, and the user runs `taxilane migrate --yes` there
+- **THEN** the hooks are migrated and the report doesn't ask to commit that file
+
 #### Scenario: Linked settings
 - **WHEN** a repository's `.claude/settings.json` is a link to its `config/claude.json`, which has ShogunAi hooks, and the user runs `taxilane migrate --yes`
 - **THEN** the report asks to commit `config/claude.json` and not `.claude/settings.json`

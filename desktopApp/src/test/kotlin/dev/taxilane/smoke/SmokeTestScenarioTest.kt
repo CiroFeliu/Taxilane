@@ -8,6 +8,7 @@ import dev.taxilane.domain.model.HostOs
 import dev.taxilane.domain.model.Project
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.RepositoryProvisioning
+import dev.taxilane.domain.model.UserFile
 import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.usecase.ClaudeCodeHooks
@@ -228,7 +229,7 @@ class SmokeTestScenarioTest {
     fun `on a Windows install updated from before the shell script it reports the suggested repair and repairs`() {
         val folder = "C:\\Users\\dev\\.taxilane\\bin"
         val tool = windowsTool()
-        ClaudeCodeHooks(settingsFiles).install("/home/dev/.claude/settings.json")
+        ClaudeCodeHooks(settingsFiles).install(UserFile("/home/dev/.claude/settings.json"))
         userPath += folder
         launcherFiles.texts["$folder\\taxilane.cmd"] = "@\"C:\\Program Files\\Taxilane\\runtime\\bin\\java.exe\" dev.taxilane.MainKt %*"
 

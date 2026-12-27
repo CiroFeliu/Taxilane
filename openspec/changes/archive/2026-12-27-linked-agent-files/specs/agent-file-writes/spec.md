@@ -30,7 +30,7 @@ When Claude Code's user settings, or Codex's or Gemini's user instructions file,
 - **THEN** the hooks are gone from the linked file, its other content stays and the link is still there
 
 ### Requirement: Repository files never lead outside their working tree
-When Taxilane changes a `.claude/settings.json` or an `AGENTS.md` of a working tree, it SHALL follow links, in the file or in the folders above it, only when they end inside that working tree and outside its `.git`. Otherwise it SHALL write nothing, neither at the end of the link nor in its place, and SHALL fail with exit code 1 naming the file and where it leads. Another working tree of the same repository SHALL count as outside.
+When Taxilane changes a `.claude/settings.json` or an `AGENTS.md` of a working tree, it SHALL follow links, in the file or in the folders above it, only when they end inside that working tree and outside its `.git`. Otherwise it SHALL write nothing, neither at the end of the link nor in its place, and SHALL fail with exit code 1 naming the file and where it leads. Another working tree or repository SHALL count as outside, also when it is nested in this one.
 
 #### Scenario: Link inside the repository
 - **WHEN** a repository's `AGENTS.md` is a link to its `CLAUDE.md` and the user runs `taxilane guide install --project --yes`
@@ -56,6 +56,10 @@ When Taxilane changes a `.claude/settings.json` or an `AGENTS.md` of a working t
 - **WHEN** a linked worktree's `AGENTS.md` is a link to the main checkout's and the user runs `taxilane guide install --project --yes` in that worktree
 - **THEN** the command exits with 1 naming the main checkout's file, and neither file changes
 
+#### Scenario: Worktree nested in the checkout
+- **WHEN** the main checkout's `AGENTS.md` is a link to the `AGENTS.md` of a worktree in its `.claude/worktrees/`
+- **THEN** installing the guide block with `--project` in the main checkout exits with 1 and changes nothing
+
 #### Scenario: Nothing to change
 - **WHEN** a repository's settings are a link that leads outside and already have every current hook, and the user runs `taxilane hooks install --project`
 - **THEN** the command says they are already installed and exits with 0
@@ -65,7 +69,11 @@ When Taxilane changes a `.claude/settings.json` or an `AGENTS.md` of a working t
 - **THEN** that item is reported as failed with the reason, nothing is written for it, and the other items are migrated
 
 ### Requirement: Files given by path follow the rule of their place
-A file given with `--file` to `taxilane guide install` or `uninstall` SHALL be treated as a repository file when a folder above it has a `.git` entry, taking the nearest one as its working tree, and as a user file otherwise.
+A file given with `--file` to `taxilane guide install` or `uninstall` SHALL be treated as a repository file when a folder above it has a `.git` entry, taking the nearest one as its working tree, and as a user file otherwise. When the folders as typed and the real ones give different working trees, the file SHALL stay inside both.
+
+#### Scenario: Shortcut into a repository
+- **WHEN** the home folder is versioned, `~/shortcut` is a link to a folder of another repository, and that folder's `AGENTS.md` links to a file of the home folder outside that repository
+- **THEN** `taxilane guide install --file ~/shortcut/AGENTS.md --yes` exits with 1 and changes nothing
 
 #### Scenario: File given by path
 - **WHEN** the user runs `taxilane guide install --file <path> --yes` for a link that leads outside the repository it is in
@@ -104,6 +112,10 @@ When the file to change, or the one at the end of its link, can't be written, or
 #### Scenario: Read-only file already up to date
 - **WHEN** the user settings are read-only and have every current hook, and the user runs `taxilane hooks install`
 - **THEN** the command says they are already installed and exits with 0
+
+#### Scenario: Machine uninstall of a read-only file
+- **WHEN** the user settings have Taxilane's hooks and can't be written, and the user runs `taxilane uninstall`
+- **THEN** the list says next to that item why it can't be removed, before asking
 
 #### Scenario: Desktop app
 - **WHEN** the user settings can't be changed for any of the reasons above and the user activates "Install", "Update" or "Remove" in Settings

@@ -4,6 +4,8 @@ import dev.taxilane.domain.io.FileManager
 import dev.taxilane.domain.io.KmpTestWiring
 import dev.taxilane.domain.model.InstallChannel
 import dev.taxilane.domain.model.LegacyNames
+import dev.taxilane.domain.model.UserFile
+import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.runSuspendCatching
 
 enum class UninstallItemKind(val id: String) {
@@ -15,7 +17,7 @@ enum class UninstallItemKind(val id: String) {
     TAXILANE_FOLDER("taxilane-folder"),
 }
 
-data class UninstallItem(val kind: UninstallItemKind, val path: String)
+data class UninstallItem(val kind: UninstallItemKind, val path: String, val problem: WorktreeError? = null)
 
 data class UninstallPreview(val items: List<UninstallItem>, val herdrRemoval: List<String>? = null) {
     val isEmpty: Boolean get() = items.isEmpty()
@@ -45,9 +47,9 @@ class MachineUninstall(
 
     suspend fun preview(): UninstallPreview {
         val items = listOfNotNull(
-            item(UninstallItemKind.CLAUDE_HOOKS, paths.claudeSettings) { hasHooks() },
-            item(UninstallItemKind.CODEX_GUIDE, paths.codexInstructions) { instructions.status(it).hasBlock },
-            item(UninstallItemKind.GEMINI_GUIDE, paths.geminiInstructions) { instructions.status(it).hasBlock },
+            item(UninstallItemKind.CLAUDE_HOOKS, paths.claudeSettings) { hasHooks() }?.withProblemOf(hooks.previewUninstall(UserFile(paths.claudeSettings))),
+            guide(UninstallItemKind.CODEX_GUIDE, paths.codexInstructions),
+            guide(UninstallItemKind.GEMINI_GUIDE, paths.geminiInstructions),
             item(UninstallItemKind.GRADLE_INIT_SCRIPT, kmpTestWiring.initScriptPath()) { kmpTestWiring.hasInitScript() },
             launcher(),
             item(UninstallItemKind.TAXILANE_FOLDER, paths.taxilaneFolder) { fileManager.exists(it) },
@@ -64,8 +66,8 @@ class MachineUninstall(
 
     private suspend fun remove(item: UninstallItem) {
         when (item.kind) {
-            UninstallItemKind.CLAUDE_HOOKS -> hooks.uninstall(item.path).getOrThrow()
-            UninstallItemKind.CODEX_GUIDE, UninstallItemKind.GEMINI_GUIDE -> instructions.uninstall(item.path)
+            UninstallItemKind.CLAUDE_HOOKS -> hooks.uninstall(UserFile(item.path)).getOrThrow()
+            UninstallItemKind.CODEX_GUIDE, UninstallItemKind.GEMINI_GUIDE -> instructions.uninstall(UserFile(item.path)).getOrThrow()
             UninstallItemKind.GRADLE_INIT_SCRIPT -> kmpTestWiring.uninstallInitScript()
             UninstallItemKind.COMMAND_LINE_TOOL -> commandLineTool.remove().getOrThrow()
             UninstallItemKind.TAXILANE_FOLDER -> fileManager.deleteRecursively(item.path)
@@ -75,9 +77,14 @@ class MachineUninstall(
     private inline fun item(kind: UninstallItemKind, path: String, present: (String) -> Boolean): UninstallItem? =
         UninstallItem(kind, path).takeIf { present(path) }
 
+    private fun guide(kind: UninstallItemKind, path: String): UninstallItem? =
+        item(kind, path) { instructions.status(it).hasBlock }?.withProblemOf(instructions.prepareChange(UserFile(path)))
+
+    private fun UninstallItem.withProblemOf(change: Result<*>): UninstallItem = copy(problem = change.exceptionOrNull() as? WorktreeError)
+
     private fun hasHooks(): Boolean {
         val text = runSuspendCatching { fileManager.readText(paths.claudeSettings) }.getOrNull() ?: return false
-        return hooks.previewUninstall(paths.claudeSettings).fold(
+        return hooks.previewUninstall(UserFile(paths.claudeSettings)).fold(
             onSuccess = { !it.isEmpty },
             onFailure = { mentionsHooks(text) },
         )

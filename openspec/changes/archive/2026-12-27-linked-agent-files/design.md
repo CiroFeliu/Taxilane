@@ -30,15 +30,17 @@ Read in the current code:
 
 **The scope is a type, not a guess.** A sealed `AgentFile` in `domain/model` is either `UserFile(path)` or `RepositoryFile(path, workingTree)`. Every function that previews a change or writes takes one, so forgetting the working tree doesn't compile. `status` and `hasLegacyHooks` only read and keep taking a path. Discarded: an optional parameter, which leaves the unsafe case as the default; and deducing the scope from the nearest `.git`, which would refuse the links of someone who versions `~/.claude` or their home folder.
 
-**`guide --file` is the exception that does look for `.git`.** The path says nothing about who owns the file, so the nearest ancestor with a `.git` entry makes it a repository file, and without one it is a user file. Discarded: trusting it because the user typed it, since they may not know the file is a link.
+**`guide --file` is the exception that does look for `.git`.** The path says nothing about who owns the file, so the nearest ancestor with a `.git` entry makes it a repository file, and without one it is a user file. The real folders are looked at as well as the typed ones, because a shortcut can hide the repository that holds the file; when both give a working tree, the file has to stay inside the two. Discarded: trusting it because the user typed it, since they may not know the file is a link.
 
 **A link that leads outside is refused, not replaced.** Replacing it, as today, copies the content of a file outside into the repository, where it can be committed. Discarded for that reason, and because it breaks the link without saying so.
 
 **The limit is the working tree, not the repository.** Taxilane itself can link a worktree's local files to the main checkout. Following that link would change the main checkout from a worktree, which the `--project` specs exclude. The error names the target, so the user can run the command there. Discarded: allowing the main checkout.
 
-**`.git` counts as outside.** Git lets a repository contain a link to a path in its own `.git`. The check is a second `isInside` against `<workingTree>/.git`, which also holds when `.git` is a file.
+**`.git` counts as outside.** Git lets a repository contain a link to a path in its own `.git`. The check looks at the real path from the working tree down: no segment is `.git`, and no folder on the way has a `.git` entry, since that would be a nested worktree or repository.
 
 **`AgentFileEditor` checks and writes.** An internal class in `domain/usecase` with `check(file)` and `write(file, text)`, where `write` checks again just before `writeTextThroughLink`. The order gives each case its own reason: broken link, outside the working tree, unreadable, read-only. The previews of a non-empty change call `check`, so the command line and the app fail before asking. An empty change never checks.
+
+**The uninstall lists the problem next to its item.** Its preview runs the same check, so the command line and the app say before asking what will stay. Discarded: refusing the whole uninstall, which would leave no way to remove the rest.
 
 **One typed error with a sealed problem.** `AgentFileFailure(problem)` in its own file, like `CustomPoolFailure`, because `WorktreeError.kt` is at its cap. `AgentInstructionsBlock.install` and `uninstall` start returning `Result`.
 

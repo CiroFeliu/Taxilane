@@ -55,7 +55,7 @@ Claude Code's `WorktreeCreate` hook **replaces** its own worktree creation for `
 taxilane hooks install
 ```
 
-It shows what it will add to your `~/.claude/settings.json` and asks before writing; `--yes` skips the question. Your other settings and hooks are kept, running it again changes nothing, and after upgrading Taxilane it adds or replaces only the hooks that changed. `taxilane hooks install --project` writes the `.claude/settings.json` of the worktree you run it in instead (shared with the team), `taxilane hooks status` says whether they are installed, outdated or missing, and `taxilane hooks uninstall` removes them. The desktop app does the same from Settings › Claude Code, with "Install", "Update" and "Remove", and suggests it once when it finds a Claude agent without a known state. `CLAUDE_CONFIG_DIR` is honored. A settings file that isn't valid JSON is never overwritten.
+It shows what it will add to your `~/.claude/settings.json` and asks before writing; `--yes` skips the question. Your other settings and hooks are kept, running it again changes nothing, and after upgrading Taxilane it adds or replaces only the hooks that changed. `taxilane hooks install --project` writes the `.claude/settings.json` of the worktree you run it in instead (shared with the team), `taxilane hooks status` says whether they are installed, outdated or missing, and `taxilane hooks uninstall` removes them. The desktop app does the same from Settings › Claude Code, with "Install", "Update" and "Remove", and suggests it once when it finds a Claude agent without a known state. `CLAUDE_CONFIG_DIR` is honored. A settings file that isn't valid JSON is never overwritten. If a settings or instructions file is a symbolic link, for example to your dotfiles, Taxilane writes the file it leads to and keeps the link. See [Linked files](#linked-settings-and-instructions-files).
 
 The hooks it installs, each one a `command` hook:
 
@@ -253,6 +253,15 @@ Agents that work in Taxilane's worktrees tend to break its flow: they switch the
 ### Migrating your own instructions
 
 If your `AGENTS.md` already repeats these rules, run `taxilane guide --migrate --file <path>` and give its output to your agent. It prints every rule with its id and asks the agent to list what the file repeats, propose removing it and show the diff without applying anything until you confirm. The command doesn't read or write the file. `taxilane guide install` and `status` also warn when the file mentions `taxilane new`, `taxilane open` or `taxilane clean` outside the block, and never change that text. For a repository's `AGENTS.md`, do the same through a pull request.
+
+### Linked settings and instructions files
+
+`taxilane hooks`, `taxilane guide`, `taxilane migrate`, `taxilane uninstall` and the desktop app write a linked file where its links end, and keep the links. The text before the confirmation names both ends.
+
+- **Your own files** (`~/.claude/settings.json`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`) can lead anywhere, such as a dotfiles repository.
+- **A repository's files** (`--project`, or `--file` inside a repository) can only lead to a file of the same worktree, outside its `.git`. A repository may come from someone else, and a link in it could take the write to any of your files. A worktree's file linked to the main checkout is refused too: run the command in the main checkout.
+
+Taxilane changes nothing and says why when the link is refused or broken, and when the file can't be written (such as one managed by Nix) or read as UTF-8 text.
 
 ## Cursor
 

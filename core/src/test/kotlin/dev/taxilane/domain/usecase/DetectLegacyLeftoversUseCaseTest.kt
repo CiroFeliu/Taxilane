@@ -3,6 +3,8 @@ package dev.taxilane.domain.usecase
 import dev.taxilane.domain.model.HostOs
 import dev.taxilane.domain.model.InstallChannel
 import dev.taxilane.domain.model.LegacyLeftover
+import dev.taxilane.domain.model.RepositoryFile
+import dev.taxilane.domain.model.UserFile
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,8 +20,8 @@ class DetectLegacyLeftoversUseCaseTest {
                 LegacyLeftover.UserFolder("/home/dev/.shogunai", alongsideCurrent = true),
                 LegacyLeftover.RepositoryConfig("/home/dev/projects/main-repo/.shogunai.json"),
                 LegacyLeftover.MultirepoDeclaration("/home/dev/projects/.shogunai-multirepo.json"),
-                LegacyLeftover.Hooks("/home/dev/.claude/settings.json", inRepository = false),
-                LegacyLeftover.Hooks("/home/dev/projects/main-repo/.claude/settings.json", inRepository = true),
+                LegacyLeftover.Hooks(UserFile("/home/dev/.claude/settings.json")),
+                LegacyLeftover.Hooks(RepositoryFile("/home/dev/projects/main-repo/.claude/settings.json", "/home/dev/projects/main-repo")),
                 LegacyLeftover.InitScript(fixture.iosInitScript),
                 LegacyLeftover.InitScript(fixture.headlessInitScript),
                 LegacyLeftover.Launcher("/usr/local/bin/shogun"),
