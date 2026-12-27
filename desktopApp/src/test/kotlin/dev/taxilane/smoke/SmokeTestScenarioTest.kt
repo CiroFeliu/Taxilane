@@ -1,5 +1,9 @@
 package dev.taxilane.smoke
 
+import dev.taxilane.ui.projectconfig.RepositoryConfigField
+import dev.taxilane.ui.projectconfig.SaveOutcome
+import dev.taxilane.domain.io.LauncherFiles
+import java.io.IOException
 import dev.taxilane.domain.FakeFileManager
 import dev.taxilane.domain.FakeProjectRepository
 import dev.taxilane.domain.FakeRepositoryProvisioningSource
@@ -48,6 +52,10 @@ class SmokeTestScenarioTest {
     private var tourCreated = 0
     private var tourEnded = 0
     private var tourProject: Project? = null
+    private var settingsPath: () -> String = { SETTINGS }
+    private var tourCreation: Result<Unit> = Result.success(Unit)
+    private var tourEnd: Result<Unit> = Result.success(Unit)
+    private var prepareForm: (ProjectConfigViewModel) -> Unit = {}
 
     @BeforeTest
     fun setUp() {
@@ -117,7 +125,7 @@ class SmokeTestScenarioTest {
     ): SmokeTestScenario {
         val hooks = ClaudeHooksState(
             hooks = ClaudeCodeHooks(settingsFiles),
-            settingsPath = { "/home/dev/.claude/settings.json" },
+            settingsPath = { settingsPath() },
             tool = tool,
             installNotice = NoticeDismissal({ false }) {},
             repairNotice = NoticeDismissal({ false }) {},
@@ -126,12 +134,12 @@ class SmokeTestScenarioTest {
             TourActions(
                 create = {
                     tourCreated++
-                    Result.success(sampleProject("Taxilane tour", "/home/dev/.taxilane/tour/repository")).onSuccess { tourProject = it }
+                    tourCreation.map { sampleProject("Taxilane tour", "/home/dev/.taxilane/tour/repository") }.onSuccess { tourProject = it }
                 },
                 end = {
                     tourEnded++
                     tourProject = null
-                    Result.success(Unit)
+                    tourEnd
                 },
                 existingProject = { tourProject },
                 leftoverFolder = { false },
@@ -147,7 +155,7 @@ class SmokeTestScenarioTest {
         return SmokeTestScenario(
             hooks = hooks,
             tour = tour,
-            projectForm = { ProjectConfigViewModel(projects, provisioning, null, inspectRepository = inspect) },
+            projectForm = { ProjectConfigViewModel(projects, provisioning, null, inspectRepository = inspect).also(prepareForm) },
             declaredCopies = { provisioning.read(it).copyPatterns },
             createWorktree = createWorktree,
         )
@@ -308,5 +316,151 @@ class SmokeTestScenarioTest {
         assertEquals(SmokeStepStatus.FAILED, report.status(SmokeStepName.ADD_PROJECT))
         assertTrue("/tmp/not-a-repo" in report.detail(SmokeStepName.ADD_PROJECT))
         assertTrue(projects.list().isEmpty())
+    }
+
+    private fun toolThatCannotBeFound() = CommandLineTool(
+        os = HostOs.MACOS,
+        appLauncher = "/Applications/Taxilane.app/Contents/MacOS/Taxilane",
+        home = "/Users/dev",
+        pathFolders = { listOf("/usr/bin") },
+        userBinFolders = listOf("/opt/homebrew/bin"),
+        findTaxilane = { error("no permission") },
+        files = launcherFiles,
+        userPath = recordingUserPath(),
+    )
+
+    private fun toolThatCannotBeInstalled() = CommandLineTool(
+        os = HostOs.MACOS,
+        appLauncher = "/Applications/Taxilane.app/Contents/MacOS/Taxilane",
+        home = "/Users/dev",
+        pathFolders = { listOf("/usr/bin", "/opt/homebrew/bin") },
+        userBinFolders = listOf("/opt/homebrew/bin"),
+        findTaxilane = { null },
+        files = UnwritableLauncherFiles(launcherFiles),
+        userPath = recordingUserPath(),
+    )
+
+    private fun toolUnreadableOnceInstalled() = CommandLineTool(
+        os = HostOs.WINDOWS,
+        appLauncher = "C:\\Program Files\\Taxilane\\Taxilane.exe",
+        home = "C:\\Users\\dev",
+        pathFolders = { listOf("C:\\Windows\\system32") },
+        userBinFolders = emptyList(),
+        findTaxilane = { null },
+        files = launcherFiles,
+        userPath = object : UserPathEntries by recordingUserPath() {
+            override suspend fun contains(folder: String) = if (folder in userPath) error("no registry") else false
+        },
+    ).also { launcherFiles.others += "C:\\Program Files\\Taxilane\\runtime\\bin\\java.exe" }
+
+    private class UnwritableLauncherFiles(private val files: LauncherFiles) : LauncherFiles by files {
+        override fun createLink(target: String, link: String) = throw IOException("read-only folder")
+    }
+
+    @Test
+    fun `a command whose state can't be read fails and isn't installed`() {
+        val report = run(scenario(tool = toolThatCannotBeFound()))
+
+        assertEquals(SmokeStepStatus.FAILED, report.status(SmokeStepName.READ_COMMAND))
+        assertEquals("state unknown", report.detail(SmokeStepName.INSTALL_COMMAND))
+        assertNull(report.commandLineTool)
+    }
+
+    @Test
+    fun `a command that can't be installed or read again fails with its error`() {
+        val unwritable = run(scenario(tool = toolThatCannotBeInstalled()))
+        val unread = run(scenario(tool = toolUnreadableOnceInstalled()))
+
+        assertEquals(SmokeStepStatus.FAILED, unwritable.status(SmokeStepName.INSTALL_COMMAND))
+        assertEquals(SmokeStepStatus.FAILED, unread.status(SmokeStepName.INSTALL_COMMAND))
+    }
+
+    @Test
+    fun `hooks that can't be read, previewed or written fail the step`() {
+        launcherFiles.links["/opt/homebrew/bin/taxilane"] = "/Applications/Taxilane.app/Contents/MacOS/Taxilane"
+        settingsFiles.writeText("/malformed.json", "{ not json")
+        var reads = 0
+        settingsPath = { "/malformed.json" }
+        val malformed = run(scenario())
+        settingsPath = { if (reads++ == 0) SETTINGS else "/malformed.json" }
+        val changed = run(scenario())
+        settingsPath = { SETTINGS }
+        settingsFiles.failWrites = true
+        val unwritable = run(scenario())
+
+        assertNull(malformed.hooksState)
+        assertTrue("couldn't be read" in malformed.detail(SmokeStepName.INSTALL_HOOKS))
+        assertTrue("no change was offered" in changed.detail(SmokeStepName.INSTALL_HOOKS))
+        assertTrue("read as MISSING" in unwritable.detail(SmokeStepName.INSTALL_HOOKS))
+    }
+
+    @Test
+    fun `hooks already installed are left as they are`() {
+        launcherFiles.links["/opt/homebrew/bin/taxilane"] = "/Applications/Taxilane.app/Contents/MacOS/Taxilane"
+        ClaudeCodeHooks(settingsFiles).install(SETTINGS)
+
+        assertEquals("already installed in $SETTINGS", run(scenario()).detail(SmokeStepName.INSTALL_HOOKS))
+    }
+
+    @Test
+    fun `a tour left by an earlier run is started again`() {
+        tourProject = sampleProject("Taxilane tour", "/home/dev/.taxilane/tour/repository")
+
+        val report = run(scenario())
+
+        assertEquals(SmokeStepStatus.PASSED, report.status(SmokeStepName.TOUR))
+        assertEquals(2, tourEnded)
+    }
+
+    @Test
+    fun `a tour that can't be created or ended fails with its error`() {
+        tourCreation = Result.failure(IOException("disk full"))
+        val uncreated = run(scenario())
+        tourCreation = Result.success(Unit)
+        tourEnd = Result.failure(object : IOException() {})
+        val unended = run(scenario())
+
+        assertTrue("stopped at CREATING: disk full" in uncreated.detail(SmokeStepName.TOUR))
+        assertTrue("couldn't be ended" in unended.detail(SmokeStepName.TOUR))
+    }
+
+    @Test
+    fun `a project that can't be saved fails and creates no worktree`() {
+        prepareForm = { form -> form.updateAgent(0) { it.copy(command = "") } }
+
+        val report = run(scenario())
+
+        assertEquals("the project for ${repository.path} couldn't be saved: invalid AGENT_COMMAND", report.detail(SmokeStepName.ADD_PROJECT))
+        assertEquals("no project", report.detail(SmokeStepName.CREATE_WORKTREE))
+    }
+
+    @Test
+    fun `every way of not saving a project is described`() {
+        assertEquals("disk full", describeOutcome(SaveOutcome.Failed(IOException("disk full"))))
+        assertEquals("IOException", describeOutcome(SaveOutcome.Failed(IOException())))
+        assertEquals("the repository change wasn't confirmed", describeOutcome(SaveOutcome.NeedsPreview("{}")))
+        assertEquals("saved", describeOutcome(SaveOutcome.Saved(sampleProject("sample", "/sample"))))
+        assertEquals("invalid repository setting GradleDaemonMaxHeap", describeOutcome(SaveOutcome.InvalidRepositoryConfig(RepositoryConfigField.GradleDaemonMaxHeap)))
+    }
+
+    @Test
+    fun `without a declared local file there is nothing to check`() {
+        assertEquals("no local file was declared to check", run(scenario(declared = emptyList()), localFiles = emptyList()).detail(SmokeStepName.CHECK_FILES))
+    }
+
+    @Test
+    fun `a declared file gone from the base repository fails the check`() {
+        val report = run(scenario(declared = listOf("gone.json")), localFiles = emptyList())
+
+        assertTrue("gone.json is missing from the base" in report.detail(SmokeStepName.CHECK_FILES))
+    }
+
+    @Test
+    fun `a declared folder only has to be there`() {
+        assertEquals(listOf("config"), run(scenario(declared = listOf("config")), localFiles = emptyList()).copiedFiles)
+    }
+
+    private companion object {
+        const val SETTINGS = "/home/dev/.claude/settings.json"
     }
 }

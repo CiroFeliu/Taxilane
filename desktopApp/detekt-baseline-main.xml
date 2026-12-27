@@ -131,7 +131,6 @@
     <ID>LongParameterList:WorktreeRowModel.kt:fun worktreeRowModel: WorktreeRowModel</ID>
     <ID>LongParameterList:WorktreeScreen.kt:@Composable fun WorktreeScreen</ID>
     <ID>LongParameterList:WorktreeScreen.kt:@Composable private fun WorktreeContent</ID>
-    <ID>LongParameterList:main.kt:private fun runTrayAction</ID>
     <ID>LoopWithTooManyJumpStatements:PaletteMatcher.kt:for</ID>
     <ID>MagicNumber:Contrast.kt:0.05</ID>
     <ID>MagicNumber:PaletteMatcher.kt:3</ID>
@@ -192,14 +191,12 @@
     <ID>ReturnCount:SidebarReorder.kt:SidebarDragState$fun targetIndex: Int</ID>
     <ID>ReturnCount:SmokeTestScenario.kt:SmokeTestScenario$private fun installHooks</ID>
     <ID>ReturnCount:SmokeTestScenario.kt:SmokeTestScenario$private suspend fun addProject: Project?</ID>
-    <ID>ReturnCount:SmokeTestScenario.kt:SmokeTestScenario$private suspend fun walkTour</ID>
     <ID>ReturnCount:TaxilaneMenu.kt:OpenMenus$fun handleEscape: Boolean</ID>
     <ID>ReturnCount:WorktreeBoard.kt:WorktreeBoard$fun addRepositoryToGroup</ID>
     <ID>ReturnCount:WorktreeBoard.kt:WorktreeBoard$fun confirmCreate</ID>
     <ID>ReturnCount:WorktreeBoard.kt:WorktreeBoard$private fun shownEntries: List&lt;Entry&gt;</ID>
     <ID>ReturnCount:WorktreeRowModel.kt:private fun deviceLine: DeviceLine?</ID>
     <ID>ReturnCount:WorktreeRowModel.kt:private fun gitCell: GitCell</ID>
-    <ID>ReturnCount:main.kt:private fun setDockIcon</ID>
     <ID>SpreadOperator:GradleDaemonsView.kt:( *listOfNotNull( machineCell(MachineMainColumn) { MachineDataText(daemonTitle(daemon, strings)) }, machineCell(MachineSizeColumn) { MachineDataText(formatSize(daemon.process.residentMemoryBytes)) }, machineCell(MachineDaemonStateColumn) { MachineStateText(daemonStateText(daemon, strings)) }.takeIf { showsState }, machineCell(MachineOwnerColumn) { OwnerCell(daemon.owner, machine::projectName, onOpenWorktree) }, machineActionCell { val stopBlock = daemon.stopBlock(daemons, machine.isStoppingDaemons) DisabledReason(stopBlock?.describe(strings)) { GhostButton( onClick = { machine.stopGradleDaemon(daemon.process.pid) }, enabled = stopBlock == null, ) { Text(strings.stopDaemon) } } }, ).toTypedArray(), )</ID>
     <ID>SwallowedException:FilePicker.kt:NativeFolderPicker$e: Exception</ID>
     <ID>SwallowedException:FilePicker.kt:e: IllegalArgumentException</ID>
@@ -293,7 +290,6 @@
     <ID>UnusedImport:AndroidEmulatorsView.kt:import androidx.compose.foundation.layout.Row</ID>
     <ID>UnusedImport:AndroidEmulatorsView.kt:import androidx.compose.foundation.layout.width</ID>
     <ID>UnusedImport:AndroidEmulatorsView.kt:import androidx.compose.ui.Modifier</ID>
-    <ID>UnusedImport:AppContainer.kt:import dev.taxilane.BuildInfo</ID>
     <ID>UnusedImport:AppShell.kt:import androidx.compose.foundation.layout.Arrangement</ID>
     <ID>UnusedImport:AppShell.kt:import dev.taxilane.ui.palette.PaletteAction</ID>
     <ID>UnusedImport:DesktopTurnView.kt:import androidx.compose.foundation.layout.Arrangement</ID>

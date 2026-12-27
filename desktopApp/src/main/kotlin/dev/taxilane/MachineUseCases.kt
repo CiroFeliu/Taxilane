@@ -10,7 +10,6 @@ import dev.taxilane.domain.model.DerivedDataDeletion
 import dev.taxilane.domain.model.DerivedDataFolder
 import dev.taxilane.domain.model.DerivedDataListing
 import dev.taxilane.domain.model.DerivedDataQuota
-import dev.taxilane.domain.model.DerivedDataQuotaMode
 import dev.taxilane.domain.model.DerivedDataTrim
 import dev.taxilane.domain.model.EmulatorState
 import dev.taxilane.domain.model.MavenDaemonProcess
@@ -52,19 +51,15 @@ class MachineUseCases(
     val stopSimulator: suspend (ProjectConfig, String) -> Result<WorktreeSimulator?>,
     val readSimulatorOrphans: suspend (ProjectConfig) -> Result<List<SimulatorDevice>>,
     val deleteSimulators: suspend (List<String>) -> Result<List<String>>,
-    val deleteUnusedSwiftBuilds: suspend (List<MachineProject>) -> Result<SwiftBuildDeletion> = { Result.success(SwiftBuildDeletion()) },
-    val trimDerivedData: suspend (Long, List<MachineProject>, DerivedDataListing) -> Result<DerivedDataTrim> =
-        { quotaBytes, _, _ -> Result.success(DerivedDataTrim(quotaBytes, 0L, 0L)) },
-    val resolveDerivedDataQuota: suspend (ResourceSettings, Long) -> DerivedDataQuota =
-        { settings, _ -> DerivedDataQuota(settings.quotaMode, settings.fixedDerivedDataQuotaBytes.takeIf { settings.quotaMode == DerivedDataQuotaMode.FIXED }) },
-    val listMavenDaemons: suspend () -> Result<List<MavenDaemonProcess>> = { Result.success(emptyList()) },
-    val stopMavenDaemons: suspend (List<Long>?) -> Result<MavenDaemonStopReport> = { Result.success(MavenDaemonStopReport()) },
-    val listComposeProjects: suspend (ProjectConfig, List<Worktree>, String?) -> Result<List<WorktreeComposeProject>> =
-        { _, _, _ -> Result.success(emptyList()) },
-    val takeDownComposeProjects: suspend (List<String>) -> ComposeDownReport = { ComposeDownReport() },
-    val listComposeLeftovers: suspend (ProjectConfig, List<Worktree>) -> Result<List<ComposeResource>> = { _, _ -> Result.success(emptyList()) },
-    val removeComposeLeftovers: suspend (ProjectConfig, List<ComposeResource>, Boolean) -> ComposeLeftoversReport =
-        { _, _, _ -> ComposeLeftoversReport() },
-    val measurePackageCaches: suspend () -> Result<PackageCacheSizes> = { Result.success(PackageCacheSizes()) },
-    val readBuildTurn: suspend () -> Result<BuildTurnState> = { Result.success(BuildTurnState.EMPTY) },
+    val deleteUnusedSwiftBuilds: suspend (List<MachineProject>) -> Result<SwiftBuildDeletion>,
+    val trimDerivedData: suspend (Long, List<MachineProject>, DerivedDataListing) -> Result<DerivedDataTrim>,
+    val resolveDerivedDataQuota: suspend (ResourceSettings, Long) -> DerivedDataQuota,
+    val listMavenDaemons: suspend () -> Result<List<MavenDaemonProcess>>,
+    val stopMavenDaemons: suspend (List<Long>?) -> Result<MavenDaemonStopReport>,
+    val listComposeProjects: suspend (ProjectConfig, List<Worktree>, String?) -> Result<List<WorktreeComposeProject>>,
+    val takeDownComposeProjects: suspend (List<String>) -> ComposeDownReport,
+    val listComposeLeftovers: suspend (ProjectConfig, List<Worktree>) -> Result<List<ComposeResource>>,
+    val removeComposeLeftovers: suspend (ProjectConfig, List<ComposeResource>, Boolean) -> ComposeLeftoversReport,
+    val measurePackageCaches: suspend () -> Result<PackageCacheSizes>,
+    val readBuildTurn: suspend () -> Result<BuildTurnState>,
 )

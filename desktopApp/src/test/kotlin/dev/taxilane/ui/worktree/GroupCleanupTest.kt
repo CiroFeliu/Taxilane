@@ -1,5 +1,7 @@
 package dev.taxilane.ui.worktree
 
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlin.test.assertNotNull
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -225,5 +227,50 @@ class GroupCleanupTest {
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(notice).fetchSemanticsNodes().isNotEmpty() }
         runOnIdle { holder.cleanupAgents.dismissKeptGroup() }
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(notice).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun `a repository without a branch or a main worktree is named by the worktree's folder`() {
+        val holder = groupBoard().holder("api")!!
+        api.worktrees = listOf(apiTask to "")
+        api.showsMain = false
+        apiStatus = " M notes.txt\n"
+        holder.refresh()
+
+        assertNull(runBlocking { listOf(holder).cleanUp(CleanupOptions(), setOf(apiTask)) })
+
+        assertTrue(holder.cleanupAgents.keptGroup?.describe(EnglishStrings).orEmpty().contains("api-TASK-1"))
+    }
+
+    @Test
+    fun `a group is judged by what is known of its worktrees before their agents are read`() {
+        val board = groupBoard()
+        assertNull(board.groupCleanupBlocker(board.changeView.groups.single()))
+        apiStatus = " M notes.txt\n"
+        board.holder("api")!!.refresh()
+
+        assertNotNull(board.groupCleanupBlocker(board.changeView.groups.single()))
+    }
+
+    @Test
+    fun `expanded sessions forget the worktrees that are gone once every list has been read`() {
+        val board = groupBoard()
+        board.toggleSessions(apiTask)
+        assertTrue(apiTask in board.expandedSessions)
+
+        api.respond = { command -> if ("list" in command) failure(command, stderr = "unreadable") else respond(command, "") }
+        board.holder("api")!!.refresh()
+        board.toggleSessions("/gone")
+        assertTrue("/gone" in board.expandedSessions)
+    }
+
+    @Test
+    fun `expanded sessions are kept while a list hasn't been read`() {
+        Dispatchers.setMain(StandardTestDispatcher())
+        val board = uiBoard(listOf(api, web))
+
+        board.toggleSessions("/gone")
+
+        assertTrue("/gone" in board.expandedSessions)
     }
 }

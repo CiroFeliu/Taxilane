@@ -108,22 +108,6 @@ Within that, what the people using Taxilane run into comes first, and above all 
 
 Listed in the order they will be picked up: a section's place on the page is its priority, so the first one is next.
 
-### Reliability on any machine
-
-Taxilane has to work the first time on a machine that isn't the one it's developed on, and every regression has to be caught before a release reaches anyone.
-A demo on another Mac showed why: the app, opened from the Dock, gets macOS's minimal `PATH`, so it reported a `taxilane` command installed by Homebrew as not on the `PATH`, the guided tour refused to start and Claude Code's hooks read as unusable; and creating a worktree failed while copying its local files.
-Neither showed up on the developer's machine, whose own setup hides them.
-In order:
-
-- Tests that hold the product to it:
-  - Raising the coverage floors that CI enforces up to 100%: the lines (97% today) and branches (97%) of the desktop app outside its composables, which the end-to-end tests cover.
-    Lines of `core` and `cli`, branches of `cli`, every branch of `core` that some input can reach, and the desktop app's texts and project settings are already covered.
-    The worktrees and their inspector, the shared components, the actions, the command palette and the theme are covered too.
-    The shell and the menu bar icon are covered but for 8 lines and 4 branches, mostly of its windows and the update check, left for the app's wiring change.
-    The machine views and the multirepos are covered too.
-    The app's wiring change also recovers the 14 lines and 15 branches that later features left uncovered in the texts and the machine views.
-    The desktop app goes up one package per change, and only the app's wiring is left.
-
 ### End of the move from ShogunAi
 
 Taxilane 1.0.0 keeps the ShogunAi names working until January 10, 2027, and the first release after that date removes them.
@@ -199,12 +183,13 @@ Provisioning and bounded resources for the stacks where a fresh worktree is furt
 - Filesystem watchers instead of polling for Git metadata changes.
 - Splitting `ProjectWorktrees.kt` and `ProjectSettingsView.kt` into smaller holders and sections.
 - Splitting `TaxilaneCli.kt` by command family, each family taking the shared `TaxilaneEngine`, and reviewing the few calls it still wires differently from the engine (agent detection in `remove` and `clean`, Gradle daemons with sessions, the clock of `xcode trim`).
-- Moving the UI states and the logic that still live in `AppContainer` (`readComposeStates`, `startEmulatorShownInOrca`…) into their own holders, built on the shared `TaxilaneEngine`.
+- Moving the UI states and the logic that still live in `AppContainer` (`startEmulatorShownInOrca`, `multirepoSetup`…) into their own holders, built on the shared `TaxilaneEngine`.
 - Moving the other files in `~/.taxilane` (`compose-projects.json`, `orca.json`, `derived-data-sizes.json`, environment state, device queue, desktop turn, agent sessions, provisioning records and physical devices) to the versioned machine file that `projects.json`, `settings.json`, `trust.json` and `multirepos.json` use.
 - Removing Cmd/Ctrl+E, kept for one release as an alias of Cmd/Ctrl+O when the shortcut moved to the default runner.
 - Taking the system out of the domain: the 13 domain files on the architecture tests' exception list still use `java.io.File`, `java.nio.file` or `System.getProperty` directly, instead of a port or an `osName` parameter.
 - Emptying the exception lists of the design rules: worktree results that don't grow a field per runner or platform, use case constructors without defaults, and use cases that throw only typed errors.
 - Teaching `FakeGitRepositories` the ignore patterns of `git ls-files`, with their scenarios in the git contract battery, and moving the tests that use `FakeFileManager` to `InMemoryFileManager`.
+- Rewriting the few branches of the desktop app that no input reaches, left as they were by the change that covered its wiring because others were editing those files: Claude Code's hooks, the cleanup and the texts.
 - Paying down the detekt baselines module by module.
 - Emptying the list of use cases that discard a failure without reporting it.
 - A machine-wide state lock that can be awaited without pinning a thread, so cancelling a device acquisition reaches the work done under the lock.

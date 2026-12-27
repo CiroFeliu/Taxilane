@@ -1,6 +1,5 @@
 package dev.taxilane.ui.machine
 
-import dev.taxilane.MachineUseCases
 import dev.taxilane.domain.model.ComposeDownReport
 import dev.taxilane.domain.model.ComposeLeftoversReport
 import dev.taxilane.domain.model.ComposeResource
@@ -74,28 +73,28 @@ class MavenAndComposeMachineTest {
         val removals = mutableListOf<Pair<List<ComposeResource>, Boolean>>()
     }
 
-    private fun useCases(calls: Calls) = MachineUseCases(
-        listDaemons = { Result.success(emptyList()) },
-        stopDaemons = { Result.success(dev.taxilane.domain.model.DaemonStopReport()) },
-        listDerivedData = { Result.success(DerivedDataListing(emptyList(), null)) },
-        measureDerivedData = { _, _ -> emptyFlow() },
-        measureCompilationCache = { Result.success(null) },
-        deleteOrphanedDerivedData = { Result.success(DerivedDataDeletion()) },
-        readEmulatorStates = { _, _ -> Result.success(emptyMap()) },
-        readRunningEmulators = { Result.success(emptyMap()) },
-        startEmulator = { _, _ -> Result.failure(IllegalStateException()) },
-        readPool = { _, _, _, _ -> Result.failure(IllegalStateException()) },
-        trimGradleDaemons = { Result.success(GradleTrim(limit = null)) },
-        resourceSettings = { ResourceSettings() },
-        stopEmulator = { _, _ -> Result.success(null) },
-        stopEmulatorSerials = { _, _ -> Result.success(emptyList()) },
-        readSimulatorStates = { _, _ -> Result.success(emptyMap()) },
-        startSimulator = { _, _ -> Result.failure(IllegalStateException()) },
-        stopSimulator = { _, _ -> Result.success(null) },
-        readSimulatorOrphans = { Result.success(emptyList()) },
-        deleteSimulators = { Result.success(it) },
-        listMavenDaemons = { calls.mavenListings++; Result.success(calls.mavenDaemons) },
-        stopMavenDaemons = { pids ->
+    private fun useCases(calls: Calls) = machineUseCases { fake ->
+        fake.listDaemons = { Result.success(emptyList()) }
+        fake.stopDaemons = { Result.success(dev.taxilane.domain.model.DaemonStopReport()) }
+        fake.listDerivedData = { Result.success(DerivedDataListing(emptyList(), null)) }
+        fake.measureDerivedData = { _, _ -> emptyFlow() }
+        fake.measureCompilationCache = { Result.success(null) }
+        fake.deleteOrphanedDerivedData = { Result.success(DerivedDataDeletion()) }
+        fake.readEmulatorStates = { _, _ -> Result.success(emptyMap()) }
+        fake.readRunningEmulators = { Result.success(emptyMap()) }
+        fake.startEmulator = { _, _ -> Result.failure(IllegalStateException()) }
+        fake.readPool = { _, _, _, _ -> Result.failure(IllegalStateException()) }
+        fake.trimGradleDaemons = { Result.success(GradleTrim(limit = null)) }
+        fake.resourceSettings = { ResourceSettings() }
+        fake.stopEmulator = { _, _ -> Result.success(null) }
+        fake.stopEmulatorSerials = { _, _ -> Result.success(emptyList()) }
+        fake.readSimulatorStates = { _, _ -> Result.success(emptyMap()) }
+        fake.startSimulator = { _, _ -> Result.failure(IllegalStateException()) }
+        fake.stopSimulator = { _, _ -> Result.success(null) }
+        fake.readSimulatorOrphans = { Result.success(emptyList()) }
+        fake.deleteSimulators = { Result.success(it) }
+        fake.listMavenDaemons = { calls.mavenListings++; Result.success(calls.mavenDaemons) }
+        fake.stopMavenDaemons = { pids ->
             calls.mavenStops += pids
             val targets = calls.mavenDaemons.filter { pids == null || it.pid in pids }
             val (idle, others) = targets.partition { it.state is DaemonState.Idle }
@@ -106,18 +105,18 @@ class MavenAndComposeMachineTest {
                     kept = others.map { KeptMavenDaemon(it.pid, if (it.state == DaemonState.Busy) DaemonKeptReason.BUSY else DaemonKeptReason.STATE_UNKNOWN) },
                 ),
             )
-        },
-        listComposeProjects = { _, _, _ -> calls.composeProjects },
-        takeDownComposeProjects = { names -> calls.takenDown += names; ComposeDownReport(takenDown = names) },
-        listComposeLeftovers = { _, _ -> Result.success(calls.leftovers) },
-        removeComposeLeftovers = { _, resources, removeVolumes ->
+        }
+        fake.listComposeProjects = { _, _, _ -> calls.composeProjects }
+        fake.takeDownComposeProjects = { names -> calls.takenDown += names; ComposeDownReport(takenDown = names) }
+        fake.listComposeLeftovers = { _, _ -> Result.success(calls.leftovers) }
+        fake.removeComposeLeftovers = { _, resources, removeVolumes ->
             calls.removals += resources to removeVolumes
             val (volumes, others) = resources.partition { it.kind == ComposeResourceKind.VOLUME }
             val removed = others + if (removeVolumes) volumes else emptyList()
             calls.leftovers = calls.leftovers - removed.toSet()
             ComposeLeftoversReport(removed = removed, kept = if (removeVolumes) emptyList() else volumes)
-        },
-    )
+        }
+    }
 
     private fun machine(calls: Calls, vararg resources: MachineResource, existing: Set<String> = emptySet()) = MachineResources(
         scope = scope,
@@ -336,5 +335,11 @@ class MavenAndComposeMachineTest {
 
         assertTrue(machine.composeLeftovers.isEmpty())
         assertTrue(calls.removals.isEmpty())
+    }
+
+    @Test
+    fun `a Maven daemon held by a build reads as busy`() {
+        assertEquals(EnglishStrings.daemonBusy, mavenDaemonStateText(DaemonState.Held(sessionEnded = false), EnglishStrings))
+        assertEquals(EnglishStrings.daemonBusy, mavenDaemonStateText(DaemonState.Busy, EnglishStrings))
     }
 }

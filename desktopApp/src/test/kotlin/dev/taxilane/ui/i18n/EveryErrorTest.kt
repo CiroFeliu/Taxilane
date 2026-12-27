@@ -119,4 +119,9 @@ class EveryErrorTest {
             else -> TextSamples.shownValues(arguments).filterNot { it in shown }.map { "$label doesn't show $it: ${described.summary}" }
         }
     }
+
+    @Test
+    fun `an error whose cause says nothing has no details`() {
+        assertNull(EnglishStrings.describe(WorktreeError.SecretCopyFailed(IOException())).details)
+    }
 }

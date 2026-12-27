@@ -1,5 +1,6 @@
 package dev.taxilane.infrastructure
 
+import kotlin.test.assertTrue
 import dev.taxilane.diagnostics.FakeDiagnosticsLog
 import dev.taxilane.domain.FakeShellCommandExecutor
 import dev.taxilane.domain.io.SystemNotification
@@ -60,5 +61,14 @@ class DesktopNotificationServicesTest {
             .notifier.show(SystemNotification("Claude needs you", "api", "Open", AppRequest.openWorktree(1_000, "api", "/home/dev/projects/TASK-1"))) {}
 
         assertEquals(listOf("Notification helper exited with 3: notification permission denied"), log.entries.map { it.message })
+    }
+
+    @Test
+    fun `on Windows the notifications come from the tray`() {
+        val environment = SystemHostEnvironment(HostOs.WINDOWS, emptyMap(), home.path, loginShell = null)
+
+        val services = desktopNotificationServices(environment, FakeShellCommandExecutor(), JsonSettingsFile(files.settings), FakeDiagnosticsLog()) { null }
+
+        assertTrue(services.notifier is TrayNotifier)
     }
 }

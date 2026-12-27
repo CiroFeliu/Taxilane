@@ -151,4 +151,14 @@ class HerdrAppDesktopTest {
         assertEquals("La app de Herdr no está instalada.", SpanishStrings.herdrAppDetail(HerdrAppError.NotInstalled))
         assertEquals("The Herdr app couldn't do what was asked.", EnglishStrings.describe(HerdrAppError.CommandFailed(emptyList(), "x")).summary)
     }
+
+    @Test
+    fun `opening a multirepo's agent in Herdr or Orca says what happened to it`() {
+        fun messages(runner: RunnerId) = RunnerOutcome.entries.associateWith { EnglishStrings.multirepoNoticeMessage(MultirepoNotice.AgentOpened(runner, it)) }
+
+        assertEquals(EnglishStrings.multirepoAgentOpened, messages(RunnerId.HERDR)[RunnerOutcome.OPENED])
+        assertEquals(EnglishStrings.multirepoAgentFocused, messages(RunnerId.HERDR)[RunnerOutcome.ALREADY_OPEN])
+        assertEquals(EnglishStrings.multirepoAgentStartedInOrca, messages(RunnerId.ORCA)[RunnerOutcome.OPENED])
+        assertEquals(EnglishStrings.multirepoAgentFocusedInOrca, messages(RunnerId.ORCA)[RunnerOutcome.ALREADY_OPEN])
+    }
 }

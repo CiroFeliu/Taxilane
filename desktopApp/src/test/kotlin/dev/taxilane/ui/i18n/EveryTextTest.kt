@@ -39,7 +39,7 @@ class EveryTextTest {
 
     @Test
     fun `every text function can be sampled`() {
-        val unsampled = (Strings::class.declaredMemberFunctions + XcodeStrings::class.declaredMemberFunctions + LegacyMigrationStrings::class.declaredMemberFunctions)
+        val unsampled = (Strings::class.declaredMemberFunctions + XcodeStrings::class.declaredMemberFunctions + LegacyMigrationStrings::class.declaredMemberFunctions + UninstallStrings::class.declaredMemberFunctions)
             .filter { function -> function.valueParameters().any { TextSamples.of(it) == null } }
             .map { it.name }
 
@@ -71,7 +71,7 @@ class EveryTextTest {
     }
 
     private fun sampledFunctions() =
-        (Strings::class.declaredMemberFunctions + XcodeStrings::class.declaredMemberFunctions + LegacyMigrationStrings::class.declaredMemberFunctions).filter { it.name !in describedByEveryErrorTest }
+        (Strings::class.declaredMemberFunctions + XcodeStrings::class.declaredMemberFunctions + LegacyMigrationStrings::class.declaredMemberFunctions + UninstallStrings::class.declaredMemberFunctions).filter { it.name !in describedByEveryErrorTest }
 
     private fun problemsOf(function: KFunction<*>, arguments: List<Any?>): List<String> = languages.flatMap { strings ->
         val text = function.call(strings, *arguments.toTypedArray()) as String?
