@@ -20,15 +20,18 @@ The command line's text already names a shown physical device for a group's memb
 
 ## Decisions
 
-### The group's use case takes the lookup, with the runner's signature
+### The three lookups travel together
 
-`OpenGroupInOrcaUseCase` gains `heldPhysicalDevice: suspend (String) -> String?`. It needs no project config, unlike the other two lookups, because leases are kept per machine and found by worktree path. The runner passes the lookups by name, since the emulator's and the simulator's have the same type and could be swapped unnoticed.
+`OrcaDeviceLookups` holds the lookups of the running emulator, the booted simulator and the held physical device. `AgentRunnerFactory` builds it once, and the runner and both use cases take it whole, so a new lookup reaches a group without anyone passing it on. The held device's lookup needs no project config, unlike the other two, because leases are kept per machine and found by worktree path.
 
-- Discarded: the runner giving the group a function that opens one member. It would leave a single place that passes the lookups, but reshapes the use case and its tests while #542 works next to it. Required parameters already prevent the mistake.
+- Discarded: a seventh parameter in `OpenGroupInOrcaUseCase`, which was the first plan. detekt allows six, its baseline doesn't grow, and each lookup would still have to be passed on by hand. With the class, the runner and `OpenWorktreeInOrcaUseCase` also leave that baseline.
+- Discarded: the runner giving the group a function that opens one member. It reshapes the use case more, while #542 works next to it.
 
 ### Barrier: both use cases leave the exception list
 
-Every constructor default of the two use cases is removed, with their entries in `USE_CASE_DEFAULT_EXCEPTIONS`. The existing rule then rejects any new default in them, and the ratchet rejects putting them back on the list. No new rule is needed.
+Every constructor default of the two use cases is removed, with their entries in `USE_CASE_DEFAULT_EXCEPTIONS`. The existing rule then rejects any new default in them, and the ratchet rejects putting them back on the list.
+
+`OrcaDeviceLookups` isn't a use case, so the rule for the classes the engine is assembled from checks it by name, with no defaults allowed. No new rule is needed.
 
 - Discarded: removing only the lookups' defaults and lowering the counts to 1 for the shell. Forgetting the shell would write a command for the wrong one, the same kind of mistake.
 

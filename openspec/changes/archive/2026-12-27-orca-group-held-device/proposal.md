@@ -21,10 +21,11 @@ None.
 ### Modified Capabilities
 
 - `orca-integration`: a group's opening shows and reports the physical device each member holds.
+- `architecture-rules`: the lookups of the devices shown in Orca join the classes that can't have defaults.
 
 ## Impact
 
-- `core`: `OpenGroupInOrcaUseCase`, `OpenWorktreeInOrcaUseCase`, `OrcaAgentRunner` and the use cases' list of default exceptions.
+- `core`: `OpenGroupInOrcaUseCase`, `OpenWorktreeInOrcaUseCase`, `OrcaAgentRunner`, `AgentRunnerFactory`, a new `OrcaDeviceLookups`, the architecture rules and the detekt baseline.
 - `cli`: the group's JSON in `MultirepoJson.kt`. `TaxilaneCli.kt` doesn't change.
 - `desktopApp`: no code change; it opens groups through the same runner.
-- Docs: `docs/guide/cli.md` and `docs/architecture/domain.md`, with their Spanish translations. No new dependencies.
+- Docs: `docs/guide/cli.md`, `docs/architecture/domain.md` and `docs/architecture/overview.md`, with their Spanish translations. No new dependencies.
