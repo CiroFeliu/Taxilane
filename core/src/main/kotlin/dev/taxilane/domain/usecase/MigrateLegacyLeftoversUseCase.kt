@@ -7,7 +7,9 @@ import dev.taxilane.domain.model.LegacyLeftover
 import dev.taxilane.domain.model.LegacyMigrationFailure
 import dev.taxilane.domain.model.LegacyMigrationReport
 import dev.taxilane.domain.model.LegacyNames
+import dev.taxilane.domain.model.RepositoryFile
 import dev.taxilane.domain.model.RepositoryProvisioning
+import dev.taxilane.domain.model.UserFile
 import dev.taxilane.domain.model.MULTIREPO_FILE_NAME
 import dev.taxilane.domain.model.joinPath
 import dev.taxilane.domain.model.runSuspendCatching
@@ -48,15 +50,15 @@ class MigrateLegacyLeftoversUseCase(
 
     private fun updateRenamedUserHooks() {
         val settings = detect.userSettings
-        if (hooks.status(settings).getOrNull()?.state == HooksInstallState.OUTDATED) hooks.install(settings)
+        if (hooks.status(settings).getOrNull()?.state == HooksInstallState.OUTDATED) hooks.install(UserFile(settings))
     }
 
     private suspend fun registeredRepositoryLeftovers(): List<LegacyLeftover> = registeredRepositories().flatMap { repository ->
         val config = joinPath(repository, LegacyNames.REPOSITORY_CONFIG)
-        val settings = ClaudeCodeHooks.projectSettingsPath(repository)
+        val settings = ClaudeCodeHooks.projectSettings(repository)
         listOfNotNull(
             LegacyLeftover.RepositoryConfig(config).takeIf { fileManager.exists(config) },
-            LegacyLeftover.Hooks(settings, inRepository = true).takeIf { hooks.hasLegacyHooks(settings) },
+            LegacyLeftover.Hooks(settings).takeIf { hooks.hasLegacyHooks(settings.path) },
         )
     }
 
@@ -115,17 +117,18 @@ class MigrateLegacyLeftoversUseCase(
     }
 
     private fun replaceHooks(leftover: LegacyLeftover.Hooks, updateHooks: Boolean, outcome: MigrationOutcome) {
-        if (hooks.replaceLegacy(leftover.settingsPath).getOrThrow()) outcome.writtenSettings += leftover.settingsPath
+        if (hooks.replaceLegacy(leftover.settings).getOrThrow()) outcome.writtenSettings += leftover.settingsPath
         listIfWritten(leftover, outcome)
-        if (updateHooks && !hooks.install(leftover.settingsPath).getOrThrow().isEmpty) {
+        if (updateHooks && !hooks.install(leftover.settings).getOrThrow().isEmpty) {
             outcome.writtenSettings += leftover.settingsPath
             listIfWritten(leftover, outcome)
         }
     }
 
     private fun listIfWritten(leftover: LegacyLeftover.Hooks, outcome: MigrationOutcome) {
-        val path = leftover.settingsPath
-        if (leftover.inRepository && path in outcome.writtenSettings && path !in outcome.changed) outcome.changed += path
+        val settings = leftover.settings as? RepositoryFile ?: return
+        val changed = hooks.changedPath(settings)?.takeIf { settings.path in outcome.writtenSettings } ?: return
+        if (changed !in outcome.changed) outcome.changed += changed
     }
 
     private fun rename(legacyPath: String, legacyName: String, newName: String, outcome: MigrationOutcome) {

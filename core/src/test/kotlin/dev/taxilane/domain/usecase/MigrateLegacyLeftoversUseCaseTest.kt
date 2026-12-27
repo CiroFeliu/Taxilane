@@ -266,7 +266,7 @@ class MigrateLegacyLeftoversUseCaseTest {
 
         assertEquals(
             listOf(
-                LegacyLeftover.Hooks(fixture.projectSettings, inRepository = true),
+                LegacyLeftover.Hooks(ClaudeCodeHooks.projectSettings(fixture.repository)),
                 LegacyLeftover.MultirepoDeclaration("/home/dev/group/.shogunai-multirepo.json"),
             ),
             migrate.leftoversOfMachine("/home/dev"),
@@ -327,12 +327,12 @@ class MigrateLegacyLeftoversUseCaseTest {
         detected.createDirectory("${fixture.repository}/.git")
         detected.writeText(fixture.projectSettings, LEGACY_STOP_HOOK)
         val detect = DetectLegacyLeftoversUseCase(fixture.locations, detected, ClaudeCodeHooks(detected), { null }, { false }, { InstallChannel.HOMEBREW })
-        fixture.hooks.install(fixture.projectSettings).getOrThrow()
+        fixture.hooks.install(ClaudeCodeHooks.projectSettings(fixture.repository)).getOrThrow()
         val settings = fixture.files.readText(fixture.projectSettings)
 
         val report = MigrateLegacyLeftoversUseCase(detect, fixture.files, fixture.hooks, kmp, steps)(fixture.workingDirectory)
 
-        assertEquals(listOf(LegacyLeftover.Hooks(fixture.projectSettings, inRepository = true)), report.cleaned)
+        assertEquals(listOf(LegacyLeftover.Hooks(ClaudeCodeHooks.projectSettings(fixture.repository))), report.cleaned)
         assertEquals(emptyList(), report.changedFiles)
         assertEquals(settings, fixture.files.readText(fixture.projectSettings))
     }

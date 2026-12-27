@@ -12,6 +12,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.taxilane.domain.InMemoryFileManager
 import dev.taxilane.domain.io.UserPathEntries
 import dev.taxilane.domain.model.HostOs
+import dev.taxilane.domain.model.UserFile
 import dev.taxilane.domain.usecase.ClaudeCodeHooks
 import dev.taxilane.domain.usecase.CommandLineTool
 import dev.taxilane.ui.i18n.EnglishStrings
@@ -50,7 +51,7 @@ class ClaudeHooksRepairUiTest {
     )
 
     private fun updatedFrom141() {
-        ClaudeCodeHooks(files).install(path)
+        ClaudeCodeHooks(files).install(UserFile(path))
         launcherFiles.others += "C:\\Program Files\\Taxilane\\runtime\\bin\\java.exe"
         launcherFiles.texts["$folder\\taxilane.cmd"] =
             "@\"C:\\Program Files\\Taxilane\\runtime\\bin\\java.exe\" -cp \"C:\\Program Files\\Taxilane\\app\\*\" dev.taxilane.MainKt %*\r\n"

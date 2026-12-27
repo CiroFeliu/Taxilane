@@ -14,9 +14,11 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.taxilane.domain.InMemoryFileManager
 import dev.taxilane.domain.io.UserPathEntries
 import dev.taxilane.domain.model.HostOs
+import dev.taxilane.domain.model.UserFile
 import dev.taxilane.domain.usecase.ClaudeCodeHooks
 import dev.taxilane.domain.usecase.CommandLineTool
 import dev.taxilane.ui.i18n.EnglishStrings
+import dev.taxilane.ui.i18n.SpanishStrings
 import dev.taxilane.ui.i18n.LocalStrings
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -121,7 +123,7 @@ class ClaudeHooksUiTest {
 
     @Test
     fun `removing deletes the hooks after confirming`() = runComposeUiTest {
-        ClaudeCodeHooks(files).install(path)
+        ClaudeCodeHooks(files).install(UserFile(path))
         val state = state()
         setContent {
             CompositionLocalProvider(LocalStrings provides EnglishStrings) {
@@ -249,7 +251,7 @@ class ClaudeHooksUiTest {
         }
         onNodeWithText(EnglishStrings.claudeHooksNoticeMessage).assertDoesNotExist()
 
-        ClaudeCodeHooks(files).install(path)
+        ClaudeCodeHooks(files).install(UserFile(path))
         assertFalse(state().suggestsInstalling)
     }
 
@@ -356,5 +358,44 @@ class ClaudeHooksUiTest {
 
         onNodeWithText(EnglishStrings.tryAgain).assertDoesNotExist()
         onNodeWithText("Install").assertIsEnabled()
+    }
+
+    @Test
+    fun `the confirmation names where a linked settings file leads`() = runComposeUiTest {
+        files.writeText("/home/dev/dotfiles/settings.json", "{}")
+        files.createSymbolicLink("/home/dev/dotfiles/settings.json", path)
+        val state = state()
+        setContent {
+            CompositionLocalProvider(LocalStrings provides EnglishStrings) {
+                MaterialTheme { Column { ClaudeHooksSection(state) } }
+            }
+        }
+
+        state.request(HooksAction.INSTALL)
+        waitForIdle()
+
+        onNodeWithText("Changes to $path (a link to /home/dev/dotfiles/settings.json):").assertExists()
+        state.confirm()
+        assertTrue(files.isSymbolicLink(path))
+        assertEquals("Cambios en a (un enlace a b):", SpanishStrings.claudeHooksChangesIn("a", "b"))
+        assertEquals("Cambios en a:", SpanishStrings.claudeHooksChangesIn("a", null))
+    }
+
+    @Test
+    fun `installing over a broken link shows the reason and asks nothing`() = runComposeUiTest {
+        files.createSymbolicLink("/home/dev/dotfiles/gone.json", path)
+        val state = state()
+        setContent {
+            CompositionLocalProvider(LocalStrings provides EnglishStrings) {
+                MaterialTheme { Column { ClaudeHooksSection(state) } }
+            }
+        }
+
+        state.request(HooksAction.INSTALL)
+        waitForIdle()
+
+        onNodeWithText("$path is a link to /home/dev/dotfiles/gone.json, which doesn't exist", substring = true).assertExists()
+        assertEquals(null, state.pending)
+        assertTrue(files.isSymbolicLink(path))
     }
 }
