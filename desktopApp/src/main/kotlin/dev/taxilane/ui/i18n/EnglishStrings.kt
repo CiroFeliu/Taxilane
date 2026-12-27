@@ -328,6 +328,7 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
         AgentStateSource.HERDR_APP -> "State from the Herdr app"
     }
     override val backgroundStateSource = "State from Claude Code's background processes"
+    override val subagentStateSource = "Claude Code is waiting for a background subagent"
     override fun agentsUpdated(relative: String) = "Updated $relative"
     override fun noAgentRunningRunsWith(runsWith: String) = "No agent running · runs with $runsWith"
     override val runsWithKey = "Runs with"

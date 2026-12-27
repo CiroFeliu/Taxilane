@@ -85,12 +85,15 @@ The new worktree starts from the HEAD of the worktree Claude Code runs in (the m
 
 ### Agent states outside Herdr
 
-The `agent-state` hooks record whether each Claude session is working (`UserPromptSubmit`), blocked (`Notification`, for example a permission prompt), done (`Stop`, or a `Notification` saying the prompt has been idle) or over (`SessionEnd`). The desktop app and `taxilane status` show that state for Claude agents without Herdr, and a blocked or done agent puts its worktree under "Waiting for you".
+The `agent-state` hooks record whether each Claude session is working (`UserPromptSubmit`), blocked (a `Notification` that waits for you, for example a permission prompt), done (`Stop`, or a `Notification` saying the prompt has been idle) or over (`SessionEnd`). The desktop app and `taxilane status` show that state for Claude agents without Herdr, and a blocked or done agent puts its worktree under "Waiting for you".
 
 - Each session is a small file in the worktree's own Git folder (`<git-dir>/taxilane/agent-sessions/`), so it never shows up as a change, isn't copied to other worktrees and goes away with the worktree.
 - A record counts only while its Claude process runs; records left by a crash are ignored and deleted.
+- A turn that ends while a subagent it started still runs in the background is in background, not done, until the subagent reports back or Claude Code says the session is idle. It needs Claude Code 2.1.145 or newer.
+- Notifications that only inform, such as a background session that finished (`agent_completed`) or a completed sign-in, leave the state as it was. One of a type Taxilane doesn't know reads as blocked.
 - Granting a permission fires no hook. A blocked session whose transcript is written to afterwards reads as working, so the state follows the permission being granted.
-- When Herdr or [Orca](#orca) also reports the agent, their state is used.
+- A done session reads as working again when its conversation goes on without a prompt, as after a background command ends. Whatever else Claude Code writes to the transcript, such as the summary for when you're away, leaves it done.
+- When Herdr or [Orca](#orca) also reports the agent, their state is used, except for a turn that waits for a subagent: it stays in background unless they say it's blocked, or Herdr says it's done or idle.
 - When neither the hooks, Herdr nor Orca give a Claude agent a state, Taxilane takes the status Claude Code itself keeps for each live session in its registry (`~/.claude/sessions/`): busy as working, waiting as blocked, and idle as done after a turn or idle before the first one. It's shown with `stateSource` `claude-code` too.
 - Other agents (Codex, Gemini…) have no such hooks and show without a state unless Herdr reports them.
 - When the session that holds the [desktop turn](guide/cli.md#desktop) ends its response (`Stop`) or ends (`SessionEnd`), the turn is released for the next agent waiting.

@@ -691,8 +691,7 @@ class DetectRunningAgentsUseCaseTest {
     ) = DetectRunningAgentsUseCase(
         executor(lsof = claudeAtNestedLsof, ps = "100 claude"),
         herdr,
-        store,
-        { transcripts[it] },
+        store.also { it.transcripts = transcripts },
         { clock },
     )
 
@@ -747,7 +746,6 @@ class DetectRunningAgentsUseCaseTest {
             executor(lsof = "p100\ncnode\nfcwd\nn${nested.path}\np101\ncclaude\nfcwd\nn${nested.path}", ps = "100 node\n101 claude"),
             null,
             store,
-            { null },
             { 20_000L },
         )
 
@@ -1073,13 +1071,6 @@ class DetectRunningAgentsUseCaseTest {
         )(config, worktrees).getOrThrow().withoutPids()
 
         assertEquals(RunningAgent("claude", AgentState.WORKING, stateSource = AgentStateSource.CLAUDE_CODE), agents[nested.path]?.single())
-    }
-    @Test
-    fun `a file's modification time is known only when the file exists`() {
-        val file = kotlin.io.path.createTempFile("transcript", ".jsonl").toFile().apply { deleteOnExit() }
-
-        assertTrue((fileModifiedAt(file.path) ?: 0) > 0)
-        assertNull(fileModifiedAt("${file.path}.missing"))
     }
 
     @Test

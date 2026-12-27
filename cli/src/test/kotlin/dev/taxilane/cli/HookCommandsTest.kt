@@ -1025,6 +1025,38 @@ class HookCommandsTest {
         assertEquals(AgentState.DONE, runNotifyingState("Stop", AgentState.WORKING, FakeNotificationSetup().also { it.preferences.stored = NotificationPreferences(false, false) }).records[linkedPath]?.single()?.state)
     }
 
+    @Test
+    fun `agent-state records a turn that leaves a subagent running as in background and schedules nothing`() {
+        val setup = FakeNotificationSetup().also { it.preferences.stored = NotificationPreferences(blocked = true, done = true) }
+
+        val store = runNotifyingState("Stop", AgentState.WORKING, setup, extra = ""","background_tasks":[{"id":"task-1","type":"subagent","status":"running"}]""")
+
+        assertEquals(AgentState.BACKGROUND, store.records[linkedPath]?.single()?.state)
+        assertEquals(true, store.records[linkedPath]?.single()?.backgroundAgents)
+        assertTrue(setup.started.isEmpty() && setup.stored.isEmpty())
+    }
+
+    @Test
+    fun `agent-state schedules a notification when Claude Code says a session that waited for a subagent is idle`() {
+        val setup = FakeNotificationSetup().also { it.preferences.stored = NotificationPreferences(blocked = true, done = true) }
+
+        val store = runNotifyingState("Notification", AgentState.BACKGROUND, setup, extra = ""","notification_type":"idle_prompt"""")
+
+        assertEquals(AgentState.DONE, store.records[linkedPath]?.single()?.state)
+        assertEquals(false, store.records[linkedPath]?.single()?.backgroundAgents)
+        assertEquals(listOf(listOf("hook", "notify-pending")), setup.started)
+    }
+
+    @Test
+    fun `agent-state leaves the record as it was on a notification that only informs`() {
+        val setup = FakeNotificationSetup()
+
+        val store = runNotifyingState("Notification", AgentState.WORKING, setup, extra = ""","notification_type":"agent_completed"""")
+
+        assertEquals(AgentSessionRecord("963d9441", "claude", AgentState.WORKING, 0, transcript, 4242L), store.records[linkedPath]?.single())
+        assertTrue(setup.started.isEmpty() && setup.stored.isEmpty())
+    }
+
     private fun runOrcaSyncingState(event: String, cwd: String, orca: FakeOrcaClient, launches: Boolean = true): FakeNotificationSetup {
         val setup = FakeNotificationSetup(appRunning = true)
         val executor = Executor(porcelain(linkedPath to "feature/TASK-7")) { command ->
