@@ -398,7 +398,7 @@ class SmokeTestScenarioTest {
     @Test
     fun `hooks already installed are left as they are`() {
         launcherFiles.links["/opt/homebrew/bin/taxilane"] = "/Applications/Taxilane.app/Contents/MacOS/Taxilane"
-        ClaudeCodeHooks(settingsFiles).install(SETTINGS)
+        ClaudeCodeHooks(settingsFiles).install(UserFile(SETTINGS))
 
         assertEquals("already installed in $SETTINGS", run(scenario()).detail(SmokeStepName.INSTALL_HOOKS))
     }
