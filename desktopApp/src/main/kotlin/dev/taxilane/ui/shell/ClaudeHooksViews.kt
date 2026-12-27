@@ -124,7 +124,7 @@ private fun ClaudeHooksConfirmDialog(change: PendingHooksChange, state: ClaudeHo
         dismiss = { NeutralTextButton(onClick = state::cancel) { Text(strings.claudeHooksCancel) } },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(strings.claudeHooksChangesIn(change.path), style = MaterialTheme.typography.bodyMedium)
+            Text(strings.claudeHooksChangesIn(change.path, change.preview.linkTarget), style = MaterialTheme.typography.bodyMedium)
             change.preview.added.forEach { Text(strings.claudeHooksAdded(it), style = MaterialTheme.typography.bodySmall) }
             change.preview.replaced.forEach { Text(strings.claudeHooksReplaced(it), style = MaterialTheme.typography.bodySmall) }
             change.preview.removed.forEach { Text(strings.claudeHooksRemoved(it), style = MaterialTheme.typography.bodySmall) }

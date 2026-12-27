@@ -12,13 +12,13 @@ class OrphanedAvds(private val emulator: EmulatorUseCases) {
     var found by mutableStateOf<List<OwnedAvd>>(emptyList())
         private set
 
-    suspend fun load(isCurrent: () -> Boolean) {
+    suspend fun refresh(declared: Boolean, isCurrent: () -> Boolean) {
+        if (!declared) {
+            found = emptyList()
+            return
+        }
         val orphans = emulator.orphans().getOrNull() ?: return
         if (isCurrent()) found = orphans
-    }
-
-    fun clear() {
-        found = emptyList()
     }
 
     suspend fun delete(listed: List<OwnedAvd>, handled: Set<String>): AvdDeletion =

@@ -11,6 +11,7 @@ import dev.taxilane.domain.usecase.DeleteBranchUseCase
 import dev.taxilane.domain.usecase.FetchRemoteUseCase
 import dev.taxilane.domain.usecase.ListBranchesUseCase
 import dev.taxilane.domain.usecase.ListWorktreesUseCase
+import dev.taxilane.domain.usecase.MergeLookup
 import dev.taxilane.domain.usecase.ProvisionWorktreeUseCase
 import dev.taxilane.domain.usecase.ReadBaseBranchesUseCase
 import dev.taxilane.domain.usecase.ReadWorktreeOverlapUseCase
@@ -36,6 +37,7 @@ class ProjectEngine(
     val readBaseBranches = ReadBaseBranchesUseCase(config, executor)
     val readOverlap = ReadWorktreeOverlapUseCase(config, executor, ports.provisioningSource, fileManager)
     val setBaseBranch = SetBaseBranchUseCase(config, executor)
+    val recordMergedPullRequest: suspend (MergeLookup) -> Result<Boolean> = { engine.recordMergedPullRequest(config.baseRepositoryPath, it) }
     val deleteBranch = DeleteBranchUseCase(config, executor)
     val repair = RepairWorktreesUseCase(config, executor, fileManager)
     val closeHerdrWorkspaces = CloseHerdrWorkspacesUseCase(config, ports.herdr)

@@ -4,6 +4,7 @@ import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.model.AGENT_START_SECONDS
 import dev.taxilane.domain.model.AvdFailure
 import dev.taxilane.domain.model.AvdProblem
+import dev.taxilane.domain.model.AgentFileFailure
 import dev.taxilane.domain.model.CustomPoolFailure
 import dev.taxilane.domain.model.FetchChoiceNotSaved
 import dev.taxilane.domain.model.HerdrAppError
@@ -266,6 +267,7 @@ private fun spanishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
         is HotMcpLaunchProblem.Unreadable -> ErrorTexts("No se pudo leer el arranque del servidor MCP de Hot Reload de ${problem.module}.", "Vuelve a lanzar el comando para leerlo otra vez con Gradle.")
     }
     is CustomPoolFailure -> spanishCustomPoolTexts(error.problem)
+    is AgentFileFailure -> spanishAgentFileTexts(error.problem)
     is ProjectsFileReplaced -> ErrorTexts(
         "No se pudo leer el archivo de proyectos ${error.path}, así que se ha escrito uno nuevo solo con el cambio que acabas de hacer, sin los demás proyectos.",
         "El archivo anterior se conserva como ${error.path}.unreadable-<fecha>. Restáuralo para recuperar los demás proyectos.",

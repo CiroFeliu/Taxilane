@@ -174,21 +174,25 @@ fun Strings.multirepoNoticeMessage(notice: MultirepoNotice): String = when (noti
             RunnerOutcome.FOCUSED, RunnerOutcome.ALREADY_OPEN -> multirepoAgentFocusedInHerdrApp
         }
     }
-    is MultirepoNotice.GroupOpened -> (if (notice.runner == RunnerId.HERDR_APP) ::groupOpenedInHerdrApp else ::groupOpenedInOrca)(
-        notice.title,
-        notice.outcomes.filterNot { it.second.foundLiveAgent }.map { it.first },
-        notice.outcomes.filter { it.second.foundLiveAgent }.map { it.first },
-    )
+    is MultirepoNotice.GroupOpened -> listOfNotNull(
+        (if (notice.runner == RunnerId.HERDR_APP) ::groupOpenedInHerdrApp else ::groupOpenedInOrca)(
+            notice.title,
+            notice.outcomes.filterNot { it.second.foundLiveAgent }.map { it.first },
+            notice.outcomes.filter { it.second.foundLiveAgent }.map { it.first },
+        ),
+        notice.withoutDevices.takeIf { it.isNotEmpty() }?.let(::orcaDevicesNotShownFor),
+    ).joinToString(" · ")
     is MultirepoNotice.Failed -> describe(notice.error).summary
 }
 
 private fun Result<RunnerOpening>.label(strings: Strings): String = fold(
     onSuccess = { opening ->
-        when (opening.outcome) {
+        val opened = when (opening.outcome) {
             RunnerOutcome.OPENED -> strings.runnerOpened
             RunnerOutcome.STARTED_AGENT -> strings.runnerAgentStarted
             RunnerOutcome.FOCUSED, RunnerOutcome.ALREADY_OPEN -> strings.runnerAgentFocused
         }
+        if (opening.devicesSkipped) "$opened · ${strings.orcaDevicesNotShown}" else opened
     },
     onFailure = { strings.runnerOpenFailed(strings.describe(it).summary) },
 )

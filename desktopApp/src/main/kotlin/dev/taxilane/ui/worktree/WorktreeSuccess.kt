@@ -22,7 +22,7 @@ sealed interface WorktreeSuccess {
     }
     data object RepairedAfterMove : WorktreeSuccess
     data class OpenedInHerdr(val path: String, val outcome: HerdrOutcome) : WorktreeSuccess
-    data class OpenedInOrca(val path: String, val outcome: OrcaOutcome) : WorktreeSuccess
+    data class OpenedInOrca(val path: String, val outcome: OrcaOutcome, val devicesSkipped: Boolean) : WorktreeSuccess
     data class OpenedInHerdrApp(val path: String, val outcome: RunnerOutcome) : WorktreeSuccess
     data class BranchDeleted(val branch: String) : WorktreeSuccess
     data class CleanedUp(

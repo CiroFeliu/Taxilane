@@ -33,6 +33,6 @@ private fun ProjectWorktrees.focusInOrca(worktree: Worktree, pane: OrcaPane) {
     if (worktree.path in openingInOrca) return
     onUsed(worktree.path)
     openings.open(OpenTarget.ORCA, worktree.path) {
-        useCases.orca.focus(pane).map { WorktreeSuccess.OpenedInOrca(worktree.path, OrcaOutcome.FOCUSED) }
+        useCases.orca.focus(pane).map { WorktreeSuccess.OpenedInOrca(worktree.path, OrcaOutcome.FOCUSED, devicesSkipped = false) }
     }
 }

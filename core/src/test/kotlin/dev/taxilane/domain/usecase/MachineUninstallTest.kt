@@ -1,5 +1,6 @@
 package dev.taxilane.domain.usecase
 
+import dev.taxilane.domain.InMemoryFileManager
 import dev.taxilane.domain.FakeFileManager
 import dev.taxilane.domain.FakeHerdrClient
 import dev.taxilane.domain.FakeKmpTestWiring
@@ -10,6 +11,7 @@ import dev.taxilane.domain.io.KmpTestWiring
 import dev.taxilane.domain.model.HerdrPlugin
 import dev.taxilane.domain.model.HostOs
 import dev.taxilane.domain.model.InstallChannel
+import dev.taxilane.domain.model.UserFile
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -53,10 +55,10 @@ class MachineUninstallTest {
 
     private fun installEverything() {
         files.writeText(settings, "{\n  \"model\": \"opus\"\n}\n")
-        ClaudeCodeHooks(files).install(settings).getOrThrow()
+        ClaudeCodeHooks(files).install(UserFile(settings)).getOrThrow()
         files.writeText(codex, "# My rules\n")
-        AgentInstructionsBlock(files).install(codex)
-        AgentInstructionsBlock(files).install(gemini)
+        AgentInstructionsBlock(files).install(UserFile(codex)).getOrThrow()
+        AgentInstructionsBlock(files).install(UserFile(gemini)).getOrThrow()
         wiring.installed = true
         launcherFiles.links[link] = appLauncher
         launcherFiles.others += appLauncher
@@ -111,7 +113,7 @@ class MachineUninstallTest {
 
     @Test
     fun `only what is present is listed`() = runTest {
-        ClaudeCodeHooks(files).install(settings).getOrThrow()
+        ClaudeCodeHooks(files).install(UserFile(settings)).getOrThrow()
         files.writeText(folder, "")
 
         val kinds = uninstall().preview().items.map { it.kind }
@@ -278,5 +280,42 @@ class MachineUninstallTest {
         assertEquals(0, wiring.installs)
         assertTrue(machine.apply(items).single().removed)
         assertFalse(wiring.hasInitScript())
+    }
+
+    @Test
+    fun `linked files lose what Taxilane added and keep their links`() = runTest {
+        val linked = InMemoryFileManager()
+        val targets = mapOf(settings to "/dotfiles/settings.json", codex to "/dotfiles/AGENTS.md")
+        linked.writeText("/dotfiles/settings.json", "{}")
+        linked.writeText("/dotfiles/AGENTS.md", "# Mine\n")
+        targets.forEach { (link, target) -> linked.createSymbolicLink(target, link) }
+        ClaudeCodeHooks(linked).install(UserFile(settings)).getOrThrow()
+        AgentInstructionsBlock(linked).install(UserFile(codex)).getOrThrow()
+        val uninstall = MachineUninstall(linked, FakeKmpTestWiring(), unixTool(), paths)
+
+        val outcomes = uninstall.apply(uninstall.preview().items)
+
+        assertEquals(listOf(UninstallItemKind.CLAUDE_HOOKS, UninstallItemKind.CODEX_GUIDE), outcomes.map { it.item.kind })
+        assertTrue(outcomes.all { it.removed })
+        assertTrue(targets.keys.all(linked::isSymbolicLink))
+        assertEquals("# Mine\n", linked.readText("/dotfiles/AGENTS.md"))
+        assertFalse("taxilane" in linked.readText("/dotfiles/settings.json").orEmpty())
+    }
+
+    @Test
+    fun `a linked file that can't be written is listed and reported as failed`() = runTest {
+        val linked = InMemoryFileManager()
+        linked.writeText("/dotfiles/settings.json", "{}")
+        ClaudeCodeHooks(linked).install(UserFile("/dotfiles/settings.json")).getOrThrow()
+        linked.createSymbolicLink("/dotfiles/settings.json", settings)
+        linked.readOnly += "/dotfiles/settings.json"
+        val uninstall = MachineUninstall(linked, FakeKmpTestWiring(), unixTool(), paths)
+
+        val item = uninstall.preview().items.single()
+        assertTrue("/dotfiles/settings.json can't be written" in item.problem?.message.orEmpty())
+        val outcome = uninstall.apply(listOf(item)).single()
+
+        assertFalse(outcome.removed)
+        assertTrue("/dotfiles/settings.json can't be written" in outcome.error.orEmpty())
     }
 }

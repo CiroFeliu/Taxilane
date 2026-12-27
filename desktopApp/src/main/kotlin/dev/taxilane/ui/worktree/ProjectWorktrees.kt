@@ -558,13 +558,8 @@ class ProjectWorktrees(
     private fun loadEmulatorSection(generation: Int, listed: List<Worktree>) {
         scope.launch {
             isEmulatorRepository = useCases.emulator.declared()
-            if (!isEmulatorRepository) {
-                emulators = emptyMap()
-                orphanedAvds.clear()
-                return@launch
-            }
-            loadEmulators(generation, listed)
-            orphanedAvds.load { generation == listGeneration }
+            if (isEmulatorRepository) loadEmulators(generation, listed) else emulators = emptyMap()
+            orphanedAvds.refresh(isEmulatorRepository) { generation == listGeneration }
         }
     }
 
@@ -704,7 +699,9 @@ class ProjectWorktrees(
             onFailure = { Result.failure(it) },
         )
         val state = read.fold(onSuccess = { WorktreeStatusState.Loaded(it) }, onFailure = { WorktreeStatusState.Unavailable(it) })
-        if (generation == listGeneration) statuses = statuses + (worktree.path to state)
+        if (generation != listGeneration) return
+        statuses = statuses + (worktree.path to state)
+        read.onSuccess { scope.launch { if (useCases.recordsMerge(worktree, it, mainBranch, baseOf(worktree))) rereadStatuses(setOf(worktree.path)) } }
     }
 
     suspend fun rereadStatuses(paths: Set<String>) = worktrees.filter { it.path in paths && !it.isPrunable }.forEach { readStatus(listGeneration, it, mainBranch) }
@@ -947,7 +944,7 @@ class ProjectWorktrees(
     }
 
     fun openInOrca(worktree: Worktree, picked: AgentLaunchConfig? = null) = openIn(OpenTarget.ORCA, worktree, picked) { agent ->
-        useCases.orca.open(worktree, agent).map { WorktreeSuccess.OpenedInOrca(worktree.path, it.outcome) }
+        useCases.orca.open(worktree, agent).map { WorktreeSuccess.OpenedInOrca(worktree.path, it.outcome, it.devicesSkipped) }
     }
 
     fun openInHerdrApp(

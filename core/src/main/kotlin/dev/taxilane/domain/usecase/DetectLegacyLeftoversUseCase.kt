@@ -4,6 +4,7 @@ import dev.taxilane.domain.io.FileManager
 import dev.taxilane.domain.model.InstallChannel
 import dev.taxilane.domain.model.LegacyLeftover
 import dev.taxilane.domain.model.LegacyNames
+import dev.taxilane.domain.model.UserFile
 import dev.taxilane.domain.model.legacyMoveCommand
 import dev.taxilane.domain.model.joinPath
 
@@ -43,8 +44,8 @@ class DetectLegacyLeftoversUseCase(
         ancestors(workingDirectory).map { joinPath(it, LegacyNames.MULTIREPO_DECLARATION) }.firstOrNull(fileManager::exists)
             ?.let { add(LegacyLeftover.MultirepoDeclaration(it)) }
         addAll(userHooks())
-        val projectSettings = repository?.let(ClaudeCodeHooks::projectSettingsPath)
-        if (projectSettings != null && hooks.hasLegacyHooks(projectSettings)) add(LegacyLeftover.Hooks(projectSettings, inRepository = true))
+        val projectSettings = repository?.let(ClaudeCodeHooks::projectSettings)
+        if (projectSettings != null && hooks.hasLegacyHooks(projectSettings.path)) add(LegacyLeftover.Hooks(projectSettings))
         addAll(filesOutsideRepositories())
     }
 
@@ -52,7 +53,7 @@ class DetectLegacyLeftoversUseCase(
         userHooks() + filesOutsideRepositories() + listOfNotNull(LegacyLeftover.HerdrPlugin.takeIf { hasLegacyHerdrPlugin() })
 
     private fun userHooks(): List<LegacyLeftover> =
-        listOfNotNull(LegacyLeftover.Hooks(locations.userSettings, inRepository = false).takeIf { hooks.hasLegacyHooks(locations.userSettings) })
+        listOfNotNull(LegacyLeftover.Hooks(UserFile(locations.userSettings)).takeIf { hooks.hasLegacyHooks(locations.userSettings) })
 
     private fun filesOutsideRepositories(): List<LegacyLeftover> =
         locations.initScripts.filter(fileManager::exists).map { LegacyLeftover.InitScript(it) } + listOfNotNull(legacyLauncher()?.let { LegacyLeftover.Launcher(it) })

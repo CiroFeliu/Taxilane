@@ -1,10 +1,12 @@
 package dev.taxilane.domain.usecase
 
 import dev.taxilane.domain.io.FileManager
+import dev.taxilane.domain.model.AgentFile
 import dev.taxilane.domain.model.claudeConfigDirectory
 import dev.taxilane.domain.model.ClaudeComputerUse
 import dev.taxilane.domain.model.HooksInstallState
 import dev.taxilane.domain.model.LegacyNames
+import dev.taxilane.domain.model.RepositoryFile
 import dev.taxilane.domain.model.WorktreeError
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -26,6 +28,7 @@ data class HooksPreview(
     val added: List<HookEntry> = emptyList(),
     val replaced: List<HookReplacement> = emptyList(),
     val removed: List<HookEntry> = emptyList(),
+    val linkTarget: String? = null,
 ) {
     val isEmpty: Boolean get() = added.isEmpty() && replaced.isEmpty() && removed.isEmpty()
     val events: List<String> get() = (added.map { it.event } + replaced.map { it.event } + removed.map { it.event }).distinct()
@@ -39,6 +42,8 @@ data class HooksStatus(val path: String, val state: HooksInstallState, val event
 
 class ClaudeCodeHooks(private val fileManager: FileManager) {
 
+    private val editor = AgentFileEditor(fileManager)
+
     fun status(path: String): Result<HooksStatus> = runCatching {
         val preview = diff(readSettings(path), install = true)
         val state = when {
@@ -49,17 +54,17 @@ class ClaudeCodeHooks(private val fileManager: FileManager) {
         HooksStatus(path, state, preview.events)
     }
 
-    fun previewInstall(path: String): Result<HooksPreview> = runCatching { diff(readSettings(path), install = true) }
+    fun previewInstall(file: AgentFile): Result<HooksPreview> = preview(file, install = true)
 
     fun hasLegacyHooks(path: String): Boolean =
         runCatching { hooksOf(readSettings(path)).values.any { groups -> installedHooks(groups).any { LegacyNames.isLegacyHookCommand(it.command) } } }
             .getOrDefault(false)
 
-    fun replaceLegacy(path: String): Result<Boolean> = runCatching {
-        val settings = readSettings(path)
+    fun replaceLegacy(file: AgentFile): Result<Boolean> = runCatching {
+        val settings = readSettings(file.path)
         val rebuilt = JsonObject(hooksOf(settings).mapValues { (_, groups) -> withCurrentCommands(groups) })
         val changed = rebuilt != hooksOf(settings)
-        if (changed) write(path, withHooks(settings, rebuilt))
+        if (changed) write(file, withHooks(settings, rebuilt))
         changed
     }
 
@@ -74,19 +79,28 @@ class ClaudeCodeHooks(private val fileManager: FileManager) {
         else -> element
     }
 
-    fun previewUninstall(path: String): Result<HooksPreview> = runCatching { diff(readSettings(path), install = false) }
+    fun previewUninstall(file: AgentFile): Result<HooksPreview> = preview(file, install = false)
 
-    fun install(path: String): Result<HooksPreview> = runCatching {
-        val settings = readSettings(path)
+    private fun preview(file: AgentFile, install: Boolean): Result<HooksPreview> = runCatching {
+        val preview = diff(readSettings(file.path), install)
+        if (preview.isEmpty) return@runCatching preview
+        editor.check(file)
+        preview.copy(linkTarget = editor.linkTarget(file))
+    }
+
+    fun changedPath(file: RepositoryFile): String? = (editor.linkTarget(file) ?: file.path).takeIf { editor.staysInside(file) }
+
+    fun install(file: AgentFile): Result<HooksPreview> = runCatching {
+        val settings = readSettings(file.path)
         val preview = diff(settings, install = true)
-        if (!preview.isEmpty) write(path, applyInstall(settings))
+        if (!preview.isEmpty) write(file, applyInstall(settings))
         preview
     }
 
-    fun uninstall(path: String): Result<HooksPreview> = runCatching {
-        val settings = readSettings(path)
+    fun uninstall(file: AgentFile): Result<HooksPreview> = runCatching {
+        val settings = readSettings(file.path)
         val preview = diff(settings, install = false)
-        if (!preview.isEmpty) write(path, applyUninstall(settings))
+        if (!preview.isEmpty) write(file, applyUninstall(settings))
         preview
     }
 
@@ -204,7 +218,8 @@ class ClaudeCodeHooks(private val fileManager: FileManager) {
         return JsonObject(result)
     }
 
-    private fun write(path: String, settings: JsonObject) = fileManager.writeText(path, JsonTextPatch.write(fileManager.readText(path), settings))
+    private fun write(file: AgentFile, settings: JsonObject) =
+        editor.write(file, JsonTextPatch.write(fileManager.readText(file.path), settings))
 
     companion object {
         const val TAXILANE_PREFIX = "taxilane hook "
@@ -234,5 +249,7 @@ class ClaudeCodeHooks(private val fileManager: FileManager) {
             claudeConfigDirectory(configDirectory, userHome) + "/settings.json"
 
         fun projectSettingsPath(repository: String): String = repository.trimEnd('/') + "/.claude/settings.json"
+
+        fun projectSettings(repository: String): RepositoryFile = RepositoryFile(projectSettingsPath(repository), repository)
     }
 }

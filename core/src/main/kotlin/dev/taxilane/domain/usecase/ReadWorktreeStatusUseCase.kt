@@ -64,7 +64,7 @@ class ReadWorktreeStatusUseCase(
 
     private suspend fun holdsChanges(worktree: Worktree, divergence: Divergence?, target: MainBranch?): Boolean =
         target != null && divergence != null && divergence.ahead > 0 && divergence.behind > 0 &&
-            holdsChangesOf(executor, worktree.path, "HEAD", target.ref)
+            (holdsChangesOf(executor, worktree.path, "HEAD", target.ref) || isMergedByPullRequest(executor, worktree.path, worktree.branch, target.ref, tip = "HEAD"))
 
     private suspend fun branchNeverCommitted(worktree: Worktree, branch: String): Boolean {
         val reflog = git(worktree, "reflog", "show", "--format=%H", "refs/heads/$branch")
