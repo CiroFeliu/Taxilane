@@ -3,14 +3,14 @@
 ## ADDED Requirements
 
 ### Requirement: Delete orphaned AVD copies when cleaning up from the command line
-With `--yes`, `taxilane clean --delete-orphaned-avds` SHALL also delete the repository's orphaned AVD copies, and without `--yes` list them, also when no worktree qualifies for cleanup. Without the option no orphaned copy SHALL be listed or deleted. A copy that can't be deleted SHALL be reported on standard error without changing the exit code. In a multirepo folder the option SHALL delete nothing and say on standard error that it works inside a repository.
+With `--yes`, `taxilane clean --prune-avds` SHALL also delete the repository's orphaned AVD copies, and without `--yes` list them, also when no worktree qualifies for cleanup. Without the option no orphaned copy SHALL be listed or deleted. A copy that can't be deleted SHALL be reported on standard error without changing the exit code. In a multirepo folder the option SHALL delete nothing and say on standard error that it works inside a repository.
 
 #### Scenario: Orphaned copies listed
-- **WHEN** the user runs `taxilane clean --delete-orphaned-avds` and only an orphaned copy qualifies
+- **WHEN** the user runs `taxilane clean --prune-avds` and only an orphaned copy qualifies
 - **THEN** it prints `would delete orphaned AVD <copy name>`, the hint repeats the option with `--yes` and mentions the orphaned AVDs, not worktrees, and nothing is deleted
 
 #### Scenario: Orphaned copies deleted
-- **WHEN** the user runs `taxilane clean --yes --delete-orphaned-avds` and an orphaned copy exists
+- **WHEN** the user runs `taxilane clean --yes --prune-avds` and an orphaned copy exists
 - **THEN** it's deleted and the output says `deleted AVD <copy name>`
 
 #### Scenario: Without the option
@@ -18,18 +18,18 @@ With `--yes`, `taxilane clean --delete-orphaned-avds` SHALL also delete the repo
 - **THEN** it's kept
 
 #### Scenario: Failed copy of a worktree removed in the same run
-- **WHEN** `taxilane clean --yes --delete-orphaned-avds` removes a worktree whose copy can't be deleted
+- **WHEN** `taxilane clean --yes --prune-avds` removes a worktree whose copy can't be deleted
 - **THEN** the failure is reported once and the copy isn't tried again as orphaned
 
 #### Scenario: Multirepo folder
-- **WHEN** the user runs `taxilane clean --yes --delete-orphaned-avds` in a multirepo folder
+- **WHEN** the user runs `taxilane clean --yes --prune-avds` in a multirepo folder
 - **THEN** the groups are cleaned up as usual, no orphaned copy is deleted and standard error says to run it inside a repository
 
 ### Requirement: AVD copies and their emulators in the JSON result of cleanup
 In a dry run, `taxilane clean --json` SHALL list the AVD copies it would delete, the orphaned ones apart when asked for them, and the emulators it would stop. With `--yes` it SHALL list the copies it deleted, orphaned ones included, and every emulator it stopped, including those stopped to delete a copy.
 
 #### Scenario: Dry run with AVD copies
-- **WHEN** the user runs `taxilane clean --json --delete-orphaned-avds` with a merged worktree that has a copy and a running emulator, and an orphaned copy
+- **WHEN** the user runs `taxilane clean --json --prune-avds` with a merged worktree that has a copy and a running emulator, and an orphaned copy
 - **THEN** `providers` has the worktree's copy in `avdsToDelete`, the orphaned one in `orphanedAvdsToDelete`, the serial in `emulatorsToStop`, and empty `avdsDeleted` and `emulatorsStopped`
 
 #### Scenario: Emulator stopped to delete a copy

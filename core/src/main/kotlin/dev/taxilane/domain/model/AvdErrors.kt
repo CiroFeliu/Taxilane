@@ -25,4 +25,12 @@ sealed interface AvdProblem {
     data class EmulatorNotStopped(val serial: String, val detail: String) : AvdProblem {
         override val message: String get() = "Couldn't stop $serial, so its worktree's AVDs were kept: $detail"
     }
+
+    data class EmulatorUnidentified(val serial: String) : AvdProblem {
+        override val message: String get() = "$serial didn't say which AVD it runs, so the orphaned AVDs were kept"
+    }
+
+    data class StillInUse(val avd: String, val serial: String) : AvdProblem {
+        override val message: String get() = "$serial still runs the AVD $avd for a worktree that was moved, so it was kept"
+    }
 }

@@ -274,7 +274,7 @@ object WorkflowRules {
         WorkflowRule(
             "cleanup.options",
             WorkflowTopic.CLEANUP,
-            "`taxilane clean` also takes --stop-emulators, --stop-gradle-daemons, --delete-simulators, --delete-derived-data " +
+            "`taxilane clean` also takes --stop-emulators, --stop-gradle-daemons, --delete-simulators, --prune-avds, --delete-derived-data " +
                 "and --delete-branches; each removes more than the worktrees, so say which ones you will pass.",
         ),
     )

@@ -492,7 +492,7 @@ class WorktreeListPaneUiTest {
             runOnIdle {
                 failing = command
                 board.openCleanup()
-                board.cleanupDeleteBranches = true
+                board.cleanupChoices.deleteBranches = true
                 board.confirmCleanup()
             }
             waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(notice).fetchSemanticsNodes().isNotEmpty() }

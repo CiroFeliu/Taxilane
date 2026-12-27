@@ -8,7 +8,7 @@ Four gaps remain: a worktree removed with `git worktree remove` or by another to
 ## What Changes
 
 - Every AVD copy records the repository and the worktree it was made for, in a file inside its own folder. A copy made before this change gets the record the next time its emulator starts.
-- `taxilane clean --delete-orphaned-avds` lists the copies whose worktree no longer exists and, with `--yes`, deletes them, stopping the emulator that runs one first. Without the option, orphaned copies are left alone. The option's name is provisional until the maintainer chooses it.
+- `taxilane clean --prune-avds` lists the copies whose worktree no longer exists and, with `--yes`, deletes them, stopping the emulator that runs one first. Without the option, orphaned copies are left alone.
 - A copy only counts as orphaned with proof that Taxilane made it for a worktree of this repository that is gone. Anything else is kept.
 - The desktop app's cleanup offers the same, checked by default and listing the copies, as it does with orphaned simulators.
 - `taxilane clean --json` without `--yes` lists the copies it would delete and the emulators it would stop.

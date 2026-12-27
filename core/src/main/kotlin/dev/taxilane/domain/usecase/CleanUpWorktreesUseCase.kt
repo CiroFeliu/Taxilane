@@ -28,8 +28,7 @@ data class CleanupReport(
     val herdrAppFailures: List<CleanupFailure> = emptyList(),
     val headlessAppFailures: List<CleanupFailure> = emptyList(),
     val poolReleaseFailures: List<CleanupFailure> = emptyList(),
-    val deletedAvds: List<String> = emptyList(),
-    val avdFailures: List<CleanupFailure> = emptyList(),
+    val avds: Map<String, AvdDeletion> = emptyMap(),
     val composeDown: ComposeDownReport? = null,
     val composeUnavailable: String? = null,
     val composeResources: ComposeLeftoversReport? = null,
@@ -109,8 +108,7 @@ class CleanUpWorktreesUseCase(
         val appFailures = mutableListOf<CleanupFailure>()
         val headlessAppFailures = mutableListOf<CleanupFailure>()
         val poolReleaseFailures = mutableListOf<CleanupFailure>()
-        val deletedAvds = mutableListOf<String>()
-        val avdFailures = mutableListOf<CleanupFailure>()
+        val avds = mutableMapOf<String, AvdDeletion>()
 
         candidates.filterNot { it.isPrunable }.forEach { worktree ->
             try {
@@ -123,8 +121,7 @@ class CleanUpWorktreesUseCase(
                 closing.failure?.let { herdrFailures += CleanupFailure(worktree.path, it) }
                 closing.headlessAppFailure?.let { headlessAppFailures += CleanupFailure(worktree.path, it) }
                 poolReleaseFailures += closing.poolReleaseFailures.map { CleanupFailure(worktree.path, it) }
-                deletedAvds += closing.avds.deleted
-                avdFailures += closing.avds.failures.map { CleanupFailure(worktree.path, it) }
+                avds[worktree.path] = closing.avds
                 removedWorktrees += worktree
             } catch (error: CancellationException) {
                 throw error
@@ -142,9 +139,7 @@ class CleanUpWorktreesUseCase(
                 removedWorktrees += missing
                 removeAvds?.let { avdRemoval ->
                     missing.forEach { worktree ->
-                        val avds = avdRemoval.delete(config, avdRemoval.beforeRemoving(config, worktree.path))
-                        deletedAvds += avds.deleted
-                        avdFailures += avds.failures.map { CleanupFailure(worktree.path, it) }
+                        avds[worktree.path] = avdRemoval.delete(config, avdRemoval.beforeRemoving(config, worktree.path))
                     }
                 }
             } else {
@@ -174,8 +169,7 @@ class CleanUpWorktreesUseCase(
             herdrAppFailures = appFailures,
             headlessAppFailures = headlessAppFailures,
             poolReleaseFailures = poolReleaseFailures,
-            deletedAvds = deletedAvds,
-            avdFailures = avdFailures,
+            avds = avds,
             composeDown = compose?.down,
             composeUnavailable = compose?.unavailable,
             composeResources = compose?.resources,

@@ -48,6 +48,7 @@ import dev.taxilane.domain.usecase.CleanupFailure
 import dev.taxilane.domain.usecase.CleanupReport
 import dev.taxilane.domain.usecase.CleanupSelection
 import dev.taxilane.domain.usecase.selectCleanup
+import dev.taxilane.domain.usecase.total
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -138,6 +139,7 @@ class ProjectWorktrees(
     internal val openings = RunnerOpenings(scope, { path, opened -> clearActionError(path); success = opened }, { path, failure -> recordActionError(path, failure) })
     val openingInOrca: Set<String> get() = openings.of(OpenTarget.ORCA)
     val herdrApp = HerdrAppRemovals(scope, useCases.herdrApp)
+    val orphanedAvds = OrphanedAvds(useCases.emulator)
     val resourceReleases = ResourceReleases(scope, useCases.releaseResources)
     var orcaTerminalPaths by mutableStateOf<Set<String>>(emptySet())
         private set
@@ -193,6 +195,7 @@ class ProjectWorktrees(
 
     val canCleanUp: Boolean
         get() = cleanupCandidates.isNotEmpty() ||
+            orphanedAvds.found.isNotEmpty() ||
             (isSimulatorRepository && orphanedSimulators.isNotEmpty()) ||
             (isXcodeRepository && derivedDataOrphans.isNotEmpty())
 
@@ -557,9 +560,11 @@ class ProjectWorktrees(
             isEmulatorRepository = useCases.emulator.declared()
             if (!isEmulatorRepository) {
                 emulators = emptyMap()
+                orphanedAvds.clear()
                 return@launch
             }
             loadEmulators(generation, listed)
+            orphanedAvds.load { generation == listGeneration }
         }
     }
 
@@ -796,7 +801,7 @@ class ProjectWorktrees(
                         removal.orcaFailure?.let { orcaCloseFailures = listOf(CleanupFailure(worktree.path, it)) }
                         removal.herdrAppFailure?.let { herdrApp.failed(listOf(CleanupFailure(worktree.path, it))) }
                         removal.headlessAppFailure?.let { headlessStopFailures = listOf(CleanupFailure(worktree.path, it)) }
-                        removal.compose?.let(::composeTeardownIssues)?.let { cleanupIssues = it }
+                        removalIssues(worktree.path, removal)?.let { cleanupIssues = it }
                         worktrees = worktrees.filterNot { it.path == worktree.path }
                         statuses = statuses - worktree.path
                         sizes = sizes - worktree.path
@@ -1105,6 +1110,7 @@ class ProjectWorktrees(
         } else {
             emptyMap()
         }
+        val avdsToDelete = if (only == null && options.deleteOrphanedAvds) orphanedAvds.found else emptyList()
         val knownOrphans = if (only == null) orphanedSimulators else emptyList()
         val emulatorsBefore = if (isEmulatorRepository && options.stopEmulators) {
             emulators.filter { (path, emulator) -> emulator.state != EmulatorState.STOPPED && candidates.any { it.path == path } }
@@ -1124,12 +1130,14 @@ class ProjectWorktrees(
                 downComposeProjects = downCompose,
                 removeComposeVolumes = downCompose && options.removeComposeVolumes,
             )
-                .onSuccess { report ->
+                .onSuccess { removals ->
                     dismissError()
+                    val report = removals.withOrphanedAvds(orphanedAvds.delete(avdsToDelete, candidates.map { it.path }.toSet()))
+                    val avds = report.avds.values.total()
                     cleanupAgents.showNoticeWhenFailed(detection)
                     val daemonReport = useCases.gradle.stopDaemonsOfRemovedWorktrees(daemonsBefore, listed, report.removed)
                     val mavenDaemonReport = useCases.maven.stopDaemonsOfRemovedWorktrees(mavenDaemonsBefore, listed, report.removed)
-                    val removedSerials = report.removed.mapNotNull { emulatorsBefore[it]?.serial }
+                    val removedSerials = report.removed.mapNotNull { emulatorsBefore[it]?.serial } - avds.stoppedEmulators.toSet()
                     val stoppedEmulators = if (removedSerials.isEmpty()) {
                         0
                     } else {
@@ -1149,9 +1157,9 @@ class ProjectWorktrees(
                         removedCount = report.removed.size,
                         stoppedDaemons = daemonReport?.stopped.orEmpty().size + mavenDaemonReport?.stopped.orEmpty().size,
                         keptDaemons = daemonReport?.kept.orEmpty().size + mavenDaemonReport?.kept.orEmpty().size,
-                        stoppedEmulators = stoppedEmulators,
+                        stoppedEmulators = stoppedEmulators + avds.stoppedEmulators.size,
                         deletedSimulators = deletedSimulators,
-                        deletedAvds = report.deletedAvds.size,
+                        deletedAvds = avds.deleted.size,
                         deletedDerivedDataFolders = deletedDerivedData?.deleted.orEmpty().size,
                         derivedDataBytesFreed = deletedDerivedData?.bytesFreed ?: 0,
                         takenDownComposeProjects = report.composeDown?.takenDown.orEmpty().size,

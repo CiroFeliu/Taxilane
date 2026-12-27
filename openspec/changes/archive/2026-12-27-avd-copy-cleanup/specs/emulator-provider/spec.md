@@ -44,6 +44,10 @@ For a repository that declares the emulator provider, the system SHALL report as
 - **WHEN** a copy has no record and the project's worktrees folder doesn't exist
 - **THEN** it isn't reported as orphaned
 
+#### Scenario: Worktrees folder shared by two projects
+- **WHEN** a copy has no record and another registered project uses the same worktrees folder
+- **THEN** it isn't reported as orphaned
+
 #### Scenario: Copy of another repository
 - **WHEN** a copy's record names another repository
 - **THEN** it isn't reported as orphaned
@@ -74,6 +78,14 @@ When asked to delete the orphaned copies, the system SHALL look for them again a
 #### Scenario: Emulator that doesn't answer
 - **WHEN** a running emulator doesn't say which AVD it runs
 - **THEN** no emulator is stopped, every orphaned copy is kept and the reason is reported
+
+#### Scenario: Worktree moved with its emulator on
+- **WHEN** an emulator reserved by a worktree Git lists still runs the copy made for that worktree's previous path
+- **THEN** the emulator keeps running, the copy is kept and the reason is reported
+
+#### Scenario: Deletion interrupted
+- **WHEN** deleting an orphaned copy fails halfway
+- **THEN** what is left is still reported as orphaned the next time
 
 #### Scenario: Worktree created again meanwhile
 - **WHEN** a copy was listed as orphaned and its worktree exists again when the deletion runs

@@ -1,5 +1,13 @@
 package dev.taxilane.ui.worktree
 
+import dev.taxilane.domain.usecase.WorktreeAvdRemoval
+import dev.taxilane.domain.usecase.EmulatorShutdown
+import dev.taxilane.domain.usecase.AvdDeletion
+import dev.taxilane.domain.model.EmulatorProvider
+import dev.taxilane.domain.model.AvdProblem
+import dev.taxilane.domain.model.AvdFailure
+import dev.taxilane.domain.model.OwnedAvd
+import dev.taxilane.domain.FakeAndroidSdk
 import dev.taxilane.domain.usecase.AgentDetection
 import dev.taxilane.domain.FakeHerdrAppClient
 import dev.taxilane.domain.model.HerdrAppError
@@ -2111,7 +2119,7 @@ class ProjectWorktreesTest {
 
         board.openCleanup()
         assertTrue(board.isCleanupDialogOpen)
-        assertFalse(board.cleanupDeleteBranches)
+        assertFalse(board.cleanupChoices.deleteBranches)
         board.dismissCleanup()
         advanceUntilIdle()
 
@@ -2146,7 +2154,7 @@ class ProjectWorktreesTest {
         advanceUntilIdle()
 
         board.openCleanup()
-        board.cleanupDeleteBranches = true
+        board.cleanupChoices.deleteBranches = true
         board.confirmCleanup()
         advanceUntilIdle()
 
@@ -2501,7 +2509,7 @@ class ProjectWorktreesTest {
         advanceUntilIdle()
 
         board.openCleanup()
-        assertTrue(board.cleanupStopGradleDaemons)
+        assertTrue(board.cleanupChoices.stopGradleDaemons)
         board.confirmCleanup()
         advanceUntilIdle()
 
@@ -2631,7 +2639,7 @@ class ProjectWorktreesTest {
 
         board.openCleanup()
         assertTrue(board.project.isComposeRepository)
-        assertTrue(board.cleanupDownComposeProjects)
+        assertTrue(board.cleanupChoices.downComposeProjects)
         board.confirmCleanup()
         advanceUntilIdle()
 
@@ -2649,7 +2657,7 @@ class ProjectWorktreesTest {
         advanceUntilIdle()
 
         board.openCleanup()
-        assertFalse(board.cleanupRemoveComposeVolumes)
+        assertFalse(board.cleanupChoices.removeComposeVolumes)
         board.confirmCleanup()
         advanceUntilIdle()
 
@@ -2664,7 +2672,7 @@ class ProjectWorktreesTest {
         advanceUntilIdle()
 
         board.openCleanup()
-        board.cleanupRemoveComposeVolumes = true
+        board.cleanupChoices.removeComposeVolumes = true
         board.confirmCleanup()
         advanceUntilIdle()
 
@@ -2677,10 +2685,10 @@ class ProjectWorktreesTest {
         advanceUntilIdle()
 
         board.openCleanup()
-        board.cleanupRemoveComposeVolumes = true
-        board.cleanupDownComposeProjects = false
+        board.cleanupChoices.removeComposeVolumes = true
+        board.cleanupChoices.downComposeProjects = false
 
-        assertFalse(board.cleanupRemoveComposeVolumes)
+        assertFalse(board.cleanupChoices.removeComposeVolumes)
     }
 
     @Test
@@ -2703,7 +2711,7 @@ class ProjectWorktreesTest {
         advanceUntilIdle()
 
         board.openCleanup()
-        board.cleanupDownComposeProjects = false
+        board.cleanupChoices.downComposeProjects = false
         board.confirmCleanup()
         advanceUntilIdle()
 
@@ -2753,7 +2761,7 @@ class ProjectWorktreesTest {
 
         board.openCleanup()
         assertTrue(board.project.isMavenRepository)
-        assertTrue(board.cleanupStopMavenDaemons)
+        assertTrue(board.cleanupChoices.stopMavenDaemons)
         board.confirmCleanup()
         advanceUntilIdle()
 
@@ -2795,7 +2803,7 @@ class ProjectWorktreesTest {
         val board = board(mavenRepository(mergedResponder(executed), source))
         advanceUntilIdle()
         board.openCleanup()
-        board.cleanupStopMavenDaemons = false
+        board.cleanupChoices.stopMavenDaemons = false
         board.confirmCleanup()
         advanceUntilIdle()
 
@@ -2847,7 +2855,7 @@ class ProjectWorktreesTest {
         advanceUntilIdle()
 
         board.openCleanup()
-        board.cleanupStopGradleDaemons = false
+        board.cleanupChoices.stopGradleDaemons = false
         board.confirmCleanup()
         advanceUntilIdle()
 
@@ -2908,8 +2916,13 @@ class ProjectWorktreesTest {
         val started = mutableListOf<String>()
         val stopped = mutableListOf<String>()
         val stoppedSerials = mutableListOf<String>()
+        var orphans: Result<List<OwnedAvd>> = Result.success(emptyList())
+        var pruning = AvdDeletion()
+        val offered = mutableListOf<OwnedAvd>()
 
         fun useCases() = EmulatorUseCases(
+            orphans = { orphans },
+            deleteOrphans = { chosen -> offered += orphans.getOrThrow().filter(chosen); pruning },
             declared = { declared },
             readStates = { reads++; Result.success(states) },
             start = { path ->
@@ -3107,7 +3120,7 @@ class ProjectWorktreesTest {
         advanceUntilIdle()
 
         board.openCleanup()
-        assertTrue(board.cleanupStopEmulators)
+        assertTrue(board.cleanupChoices.stopEmulators)
         board.confirmCleanup()
         advanceUntilIdle()
 
@@ -3122,11 +3135,138 @@ class ProjectWorktreesTest {
         advanceUntilIdle()
 
         board.openCleanup()
-        board.cleanupStopEmulators = false
+        board.cleanupChoices.stopEmulators = false
         board.confirmCleanup()
         advanceUntilIdle()
 
         assertTrue(emulators.stoppedSerials.isEmpty())
+    }
+
+    private val orphan = OwnedAvd("Pixel__taxilane_TASK-0_0a1b2c3d", "/home/dev/projects/worktrees/TASK-0")
+
+    private fun avdRemoval(sdk: FakeAndroidSdk, executor: FakeShellCommandExecutor): WorktreeAvdRemoval {
+        val provisioning = FakeRepositoryProvisioningSource(
+            byRepository = mapOf(config.baseRepositoryPath to RepositoryProvisioning(providers = RepositoryProviders(emulator = EmulatorProvider()))),
+        )
+        val store = FakeEnvironmentStateStore().apply { portsByAdminDirectory["/git/worktrees/TASK-123"] = mapOf("emulator" to 5556) }
+        return WorktreeAvdRemoval(provisioning, sdk, ResolveWorktreeEnvironmentUseCase(executor, provisioning, store, FakePortProbe()), EmulatorShutdown(sdk))
+    }
+
+    private fun mergedExecutor() = FakeShellCommandExecutor { command ->
+        if (command.take(2) == listOf("git", "rev-parse")) success(command, "/git/worktrees/TASK-123\n/git\n") else mergedResponder()(command)
+    }
+
+    @Test
+    fun `cleanup deletes the orphaned AVDs it listed and counts them`() = runTest(dispatcher) {
+        val emulators = RecordingEmulators().apply {
+            orphans = Result.success(listOf(orphan))
+            pruning = AvdDeletion(deleted = listOf(orphan.name), stoppedEmulators = listOf("emulator-5560"))
+        }
+        val board = board(useCases(mergedResponder()).copy(emulator = emulators.useCases()))
+        advanceUntilIdle()
+        assertEquals(listOf(orphan), board.project.orphanedAvds.found)
+
+        board.openCleanup()
+        emulators.orphans = Result.success(listOf(orphan, OwnedAvd("Pixel__taxilane_new", "/gone"), OwnedAvd("Pixel__taxilane_TASK-123", worktreePath)))
+        board.confirmCleanup()
+        advanceUntilIdle()
+
+        assertEquals(listOf(orphan), emulators.offered)
+        assertEquals(WorktreeSuccess.CleanedUp(removedCount = 1, stoppedEmulators = 1, deletedAvds = 1), board.cleanupSuccess)
+        assertNull(board.project.cleanupIssues)
+    }
+
+    @Test
+    fun `cleanup keeps the orphaned AVDs when the option is off or they can't be looked up`() = runTest(dispatcher) {
+        val emulators = RecordingEmulators().apply { orphans = Result.success(listOf(orphan)) }
+        val board = board(useCases(mergedResponder()).copy(emulator = emulators.useCases()))
+        advanceUntilIdle()
+
+        board.openCleanup()
+        board.cleanupChoices.deleteOrphanedAvds = false
+        board.confirmCleanup()
+        advanceUntilIdle()
+        assertTrue(emulators.offered.isEmpty())
+
+        val unreadable = RecordingEmulators().apply { orphans = Result.failure(IllegalStateException("denied")) }
+        val other = board(useCases(mergedResponder()).copy(emulator = unreadable.useCases()))
+        advanceUntilIdle()
+        assertTrue(other.project.orphanedAvds.found.isEmpty())
+    }
+
+    @Test
+    fun `orphaned AVDs alone enable the cleanup, and the ones kept are shown`() = runTest(dispatcher) {
+        val failure = AvdFailure(AvdProblem.EmulatorUnidentified("emulator-5560"))
+        val emulators = RecordingEmulators().apply {
+            orphans = Result.success(listOf(orphan))
+            pruning = AvdDeletion(failures = listOf(failure))
+        }
+        val board = board(useCases(listingResponder()).copy(emulator = emulators.useCases()))
+        advanceUntilIdle()
+        assertTrue(board.project.cleanupCandidates.isEmpty())
+        assertTrue(board.project.canCleanUp)
+
+        board.openCleanup()
+        board.confirmCleanup()
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf("AVD copies whose worktree is gone were kept: emulator-5560 didn't say which AVD it runs. Close that emulator and clean up again."),
+            board.project.cleanupIssues?.keptAvds()?.map { it.describeKeptAvds(EnglishStrings) },
+        )
+    }
+
+    @Test
+    fun `a cleanup counts once the emulator stopped to delete its AVD, with or without the option`() = runTest(dispatcher) {
+        listOf(true, false).forEach { option ->
+            val sdk = FakeAndroidSdk(states = mutableMapOf("emulator-5556" to EmulatorState.RUNNING))
+            sdk.clones[worktreePath] = mutableSetOf("Pixel__taxilane_TASK-123")
+            val executor = mergedExecutor()
+            val emulators = RecordingEmulators(initial = mapOf(worktreePath to WorktreeEmulator("emulator-5556", EmulatorState.RUNNING)))
+            val board = board(
+                useCases(mergedResponder()).copy(
+                    emulator = emulators.useCases(),
+                    cleanUp = CleanUpWorktreesUseCase(config, executor, removeAvds = avdRemoval(sdk, executor)),
+                ),
+            )
+            advanceUntilIdle()
+
+            board.openCleanup()
+            board.cleanupChoices.stopEmulators = option
+            board.confirmCleanup()
+            advanceUntilIdle()
+
+            assertEquals(WorktreeSuccess.CleanedUp(removedCount = 1, stoppedEmulators = 1, deletedAvds = 1), board.cleanupSuccess)
+            assertTrue(emulators.stoppedSerials.isEmpty())
+        }
+    }
+
+    @Test
+    fun `an AVD that a cleanup or a removal couldn't delete is shown with its worktree removed`() = runTest(dispatcher) {
+        val copy = "Pixel__taxilane_TASK-123"
+        val sdk = FakeAndroidSdk().apply { deleteFailure = AvdFailure(AvdProblem.DeleteFailed(copy, "busy")) }
+        sdk.clones[worktreePath] = mutableSetOf(copy)
+        val executor = mergedExecutor()
+        val useCases = useCases(mergedResponder()).copy(
+            cleanUp = CleanUpWorktreesUseCase(config, executor, removeAvds = avdRemoval(sdk, executor)),
+            remove = RemoveWorktreeUseCase(config, executor, removeAvds = avdRemoval(sdk, executor)),
+        )
+        val shown = "Removed, but AVD copies of \"$worktreePath\" were kept: The worktree's AVD $copy couldn't be deleted. Delete it in Android Studio's Device Manager."
+
+        val board = board(useCases)
+        advanceUntilIdle()
+        board.openCleanup()
+        board.confirmCleanup()
+        advanceUntilIdle()
+        assertEquals(1, board.cleanupSuccess?.removedCount)
+        assertEquals(listOf(shown), board.project.cleanupIssues?.keptAvds()?.map { it.describeKeptAvds(EnglishStrings) })
+
+        val holder = projectWorktrees(useCases)
+        advanceUntilIdle()
+        holder.remove(holder.worktrees.first { it.path == worktreePath }, branchToDelete = null)
+        advanceUntilIdle()
+        assertTrue(holder.worktrees.none { it.path == worktreePath })
+        assertEquals(listOf(shown), holder.cleanupIssues?.keptAvds()?.map { it.describeKeptAvds(EnglishStrings) })
     }
 
     private class RecordingSimulators(
@@ -3198,7 +3338,7 @@ class ProjectWorktreesTest {
         advanceUntilIdle()
 
         board.openCleanup()
-        assertTrue(board.cleanupDeleteSimulators)
+        assertTrue(board.cleanupChoices.deleteSimulators)
         board.confirmCleanup()
         advanceUntilIdle()
 
@@ -3324,7 +3464,7 @@ class ProjectWorktreesTest {
         advanceUntilIdle()
 
         board.openCleanup()
-        assertTrue(board.cleanupDeleteDerivedData)
+        assertTrue(board.cleanupChoices.deleteDerivedData)
         source.source.existingProjects = emptySet()
         board.confirmCleanup()
         advanceUntilIdle()
@@ -3344,7 +3484,7 @@ class ProjectWorktreesTest {
         advanceUntilIdle()
 
         board.openCleanup()
-        board.cleanupDeleteDerivedData = false
+        board.cleanupChoices.deleteDerivedData = false
         board.confirmCleanup()
         advanceUntilIdle()
 
@@ -5261,7 +5401,7 @@ class ProjectWorktreesTest {
         )
         advanceUntilIdle()
         keeping.openCleanup()
-        keeping.cleanupDeleteBranches = true
+        keeping.cleanupChoices.deleteBranches = true
         keeping.confirmCleanup()
         advanceUntilIdle()
         assertTrue(keeping.project.cleanupIssues?.keptBranches.orEmpty().isNotEmpty())
