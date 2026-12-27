@@ -151,6 +151,23 @@ class NewChangeDialogUiTest {
     }
 
     @Test
+    fun `the dialog says next to a repository that its devices aren't shown in Orca`() = runComposeUiTest {
+        val change = NewChange(membership, installedRunners = setOf(RunnerId.ORCA)).apply {
+            updateTaskId("TASK-1")
+            openings = mapOf(
+                "app" to Result.success(RunnerOpening(RunnerId.ORCA, RunnerOutcome.STARTED_AGENT, "term_1", "Claude", devicesSkipped = true)),
+                "api" to Result.success(RunnerOpening(RunnerId.ORCA, RunnerOutcome.STARTED_AGENT, "term_2", "Claude")),
+            )
+        }
+        setContent {
+            MaterialTheme { NewChangeDialog(change, DialogRepositoryApproval(), onConfirm = {}, onDismiss = {}) }
+        }
+
+        onNodeWithText("${EnglishStrings.runnerAgentStarted} · its devices weren't shown", substring = true).assertIsDisplayed()
+        onNodeWithText(EnglishStrings.runnerAgentStarted).assertIsDisplayed()
+    }
+
+    @Test
     fun `every notice has its message`() {
         val strings = EnglishStrings
 
@@ -164,7 +181,7 @@ class NewChangeDialogUiTest {
         assertEquals(strings.multirepoAgentFocusedInOrca, strings.multirepoNoticeMessage(MultirepoNotice.AgentOpened(RunnerId.ORCA, RunnerOutcome.FOCUSED)))
         assertEquals(
             strings.groupOpenedInOrca("TASK-1", listOf("app"), listOf("api")),
-            strings.multirepoNoticeMessage(MultirepoNotice.GroupOpened("TASK-1", listOf("app" to RunnerOutcome.STARTED_AGENT, "api" to RunnerOutcome.FOCUSED))),
+            strings.multirepoNoticeMessage(MultirepoNotice.GroupOpened("TASK-1", listOf("app" to RunnerOutcome.STARTED_AGENT, "api" to RunnerOutcome.FOCUSED), withoutDevices = emptyList())),
         )
         assertFalse(strings.multirepoNoticeMessage(MultirepoNotice.Failed(IllegalStateException("boom"))).isEmpty())
     }

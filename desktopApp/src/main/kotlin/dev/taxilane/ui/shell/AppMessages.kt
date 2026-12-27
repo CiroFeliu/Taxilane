@@ -31,7 +31,7 @@ class AppMessages(private val scope: CoroutineScope) {
         current?.cancel()
         current = scope.launch {
             if (action == null) {
-                display(message, null, SHORT_DURATION)
+                display(message, null, if (message.length > LONG_MESSAGE_LENGTH) LONG_DURATION else SHORT_DURATION)
             } else if (display(message, action.label, WITH_ACTION_DURATION) == SnackbarResult.ActionPerformed) {
                 action.onAction()
             }
@@ -43,7 +43,9 @@ class AppMessages(private val scope: CoroutineScope) {
 
     companion object {
         val SHORT_DURATION = 4.seconds
+        val LONG_DURATION = 8.seconds
         val WITH_ACTION_DURATION = 8.seconds
+        const val LONG_MESSAGE_LENGTH = 100
     }
 }
 

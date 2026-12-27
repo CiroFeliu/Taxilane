@@ -8,7 +8,7 @@ A worktree whose iOS simulator is booted, and which also has an Android emulator
 
 ## What Changes
 
-- After "Open in Orca", the app's message also says that no device was shown and why.
+- After "Open in Orca", the app's message also says that its devices weren't shown and why.
 - After "Open all in Orca", the message names the repositories whose devices weren't shown, and why.
 - "New change", when it opens the worktrees in Orca, says it next to each repository it happened in.
 - The command line's message covers a held physical device as well as an emulator, for one worktree and for a group.

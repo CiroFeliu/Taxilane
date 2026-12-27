@@ -942,7 +942,7 @@ class ProjectWorktrees(
     }
 
     fun openInOrca(worktree: Worktree, picked: AgentLaunchConfig? = null) = openIn(OpenTarget.ORCA, worktree, picked) { agent ->
-        useCases.orca.open(worktree, agent).map { WorktreeSuccess.OpenedInOrca(worktree.path, it.outcome) }
+        useCases.orca.open(worktree, agent).map { WorktreeSuccess.OpenedInOrca(worktree.path, it.outcome, it.devicesSkipped) }
     }
 
     fun openInHerdrApp(

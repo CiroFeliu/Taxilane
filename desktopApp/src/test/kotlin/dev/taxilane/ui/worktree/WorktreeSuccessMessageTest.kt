@@ -42,8 +42,8 @@ class WorktreeSuccessMessageTest {
         assertEquals(strings.openedInHerdr("TASK-123"), strings.successMessage(WorktreeSuccess.OpenedInHerdr(path, HerdrOutcome.OPENED)))
         assertEquals(strings.agentStartedInHerdr("TASK-123"), strings.successMessage(WorktreeSuccess.OpenedInHerdr(path, HerdrOutcome.STARTED_AGENT)))
         assertEquals(strings.focusedInHerdr("TASK-123"), strings.successMessage(WorktreeSuccess.OpenedInHerdr(path, HerdrOutcome.FOCUSED)))
-        assertEquals(strings.agentStartedInOrca("TASK-123"), strings.successMessage(WorktreeSuccess.OpenedInOrca(path, OrcaOutcome.STARTED_AGENT)))
-        assertEquals(strings.focusedInOrca("TASK-123"), strings.successMessage(WorktreeSuccess.OpenedInOrca(path, OrcaOutcome.FOCUSED)))
+        assertEquals(strings.agentStartedInOrca("TASK-123"), strings.successMessage(WorktreeSuccess.OpenedInOrca(path, OrcaOutcome.STARTED_AGENT, devicesSkipped = false)))
+        assertEquals(strings.focusedInOrca("TASK-123"), strings.successMessage(WorktreeSuccess.OpenedInOrca(path, OrcaOutcome.FOCUSED, devicesSkipped = false)))
     }
 
     @Test

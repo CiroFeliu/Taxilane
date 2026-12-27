@@ -26,6 +26,7 @@ Focusing an agent's own pane and opening the multirepo agent never look up devic
 ## Decisions
 
 - **One text that covers both cases, instead of naming the exact device.** The simulator is always one of the two, so the text says the simulator is booted while an emulator runs or a physical device is held. Alternative: replace the flag with the list of skipped devices. It would name the device, but it changes the model #543 is touching and would leave the JSON's boolean as a second source for the same fact.
+- **The text says what Taxilane did, not what Orca shows.** Orca's view may still show the simulator from an earlier start, so "no device is shown" could be false.
 - **The reason names the consequence**: Orca would shut the simulator down. "Orca shows one device per worktree" alone doesn't explain why it doesn't just pick one.
 - **Command line**: `skippedDevicesLine(path, opening)` in `RunnerOpeningLines.kt` returns the line or `null`, and escapes invisible characters in the path like `openingLine`. `TaxilaneCli.kt` keeps only the two dispatch lines.
 - **App**: `WorktreeSuccess.OpenedInOrca` gets `devicesSkipped` and `MultirepoNotice.GroupOpened` gets the aliases without devices, both **without a default value**. The texts are joined to today's with " · ", as other success messages do. Alternative: a separate warning notice that stays until dismissed. Nothing failed and nothing needs doing, so it would weigh more than the fact deserves.

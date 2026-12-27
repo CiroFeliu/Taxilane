@@ -657,6 +657,8 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     val openInOrca: String
     fun agentStartedInOrca(name: String): String
     fun focusedInOrca(name: String): String
+    val orcaDevicesNotShown: String
+    fun orcaDevicesNotShownFor(aliases: List<String>): String
     val openInHerdrApp: String
     fun openedInHerdrApp(name: String): String
     fun agentStartedInHerdrApp(name: String): String
