@@ -224,6 +224,14 @@ class AgentIndicatorModelTest {
     }
 
     @Test
+    fun `an agent in background without commands waits for a subagent`() {
+        val agents = listOf(RunningAgent("claude", AgentState.BACKGROUND, stateSource = AgentStateSource.CLAUDE_CODE))
+
+        assertEquals("Claude · in background\nClaude Code is waiting for a background subagent", agentIndicator(agents, null, now, EnglishStrings)!!.tooltip)
+        assertEquals("Claude · en segundo plano\nClaude Code espera a un subagente en segundo plano", agentIndicator(agents, null, now, SpanishStrings)!!.tooltip)
+    }
+
+    @Test
     fun `done is more urgent than in background, which is more urgent than running`() {
         val done = agentIndicator(listOf(RunningAgent("claude", AgentState.BACKGROUND), RunningAgent("codex", AgentState.DONE)), null, now, EnglishStrings)!!
         val background = agentIndicator(listOf(RunningAgent("codex"), RunningAgent("claude", AgentState.BACKGROUND)), null, now, EnglishStrings)!!

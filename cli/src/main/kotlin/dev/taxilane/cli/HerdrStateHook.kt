@@ -14,9 +14,7 @@ import dev.taxilane.domain.usecase.HerdrAgentStateReporter
 import dev.taxilane.domain.usecase.HerdrHookReport
 import dev.taxilane.domain.usecase.HerdrSidebarColors
 import java.time.Instant
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 
 data class HookHerdrState(
     val pane: String,
@@ -112,16 +110,11 @@ internal class HerdrStateHook(
     private fun HookHerdrState.report() = HerdrHookReport(pane, session, state, claudePid, sequence, permissionPrompt, backgroundAgents, idlePrompt)
 
     private fun waits(state: AgentState, input: JsonObject): List<String> = when {
-        state == AgentState.BLOCKED && input.text("notification_type") == "permission_prompt" -> listOf(PERMISSION_PROMPT)
-        state == AgentState.DONE && hasRunningSubagent(input) -> listOf(BACKGROUND_AGENTS)
-        state == AgentState.DONE && input.text("notification_type") == "idle_prompt" -> listOf(IDLE_PROMPT)
+        state == AgentState.BLOCKED && input.notificationType() == "permission_prompt" -> listOf(PERMISSION_PROMPT)
+        state == AgentState.DONE && input.hasRunningSubagent() -> listOf(BACKGROUND_AGENTS)
+        state == AgentState.DONE && input.notificationType() == "idle_prompt" -> listOf(IDLE_PROMPT)
         else -> emptyList()
     }
-
-    private fun hasRunningSubagent(input: JsonObject): Boolean =
-        (input["background_tasks"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().any { it.text("type") == "subagent" && it.text("status") == "running" }
-
-    private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.content
 
     private companion object {
         const val EXIT_OK = 0

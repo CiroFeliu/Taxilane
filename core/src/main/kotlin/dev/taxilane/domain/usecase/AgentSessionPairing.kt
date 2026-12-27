@@ -10,6 +10,7 @@ internal data class DetectedAgent(
     val sessionId: String? = null,
     val known: Boolean = false,
     val guessed: Boolean = false,
+    val waitingSince: Long? = null,
 ) {
     val inRunner: Boolean
         get() = agent.herdrPaneId != null || agent.herdrAppTerminal != null || agent.stateSource == AgentStateSource.ORCA

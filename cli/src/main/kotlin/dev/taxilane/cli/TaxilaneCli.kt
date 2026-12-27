@@ -2612,7 +2612,9 @@ class TaxilaneCli(
         val input = hookInput("agent-state") ?: return EXIT_USAGE
         val sessionId = input.string("session_id") ?: return EXIT_OK
         val event = input.string("hook_event_name") ?: return EXIT_OK
-        val state = if (event == SESSION_END) null else agentStateOf(event, input.string("notification_type")) ?: return EXIT_OK
+        val state = if (event == SESSION_END) null else claudeStateOf(event, input) ?: return EXIT_OK
+        val waitsForSubagent = state == AgentState.DONE && input.hasRunningSubagent()
+        val recorded = if (waitsForSubagent) AgentState.BACKGROUND else state
         try {
             val directory = input.string("cwd") ?: workingDirectory
             val folder = unversionedMultirepoFolder(directory)
@@ -2620,17 +2622,17 @@ class TaxilaneCli(
             val owner = if (folder == null) worktreeContaining(directory) else null
             val sessionPath = folder ?: owner!!.second.path
             val notify = notificationHook.before(owner, sessionId)
-            if (state == null) {
+            if (recorded == null) {
                 sessionStore.remove(sessionPath, sessionId)
             } else {
                 sessionStore.write(
                     sessionPath,
-                    AgentSessionRecord(sessionId, "claude", state, now().toEpochMilli(), input.string("transcript_path"), agentProcessId()),
+                    AgentSessionRecord(sessionId, "claude", recorded, now().toEpochMilli(), input.string("transcript_path"), agentProcessId(), waitsForSubagent),
                 )
                 if (folder == null && state == AgentState.WORKING) renewLeases(sessionPath)
             }
             if (folder == null && event in DESKTOP_RELEASING_EVENTS) releaseDesktopTurn.ifHeldBy(sessionPath)
-            notify(state)
+            notify(recorded)
             if (folder == null) owner!!.second.let { orcaBoard.startSync(it); herdrState.start(state, sessionId, agentProcessId, now().toEpochMilli(), input) }
         } catch (error: CancellationException) {
             throw error
@@ -2682,17 +2684,6 @@ class TaxilaneCli(
     private suspend fun unversionedMultirepoFolder(directory: String): String? {
         if (engine.resolveRepository(directory).isSuccess) return null
         return resolveMultirepo.known().firstOrNull { sameDirectory(it.folder, directory) }?.folder
-    }
-
-    private fun agentStateOf(event: String, notificationType: String?): AgentState? = when (event) {
-        "UserPromptSubmit" -> AgentState.WORKING
-        "Stop" -> AgentState.DONE
-        "Notification" -> when (notificationType) {
-            "idle_prompt" -> AgentState.DONE
-            "auth_success" -> null
-            else -> AgentState.BLOCKED
-        }
-        else -> null
     }
 
     private val claudeHooks = ClaudeCodeHooks(fileManager)
