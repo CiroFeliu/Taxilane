@@ -8,6 +8,10 @@ class FakeAgentSessionStore(initial: Map<String, List<AgentSessionRecord>> = emp
     val records: MutableMap<String, MutableList<AgentSessionRecord>> =
         initial.mapValues { it.value.toMutableList() }.toMutableMap()
 
+    var transcripts: Map<String, Long> = emptyMap()
+
+    var conversations: Map<String, Long> = emptyMap()
+
     override fun write(worktreePath: String, record: AgentSessionRecord) {
         val sessions = records.getOrPut(worktreePath) { mutableListOf() }
         sessions.removeAll { it.sessionId == record.sessionId }
@@ -19,4 +23,8 @@ class FakeAgentSessionStore(initial: Map<String, List<AgentSessionRecord>> = emp
     }
 
     override fun list(worktreePath: String): List<AgentSessionRecord> = records[worktreePath].orEmpty().toList()
+
+    override fun transcriptWrittenAt(transcriptPath: String): Long? = transcripts[transcriptPath]
+
+    override fun conversationMovedAt(transcriptPath: String): Long? = conversations[transcriptPath]
 }

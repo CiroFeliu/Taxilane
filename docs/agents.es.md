@@ -85,12 +85,15 @@ El worktree nuevo parte del HEAD del worktree donde se ejecuta Claude Code (el c
 
 ### Estados de los agentes fuera de Herdr
 
-Los hooks `agent-state` registran si cada sesión de Claude está trabajando (`UserPromptSubmit`), bloqueada (`Notification`, por ejemplo un permiso), terminada (`Stop`, o una `Notification` que avisa de que el prompt lleva inactivo) o cerrada (`SessionEnd`). La app de escritorio y `taxilane status` muestran ese estado para los agentes Claude sin Herdr, y un agente bloqueado o terminado pone su worktree en "Esperándote".
+Los hooks `agent-state` registran si cada sesión de Claude está trabajando (`UserPromptSubmit`), bloqueada (una `Notification` que te espera, por ejemplo un permiso), terminada (`Stop`, o una `Notification` que avisa de que el prompt lleva inactivo) o cerrada (`SessionEnd`). La app de escritorio y `taxilane status` muestran ese estado para los agentes Claude sin Herdr, y un agente bloqueado o terminado pone su worktree en "Esperándote".
 
 - Cada sesión es un archivo pequeño en la carpeta Git propia del worktree (`<git-dir>/taxilane/agent-sessions/`), así que nunca aparece como un cambio, no se copia a otros worktrees y desaparece con el worktree.
 - Un registro cuenta solo mientras su proceso de Claude sigue en marcha; los que deja un cierre abrupto se ignoran y se borran.
+- Un turno que termina mientras sigue en marcha un subagente que lanzó en segundo plano está en segundo plano, no terminado, hasta que el subagente responde o Claude Code avisa de que la sesión está inactiva. Necesita Claude Code 2.1.145 o posterior.
+- Las notificaciones que solo informan, como la de una sesión en segundo plano que ha terminado (`agent_completed`) o un inicio de sesión completado, dejan el estado como estaba. Una de un tipo que Taxilane no conoce se lee como bloqueada.
 - Conceder un permiso no dispara ningún hook. Una sesión bloqueada cuyo transcript se escribe después se lee como trabajando, así que el estado sigue a la concesión del permiso.
-- Cuando Herdr u [Orca](#orca) también informan del agente, se usa su estado.
+- Una sesión terminada vuelve a leerse como trabajando cuando su conversación sigue sin un prompt, como al acabar un comando en segundo plano. Cualquier otra cosa que Claude Code escriba en el transcript, como el resumen para cuando estás ausente, la deja terminada.
+- Cuando Herdr u [Orca](#orca) también informan del agente, se usa su estado, salvo en un turno que espera a un subagente: sigue en segundo plano a menos que digan que está bloqueado, o que Herdr lo dé por terminado o inactivo.
 - Cuando ni los hooks, ni Herdr ni Orca dan estado a un agente Claude, Taxilane toma el que el propio Claude Code guarda para cada sesión viva en su registro (`~/.claude/sessions/`): ocupada como trabajando, esperando como bloqueado, e inactiva como terminado tras un turno o como inactivo antes del primero. También se muestra con `stateSource` `claude-code`.
 - Los demás agentes (Codex, Gemini…) no tienen esos hooks y se muestran sin estado salvo que Herdr los informe.
 - Cuando la sesión que tiene el [turno del escritorio](guide/cli.md#desktop) termina su respuesta (`Stop`) o acaba (`SessionEnd`), el turno se libera para el siguiente agente que espera.

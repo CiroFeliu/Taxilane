@@ -33,7 +33,7 @@ val ARGV_EXCEPTIONS: Set<String> = setOf(
 
 val FILE_LENGTH_CAPS: Map<String, Int> = mapOf(
     cli("CommandJson.kt") to 948,
-    cli("TaxilaneCli.kt") to 3090,
+    cli("TaxilaneCli.kt") to 3079,
     core("domain/model/WorktreeError.kt") to 456,
     desktop("AppContainer.kt") to 985,
     desktop("main.kt") to 453,
@@ -88,7 +88,7 @@ val USE_CASE_DEFAULT_EXCEPTIONS: Map<String, Int> = mapOf(
     "CreateWorktreeUseCase" to 4,
     "DeleteUnusedSwiftBuildsUseCase" to 1,
     "DetectInstallChannelUseCase" to 1,
-    "DetectRunningAgentsUseCase" to 10,
+    "DetectRunningAgentsUseCase" to 9,
     "ListComposeProjectsUseCase" to 1,
     "ListDerivedDataUseCase" to 3,
     "ListGradleDaemonsUseCase" to 1,
@@ -97,7 +97,7 @@ val USE_CASE_DEFAULT_EXCEPTIONS: Map<String, Int> = mapOf(
     "MeasureWorktreeSizeUseCase" to 1,
     "PrepareWorktreeEnvironmentUseCase" to 4,
     "ProvisionWorktreeUseCase" to 4,
-    "ReadAgentActivityUseCase" to 3,
+    "ReadAgentActivityUseCase" to 2,
     "ReadGitMetadataFingerprintUseCase" to 1,
     "ReadResourcePoolUseCase" to 3,
     "RegisterProjectUseCase" to 2,
