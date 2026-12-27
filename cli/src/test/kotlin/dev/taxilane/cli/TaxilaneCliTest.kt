@@ -4121,14 +4121,52 @@ class TaxilaneCliTest {
 
         assertEquals(0, exitCode, err.toString())
         assertEquals("opened $merged in Orca with Claude (terminal term_1)\n", out.toString())
-        assertTrue(err.contains("taxilane: didn't show $merged's devices in Orca: its emulator and simulator are both running"), err.toString())
+        assertEquals(devicesNotShown(merged), err.toString())
+        assertTrue(orca.attachedEmulators.isEmpty())
+    }
+
+    private fun devicesNotShown(path: String): String =
+        "taxilane: didn't show $path's devices in Orca: its simulator is booted while an emulator runs or a physical device is held, " +
+            "and Orca shows one device per worktree\n"
+
+    @Test
+    fun `open in orca with the simulator booted and a phone held shows neither and doesn't blame the emulator`() {
+        environmentStore.resourcesByAdminDirectory["$base/.git/worktrees/TASK-1"] = mapOf("ios-simulator" to "SIM-MERGED")
+        appleSimulators.addExisting("SIM-MERGED", "Taxilane · main-repo · TASK-1", SimulatorState.BOOTED)
+        holdPixel()
+        val provisioning = FakeRepositoryProvisioningSource(
+            byRepository = mapOf(base to RepositoryProvisioning(providers = RepositoryProviders(iosSimulator = IosSimulatorProvider()))),
+        )
+        val orca = FakeOrcaClient(repos = listOf(OrcaRepo("r1", base)), visibleWorktrees = mapOf("r1" to listOf(OrcaWorktree(merged, false))))
+
+        val exitCode = cli(executorWithAdminDirectories(), provisioning = provisioning, orca = orca).run(listOf("open", "TASK-1", "--orca"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals("opened $merged in Orca with Claude (terminal term_1)\n", out.toString())
+        assertEquals(devicesNotShown(merged), err.toString())
         assertTrue(orca.attachedEmulators.isEmpty())
     }
 
     @Test
-    fun `open in orca shows the held physical device in place of the running emulator`() {
-        environmentStore.portsByAdminDirectory["$base/.git/worktrees/TASK-1"] = mapOf("emulator" to 5556)
-        androidSdk.states["emulator-5556"] = EmulatorState.RUNNING
+    fun `simulator start leaves Orca alone while the worktree holds a phone and says why`() {
+        holdPixel()
+        val provisioning = FakeRepositoryProvisioningSource(
+            byRepository = mapOf(base to RepositoryProvisioning(providers = RepositoryProviders(iosSimulator = IosSimulatorProvider()))),
+        )
+        val orca = FakeOrcaClient(psRows = listOf(OrcaWorktree(merged, false)), terminals = mapOf(merged to listOf(OrcaTerminal("term_1", merged))))
+
+        val exitCode = cli(executorWithAdminDirectories(), provisioning = provisioning, orca = orca).run(listOf("simulator", "start", merged, "--json"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals("skipped", Json.parseToJsonElement(out.toString()).jsonObject["orcaView"]?.jsonPrimitive?.content)
+        assertTrue(
+            err.contains("taxilane: didn't show the simulator in Orca: the worktree's emulator is running too or it holds a physical device, and Orca shows one device per worktree"),
+            err.toString(),
+        )
+        assertTrue(orca.attachedEmulators.isEmpty())
+    }
+
+    private fun holdPixel() {
         val pixel = dev.taxilane.domain.model.PhysicalDevice(
             dev.taxilane.domain.model.DevicePlatform.ANDROID, "3A281FDJH000AB", "3A281FDJH000AB", dev.taxilane.domain.model.DeviceConnection.USB, model = "Pixel 8",
         )
@@ -4137,6 +4175,13 @@ class TaxilaneCliTest {
         deviceLeases.leases = dev.taxilane.domain.model.DeviceLeases(
             listOf(dev.taxilane.domain.model.PhysicalDeviceLease(pixel.id, pixel.platform, "$base/.git/worktrees/TASK-1", merged, 0, now.toEpochMilli())),
         )
+    }
+
+    @Test
+    fun `open in orca shows the held physical device in place of the running emulator`() {
+        environmentStore.portsByAdminDirectory["$base/.git/worktrees/TASK-1"] = mapOf("emulator" to 5556)
+        androidSdk.states["emulator-5556"] = EmulatorState.RUNNING
+        holdPixel()
         val provisioning = FakeRepositoryProvisioningSource(
             byRepository = mapOf(base to RepositoryProvisioning(providers = RepositoryProviders(emulator = EmulatorProvider()))),
         )

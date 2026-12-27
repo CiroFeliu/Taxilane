@@ -46,6 +46,7 @@ import dev.taxilane.domain.usecase.ListSimulatorStorageUseCase
 import dev.taxilane.domain.usecase.ListGradleDaemonsUseCase
 import dev.taxilane.domain.usecase.ListMavenDaemonsUseCase
 import dev.taxilane.domain.usecase.MachineProviderContributions
+import dev.taxilane.domain.usecase.HasDeviceBesideSimulatorUseCase
 import dev.taxilane.domain.usecase.ManagePhysicalDevicesUseCase
 import dev.taxilane.domain.usecase.MeasureDerivedDataUseCase
 import dev.taxilane.domain.usecase.MultirepoSharedEnvironment
@@ -275,6 +276,7 @@ class TaxilaneEngine(
     val acquirePhysicalDevice = AcquirePhysicalDeviceUseCase(physicalDeviceLedger)
     val releasePhysicalDevice = ReleasePhysicalDeviceUseCase(physicalDeviceLedger)
     val managePhysicalDevices = ManagePhysicalDevicesUseCase(physicalDeviceLedger)
+    val hasDeviceBesideSimulator = HasDeviceBesideSimulatorUseCase(readEmulatorStates::runningSerial, physicalDeviceLedger::connectedAndroidSerial)
 
     val customPoolLedger: CustomPoolLedger = CustomPoolLedger(
         provisioningSource,
