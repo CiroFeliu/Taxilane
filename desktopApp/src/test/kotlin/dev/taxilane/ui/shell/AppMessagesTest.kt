@@ -24,6 +24,23 @@ class AppMessagesTest {
     }
 
     @Test
+    fun `a message of more than 100 characters stays twice as long`() = runTest {
+        val messages = AppMessages(backgroundScope)
+
+        messages.show("a".repeat(100))
+        runCurrent()
+        advanceTimeBy(5.seconds)
+        assertNull(messages.hostState.currentSnackbarData)
+
+        messages.show("a".repeat(101))
+        runCurrent()
+        advanceTimeBy(7.seconds)
+        assertEquals("a".repeat(101), messages.hostState.currentSnackbarData?.visuals?.message)
+        advanceTimeBy(2.seconds)
+        assertNull(messages.hostState.currentSnackbarData)
+    }
+
+    @Test
     fun `a message's action runs when it is chosen`() = runTest {
         var undone = 0
         val messages = AppMessages(backgroundScope)

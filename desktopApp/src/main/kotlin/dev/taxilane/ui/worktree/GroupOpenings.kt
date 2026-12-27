@@ -35,10 +35,11 @@ class GroupOpenings(
                             members.firstOrNull { it.entry.worktree.path == opening.path }?.let { it.entry.holder.showOpenResult(opening.path, opening.result) }
                         }
                         val outcomes = openings.mapNotNull { opening -> opening.result.getOrNull()?.let { opening.alias to it.outcome } }
+                        val withoutDevices = openings.filter { it.result.getOrNull()?.devicesSkipped == true }.map { it.alias }
                         val failures = openings.mapNotNull { it.result.exceptionOrNull() }
                         onNotice(
                             when {
-                                outcomes.isNotEmpty() -> MultirepoNotice.GroupOpened(group.title, outcomes, runner)
+                                outcomes.isNotEmpty() -> MultirepoNotice.GroupOpened(group.title, outcomes, withoutDevices, runner)
                                 failures.isNotEmpty() -> MultirepoNotice.Failed(failures.first())
                                 else -> null
                             },

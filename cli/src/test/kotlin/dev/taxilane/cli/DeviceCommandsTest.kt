@@ -684,7 +684,7 @@ class DeviceCommandsTest {
 
         assertEquals(0, cli(orcaClient = FakeOrcaClient(psRows = listed)).run(listOf("device", "acquire", "--android", "--json")), err.toString())
         assertEquals("skipped", json().getValue("orcaView").jsonPrimitive.content)
-        assertTrue("the worktree's simulator is booted" in err, err.toString())
+        assertTrue("the worktree's simulator is booted, and Orca shows one device per worktree" in err, err.toString())
         out.clear()
         environmentStore.resourcesByAdminDirectory.remove(admin1)
 

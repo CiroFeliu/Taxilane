@@ -3528,7 +3528,7 @@ class ProjectWorktreesTest {
         advanceUntilIdle()
 
         assertEquals(target, calls.single())
-        assertEquals(WorktreeSuccess.OpenedInOrca(worktreePath, OrcaOutcome.FOCUSED), viewModel.success)
+        assertEquals(WorktreeSuccess.OpenedInOrca(worktreePath, OrcaOutcome.FOCUSED, devicesSkipped = false), viewModel.success)
     }
 
     @Test
@@ -3956,8 +3956,33 @@ class ProjectWorktreesTest {
         advanceUntilIdle()
 
         assertEquals(target, calls.single())
-        assertEquals(WorktreeSuccess.OpenedInOrca(worktreePath, OrcaOutcome.STARTED_AGENT), viewModel.success)
+        assertEquals(WorktreeSuccess.OpenedInOrca(worktreePath, OrcaOutcome.STARTED_AGENT, devicesSkipped = false), viewModel.success)
         assertTrue(viewModel.openingInOrca.isEmpty())
+    }
+
+    @Test
+    fun `opening in Orca says in every language that the devices weren't shown and why`() = runTest(dispatcher) {
+        var skipped = true
+        val orca = OrcaUseCases.NONE.copy(open = { _, _ -> Result.success(OrcaOpening(OrcaOutcome.STARTED_AGENT, "term_1", "Claude", devicesSkipped = skipped)) })
+        val viewModel = projectWorktrees(useCases(listingResponder()).copy(orca = orca))
+        advanceUntilIdle()
+        val target = viewModel.worktrees.first { it.path == worktreePath }
+
+        viewModel.openInOrca(target)
+        advanceUntilIdle()
+
+        val english = EnglishStrings.successMessage(viewModel.success!!)
+        val spanish = SpanishStrings.successMessage(viewModel.success!!)
+        assertTrue(english.startsWith(EnglishStrings.agentStartedInOrca(worktreePath.substringAfterLast('/'))) && "its devices weren't shown" in english, english)
+        assertTrue(spanish.startsWith(SpanishStrings.agentStartedInOrca(worktreePath.substringAfterLast('/'))) && "no se han mostrado sus dispositivos" in spanish, spanish)
+        assertTrue(english.endsWith("and Orca shows one device per worktree"), english)
+        assertTrue(spanish.endsWith("y Orca muestra un solo dispositivo por worktree"), spanish)
+
+        skipped = false
+        viewModel.openInOrca(target)
+        advanceUntilIdle()
+
+        assertEquals(EnglishStrings.agentStartedInOrca(worktreePath.substringAfterLast('/')), EnglishStrings.successMessage(viewModel.success!!))
     }
 
     @Test
@@ -3969,7 +3994,7 @@ class ProjectWorktreesTest {
         viewModel.openInOrca(viewModel.worktrees.first { it.path == worktreePath })
         advanceUntilIdle()
 
-        assertEquals(WorktreeSuccess.OpenedInOrca(worktreePath, OrcaOutcome.FOCUSED), viewModel.success)
+        assertEquals(WorktreeSuccess.OpenedInOrca(worktreePath, OrcaOutcome.FOCUSED, devicesSkipped = false), viewModel.success)
     }
 
     @Test
