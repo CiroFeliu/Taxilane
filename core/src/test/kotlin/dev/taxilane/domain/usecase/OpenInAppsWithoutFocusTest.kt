@@ -79,9 +79,11 @@ class OpenInAppsWithoutFocusTest {
         resolveEnvironment,
         orcaLauncher(client, naming, samePath = { first, second -> first == second }, takesFocus = false),
         usesPowerShell = false,
-        runningEmulator = { _, _ -> emulator },
-        runningSimulator = { _, _ -> simulator },
-        heldPhysicalDevice = { physicalDevice },
+        devices = OrcaDeviceLookups(
+            runningEmulator = { _, _ -> emulator },
+            runningSimulator = { _, _ -> simulator },
+            heldPhysicalDevice = { physicalDevice },
+        ),
     )
 
     private suspend fun AgentRunner.open(newSession: Boolean = false): RunnerOpening = openWorktree(config, task, claude, newSession).getOrThrow()

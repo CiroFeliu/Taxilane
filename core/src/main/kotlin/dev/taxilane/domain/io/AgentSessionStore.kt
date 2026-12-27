@@ -9,4 +9,8 @@ interface AgentSessionStore {
     fun remove(worktreePath: String, sessionId: String)
 
     fun list(worktreePath: String): List<AgentSessionRecord>
+
+    fun transcriptWrittenAt(transcriptPath: String): Long?
+
+    fun conversationMovedAt(transcriptPath: String): Long?
 }

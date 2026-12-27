@@ -467,7 +467,7 @@ No production file outside `core` SHALL construct an agent launcher or a use cas
 - **THEN** the rule reports nothing for it
 
 ### Requirement: The engine is assembled without defaults
-No constructor parameter of the engine, its ports, its options, an agent launcher or an agent runner SHALL have a default value, except for the classes on an exception list, each listed with how many of its parameters have one. The check SHALL fail when a listed count doesn't match the code, and when the engine, its ports or its options are no longer found.
+No constructor parameter of the engine, its ports, its options, the lookups of the devices shown in Orca, an agent launcher or an agent runner SHALL have a default value, except for the classes on an exception list, each listed with how many of its parameters have one. The check SHALL fail when a listed count doesn't match the code, and when the engine, its ports, its options or those lookups are no longer found.
 
 #### Scenario: New optional port
 - **WHEN** a change adds a port to the engine's ports with a default that does nothing
@@ -488,6 +488,10 @@ No constructor parameter of the engine, its ports, its options, an agent launche
 #### Scenario: Checked class renamed
 - **WHEN** a change renames the class that holds the engine's ports without updating the rule
 - **THEN** the tests fail naming the class that is no longer found
+
+#### Scenario: New device lookup
+- **WHEN** a change adds a lookup of a device to show in Orca with a default that finds none
+- **THEN** the tests fail naming the class and the lookup
 
 ### Requirement: Engine default counts are never raised against the base branch
 On a pull request, the check SHALL also compare with the merge-base, and fail when a listed count of defaulted parameters of the classes the engine is assembled from is raised, or a class is added to that list, naming the entry and its values.
