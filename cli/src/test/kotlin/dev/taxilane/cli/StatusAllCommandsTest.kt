@@ -440,6 +440,16 @@ class StatusAllCommandsTest {
         sessions.write(worktree, AgentSessionRecord("s1", "claude", state, System.currentTimeMillis(), null, 4242L))
     }
 
+    @Test
+    fun `a session waiting for a subagent is in background without commands`() {
+        git.claudeIn = task
+        sessions.write(task, AgentSessionRecord("s1", "claude", AgentState.BACKGROUND, System.currentTimeMillis(), null, 4242L, backgroundAgents = true))
+
+        assertEquals(0, run("status", "--json", workingDirectory = task))
+
+        assertTrue(""""state":"background","stateSource":"claude-code","herdrState":null,"background":[]""" in out.replace(Regex("\\s"), ""), out.toString())
+    }
+
     private fun failingOnTheSecondCheck(program: String) = Checks(limit = 3) { done ->
         if (done == 1) git.failingPrograms += program else git.failingPrograms -= program
     }

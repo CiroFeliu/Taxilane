@@ -258,4 +258,18 @@ class FileAgentSessionStoreTest {
 
         assertEquals(emptyList(), temporaryFilesIn(sessions))
     }
+
+    @Test
+    fun `keeps that a session waits for a subagent, and reads files without it as not waiting`() {
+        val waiting = record("s1", AgentState.BACKGROUND).copy(backgroundAgents = true)
+        store.write(main.toString(), waiting)
+        store.write(main.toString(), record("s2", AgentState.BACKGROUND))
+        main.resolve(".git/taxilane/agent-sessions/s3.json").toFile()
+            .writeText("""{"sessionId":"s3","agent":"claude","state":"background","updatedAt":1000,"backgroundAgents":{}}""")
+
+        val waits = store.list(main.toString()).associate { it.sessionId to it.backgroundAgents }
+
+        assertEquals(mapOf("s1" to true, "s2" to false, "s3" to false), waits)
+        assertTrue("backgroundAgents" !in main.resolve(".git/taxilane/agent-sessions/s2.json").toFile().readText())
+    }
 }
