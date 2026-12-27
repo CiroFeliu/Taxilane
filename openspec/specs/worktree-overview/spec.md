@@ -192,7 +192,7 @@ The app's settings SHALL let the user set the inactivity threshold as a whole nu
 - **THEN** the value isn't accepted and the setting keeps its previous value
 
 ### Requirement: Show the state Claude Code's hooks report
-When a Claude process runs in a worktree and has live records, that agent SHALL carry the state of its latest one. A record SHALL be live while its session's Claude process runs; one that doesn't name its process gives its state to one Claude process of the worktree without a record of its own. A blocked or done record whose session's transcript was written after it SHALL read as working. When Herdr or Orca reports the same session, the state they report SHALL be used.
+When a Claude process runs in a worktree and has live records, that agent SHALL carry the state of its latest one. A record SHALL be live while its session's Claude process runs; one that doesn't name its process gives its state to one Claude process of the worktree without a record of its own. A blocked record whose session's transcript was written after it SHALL read as working. When Herdr or Orca reports the same session, their state SHALL be used, unless it waits for a subagent.
 
 #### Scenario: Blocked outside Herdr
 - **WHEN** Claude runs in a worktree outside Herdr and Orca and its session was recorded as blocked
@@ -387,3 +387,53 @@ When `lsof` ends with code 1 without reporting any of the agent processes, the s
 #### Scenario: Another user's agent
 - **WHEN** the only `claude` process belongs to another user and `lsof` ends with code 1 without reporting it
 - **THEN** the inspection counts as good, with no agent running
+
+### Requirement: A Claude turn waiting for a background subagent is in background
+A Claude session whose turn ended with a subagent running in the background SHALL be shown as in background in the desktop app and in `taxilane status`, until its next turn starts or Claude Code reports the session idle. Writes to its transcript that aren't part of the conversation SHALL NOT change that. A runner that reports the session blocked SHALL win, and so SHALL Herdr when it reports it done or idle. Any other state a runner reports for the session SHALL NOT replace it.
+
+#### Scenario: Outside any runner
+- **WHEN** a Claude session outside Herdr and Orca ends its turn with a background subagent running
+- **THEN** its worktree is shown with Claude in background, under "Agent working" and not under "Waiting for you"
+
+#### Scenario: Status in JSON
+- **WHEN** `taxilane status --json` runs while that session waits for the subagent, with no command in the background
+- **THEN** the agent's `state` is `background` and its `background` list is empty
+
+#### Scenario: Herdr counts the wait as working
+- **WHEN** Herdr reports the session as working while it waits for the subagent
+- **THEN** Claude is shown as in background
+
+#### Scenario: Orca reports the turn as done
+- **WHEN** Orca reports the session as done while it waits for the subagent
+- **THEN** Claude is shown as in background
+
+#### Scenario: Subagent asks for a permission
+- **WHEN** the background subagent asks for a permission
+- **THEN** Claude is shown as blocked
+
+#### Scenario: Subagent stopped in Herdr
+- **WHEN** the user stops the subagent, no turn follows and Herdr reports the session as idle
+- **THEN** Claude isn't shown as in background
+
+#### Scenario: Transcript written during the wait
+- **WHEN** Claude Code writes to the session's transcript while the subagent is still running, without starting a turn
+- **THEN** Claude stays in background
+
+#### Scenario: Claude Code without the list
+- **WHEN** the end of a turn doesn't say which background tasks are running
+- **THEN** Claude is shown as done, or in background when a command it launched still runs
+
+### Requirement: A finished session works again only when its conversation goes on
+A Claude session recorded as done SHALL read as working when its conversation goes on after the record. Anything else Claude Code writes to the session's transcript SHALL leave it as done, also for the leases of the devices its worktree holds. When the conversation can't be told apart in the transcript, any later write SHALL count.
+
+#### Scenario: Summary for a user who is away
+- **WHEN** a session is done and Claude Code writes a summary for the user who is away to its transcript minutes later
+- **THEN** Claude is still shown as done, and its worktree is under "Waiting for you"
+
+#### Scenario: Turn started by a background command
+- **WHEN** a background command of a done session ends and Claude starts working on its output, without a prompt
+- **THEN** Claude is shown as working
+
+#### Scenario: Transcript that can't be understood
+- **WHEN** the transcript of a done session was written after the record and no entry of the conversation is found in it
+- **THEN** Claude is shown as working

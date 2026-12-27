@@ -8,6 +8,7 @@ import dev.taxilane.domain.model.MULTIREPO_FILE_NAME
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
@@ -42,6 +43,10 @@ class FileAgentSessionStore(
         val legacy = recordsIn(legacySessionsDirectory(worktreePath)).filter { old -> current.none { it.sessionId == old.sessionId } }
         return current + legacy
     }
+
+    override fun transcriptWrittenAt(transcriptPath: String): Long? = ClaudeTranscript(transcriptPath).writtenAt()
+
+    override fun conversationMovedAt(transcriptPath: String): Long? = ClaudeTranscript(transcriptPath).conversationMovedAt()
 
     private fun recordsIn(directory: Path?): List<AgentSessionRecord> {
         if (directory == null || !directory.isDirectory()) return emptyList()
@@ -83,6 +88,7 @@ class FileAgentSessionStore(
         put("updatedAt", record.updatedAt)
         put("transcriptPath", record.transcriptPath)
         put("pid", record.pid)
+        if (record.backgroundAgents) put("backgroundAgents", true)
     }.toString()
 
     private fun decode(text: String): AgentSessionRecord? {
@@ -95,6 +101,7 @@ class FileAgentSessionStore(
             updatedAt = (json["updatedAt"] as? JsonPrimitive)?.longOrNull ?: return null,
             transcriptPath = json.string("transcriptPath"),
             pid = (json["pid"] as? JsonPrimitive)?.longOrNull,
+            backgroundAgents = (json["backgroundAgents"] as? JsonPrimitive)?.booleanOrNull == true,
         )
     }
 

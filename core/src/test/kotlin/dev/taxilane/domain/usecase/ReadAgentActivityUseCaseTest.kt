@@ -13,9 +13,8 @@ class ReadAgentActivityUseCaseTest {
     private val now = 1_000_000_000L
     private val store = FakeAgentSessionStore()
     private var alive = setOf(10L, 11L)
-    private var transcripts = mapOf<String, Long>()
 
-    private fun activity() = ReadAgentActivityUseCase(store, { it in alive }, { transcripts[it] }, { now })
+    private fun activity() = ReadAgentActivityUseCase(store, { it in alive }, { now })
 
     private fun session(id: String, state: AgentState, pid: Long? = 10, updatedAt: Long = now - 60_000, transcript: String? = null) =
         store.write(worktree, AgentSessionRecord(id, "claude", state, updatedAt, transcript, pid))
@@ -23,7 +22,7 @@ class ReadAgentActivityUseCaseTest {
     @Test
     fun `one session's state is its effective state while it lives`() {
         val live = AgentSessionRecord("a", "claude", AgentState.DONE, now - 60_000, "/t", pid = 10)
-        transcripts = mapOf("/t" to now)
+        store.transcripts = mapOf("/t" to now)
 
         assertEquals(AgentState.WORKING, activity().stateOf(live))
         assertEquals(AgentState.BLOCKED, activity().stateOf(live.copy(state = AgentState.BLOCKED, transcriptPath = null)))
@@ -61,7 +60,7 @@ class ReadAgentActivityUseCaseTest {
     @Test
     fun `a transcript written after a done state means the agent resumed`() {
         session("a", AgentState.DONE, transcript = "/t.jsonl")
-        transcripts = mapOf("/t.jsonl" to now)
+        store.transcripts = mapOf("/t.jsonl" to now)
 
         assertEquals(AgentState.WORKING, activity()(worktree))
     }
@@ -91,7 +90,7 @@ class ReadAgentActivityUseCaseTest {
 
     @Test
     fun `a transcript written before the done state doesn't resume the agent`() {
-        transcripts = mapOf("/transcripts/s1.jsonl" to now - 120_000)
+        store.transcripts = mapOf("/transcripts/s1.jsonl" to now - 120_000)
         session("s1", AgentState.DONE, transcript = "/transcripts/s1.jsonl")
 
         assertEquals(AgentState.DONE, activity()(worktree))
@@ -102,7 +101,34 @@ class ReadAgentActivityUseCaseTest {
         val marked = AgentSessionRecord("a", "claude", AgentState.BACKGROUND, now - 60_000, "/t", pid = 10)
 
         assertEquals(AgentState.DONE, activity().stateOf(marked))
-        transcripts = mapOf("/t" to now)
+        store.transcripts = mapOf("/t" to now)
         assertEquals(AgentState.WORKING, activity().stateOf(marked))
+    }
+
+    @Test
+    fun `a finished session resumes only when its conversation goes on`() {
+        val done = AgentSessionRecord("a", "claude", AgentState.DONE, now - 60_000, "/t", pid = 10)
+        store.write(worktree, done)
+        store.transcripts = mapOf("/t" to now)
+        store.conversations = mapOf("/t" to now - 60_000)
+
+        assertEquals(AgentState.DONE, activity().stateOf(done))
+        assertEquals(AgentState.DONE, activity()(worktree))
+        assertEquals(AgentState.WORKING, activity().stateOf(done.copy(state = AgentState.BLOCKED)))
+        store.conversations = mapOf("/t" to now)
+        assertEquals(AgentState.WORKING, activity().stateOf(done))
+    }
+
+    @Test
+    fun `a session waiting for a subagent is in background and holds its devices as a finished one`() {
+        val waiting = AgentSessionRecord("a", "claude", AgentState.BACKGROUND, now - 60_000, "/t", pid = 10, backgroundAgents = true)
+        store.write(worktree, waiting)
+        store.transcripts = mapOf("/t" to now)
+        store.conversations = mapOf("/t" to now - 60_000)
+
+        assertEquals(AgentState.BACKGROUND, activity().stateOf(waiting))
+        assertEquals(AgentState.DONE, activity()(worktree))
+        store.conversations = mapOf("/t" to now)
+        assertEquals(AgentState.WORKING, activity().stateOf(waiting))
     }
 }
