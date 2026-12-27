@@ -163,4 +163,27 @@ class UninstallStateTest {
         state.dismissPreviewError()
         assertNull(state.previewError)
     }
+
+    @Test
+    fun `an error while removing takes the lock back and is thrown`() {
+        val failing = UninstallState(
+            UninstallActions(
+                preview = { UninstallPreview(listOf(hooks)) },
+                apply = { error("unexpected") },
+                releaseLock = { events += "release" },
+                acquireLock = { events += "acquire" },
+                exit = { events += "exit" },
+            ),
+        )
+
+        assertFailsWith<IllegalStateException> {
+            runBlocking {
+                failing.request()
+                failing.confirm()
+            }
+        }
+
+        assertEquals(listOf("release", "acquire"), events)
+        assertFalse(failing.working)
+    }
 }

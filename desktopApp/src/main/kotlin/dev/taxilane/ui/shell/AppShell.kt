@@ -65,7 +65,6 @@ import dev.taxilane.ui.machine.MachineOverviewView
 import dev.taxilane.ui.machine.MachineView
 import dev.taxilane.ui.worktree.InactivityPreferences
 import dev.taxilane.ui.worktree.WorktreeBoard
-import dev.taxilane.ui.worktree.WorktreeRef
 import dev.taxilane.ui.worktree.WorktreeScreen
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -217,7 +216,7 @@ fun AppShell(
                 )
                 VerticalDivider(modifier = Modifier.fillMaxHeight())
                 Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    appContainer.updates.notice?.let { UpdateNotice(appContainer.updates, Modifier.padding(Spacing.md)) }
+                    UpdateNotice(appContainer.updates, Modifier.padding(Spacing.md))
                     LaunchedEffect(Unit) { appContainer.claudeHooks.refresh() }
                     ClaudeHooksNotice(appContainer.claudeHooks, board.hasClaudeWithoutState, Modifier.padding(Spacing.md))
                     LegacyLeftoversNotice(appContainer.legacy, Modifier.padding(Spacing.md))
@@ -316,7 +315,7 @@ private fun PaletteHost(
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val copySelectedPath: () -> Unit = {
-        board.selectedWorktree?.let { selected ->
+        listOfNotNull(board.selectedWorktree).forEach { selected ->
             scope.launch {
                 clipboard.copyText(selected.worktree.path)
                 messages.show(strings.copied)
@@ -387,10 +386,7 @@ private fun MachineDestination(
     MachineView(
         resource = resource,
         machine = machine,
-        onOpenWorktree = { projectId, path ->
-            board.revealInAllWorktrees(WorktreeRef(projectId, path))
-            shellViewModel.selectAll()
-        },
+        onOpenWorktree = machineWorktreeOpening(shellViewModel, board),
     )
 }
 
@@ -470,10 +466,7 @@ private fun ProjectForm(
         onAttachLeaveGuard = shellViewModel::attachLeaveGuard,
         onDetachLeaveGuard = shellViewModel::detachLeaveGuard,
         onCanSaveChanged = shellViewModel::updateCanSaveSettings,
-        onSaved = { saved, repositoryWritten ->
-            if (repositoryWritten) onRepositoryConfigWritten(saved.id)
-            shellViewModel.onProjectSaved(saved, previous = existingProject)
-        },
+        onSaved = projectSaving(shellViewModel, existingProject, onRepositoryConfigWritten),
         onCancel = shellViewModel::cancelForm,
         onDiscard = shellViewModel::discardForm,
     )

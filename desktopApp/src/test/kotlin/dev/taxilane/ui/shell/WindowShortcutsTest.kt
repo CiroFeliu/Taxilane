@@ -15,6 +15,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import dev.taxilane.ui.isMacOs
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -45,6 +46,18 @@ class WindowShortcutsTest {
     fun `ctrl and cmd together don't close the window`() {
         assertFalse(isCloseWindowShortcut(KeyPress(Key.W, KeyEventType.KeyDown, ctrl = true, meta = true), mac = true))
         assertFalse(isCloseWindowShortcut(KeyPress(Key.W, KeyEventType.KeyDown, ctrl = true, meta = true), mac = false))
+    }
+
+    @Test
+    fun `the open shortcut's former key works only on its own`() {
+        val press = KeyPress(Key.E, KeyEventType.KeyDown, meta = isMacOs, ctrl = !isMacOs)
+
+        assertTrue(isFormerOpenShortcut(press))
+        assertFalse(isFormerOpenShortcut(press.copy(type = KeyEventType.KeyUp)))
+        assertFalse(isFormerOpenShortcut(press.copy(key = Key.O)))
+        assertFalse(isFormerOpenShortcut(press.copy(meta = false, ctrl = false)))
+        assertFalse(isFormerOpenShortcut(press.copy(shift = true)))
+        assertFalse(isFormerOpenShortcut(press.copy(alt = true)))
     }
 
     @OptIn(ExperimentalTestApi::class)

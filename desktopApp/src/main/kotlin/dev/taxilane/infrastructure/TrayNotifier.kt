@@ -16,7 +16,11 @@ class TrayNotifier(private val balloon: TrayBalloon) : SystemNotifier {
     }
 }
 
-class AwtTrayBalloon(private val image: () -> Image) : TrayBalloon {
+class AwtTrayBalloon(
+    private val image: () -> Image,
+    private val add: (TrayIcon) -> Unit = { SystemTray.getSystemTray().add(it) },
+    private val show: (TrayIcon, String, String) -> Unit = { icon, title, body -> icon.displayMessage(title, body, TrayIcon.MessageType.NONE) },
+) : TrayBalloon {
     private var icon: TrayIcon? = null
     private var lastClick: () -> Unit = {}
 
@@ -26,9 +30,9 @@ class AwtTrayBalloon(private val image: () -> Image) : TrayBalloon {
         val trayIcon = icon ?: TrayIcon(image(), "Taxilane").also { created ->
             created.isImageAutoSize = true
             created.addActionListener { lastClick() }
-            SystemTray.getSystemTray().add(created)
+            add(created)
             icon = created
         }
-        trayIcon.displayMessage(title, body, TrayIcon.MessageType.NONE)
+        show(trayIcon, title, body)
     }
 }

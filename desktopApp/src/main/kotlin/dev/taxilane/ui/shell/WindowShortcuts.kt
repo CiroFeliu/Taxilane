@@ -10,6 +10,7 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import dev.taxilane.ui.isMacOs
+import dev.taxilane.ui.isShortcutModifier
 
 data class KeyPress(
     val key: Key,
@@ -26,3 +27,6 @@ fun isCloseWindowShortcut(press: KeyPress, mac: Boolean = isMacOs): Boolean {
     val command = if (mac) press.meta && !press.ctrl else press.ctrl && !press.meta
     return press.type == KeyEventType.KeyDown && press.key == Key.W && command && !press.shift && !press.alt
 }
+
+fun isFormerOpenShortcut(press: KeyPress): Boolean =
+    press.type == KeyEventType.KeyDown && press.key == Key.E && isShortcutModifier(meta = press.meta, ctrl = press.ctrl) && !press.shift && !press.alt

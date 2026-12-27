@@ -13,7 +13,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
-import dev.taxilane.MachineUseCases
 import dev.taxilane.domain.model.AttributedDerivedData
 import dev.taxilane.domain.model.DerivedDataDeletion
 import dev.taxilane.domain.model.DerivedDataFolder
@@ -48,36 +47,36 @@ class XcodeDerivedDataViewUiTest {
         automaticQuota: Long? = null,
         packages: Long? = null,
         packageCaches: PackageCacheSizes = PackageCacheSizes(),
-    ) = MachineUseCases(
-        listDaemons = { Result.success(emptyList()) },
-        stopDaemons = { Result.failure(IllegalStateException()) },
-        listDerivedData = { Result.success(DerivedDataListing(folders, null)) },
-        measureDerivedData = { list, _ -> flow { list.forEach { emit(MeasuredSize(it.path, measuring.await(), packagesBytes = packages)) } } },
-        measureCompilationCache = { Result.success(null) },
-        measurePackageCaches = { Result.success(packageCaches) },
-        deleteOrphanedDerivedData = { Result.success(DerivedDataDeletion()) },
-        readEmulatorStates = { _, _ -> Result.success(emptyMap()) },
-        readRunningEmulators = { Result.success(emptyMap()) },
-        startEmulator = { _, _ -> Result.failure(IllegalStateException()) },
-        stopEmulator = { _, _ -> Result.success(null) },
-        stopEmulatorSerials = { _, _ -> Result.success(emptyList()) },
-        readSimulatorStates = { _, _ -> Result.success(emptyMap()) },
-        startSimulator = { _, _ -> Result.failure(IllegalStateException()) },
-        stopSimulator = { _, _ -> Result.success(null) },
-        readSimulatorOrphans = { Result.success(emptyList()) },
-        deleteSimulators = { Result.success(it) },
-        readPool = { _, _, _, _ -> Result.failure(IllegalStateException()) },
-        trimGradleDaemons = { Result.success(GradleTrim(limit = null)) },
-        resourceSettings = { settings },
-        trimDerivedData = { quota, _, _ -> Result.success(trim ?: DerivedDataTrim(quota, 0L, 0L)) },
-        resolveDerivedDataQuota = { current, _ ->
+    ) = machineUseCases { fake ->
+        fake.listDaemons = { Result.success(emptyList()) }
+        fake.stopDaemons = { Result.failure(IllegalStateException()) }
+        fake.listDerivedData = { Result.success(DerivedDataListing(folders, null)) }
+        fake.measureDerivedData = { list, _ -> flow { list.forEach { emit(MeasuredSize(it.path, measuring.await(), packagesBytes = packages)) } } }
+        fake.measureCompilationCache = { Result.success(null) }
+        fake.measurePackageCaches = { Result.success(packageCaches) }
+        fake.deleteOrphanedDerivedData = { Result.success(DerivedDataDeletion()) }
+        fake.readEmulatorStates = { _, _ -> Result.success(emptyMap()) }
+        fake.readRunningEmulators = { Result.success(emptyMap()) }
+        fake.startEmulator = { _, _ -> Result.failure(IllegalStateException()) }
+        fake.stopEmulator = { _, _ -> Result.success(null) }
+        fake.stopEmulatorSerials = { _, _ -> Result.success(emptyList()) }
+        fake.readSimulatorStates = { _, _ -> Result.success(emptyMap()) }
+        fake.startSimulator = { _, _ -> Result.failure(IllegalStateException()) }
+        fake.stopSimulator = { _, _ -> Result.success(null) }
+        fake.readSimulatorOrphans = { Result.success(emptyList()) }
+        fake.deleteSimulators = { Result.success(it) }
+        fake.readPool = { _, _, _, _ -> Result.failure(IllegalStateException()) }
+        fake.trimGradleDaemons = { Result.success(GradleTrim(limit = null)) }
+        fake.resourceSettings = { settings }
+        fake.trimDerivedData = { quota, _, _ -> Result.success(trim ?: DerivedDataTrim(quota, 0L, 0L)) }
+        fake.resolveDerivedDataQuota = { current, _ ->
             when (current.quotaMode) {
                 DerivedDataQuotaMode.AUTOMATIC -> DerivedDataQuota(DerivedDataQuotaMode.AUTOMATIC, automaticQuota)
                 DerivedDataQuotaMode.FIXED -> DerivedDataQuota(DerivedDataQuotaMode.FIXED, current.fixedDerivedDataQuotaBytes)
                 DerivedDataQuotaMode.NONE -> DerivedDataQuota(DerivedDataQuotaMode.NONE, null)
             }
-        },
-    )
+        }
+    }
 
     @Test
     fun `folders are listed with a calculating state while their sizes are unknown`() = runComposeUiTest {

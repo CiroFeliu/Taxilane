@@ -60,33 +60,33 @@ fun viewUseCases(
     takeDownComposeProjects: suspend (List<String>) -> ComposeDownReport = { ComposeDownReport(takenDown = it) },
     listComposeLeftovers: suspend (ProjectConfig, List<Worktree>) -> Result<List<ComposeResource>> = { _, _ -> Result.success(emptyList()) },
     removeComposeLeftovers: suspend (ProjectConfig, List<ComposeResource>, Boolean) -> ComposeLeftoversReport = { _, _, _ -> ComposeLeftoversReport() },
-) = MachineUseCases(
-    listDaemons = listDaemons,
-    stopDaemons = stopDaemons,
-    listDerivedData = listDerivedData,
-    measureDerivedData = measureDerivedData,
-    measureCompilationCache = { Result.success(null) },
-    deleteOrphanedDerivedData = deleteOrphanedDerivedData,
-    readEmulatorStates = { _, _ -> Result.success(emptyMap()) },
-    readRunningEmulators = { Result.success(emptyMap()) },
-    startEmulator = { _, _ -> Result.failure(IllegalStateException()) },
-    readPool = readPool,
-    trimGradleDaemons = { Result.success(GradleTrim(limit = null)) },
-    resourceSettings = { ResourceSettings() },
-    stopEmulator = { _, _ -> Result.success(null) },
-    stopEmulatorSerials = { _, _ -> Result.success(emptyList()) },
-    readSimulatorStates = readSimulatorStates,
-    startSimulator = startSimulator,
-    stopSimulator = { _, _ -> Result.success(null) },
-    readSimulatorOrphans = readSimulatorOrphans,
-    deleteSimulators = deleteSimulators,
-    listMavenDaemons = listMavenDaemons,
-    stopMavenDaemons = stopMavenDaemons,
-    listComposeProjects = listComposeProjects,
-    takeDownComposeProjects = takeDownComposeProjects,
-    listComposeLeftovers = listComposeLeftovers,
-    removeComposeLeftovers = removeComposeLeftovers,
-)
+) = machineUseCases { fake ->
+    fake.listDaemons = listDaemons
+    fake.stopDaemons = stopDaemons
+    fake.listDerivedData = listDerivedData
+    fake.measureDerivedData = measureDerivedData
+    fake.measureCompilationCache = { Result.success(null) }
+    fake.deleteOrphanedDerivedData = deleteOrphanedDerivedData
+    fake.readEmulatorStates = { _, _ -> Result.success(emptyMap()) }
+    fake.readRunningEmulators = { Result.success(emptyMap()) }
+    fake.startEmulator = { _, _ -> Result.failure(IllegalStateException()) }
+    fake.readPool = readPool
+    fake.trimGradleDaemons = { Result.success(GradleTrim(limit = null)) }
+    fake.resourceSettings = { ResourceSettings() }
+    fake.stopEmulator = { _, _ -> Result.success(null) }
+    fake.stopEmulatorSerials = { _, _ -> Result.success(emptyList()) }
+    fake.readSimulatorStates = readSimulatorStates
+    fake.startSimulator = startSimulator
+    fake.stopSimulator = { _, _ -> Result.success(null) }
+    fake.readSimulatorOrphans = readSimulatorOrphans
+    fake.deleteSimulators = deleteSimulators
+    fake.listMavenDaemons = listMavenDaemons
+    fake.stopMavenDaemons = stopMavenDaemons
+    fake.listComposeProjects = listComposeProjects
+    fake.takeDownComposeProjects = takeDownComposeProjects
+    fake.listComposeLeftovers = listComposeLeftovers
+    fake.removeComposeLeftovers = removeComposeLeftovers
+}
 
 class ShownMachine(val machine: MachineResources, val job: Job) {
     val opened = mutableListOf<Pair<String, String>>()

@@ -48,13 +48,14 @@ internal class FakeWorktreeRepository(
     var respond: (List<String>) -> CommandResult? = { null },
 ) {
     var locked: Set<String> = emptySet()
+    var showsMain = true
     val base = "/home/dev/projects/$id"
     val config = ProjectConfig(baseRepositoryPath = base, worktreesRoot = "/home/dev/projects", secretFiles = emptyList())
     val project = Project(id = id, name = id, config = config)
     private val listCommand = listOf("git", "worktree", "list", "--porcelain")
 
     val porcelain: String
-        get() = (listOf(base to "main") + worktrees).joinToString("\n\n") { (path, branch) ->
+        get() = (listOf(base to "main").filter { showsMain } + worktrees).joinToString("\n\n") { (path, branch) ->
             val head = if (branch.isEmpty()) "worktree $path\nHEAD abc\ndetached" else "worktree $path\nHEAD abc\nbranch refs/heads/$branch"
             if (path in locked) "$head\nlocked" else head
         }

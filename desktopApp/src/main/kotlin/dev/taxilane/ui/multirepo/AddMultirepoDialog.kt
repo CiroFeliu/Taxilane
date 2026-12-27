@@ -58,7 +58,7 @@ fun AddMultirepoDialog(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(
-                state.folder?.let(::printable) ?: strings.multirepoFolderPlaceholder,
+                state.folder.let { folder -> if (folder == null) strings.multirepoFolderPlaceholder else printable(folder) },
                 style = TaxilaneTheme.typography.data,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

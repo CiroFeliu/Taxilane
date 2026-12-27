@@ -12,7 +12,7 @@ Taxilane's code quality figures (coverage, duplication, complexity, issues) are 
 
 - **Coverage per module** (`core`, `cli`, `desktopApp`), read from the same Kover XML reports the coverage rules measure, produced in the same run.
   The analysis runs on Linux while the coverage rules are checked on macOS: code that depends on the operating system takes it as a parameter, so the suite covers every system's path on either.
-  Its Gradle command runs under a virtual display (`xvfb-run`), so the desktop app's end-to-end tests reach the same code as on macOS, and the reports are the same on both except for the four lines of the desktop app that only forward macOS's About, Settings and Quit handlers and its reopen listener, which Linux doesn't have, and a branch of the desktop app whose coverage depends on timing in the end-to-end tests.
+  Its Gradle command runs under a virtual display (`xvfb-run`), so the desktop app's end-to-end tests reach the same code as on macOS, and the reports are the same on both except for the few lines of the desktop app that only forward macOS's About, Settings and Quit handlers and its reopen listener or ask for its Dock, which Linux doesn't have, and a branch of the desktop app whose coverage depends on timing in the end-to-end tests.
   Code that Kover leaves out of its rules (the desktop app's composables, `cli`'s entry point) may still count as lines to cover on the dashboard, so a module's figure there can be lower than `koverVerify`'s.
 - **Duplication, complexity and size**, measured by SonarQube Cloud on the production sources.
 - **Issues** found by the project's Kotlin quality profile (see [Quality profile](#quality-profile)).
