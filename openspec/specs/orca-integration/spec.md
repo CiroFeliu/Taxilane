@@ -504,7 +504,7 @@ When Taxilane starts the simulator of a worktree that holds a connected Android 
 - **THEN** standard error says the simulator wasn't shown because the worktree's emulator is running too or it holds a physical device, and the JSON has `"orcaView": "skipped"`
 
 ### Requirement: Show neither device when both run
-Orca's emulator view shows one device per worktree and shuts down the iOS simulator it was showing when another device is shown in that worktree. So, when a worktree's emulator and its simulator are both running, Taxilane SHALL NOT show either of them in Orca: not after starting one of them, and not when opening the worktree in Orca. The start and the open SHALL still succeed, and the command line SHALL say why nothing was shown.
+Orca's emulator view shows one device per worktree, and some versions shut down the iOS simulator it was showing when another device is shown there. So, when a worktree's emulator and its simulator are both running, Taxilane SHALL NOT show either of them in Orca: not after starting one of them, and not when opening the worktree in Orca. The start and the open SHALL still succeed, and the command line SHALL say why nothing was shown.
 
 #### Scenario: Emulator started while the simulator runs
 - **WHEN** the user runs `taxilane emulator start` in a worktree that Orca lists and whose simulator is booted
@@ -715,7 +715,7 @@ When opening a worktree in Orca shows none of its devices, because its simulator
 
 #### Scenario: Opened with the simulator booted and a phone held
 - **WHEN** the user runs `taxilane open TASK-123 --orca` for a worktree whose simulator is booted, whose emulator is stopped and which holds the connected Pixel 8
-- **THEN** the worktree opens, no device is shown, and standard error says its devices weren't shown because its simulator is booted alongside a running emulator or a held physical device, and Orca would shut the simulator down
+- **THEN** the worktree opens, no device is shown, and standard error says its devices weren't shown because its simulator is booted alongside a running emulator or a held physical device, and Orca shows one device per worktree
 
 #### Scenario: Opened from the desktop app
 - **WHEN** the user picks "Open in Orca" in the desktop app on a worktree whose simulator is booted and whose emulator runs, or which holds the connected Pixel 8

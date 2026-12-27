@@ -1209,4 +1209,4 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
 }
 
 private const val ORCA_DEVICES_NOT_SHOWN_REASON =
-    "el simulador está arrancado mientras hay un emulador en marcha o un dispositivo físico en uso, y Orca apagaría el simulador para mostrar el otro"
+    "el simulador está arrancado mientras hay un emulador en marcha o un dispositivo físico en uso, y Orca muestra un solo dispositivo por worktree"

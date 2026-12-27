@@ -36,7 +36,7 @@ internal fun openingLine(target: String, opening: RunnerOpening): String {
 internal fun skippedDevicesLine(target: String, opening: RunnerOpening): String? =
     if (opening.devicesSkipped) {
         "taxilane: didn't show ${printable(target)}'s devices in Orca: its simulator is booted while an emulator runs or a physical device is held, " +
-            "and Orca would shut the simulator down to show the other one"
+            "and Orca shows one device per worktree"
     } else {
         null
     }

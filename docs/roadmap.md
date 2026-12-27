@@ -228,9 +228,10 @@ In order:
     Orca 1.4.243 accepts a Git or "Open as Folder" workspace as the parent of an existing worktree, but not a folder workspace.
   - A worktree running both its emulator and its simulator shown in Orca's emulator view.
     Orca 1.4.243 shows one device per worktree and shuts down the simulator it replaces, so Taxilane shows neither for now.
+    Orca 1.4.324 left the simulator booted when a physical Android device replaced it, so one of the two could be shown (#555).
   - A physical iPhone or iPad shown in Orca's emulator view, once Orca can stream one.
 - Checking:
-  - That Orca streams a physical Android device attached by its transport serial, over USB and wireless debugging, and that the worktree's emulator keeps running.
+  - That Orca streams a physical Android device attached by its transport serial over wireless debugging (over USB it does, on 1.4.324), and that the worktree's emulator keeps running.
   - On Windows and Linux (`orca-ide`), the CLI's location and the shell Orca's terminals run, which only tests with fakes cover.
   - That Orca detects an agent wrapped by Headroom.
   - That Orca's notifications and its mobile companion follow the agents Taxilane starts in Orca.

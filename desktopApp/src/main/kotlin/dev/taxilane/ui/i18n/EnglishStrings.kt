@@ -1212,4 +1212,4 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
 internal fun String?.asSuffix(): String = if (isNullOrBlank()) "" else ": $this"
 
 private const val ORCA_DEVICES_NOT_SHOWN_REASON =
-    "the simulator is booted while an emulator runs or a physical device is held, and Orca would shut the simulator down to show the other one"
+    "the simulator is booted while an emulator runs or a physical device is held, and Orca shows one device per worktree"

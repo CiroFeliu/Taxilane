@@ -4,7 +4,7 @@ Issue: #542.
 
 ## Why
 
-A worktree whose iOS simulator is booted, and which also has an Android emulator running or holds a connected Android physical device, opens in Orca with no device shown. That is on purpose, because Orca would shut the simulator down, but the user isn't told properly: the desktop app says nothing, and the command line blames "its emulator and simulator" even when the other device is a held phone.
+A worktree whose iOS simulator is booted, and which also has an Android emulator running or holds a connected Android physical device, opens in Orca with no device shown. That is on purpose, because Orca shows one device per worktree and some versions shut down the simulator they replace, but the user isn't told properly: the desktop app says nothing, and the command line blames "its emulator and simulator" even when the other device is a held phone.
 
 ## What Changes
 

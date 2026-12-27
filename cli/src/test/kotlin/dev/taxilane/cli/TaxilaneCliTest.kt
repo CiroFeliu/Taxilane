@@ -4127,7 +4127,7 @@ class TaxilaneCliTest {
 
     private fun devicesNotShown(path: String): String =
         "taxilane: didn't show $path's devices in Orca: its simulator is booted while an emulator runs or a physical device is held, " +
-            "and Orca would shut the simulator down to show the other one\n"
+            "and Orca shows one device per worktree\n"
 
     @Test
     fun `open in orca with the simulator booted and a phone held shows neither and doesn't blame the emulator`() {

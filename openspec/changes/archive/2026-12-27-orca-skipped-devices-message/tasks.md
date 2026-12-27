@@ -16,6 +16,10 @@
 
 - [x] 2b.1 Add tests for `simulator start` and the app's start with a held phone, seen failing because the simulator is shown in Orca, then use one shared lookup in both; `HasDeviceBesideSimulatorUseCaseTest` covers each device and failing lookups
 
+## 2c. The reason, after checking with Orca 1.4.324
+
+- [x] 2c.1 Change the reason to one that holds on every Orca version in the opening messages and in `device acquire`, with their tests seen failing first; specs and docs say which versions shut the simulator down
+
 ## 3. Documentation
 
 - [x] 3.1 Update `docs/agents.md`, `docs/guide/cli.md`, `docs/architecture/domain.md` and `docs/architecture/ui.md` with their Spanish translations; `mkdocs build --strict` passes
@@ -27,4 +31,4 @@
 ## Workflow follow-up
 
 - `code-review high` on the uncommitted change, fixing what holds up.
-- Archive the change; the roadmap has no entry for it. Then the implementation commit and push, the update with `develop` and the pull request to `develop` with `Closes #542`.
+- Archive the change; the roadmap keeps its entry about showing both devices, with what Orca 1.4.324 does and #555. Then the implementation commit and push, the update with `develop` and the pull request to `develop` with `Closes #542`.

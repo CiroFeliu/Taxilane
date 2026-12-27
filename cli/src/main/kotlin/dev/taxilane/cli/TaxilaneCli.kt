@@ -2634,7 +2634,7 @@ class TaxilaneCli(
         val name = held.device.displayName
         when (view) {
             OrcaEmulatorView.Shown -> err.line("shown $name in Orca's emulator view")
-            OrcaEmulatorView.Skipped -> err.line("taxilane: didn't show $name in Orca: the worktree's simulator is booted, and Orca would shut it down")
+            OrcaEmulatorView.Skipped -> err.line("taxilane: didn't show $name in Orca: the worktree's simulator is booted, and Orca shows one device per worktree")
             OrcaEmulatorView.Unsupported -> err.line("taxilane: Orca can't show a physical iPhone or iPad, so $name isn't shown in it")
             OrcaEmulatorView.NoTerminals -> err.line(noOrcaTerminalsLine(name))
             is OrcaEmulatorView.Failed -> err.line("taxilane: couldn't show $name in Orca: ${view.message}")

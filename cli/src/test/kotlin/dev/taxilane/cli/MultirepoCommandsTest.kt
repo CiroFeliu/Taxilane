@@ -438,7 +438,7 @@ class MultirepoCommandsTest {
         assertEquals(0, exitCode, err.toString())
         assertEquals(
             "taxilane: didn't show $worktreesRoot/app/TASK-1's devices in Orca: its simulator is booted while an emulator runs or a physical device is held, " +
-                "and Orca would shut the simulator down to show the other one\n",
+                "and Orca shows one device per worktree\n",
             err.toString(),
         )
     }
