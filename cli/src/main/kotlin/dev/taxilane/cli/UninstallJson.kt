@@ -26,7 +26,9 @@ internal fun uninstallLabel(kind: UninstallItemKind): String = when (kind) {
 }
 
 internal fun uninstallPreviewLines(preview: UninstallPreview): List<String> =
-    listOf("This removes what Taxilane added to this machine:") + preview.items.map { "  - ${uninstallLabel(it.kind)}  ${it.path}" }
+    listOf("This removes what Taxilane added to this machine:") + preview.items.flatMap { item ->
+        listOfNotNull("  - ${uninstallLabel(item.kind)}  ${item.path}", item.problem?.let { "    it can't be removed: ${it.message}" })
+    }
 
 internal fun uninstallOutcomeLine(outcome: UninstallOutcome): String {
     val label = uninstallLabel(outcome.item.kind)
@@ -40,7 +42,7 @@ internal fun uninstallNotes(preview: UninstallPreview): List<String> = listOfNot
 internal fun uninstallJson(preview: UninstallPreview, outcomes: List<UninstallOutcome>?): JsonObject = buildJsonObject {
     put("applied", outcomes != null)
     putJsonArray("items") {
-        (outcomes ?: preview.items.map { UninstallOutcome(it) }).forEach { outcome ->
+        (outcomes ?: preview.items.map { UninstallOutcome(it, it.problem?.message) }).forEach { outcome ->
             addJsonObject {
                 put("kind", outcome.item.kind.id)
                 put("path", outcome.item.path)

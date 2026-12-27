@@ -4,6 +4,7 @@ import dev.taxilane.domain.InMemoryFileManager
 import dev.taxilane.domain.io.UserPathEntries
 import dev.taxilane.domain.model.HooksInstallState
 import dev.taxilane.domain.model.HostOs
+import dev.taxilane.domain.model.UserFile
 import dev.taxilane.domain.usecase.ClaudeCodeHooks
 import dev.taxilane.domain.usecase.CommandLineTool
 import dev.taxilane.domain.usecase.CommandLineToolError
@@ -160,7 +161,7 @@ class ClaudeHooksStateTest {
 
     @Test
     fun `installed hooks whose command is broken suggest repairing it until it works`() = runBlocking<Unit> {
-        ClaudeCodeHooks(files).install(path)
+        ClaudeCodeHooks(files).install(UserFile(path))
         launcherFiles.links["/usr/local/bin/taxilane"] = appLauncher
         val state = state()
 
@@ -219,7 +220,7 @@ class ClaudeHooksStateTest {
 
     @Test
     fun `installed hooks can be removed while the tool's status is still being read`() = runBlocking<Unit> {
-        ClaudeCodeHooks(files).install(path)
+        ClaudeCodeHooks(files).install(UserFile(path))
         val userPath = SlowUserPath()
         val state = state(userPath.tool())
         val refresh = launch { state.refresh() }
@@ -242,7 +243,7 @@ class ClaudeHooksStateTest {
         state.refresh()
         assertEquals(CommandLineToolState.AVAILABLE, state.toolStatus?.state)
         onPath = false
-        ClaudeCodeHooks(files).install(path)
+        ClaudeCodeHooks(files).install(UserFile(path))
         val refresh = launch { state.refresh() }
 
         state.awaitHooksStatus(HooksInstallState.INSTALLED)

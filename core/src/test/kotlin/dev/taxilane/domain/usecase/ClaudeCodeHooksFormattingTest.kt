@@ -2,6 +2,7 @@ package dev.taxilane.domain.usecase
 
 import dev.taxilane.domain.FakeFileManager
 import dev.taxilane.domain.model.HooksInstallState
+import dev.taxilane.domain.model.UserFile
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -52,7 +53,7 @@ class ClaudeCodeHooksFormattingTest {
 
     private fun installedSettings(): JsonObject {
         val scratch = "/home/dev/scratch.json"
-        hooks.install(scratch).getOrThrow()
+        hooks.install(UserFile(scratch)).getOrThrow()
         return Json.parseToJsonElement(files.readText(scratch)!!).jsonObject
     }
 
@@ -65,7 +66,7 @@ class ClaudeCodeHooksFormattingTest {
     fun `replacing legacy hooks changes only their command lines`() {
         files.writeText(path, legacySettings)
 
-        hooks.replaceLegacy(path).getOrThrow()
+        hooks.replaceLegacy(UserFile(path)).getOrThrow()
 
         assertEquals(legacySettings.replace("shogun hook ", "taxilane hook "), files.readText(path))
     }
@@ -76,7 +77,7 @@ class ClaudeCodeHooksFormattingTest {
         val withoutNotification = withHooks(installed, hooksOf(installed).filterKeys { it != "Notification" })
         files.writeText(path, withPermissions(withoutNotification))
 
-        hooks.install(path).getOrThrow()
+        hooks.install(UserFile(path)).getOrThrow()
 
         val expected = withHooks(withoutNotification, hooksOf(withoutNotification) + ("Notification" to hooksOf(installed).getValue("Notification")))
         assertEquals(withPermissions(expected), files.readText(path))
@@ -87,7 +88,7 @@ class ClaudeCodeHooksFormattingTest {
     fun `uninstalling removes only the hooks member`() {
         files.writeText(path, withPermissions(installedSettings()))
 
-        hooks.uninstall(path).getOrThrow()
+        hooks.uninstall(UserFile(path)).getOrThrow()
 
         assertEquals("{\n    \"permissions\": {\"allow\": [\"Bash(ls)\"]}\n}", files.readText(path))
     }

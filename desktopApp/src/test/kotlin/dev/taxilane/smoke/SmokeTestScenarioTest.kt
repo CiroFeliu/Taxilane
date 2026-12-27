@@ -2,6 +2,7 @@ package dev.taxilane.smoke
 
 import dev.taxilane.ui.projectconfig.RepositoryConfigField
 import dev.taxilane.ui.projectconfig.SaveOutcome
+import dev.taxilane.domain.io.FileManager
 import dev.taxilane.domain.io.LauncherFiles
 import java.io.IOException
 import dev.taxilane.domain.FakeFileManager
@@ -12,6 +13,7 @@ import dev.taxilane.domain.model.HostOs
 import dev.taxilane.domain.model.Project
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.RepositoryProvisioning
+import dev.taxilane.domain.model.UserFile
 import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.usecase.ClaudeCodeHooks
@@ -45,6 +47,7 @@ class SmokeTestScenarioTest {
 
     private val launcherFiles = FakeLauncherFiles()
     private val settingsFiles = FakeFileManager()
+    private var hooksFiles: FileManager = settingsFiles
     private val userPath = mutableListOf<String>()
     private val projects = FakeProjectRepository()
     private val root = Files.createTempDirectory("smoke-test").toFile()
@@ -124,7 +127,7 @@ class SmokeTestScenarioTest {
         inspect: suspend (String) -> Result<RepositoryInspection> = { Result.success(RepositoryInspection(it, "main")) },
     ): SmokeTestScenario {
         val hooks = ClaudeHooksState(
-            hooks = ClaudeCodeHooks(settingsFiles),
+            hooks = ClaudeCodeHooks(hooksFiles),
             settingsPath = { settingsPath() },
             tool = tool,
             installNotice = NoticeDismissal({ false }) {},
@@ -236,7 +239,7 @@ class SmokeTestScenarioTest {
     fun `on a Windows install updated from before the shell script it reports the suggested repair and repairs`() {
         val folder = "C:\\Users\\dev\\.taxilane\\bin"
         val tool = windowsTool()
-        ClaudeCodeHooks(settingsFiles).install("/home/dev/.claude/settings.json")
+        ClaudeCodeHooks(settingsFiles).install(UserFile("/home/dev/.claude/settings.json"))
         userPath += folder
         launcherFiles.texts["$folder\\taxilane.cmd"] = "@\"C:\\Program Files\\Taxilane\\runtime\\bin\\java.exe\" dev.taxilane.MainKt %*"
 
@@ -386,18 +389,23 @@ class SmokeTestScenarioTest {
         val changed = run(scenario())
         settingsPath = { SETTINGS }
         settingsFiles.failWrites = true
+        val readOnly = run(scenario())
+        hooksFiles = object : FileManager by settingsFiles {
+            override fun canWriteThroughLink(path: String): Boolean = true
+        }
         val unwritable = run(scenario())
 
         assertNull(malformed.hooksState)
         assertTrue("couldn't be read" in malformed.detail(SmokeStepName.INSTALL_HOOKS))
         assertTrue("no change was offered" in changed.detail(SmokeStepName.INSTALL_HOOKS))
+        assertTrue("no change was offered" in readOnly.detail(SmokeStepName.INSTALL_HOOKS))
         assertTrue("read as MISSING" in unwritable.detail(SmokeStepName.INSTALL_HOOKS))
     }
 
     @Test
     fun `hooks already installed are left as they are`() {
         launcherFiles.links["/opt/homebrew/bin/taxilane"] = "/Applications/Taxilane.app/Contents/MacOS/Taxilane"
-        ClaudeCodeHooks(settingsFiles).install(SETTINGS)
+        ClaudeCodeHooks(settingsFiles).install(UserFile(SETTINGS))
 
         assertEquals("already installed in $SETTINGS", run(scenario()).detail(SmokeStepName.INSTALL_HOOKS))
     }

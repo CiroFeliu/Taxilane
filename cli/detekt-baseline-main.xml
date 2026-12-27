@@ -15,7 +15,6 @@
     <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun cleanGroups: Int</ID>
     <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun device: Int</ID>
     <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun execute: Int</ID>
-    <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun guideBlock: Int</ID>
     <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun hookAgentState: Int</ID>
     <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun hookSessionStart: Int</ID>
     <ID>CyclomaticComplexMethod:TaxilaneCli.kt:TaxilaneCli$private suspend fun hooks: Int</ID>
@@ -71,7 +70,6 @@
     <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun composePrune: Int</ID>
     <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun composeRun: Int</ID>
     <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun deleteMergedBranchOfRemovedWorktree: Int</ID>
-    <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun guideBlock: Int</ID>
     <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun hookAgentState: Int</ID>
     <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun hookDesktopTurn: Int</ID>
     <ID>ReturnCount:TaxilaneCli.kt:TaxilaneCli$private suspend fun hookHerdr: Int</ID>
@@ -139,7 +137,6 @@
     <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$after.workspaceRepository!!</ID>
     <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$command.alias!!</ID>
     <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$command.device!!</ID>
-    <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$command.file!!</ID>
     <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$command.taskId!!</ID>
     <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$owner!!</ID>
     <ID>UnsafeCallOnNullableType:TaxilaneCli.kt:TaxilaneCli$result.path!!</ID>

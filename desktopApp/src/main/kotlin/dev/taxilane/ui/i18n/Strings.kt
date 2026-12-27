@@ -281,7 +281,7 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     fun commandLineToolManualSteps(os: HostOs): String
     val claudeHooksNoticeToolMessage: String
     fun claudeHooksDialogTitle(action: HooksAction): String
-    fun claudeHooksChangesIn(path: String): String
+    fun claudeHooksChangesIn(path: String, linkTarget: String?): String
     fun claudeHooksAdded(entry: HookEntry): String
     fun claudeHooksReplaced(replacement: HookReplacement): String
     fun claudeHooksRemoved(entry: HookEntry): String

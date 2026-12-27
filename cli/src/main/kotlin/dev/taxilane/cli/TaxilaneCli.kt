@@ -68,8 +68,6 @@ import dev.taxilane.domain.usecase.AvdDeletion
 import dev.taxilane.domain.usecase.BranchDeletion
 import dev.taxilane.domain.usecase.AgentInstructionsBlock
 import dev.taxilane.domain.usecase.ClaudeCodeHooks
-import dev.taxilane.domain.usecase.GuideBlockState
-import dev.taxilane.domain.usecase.GuideBlockStatus
 import dev.taxilane.domain.model.HooksInstallState
 import dev.taxilane.domain.usecase.HooksPreview
 import dev.taxilane.domain.executor.OutputChannel
@@ -86,7 +84,9 @@ import dev.taxilane.domain.usecase.findWorktreeTarget
 import dev.taxilane.domain.usecase.HerdrPluginHealth
 import dev.taxilane.domain.usecase.MachineUninstall
 import dev.taxilane.domain.usecase.MachineUninstallPaths
+import dev.taxilane.domain.model.AgentFile
 import dev.taxilane.domain.model.GuideAgentPaths
+import dev.taxilane.domain.model.UserFile
 import dev.taxilane.domain.model.InstallChannel
 import dev.taxilane.domain.model.HerdrPlugin
 import dev.taxilane.domain.model.HerdrPluginState
@@ -370,7 +370,7 @@ class TaxilaneCli(
             is HookHerdrState -> herdrState.run(command)
             is CliCommand.Hooks -> hooks(command)
             is CliCommand.Guide -> guide(command)
-            is CliCommand.GuideBlock -> guideBlock(command)
+            is CliCommand.GuideBlock -> guideBlock.run(command)
             is CliCommand.GradleStop -> gradleStop(command)
             is CliCommand.Pool -> pool(command)
             is PoolSlotCommand -> poolSlot(command)
@@ -1807,80 +1807,14 @@ class TaxilaneCli(
         return EXIT_OK
     }
 
-    private val instructionsBlock = AgentInstructionsBlock(fileManager)
-
-    private suspend fun guideBlock(command: CliCommand.GuideBlock): Int {
-        if (command.action == GuideAction.STATUS) return guideStatus(command)
-        val (_, path) = guideTarget(command)
-        val install = command.action == GuideAction.INSTALL
-        val current = instructionsBlock.status(path)
-        val warnings = guideDuplicateWarnings(listOf(current)).takeIf { install }.orEmpty()
-        val upToDate = if (install) current.state == GuideBlockState.INSTALLED else !current.hasBlock
-        if (upToDate) {
-            if (command.json) printJson(guideResultJson(current, applied = false, warnings = warnings)) else {
-                out.line(if (install) "The Taxilane guide block is already installed in $path" else "There is no Taxilane guide block in $path")
-                warnings.forEach { err.line("taxilane: warning: $it") }
-            }
-            return EXIT_OK
-        }
-        if (!command.json) {
-            out.line(if (install) "Will write this block to $path:" else "Will remove the Taxilane guide block from $path")
-            if (install) out.line(AgentInstructionsBlock.current())
-        }
-        val confirmed = command.yes || (!command.json && confirm(if (install) "Write it? [y/N] " else "Remove it? [y/N] "))
-        val result = if (!confirmed) current else if (install) instructionsBlock.install(path) else instructionsBlock.uninstall(path)
-        when {
-            command.json -> printJson(guideResultJson(result, applied = confirmed, warnings = warnings))
-            confirmed -> {
-                out.line(if (install) "Installed in $path" else "Removed from $path")
-                warnings.forEach { err.line("taxilane: warning: $it") }
-            }
-            else -> out.line("Nothing written.")
-        }
-        return EXIT_OK
-    }
-
-    private suspend fun guideTarget(command: CliCommand.GuideBlock): Pair<String, String> = when {
-        command.agent != null -> command.agent to guideAgentPath(command.agent)
-        command.project -> "project" to projectInstructionsPath()
-        else -> "file" to absolute(command.file!!)
+    private val guideBlock by lazy {
+        GuideBlockCommands(
+            AgentInstructionsBlock(fileManager), workingDirectory, ::guideAgentPath, ::worktreeTopLevel, ::sessionStartHookInstalled,
+            GuideConsole({ out.line(it) }, { err.line(it) }, ::confirm),
+        )
     }
 
     private fun guideAgentPath(agent: String): String = GuideAgentPaths.forAgent(agent, environmentVariable(GuideAgentPaths.CODEX_HOME), userHome)
-
-    private suspend fun projectInstructionsPath(): String =
-        worktreeTopLevel(workingDirectory).trimEnd('/') + "/AGENTS.md"
-
-    private fun guideDuplicateWarnings(statuses: List<GuideBlockStatus>): List<String> =
-        statuses.filter { it.duplicatesOutside }.map {
-            "${it.path} mentions 'taxilane new', 'taxilane open' or 'taxilane clean' outside the block, so it may repeat the guide; " +
-                "run 'taxilane guide --migrate --file ${it.path}' to review it"
-        }
-
-    private suspend fun guideStatus(command: CliCommand.GuideBlock): Int {
-        val targets = buildList {
-            GUIDE_AGENTS.forEach { add(it to guideAgentPath(it)) }
-            runSuspendCatching { projectInstructionsPath() }.getOrNull()?.let { add("project" to it) }
-            command.file?.let { add("file" to absolute(it)) }
-        }
-        val statuses = targets.map { (label, path) -> label to instructionsBlock.status(path) }
-        val warnings = guideDuplicateWarnings(statuses.map { it.second }) + hookAndBlockWarnings(statuses)
-        if (command.json) {
-            printJson(guideStatusJson(statuses, warnings))
-            return EXIT_OK
-        }
-        statuses.forEach { (label, status) -> out.line("$label: ${status.state.name.lowercase()}  ${status.path}") }
-        warnings.forEach { err.line("taxilane: warning: $it") }
-        return EXIT_OK
-    }
-
-    private suspend fun hookAndBlockWarnings(statuses: List<Pair<String, GuideBlockStatus>>): List<String> {
-        val readByClaude = statuses.filter { (label, status) -> label in setOf("project", "file") && status.hasBlock }
-        if (readByClaude.isEmpty() || !sessionStartHookInstalled()) return emptyList()
-        return readByClaude.map { (_, status) ->
-            "Claude Code gets the rules twice: its SessionStart hook is installed and ${status.path} also has the block"
-        }
-    }
 
     private suspend fun sessionStartHookInstalled(): Boolean {
         val paths = listOfNotNull(
@@ -2745,16 +2679,17 @@ class TaxilaneCli(
     private suspend fun hooks(command: CliCommand.Hooks): Int {
         if (command.action == HooksAction.STATUS) return hooksStatus(command)
         if (command.herdr) return installHerdrPlugin(command)
-        val path = hooksSettingsPath(command.project)
+        val file = hooksSettings(command.project)
+        val path = file.path
         val install = command.action == HooksAction.INSTALL
-        val preview = (if (install) claudeHooks.previewInstall(path) else claudeHooks.previewUninstall(path)).getOrThrow()
+        val preview = (if (install) claudeHooks.previewInstall(file) else claudeHooks.previewUninstall(file)).getOrThrow()
         if (preview.isEmpty) {
             if (command.json) printJson(hooksResultJson(path, preview, applied = false)) else out.line(hooksUpToDate(install, path))
             return EXIT_OK
         }
         if (!command.json) printHooksPreview(path, preview)
         val confirmed = command.yes || (!command.json && confirm(if (install) "Install them? [y/N] " else "Remove them? [y/N] "))
-        if (confirmed) (if (install) claudeHooks.install(path) else claudeHooks.uninstall(path)).getOrThrow()
+        if (confirmed) (if (install) claudeHooks.install(file) else claudeHooks.uninstall(file)).getOrThrow()
         when {
             command.json -> printJson(hooksResultJson(path, preview, applied = confirmed))
             confirmed -> out.line(if (install) "Installed in $path" else "Removed from $path")
@@ -2767,18 +2702,14 @@ class TaxilaneCli(
         if (install) "Taxilane's hooks are already installed in $path" else "There are no Taxilane hooks in $path"
 
     private fun printHooksPreview(path: String, preview: HooksPreview) {
-        out.line("Changes to $path:")
+        out.line("Changes to ${withLinkTarget(path, preview.linkTarget)}:")
         preview.added.forEach { out.line("  + ${it.event}: ${it.command}") }
         preview.replaced.forEach { out.line("  ~ ${it.event}: ${it.from.joinToString()} -> ${it.to}") }
         preview.removed.forEach { out.line("  - ${it.event}: ${it.command}") }
     }
 
-    private suspend fun hooksSettingsPath(project: Boolean): String =
-        if (project) {
-            ClaudeCodeHooks.projectSettingsPath(worktreeTopLevel(workingDirectory))
-        } else {
-            userHooksSettingsPath()
-        }
+    private suspend fun hooksSettings(project: Boolean): AgentFile =
+        if (project) ClaudeCodeHooks.projectSettings(worktreeTopLevel(workingDirectory)) else UserFile(userHooksSettingsPath())
 
     private suspend fun currentProjectHooksSettingsPath(): String? =
         runSuspendCatching { ClaudeCodeHooks.projectSettingsPath(worktreeTopLevel(workingDirectory)) }.getOrNull()

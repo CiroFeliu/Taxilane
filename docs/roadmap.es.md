@@ -130,7 +130,7 @@ Taxilane 1.0.0 mantiene los nombres de ShogunAi hasta el 10 de enero de 2027, y 
 - Comprobar el recorrido guiado en Windows y Linux con una app instalada real: la creación del ejemplo con el Git del sistema, y el comando del agente del recorrido, cuyo prompt se entrecomilla para la shell que ejecuta cada terminal.
 - Escribir en la fuente de la interfaz los textos de estado que quedan en las vistas de Máquina: la vista de Compose aún escribe el título de los restos y un worktree eliminado como dueño en la fuente de datos.
 - Reservar el nombre de una sesión de Claude mientras `taxilane open` la arranca, para que dos aperturas del mismo checkout a la vez (dos `--new`, por ejemplo) no puedan elegir ambas el mismo nombre `-2`.
-- Conservar el enlace del `settings.json` de Claude Code y del fichero de instrucciones de los agentes cuando son enlaces simbólicos, como ya se hace con el `config.toml` de Herdr, una vez que cada escritura compruebe que un enlace de un repositorio no la lleva fuera.
+- Avisar en `taxilane doctor` y `taxilane hooks status` de un archivo de ajustes o instrucciones enlazado que está roto o no se puede escribir, algo que hoy solo se dice al cambiarlo.
 - Emparejar las sesiones que informan Orca y la app Herdr con sus procesos de Claude por id de sesión, cuando lo informen, en vez de por orden de urgencia.
 - Mostrar en Limpiar de la app de escritorio los emuladores que no pudo parar, como ya hace eliminar un worktree, y que la liberación de recursos de un borrado siga viva cuando se sustituye el holder de su proyecto a mitad.
 - Encontrar los agentes en marcha en Windows, que no tiene `ps` ni `lsof`: hoy solo se conocen los que informan Herdr, su app y Orca, y `status`, `clean` y `remove` lo dicen en cada ejecución.
