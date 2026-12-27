@@ -1,5 +1,6 @@
 package dev.taxilane.cli
 
+import dev.taxilane.domain.model.UserFile
 import dev.taxilane.engine.fakeEngine
 import dev.taxilane.domain.FakeAndroidSdk
 import dev.taxilane.domain.FakeAppleSimulators
@@ -124,9 +125,9 @@ class UninstallCommandTest {
 
     private fun installEverything() {
         files.writeText(settings, "{\n  \"model\": \"opus\"\n}\n")
-        ClaudeCodeHooks(files).install(settings).getOrThrow()
-        AgentInstructionsBlock(files).install(codex)
-        AgentInstructionsBlock(files).install(gemini)
+        ClaudeCodeHooks(files).install(UserFile(settings)).getOrThrow()
+        AgentInstructionsBlock(files).install(UserFile(codex)).getOrThrow()
+        AgentInstructionsBlock(files).install(UserFile(gemini)).getOrThrow()
         wiring.installed = true
         launcherFiles.links["$home/.local/bin/taxilane"] = "/Applications/Taxilane.app/Contents/MacOS/Taxilane"
         launcherFiles.others += "/Applications/Taxilane.app/Contents/MacOS/Taxilane"
@@ -316,8 +317,8 @@ class UninstallCommandTest {
     fun `project files are kept`() {
         val projectSettings = ClaudeCodeHooks.projectSettingsPath(repository)
         val projectInstructions = "$repository/AGENTS.md"
-        ClaudeCodeHooks(files).install(projectSettings).getOrThrow()
-        AgentInstructionsBlock(files).install(projectInstructions)
+        ClaudeCodeHooks(files).install(UserFile(projectSettings)).getOrThrow()
+        AgentInstructionsBlock(files).install(UserFile(projectInstructions)).getOrThrow()
         val before = files.writtenTexts.toMap()
         files.writeText(folder, "")
 

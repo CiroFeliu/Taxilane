@@ -21,6 +21,7 @@ import dev.taxilane.domain.FakeBuildTurnStore
 import dev.taxilane.domain.FakeDerivedDataSource
 import dev.taxilane.domain.FakeFileManager
 import dev.taxilane.domain.FakeForegroundCommandRunner
+import dev.taxilane.domain.FakeGitHubClient
 import dev.taxilane.domain.FakeRepositoryApproval
 import dev.taxilane.domain.FakeRepositoryProvisioningSource
 import dev.taxilane.domain.FakeRepositoryTrust
@@ -30,11 +31,16 @@ import dev.taxilane.domain.io.ApprovalDecision
 import dev.taxilane.domain.io.RepositoryApproval
 import dev.taxilane.domain.model.CustomPoolFailure
 import dev.taxilane.domain.model.DesktopAppProvider
+import dev.taxilane.domain.model.Divergence
 import dev.taxilane.domain.model.GradleProvider
+import dev.taxilane.domain.model.MainBranch
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.RepositoryProviders
 import dev.taxilane.domain.model.RepositoryProvisioning
+import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.model.WorktreeError
+import dev.taxilane.domain.model.WorktreeStatus
+import dev.taxilane.domain.usecase.MergeLookup
 import dev.taxilane.domain.usecase.WorktreeEnvironmentCache
 import java.time.Duration
 import java.time.Instant
@@ -115,6 +121,18 @@ class TaxilaneEngineTest {
 
         assertTrue(engine.readHeadlessApp(task).isSuccess)
         assertTrue(gitExecutor.commands.isNotEmpty())
+    }
+
+    @Test
+    fun `every engine of a project shares what GitHub was asked`() = runTest {
+        val gitHub = FakeGitHubClient(merged = { null })
+        val executor = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, if (it[1] == "rev-parse") "a\nb\n" else "origin\n") }
+        val engine = fakeEngine(fakeEnginePorts(executor = executor, gitHub = gitHub))
+        val lookup = MergeLookup(Worktree(task, "feature/TASK-123"), WorktreeStatus(0, null, Divergence(1, 1), null), MainBranch("develop", "develop"), null)
+
+        repeat(2) { assertFalse(engine.project(config).recordMergedPullRequest(lookup).getOrThrow()) }
+
+        assertEquals(1, gitHub.mergedLookups.size)
     }
 
     @Test

@@ -10,6 +10,8 @@ interface FileManager {
 
     fun isInside(root: String, path: String): Boolean
 
+    fun realPath(path: String): String?
+
     fun copy(source: String, destination: String)
 
     fun createSymbolicLink(target: String, link: String)

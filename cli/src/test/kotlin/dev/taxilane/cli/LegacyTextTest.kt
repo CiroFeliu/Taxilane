@@ -3,6 +3,8 @@ package dev.taxilane.cli
 import dev.taxilane.domain.model.InstallChannel
 import dev.taxilane.domain.model.LegacyLeftover
 import dev.taxilane.domain.model.LegacyMigrationReport
+import dev.taxilane.domain.model.RepositoryFile
+import dev.taxilane.domain.model.UserFile
 import dev.taxilane.domain.model.hasInvisibleCharacters
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,8 +19,8 @@ class LegacyTextTest {
             LegacyLeftover.UserFolder("/home/dev/.shogunai", alongsideCurrent = false),
             LegacyLeftover.UserFolder("/home/dev/.shogunai", alongsideCurrent = true),
             LegacyLeftover.MultirepoDeclaration("/home/dev/projects/.shogunai-multirepo.json"),
-            LegacyLeftover.Hooks("/home/dev/.claude/settings.json", inRepository = false),
-            LegacyLeftover.Hooks("/home/dev/projects/main-repo/.claude/settings.json", inRepository = true),
+            LegacyLeftover.Hooks(UserFile("/home/dev/.claude/settings.json")),
+            LegacyLeftover.Hooks(RepositoryFile("/home/dev/projects/main-repo/.claude/settings.json", "/home/dev/projects/main-repo")),
             LegacyLeftover.InitScript("/home/dev/.gradle/init.d/shogunai-ios-simulator.init.gradle.kts"),
             LegacyLeftover.Launcher("/usr/local/bin/shogun"),
             LegacyLeftover.HerdrPlugin,
