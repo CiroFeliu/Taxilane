@@ -78,8 +78,6 @@ data class SmokeTestReport(
             }
         },
     )
-
-    private companion object {
-        val prettyJson = Json { prettyPrint = true }
-    }
 }
+
+private val prettyJson = Json { prettyPrint = true }

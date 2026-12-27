@@ -178,4 +178,12 @@ class AppRequestHandlerTest {
         assertEquals(ShellDestination.All(), viewModel.destination)
         assertEquals(0, windowShown)
     }
+
+    @Test
+    fun `a request for a worktree without its path opens its project`() {
+        handler.handle(AppRequest(createdAt = 1, action = AppRequest.OPEN_WORKTREE, projectId = "mobile"))
+
+        assertEquals(ShellDestination.All(projectFilter = "mobile"), viewModel.destination)
+        assertEquals(1, windowShown)
+    }
 }

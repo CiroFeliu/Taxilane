@@ -1,5 +1,6 @@
 package dev.taxilane.ui.machine
 
+import dev.taxilane.domain.model.ResourceKind
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.SlotAmount
 import dev.taxilane.ui.i18n.EnglishStrings
@@ -305,5 +306,22 @@ class MachineStatusItemsTest {
 
         assertTrue(EnglishStrings.notMeasuredYet !in failed.summary)
         assertEquals(EnglishStrings.notMeasuredYet, calculating.summary)
+    }
+
+    @Test
+    fun `only the devices and Gradle's daemons have a pool, and a limit without a figure doesn't warn`() {
+        val pools = MachineResource.entries.associateWith(::poolKindOf).filterValues { it != null }
+
+        assertEquals(
+            mapOf(
+                MachineResource.GRADLE_DAEMONS to ResourceKind.GRADLE_DAEMON,
+                MachineResource.ANDROID_EMULATORS to ResourceKind.EMULATOR,
+                MachineResource.IOS_SIMULATORS to ResourceKind.IOS_SIMULATOR,
+            ),
+            pools,
+        )
+        listOf(MachineResource.ANDROID_EMULATORS, MachineResource.MAVEN_DAEMONS).forEach { resource ->
+            assertNull(items(listOf(resource), mapOf(resource to MachineSummary(9, poolLimit = 1))).single().attention)
+        }
     }
 }

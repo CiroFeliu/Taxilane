@@ -1,5 +1,6 @@
 package dev.taxilane.ui.shell
 
+import dev.taxilane.ui.isMacOs
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyShortcut
 import dev.taxilane.ui.actions.ActionGroup
@@ -137,5 +138,12 @@ class AppMenusTest {
         assertEquals(KeyShortcut(Key.Backspace, meta = true), keyShortcut(ActionShortcut("⌫"), mac = true))
         assertEquals(KeyShortcut(Key.C, ctrl = true, shift = true), keyShortcut(ActionShortcut("C", shift = true), mac = false))
         assertNull(keyShortcut(ActionShortcut("P"), mac = false))
+    }
+
+    @Test
+    fun `the menus are the running system's by default`() {
+        val titles = appMenus(strings, commands(everything = true), worktree()).map { it.title }
+
+        assertEquals(appMenus(strings, commands(everything = true), worktree(), mac = isMacOs).map { it.title }, titles)
     }
 }
