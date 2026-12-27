@@ -67,7 +67,8 @@ finish_report "$REPORT"
 "$SCRIPTS/check-doctor.sh" "$DOCTOR"
 
 WINDOW="$WORK/out/window.txt"
-"$SCRIPTS/check-window.sh" "$VERSION" "$WINDOW" open -W -n -a "$APP" --env "TAXILANE_SMOKE_TEST_WINDOW=$WINDOW"
+"$SCRIPTS/open-window.sh" "$WINDOW" open -W -n -a "$APP" --env "TAXILANE_SMOKE_TEST_WINDOW=$WINDOW"
+"$SCRIPTS/check-window.sh" "$VERSION" "$WINDOW"
 
 echo "Running taxilane new from a new login shell ($LOGIN_SHELL)."
 CREATED="$(cd "$REPOSITORY" && env -i HOME="$HOME" USER="$USER" LOGNAME="$USER" SHELL="$LOGIN_SHELL" TERM=dumb \
@@ -75,7 +76,8 @@ CREATED="$(cd "$REPOSITORY" && env -i HOME="$HOME" USER="$USER" LOGNAME="$USER" 
 echo "$CREATED"
 "$SCRIPTS/check-worktree.sh" "$REPOSITORY" "$(echo "$CREATED" | jq -r '.path')"
 
-"$SCRIPTS/check-hooks.sh" "$HOMEBREW_BIN/taxilane" "$REPOSITORY" "$WORK/hooks"
+"$SCRIPTS/prepare-herdr.sh" "$WORK/herdr"
+PATH="$WORK/herdr:$HOMEBREW_BIN:$PATH" "$SCRIPTS/check-hooks.sh" "$REPOSITORY" "$WORK/hooks"
 
 collect_logs
-"$SCRIPTS/check-uninstall.sh" "$HOMEBREW_BIN/taxilane" "$APP/Contents/MacOS/Taxilane"
+"$SCRIPTS/run-uninstall.sh" "$HOMEBREW_BIN/taxilane" "$APP/Contents/MacOS/Taxilane"

@@ -55,10 +55,14 @@ Each script then checks what the test suite can't see because it runs on a JDK:
 
 - **The window** (`check-window.sh`). The app is started as a user does, with `TAXILANE_SMOKE_TEST_WINDOW=<file>` added. Once its window is showing and drawn, it writes its version to the file and quits. The job fails when that takes more than three minutes, the version isn't the installer's or the diagnostics log has an unhandled error. On Linux the app runs under `xvfb-run`.
 - **The installation** (`check-doctor.sh`). `taxilane doctor` must have no failed check. Tools the runner doesn't have, such as Claude Code, don't count.
-- **The hooks** (`check-hooks.sh`). The commands of `SessionStart`, `Notification` and `Stop` are read from Claude Code's settings and run with the shell Claude Code uses (`sh`, or Git Bash on Windows) as inside a Herdr pane. A stand-in `herdr` records that the session's start, "needs you" and "done" arrive, which also checks that the installed app can start its [background commands](../architecture/notifications.md#background-commands). On Windows the stand-in is a small `herdr.exe` the script compiles.
-- **Uninstalling** (`check-uninstall.sh`), last. `taxilane uninstall --yes` must leave no hooks, agents' guides, Gradle init script, `taxilane` command or `~/.taxilane`, nor its folder on Windows' `PATH`, and running it again must find nothing.
+- **The hooks** (`check-hooks.sh`). The commands of `SessionStart`, `Notification` and `Stop` are read from Claude Code's settings and run with the shell Claude Code uses (`sh`, or Git Bash on Windows) as inside a Herdr pane. A stand-in `herdr` records that the session's start, "needs you" and "done" arrive, which also checks that the installed app can start its [background commands](../architecture/notifications.md#background-commands). The workflow rules must be on the hook's standard output, the only one Claude Code reads, and the diagnostics log can't have a background command that failed to start. On Windows the stand-in is a small `herdr.exe` the script compiles.
+- **Uninstalling** (`check-items.sh`), last. `taxilane uninstall --yes` must leave no hooks, agents' guides, Gradle init script, `taxilane` command or `~/.taxilane`, nor its folder on Windows' `PATH`, and running it again must find nothing. Every item must be there before uninstalling, so its removal is really checked.
 
-`smoke-windows.ps1` has its own version of these checks, and one more before uninstalling: an install updated from 1.4.1.
+Every operating system runs the same `check-*.sh`, Windows with Git Bash, so a check added to one of them reaches all.
+Only what drives the installed app is written per system: `open-window.sh` and `run-uninstall.sh` on macOS and Linux, and `smoke-windows.ps1` on Windows, which starts the app and `taxilane.cmd` with the `PATH` in the registry.
+`.github/tests/smoke-checks-test.sh` runs those checks with a stand-in `taxilane` in the `Tests` jobs of the three systems, and fails when one of them stops running a check. It never touches the `taxilane` or the settings of the machine it runs on.
+
+`smoke-windows.ps1` has one more check before uninstalling: an install updated from 1.4.1.
 It puts back the `taxilane.cmd` that version wrote, without the shell script Git Bash needs, and marks the notice that suggests installing the hooks as dismissed.
 `taxilane doctor` must then say that the command is incomplete, and the app, started again in its smoke-test mode, must suggest the repair (`hooks.repairSuggested` in its report) and do it, after which the hooks must run in Git Bash.
 
@@ -77,7 +81,7 @@ A failure fails its job with the step or file that went wrong. Every job uploads
 
 The smoke test replaces a manual rehearsal, so it has to grow with every failure it missed.
 When a bug shows only in the installed app, its fix adds the check that would have caught it to `.github/smoke/`, on every operating system it affects, and the check is seen failing on an app packaged without the fix.
-A tool the runner doesn't have is replaced by a stand-in, as `check-hooks.sh` does with `herdr`.
+A tool the runner doesn't have is replaced by a stand-in, as `prepare-herdr.sh` does with `herdr`.
 When the check can't be automated, the change's `design.md` says why.
 
 ### When GitHub has no runner
