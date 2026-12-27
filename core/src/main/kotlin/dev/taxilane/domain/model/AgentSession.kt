@@ -7,6 +7,5 @@ data class AgentSessionRecord(
     val updatedAt: Long,
     val transcriptPath: String? = null,
     val pid: Long? = null,
+    val backgroundAgents: Boolean = false,
 )
-
-fun AgentState.withoutBackgroundMarker(): AgentState = if (this == AgentState.BACKGROUND) AgentState.DONE else this
