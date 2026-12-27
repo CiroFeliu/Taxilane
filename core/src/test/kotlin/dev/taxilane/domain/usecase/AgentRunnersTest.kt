@@ -53,9 +53,11 @@ class AgentRunnersTest {
         resolveEnvironment,
         orcaLauncher(client, samePath = samePath),
         usesPowerShell = false,
-        runningEmulator = { _, _ -> emulator },
-        runningSimulator = { _, _ -> simulator },
-        heldPhysicalDevice = { null },
+        devices = OrcaDeviceLookups(
+            runningEmulator = { _, _ -> emulator },
+            runningSimulator = { _, _ -> simulator },
+            heldPhysicalDevice = { null },
+        ),
     )
 
     @Test

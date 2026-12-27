@@ -172,6 +172,7 @@ class DesignRulesTest {
         core("domain/io/EnginePorts.kt", "dev.taxilane.domain.io", "data class $ports(val executor: ShellCommandExecutor)"),
         core("engine/EngineOptions.kt", "dev.taxilane.engine", "data class EngineOptions(val clock: () -> Instant = Instant::now)"),
         core("engine/TaxilaneEngine.kt", "dev.taxilane.engine", "class TaxilaneEngine(val ports: EnginePorts)"),
+        useCase("OrcaDeviceLookups.kt", "class OrcaDeviceLookups(val heldPhysicalDevice: suspend (String) -> String?)"),
     )
 
     @Test

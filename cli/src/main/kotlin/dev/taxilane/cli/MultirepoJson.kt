@@ -244,6 +244,7 @@ fun groupOpenJson(branch: String, runner: RunnerId, openings: List<GroupRunnerOp
                     put("emulator", opened?.emulator)
                     put("simulator", opened?.simulator)
                     put("devicesSkipped", opened?.devicesSkipped ?: false)
+                    put("physicalDevice", opened?.physicalDevice)
                 }
                 put("error", opening.result.exceptionOrNull()?.message)
             })

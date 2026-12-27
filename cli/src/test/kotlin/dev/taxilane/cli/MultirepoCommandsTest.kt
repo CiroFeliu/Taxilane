@@ -14,6 +14,8 @@ import dev.taxilane.domain.FakeHerdrAppClient
 import dev.taxilane.domain.FakeHerdrClient
 import dev.taxilane.domain.FakeHerdrConfigSource
 import dev.taxilane.domain.FakeOrcaClient
+import dev.taxilane.domain.FakePhysicalDeviceLeaseStore
+import dev.taxilane.domain.FakePhysicalDevices
 import dev.taxilane.domain.FakeToolPreferenceRepository
 import dev.taxilane.domain.FakeKmpTestWiring
 import dev.taxilane.domain.FakeMachineCapacity
@@ -28,6 +30,12 @@ import dev.taxilane.domain.io.RepositoryTrust
 import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.executor.CommandResult
 import dev.taxilane.domain.executor.ShellCommandExecutor
+import dev.taxilane.domain.model.DeviceConnection
+import dev.taxilane.domain.model.DeviceLeases
+import dev.taxilane.domain.model.DevicePlatform
+import dev.taxilane.domain.model.PhysicalDevice
+import dev.taxilane.domain.model.PhysicalDeviceLease
+import dev.taxilane.domain.model.PhysicalDeviceListing
 import dev.taxilane.domain.model.RepositoryApprovalSubject
 import dev.taxilane.domain.model.AgentLaunchConfig
 import dev.taxilane.domain.model.ClaudeSession
@@ -60,6 +68,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -128,6 +137,8 @@ class MultirepoCommandsTest {
         runner: FakeToolPreferenceRepository = FakeToolPreferenceRepository(),
         executor: ShellCommandExecutor = git,
         files: dev.taxilane.domain.io.FileManager = fileManager,
+        physicalDevices: FakePhysicalDevices = FakePhysicalDevices(),
+        deviceLeases: FakePhysicalDeviceLeaseStore = FakePhysicalDeviceLeaseStore(),
     ) = TaxilaneCli(
         engine = fakeEngine(
             cliEnginePorts(
@@ -155,6 +166,8 @@ class MultirepoCommandsTest {
                 multirepos = multirepos,
                 claudeSessions = claudeSessions,
                 trust = trust,
+                physicalDevices = listOf(physicalDevices),
+                deviceLeases = deviceLeases,
             ),
         ),
         workingDirectory = workingDirectory,
@@ -459,6 +472,31 @@ class MultirepoCommandsTest {
         assertEquals(listOf("term_app", "term_1"), repos.map { it["terminal"]!!.jsonPrimitive.content })
         assertEquals("claude", repos[0]["agent"]!!.jsonPrimitive.content)
         assertTrue(repos.all { it["error"] is JsonNull && "session_name" in it && "path" in it })
+    }
+
+    @Test
+    fun `open a group in Orca shows and reports the physical device a member holds`() {
+        groupTask1()
+        val appTask = "$worktreesRoot/app/TASK-1"
+        val phone = PhysicalDevice(DevicePlatform.ANDROID, "R5CT10ABCDE", "R5CT10ABCDE", DeviceConnection.USB)
+        val lease = PhysicalDeviceLease(phone.id, phone.platform, "$appBase/.git/worktrees/TASK-1", appTask, 0, 0)
+        val orca = FakeOrcaClient()
+        val executor = gitWith { command, workingDirectory ->
+            if ("--git-dir" in command && workingDirectory == appTask) CommandResult(command, 0, "${lease.adminDirectory}\n$appBase/.git\n", "") else null
+        }
+        val cli = cli(
+            orca = orca,
+            executor = executor,
+            physicalDevices = FakePhysicalDevices(PhysicalDeviceListing(listOf(phone))),
+            deviceLeases = FakePhysicalDeviceLeaseStore(DeviceLeases(listOf(lease))),
+        )
+
+        val exitCode = cli.run(listOf("open", "TASK-1", "--orca", "--json"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals(listOf(appTask to "R5CT10ABCDE"), orca.attachedEmulators)
+        val repos = json()["repos"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(listOf(JsonPrimitive("R5CT10ABCDE"), JsonNull), repos.map { it["physicalDevice"] })
     }
 
     @Test

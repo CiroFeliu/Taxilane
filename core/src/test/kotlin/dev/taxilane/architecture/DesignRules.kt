@@ -122,7 +122,7 @@ object UseCaseDefaults {
 object EngineDefaults {
 
     private val rule = ConstructorDefaults("engine default exceptions", "pass it where the engine is assembled")
-    private val required = setOf("EnginePorts", "EngineOptions", "TaxilaneEngine")
+    private val required = setOf("EnginePorts", "EngineOptions", "TaxilaneEngine", "OrcaDeviceLookups")
     private val suffixes = listOf("AgentLauncher", "AgentRunner")
 
     fun violations(tree: SourceTree, exceptions: Map<String, Int>): List<String> {
