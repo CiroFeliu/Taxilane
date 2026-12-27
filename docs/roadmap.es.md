@@ -108,22 +108,6 @@ Dentro de eso, va primero lo que encuentran las personas que usan Taxilane y, po
 
 En el orden en que se abordarán: el lugar de cada sección en la página es su prioridad, así que la primera es la siguiente.
 
-### Fiabilidad en cualquier máquina
-
-Taxilane tiene que funcionar a la primera en una máquina que no es en la que se desarrolla, y cada regresión tiene que detectarse antes de que una versión llegue a nadie.
-Una demo en otro Mac mostró por qué: la app, abierta desde el Dock, recibe el `PATH` mínimo de macOS, así que dio por fuera del `PATH` un comando `taxilane` instalado con Homebrew, el recorrido guiado se negó a empezar y los hooks de Claude Code aparecieron como inutilizables; y crear un worktree falló al copiar sus archivos locales.
-Ninguno de los dos fallos apareció en la máquina de desarrollo, cuya propia configuración los tapa.
-Por orden:
-
-- Tests que obligan al producto a cumplirlo:
-  - Subir hasta el 100% los suelos de cobertura que exige CI: las líneas (hoy 97%) y ramas (97%) de la app de escritorio fuera de sus composables, que cubren los tests end to end.
-    Las líneas de `core` y `cli`, las ramas de `cli`, todas las ramas de `core` a las que llega alguna entrada, y los textos y los ajustes de proyecto de la app de escritorio ya están cubiertos.
-    También lo están los worktrees y su inspector, los componentes compartidos, las acciones, la paleta de comandos y el tema.
-    El shell y el icono de la barra de menús están cubiertos salvo 8 líneas y 4 ramas, sobre todo de sus ventanas y de la comprobación de actualizaciones, que quedan para el cambio del cableado de la app.
-    Las vistas de la máquina y los multirepos también están cubiertos.
-    El cambio del cableado de la app recupera además las 14 líneas y 15 ramas que funciones posteriores dejaron sin cubrir en los textos y las vistas de máquina.
-    La app de escritorio sube un paquete por cambio, y solo queda el cableado de la app.
-
 ### Fin del paso desde ShogunAi
 
 Taxilane 1.0.0 mantiene los nombres de ShogunAi hasta el 10 de enero de 2027, y la primera release después de esa fecha los quita.
@@ -199,12 +183,13 @@ Provisionado y recursos acotados para los stacks en los que un worktree recién 
 - Watchers del sistema de ficheros en vez de polling para los cambios de metadatos de Git.
 - Dividir `ProjectWorktrees.kt` y `ProjectSettingsView.kt` en holders y secciones más pequeños.
 - Dividir `TaxilaneCli.kt` por familias de comandos, cada una sobre el `TaxilaneEngine` compartido, y revisar las pocas llamadas que aún cablea distinto del motor (detección de agentes en `remove` y `clean`, daemons de Gradle con sesiones, el reloj de `xcode trim`).
-- Sacar de `AppContainer` los estados de UI y la lógica que aún viven en él (`readComposeStates`, `startEmulatorShownInOrca`…) a holders propios, construidos sobre el `TaxilaneEngine` compartido.
+- Sacar de `AppContainer` los estados de UI y la lógica que aún viven en él (`startEmulatorShownInOrca`, `multirepoSetup`…) a holders propios, construidos sobre el `TaxilaneEngine` compartido.
 - Pasar el resto de ficheros de `~/.taxilane` (`compose-projects.json`, `orca.json`, `derived-data-sizes.json`, estado del entorno, cola de dispositivos, turno de escritorio, sesiones de agentes, registros de aprovisionamiento y dispositivos físicos) al fichero versionado de la máquina que usan `projects.json`, `settings.json`, `trust.json` y `multirepos.json`.
 - Quitar Cmd/Ctrl+E, que se mantiene una versión como alias de Cmd/Ctrl+O desde que el atajo pasó al runner por defecto.
 - Sacar el sistema del dominio: los 13 ficheros del dominio de la lista de excepciones de los tests de arquitectura aún usan `java.io.File`, `java.nio.file` o `System.getProperty` directamente, en vez de un puerto o un parámetro `osName`.
 - Vaciar las listas de excepciones de las reglas de diseño: resultados de worktree que no ganan un campo por cada runner o plataforma, constructores de casos de uso sin valores por defecto y casos de uso que solo lanzan errores tipados.
 - Enseñar a `FakeGitRepositories` los patrones de ignorados de `git ls-files`, con sus escenarios en la batería de contrato de git, y pasar los tests que usan `FakeFileManager` a `InMemoryFileManager`.
+- Reescribir las pocas ramas de la app de escritorio a las que no llega ninguna entrada, que el cambio que cubrió su cableado dejó como estaban porque otros editaban esos archivos: los hooks de Claude Code, la limpieza y los textos.
 - Ir pagando las baselines de detekt módulo a módulo.
 - Vaciar la lista de casos de uso que descartan un fallo sin avisar de él.
 - Un bloqueo de estado de la máquina que se pueda esperar sin ocupar un hilo, para que cancelar la adquisición de un dispositivo llegue al trabajo hecho con el bloqueo tomado.

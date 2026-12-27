@@ -42,19 +42,16 @@ class UninstallState(private val actions: UninstallActions) {
         val preview = pending ?: return
         working = true
         actions.releaseLock()
-        var exiting = false
-        try {
-            val outcomes = actions.apply(preview.items)
-            exiting = outcomes.all { it.removed }
-            if (exiting) return actions.exit()
-            pending = null
-            failures = outcomes.filterNot { it.removed }
-        } finally {
-            if (!exiting) {
-                actions.acquireLock()
-                working = false
-            }
-        }
+        val outcomes = runCatching { actions.apply(preview.items) }.onFailure { stayOpen() }.getOrThrow()
+        if (outcomes.all { it.removed }) return actions.exit()
+        pending = null
+        failures = outcomes.filterNot { it.removed }
+        stayOpen()
+    }
+
+    private fun stayOpen() {
+        actions.acquireLock()
+        working = false
     }
 
     fun dismissPreviewError() {

@@ -54,7 +54,7 @@ private fun ProjectWorktrees.keptReasonOf(worktree: Worktree): GroupKeptReason {
 
 data class KeptGroup(val holder: ProjectWorktrees, val repository: String, val kept: GroupKept?, val othersRemoved: Boolean = false) {
     fun describe(strings: Strings): String {
-        val reason = kept?.describe(strings) ?: "$repository · ${strings.locked}"
+        val reason = if (kept == null) "$repository · ${strings.locked}" else kept.describe(strings)
         return if (othersRemoved) strings.groupKeptPartly(reason) else strings.groupKeptWhole(reason)
     }
 }

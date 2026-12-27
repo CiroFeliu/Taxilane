@@ -1,5 +1,9 @@
 package dev.taxilane.ui.shell
 
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.async
+import kotlinx.coroutines.CoroutineStart
 import dev.taxilane.domain.FakeProjectRepository
 import dev.taxilane.domain.FakeShellPreferenceRepository
 import dev.taxilane.domain.io.ProjectRepository
@@ -326,5 +330,42 @@ class ShellViewModelStatesTest {
         val viewModel = viewModel(unreadable, settingsProblem = problem)
 
         assertEquals(listOf(problem), viewModel.fileProblems)
+    }
+
+    @Test
+    fun `an unreadable settings file is reported once, next to an unreadable projects file`() {
+        val settings = WorktreeError.LocalFileUnreadable("/home/dev/.taxilane/settings.json", "malformed")
+        val projects = WorktreeError.LocalFileUnreadable("/home/dev/.taxilane/projects.json", "malformed")
+        fun problemsWhenListingFailsWith(error: WorktreeError.LocalFileUnreadable) = ShellViewModel(
+            object : ProjectRepository by FakeProjectRepository() {
+                override fun list(): List<Project> = throw error
+            },
+            FakeShellPreferenceRepository(),
+            { settings },
+        ).fileProblems
+
+        assertEquals(listOf<Throwable>(projects, settings), problemsWhenListingFailsWith(projects))
+        assertEquals(listOf<Throwable>(settings), problemsWhenListingFailsWith(settings))
+    }
+
+    @Test
+    fun `a background refresh overtaken by another one changes nothing`() = runTest {
+        val background = StandardTestDispatcher(testScheduler)
+        val viewModel = ShellViewModel(FakeProjectRepository(), FakeShellPreferenceRepository(), multirepoCatalog = MultirepoCatalog(background) { KnownMultirepos(emptyList(), emptyList()) })
+        val stale = async(start = CoroutineStart.UNDISPATCHED) { viewModel.refreshInBackground() }
+
+        viewModel.refresh()
+
+        assertNull(stale.await())
+    }
+
+    @Test
+    fun `an unreadable settings file is reported next to a replaced projects file`() {
+        val replaced = ProjectsFileReplaced("/home/dev/.taxilane/projects.json", "malformed")
+        val settings = WorktreeError.LocalFileUnreadable("/home/dev/.taxilane/settings.json", "malformed")
+
+        val viewModel = ShellViewModel(repository, preferences, { settings }, readProjectsReplaced = { replaced })
+
+        assertEquals(listOf<Throwable>(replaced, settings), viewModel.fileProblems)
     }
 }

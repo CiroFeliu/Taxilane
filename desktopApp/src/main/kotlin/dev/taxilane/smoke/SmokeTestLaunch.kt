@@ -15,9 +15,9 @@ fun smokeTestReportPath(arguments: List<String>, variable: (String) -> String?):
 fun smokeTestLocalFiles(variable: (String) -> String?): List<String> =
     variable(SMOKE_TEST_LOCAL_FILES_VARIABLE).orEmpty().split(',').map(String::trim).filter(String::isNotEmpty)
 
-fun runSmokeTest(reportPath: String, variable: (String) -> String?): Int {
+fun runSmokeTest(reportPath: String, variable: (String) -> String?, createContainer: () -> AppContainer): Int {
     val report = runCatching {
-        runBlocking { smokeTestScenario(AppContainer()).run(variable(SmokeTestScenario.REPOSITORY_VARIABLE), smokeTestLocalFiles(variable)) }
+        runBlocking { smokeTestScenario(createContainer()).run(variable(SmokeTestScenario.REPOSITORY_VARIABLE), smokeTestLocalFiles(variable)) }
     }.getOrElse { error ->
         SmokeTestReport(listOf(SmokeStep(SmokeStepName.SCENARIO, SmokeStepStatus.FAILED, error.stackTraceToString())))
     }
@@ -29,7 +29,7 @@ fun writeSmokeTestReport(reportPath: String, report: SmokeTestReport) = writeSmo
 
 internal fun writeSmokeTestFile(reportPath: String, content: String) {
     val path = Paths.get(reportPath).toAbsolutePath()
-    path.parent?.let(Files::createDirectories)
+    Files.createDirectories(path.parent)
     Files.writeString(path, content)
 }
 

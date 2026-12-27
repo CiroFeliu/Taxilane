@@ -120,6 +120,27 @@ class NewChangeDialogUiTest {
     }
 
     @Test
+    fun `the dialog labels a runner that was already open or started its agent`() = runComposeUiTest {
+        val change = NewChange(
+            MultirepoMembership(membership.multirepo, mapOf("a" to "app", "b" to "api")),
+            installedRunners = setOf(RunnerId.HERDR),
+        ).apply {
+            updateTaskId("TASK-1")
+            results = listOf("app", "api").map { GroupRepositoryResult(it, GroupRepositoryOutcome.CREATED) }
+            openings = mapOf(
+                "app" to Result.success(RunnerOpening(RunnerId.HERDR, RunnerOutcome.ALREADY_OPEN, "pane", "Claude")),
+                "api" to Result.success(RunnerOpening(RunnerId.HERDR, RunnerOutcome.STARTED_AGENT, "pane", "Claude")),
+            )
+        }
+        setContent {
+            MaterialTheme { NewChangeDialog(change, DialogRepositoryApproval(), onConfirm = {}, onDismiss = {}) }
+        }
+
+        onNodeWithText(EnglishStrings.runnerAgentFocused).assertIsDisplayed()
+        onNodeWithText(EnglishStrings.runnerAgentStarted).assertIsDisplayed()
+    }
+
+    @Test
     fun `the dialog labels every result and opening of a created change`() = runComposeUiTest {
         val change = NewChange(
             MultirepoMembership(membership.multirepo, mapOf("a" to "app", "b" to "api", "c" to "docs", "d" to "web")),

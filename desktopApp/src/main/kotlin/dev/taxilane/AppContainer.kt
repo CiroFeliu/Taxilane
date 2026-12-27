@@ -36,7 +36,8 @@ import dev.taxilane.ui.multirepo.MultirepoActions
 import dev.taxilane.ui.multirepo.MultirepoSetup
 import dev.taxilane.ui.multirepo.sameFolder
 import java.io.File
-import dev.taxilane.BuildInfo
+import dev.taxilane.domain.io.ReleaseSource
+import dev.taxilane.domain.io.EnginePorts
 import dev.taxilane.domain.executor.ClipboardWriter
 import dev.taxilane.domain.io.ResourceLimitsRepository
 import dev.taxilane.domain.model.ResourceKind
@@ -117,9 +118,6 @@ import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.WorktreeSimulator
 import dev.taxilane.domain.usecase.CleanUpWorktreesUseCase
 import dev.taxilane.domain.usecase.ListLocalFileCandidatesUseCase
-import dev.taxilane.domain.model.WorktreeComposeState
-import dev.taxilane.domain.usecase.COMPOSE_PROJECT_NAME
-import dev.taxilane.domain.usecase.worktreeComposeProjectName
 import dev.taxilane.domain.usecase.OrcaSyncItem
 import dev.taxilane.domain.usecase.OrcaWorktreeSync
 import dev.taxilane.domain.usecase.CopyWorktreeLaunchCommandUseCase
@@ -175,7 +173,18 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.seconds
 
-class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvironment.forDesktopApp()) {
+class DesktopSystem(
+    val enginePorts: (HostEnvironment, TaxilaneFiles, JsonSettingsFile) -> EnginePorts = { environment, files, settings ->
+        hostEnginePorts(environment, files, settings, sdkRepository = { environment.home }, shareDeviceStates = true)
+    },
+    val clipboard: ClipboardWriter = AwtClipboardWriter(),
+    val releases: ReleaseSource = GitHubReleaseSource(BuildInfo.VERSION),
+)
+
+class AppContainer(
+    private val hostEnvironment: HostEnvironment = SystemHostEnvironment.forDesktopApp(),
+    system: DesktopSystem = DesktopSystem(),
+) {
     init {
         Thread({ hostEnvironment.path }, "host-environment-path").apply { isDaemon = true }.start()
     }
@@ -183,7 +192,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
     val files = TaxilaneFiles(hostEnvironment.home)
     private val settingsFile = JsonSettingsFile(files.settings)
     private val environmentCache = WorktreeEnvironmentCache()
-    private val hostPorts = hostEnginePorts(hostEnvironment, files, settingsFile, sdkRepository = { hostEnvironment.home }, shareDeviceStates = true)
+    private val hostPorts = system.enginePorts(hostEnvironment, files, settingsFile)
     val projectRepository = ReportingProjectRepository(hostPorts.projectRepository)
 
     fun projectCatalogModifiedAt(): Long? = fileManager.lastModifiedMillis(files.projects.toString())
@@ -207,18 +216,18 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
     val shellPreferenceRepository: ShellPreferenceRepository = JsonShellPreferenceRepository(settingsFile)
     private val fileManager: FileManager = ports.fileManager
     private val shellCommandExecutor: ShellCommandExecutor = ports.executor
-    private val clipboardWriter: ClipboardWriter = AwtClipboardWriter()
+    private val clipboardWriter: ClipboardWriter = system.clipboard
     private val updatePreferences = JsonUpdatePreferenceRepository(settingsFile)
     private val installChannel = DetectInstallChannelUseCase(
         os = hostEnvironment.os,
-        appLocation = System.getProperty("java.home").orEmpty(),
+        appLocation = System.getProperty("java.home", ""),
         pathExists = { Files.exists(Path.of(it)) },
         executor = shellCommandExecutor,
         caskrooms = hostEnvironment.homebrewCaskrooms,
     )
     val updates = UpdateState(
         check = CheckForUpdateUseCase(
-            source = GitHubReleaseSource(BuildInfo.VERSION),
+            source = system.releases,
             preferences = updatePreferences,
             detectChannel = installChannel,
             runningVersion = BuildInfo.VERSION,
@@ -232,22 +241,6 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
     private val gradleUserHome = ports.gradleUserHome
     private val gradleDaemonSource = ports.gradleDaemons
     private val composeProjectSource = ports.composeProjects
-
-    private suspend fun composeProjectNameOf(config: ProjectConfig, worktreePath: String): String =
-        resolveEnvironment(config.baseRepositoryPath, worktreePath, reserve = false).getOrNull()
-            ?.variables?.lastOrNull { it.first == COMPOSE_PROJECT_NAME }?.second
-            ?: worktreeComposeProjectName(config.baseRepositoryPath, worktreePath)
-
-    private suspend fun readComposeStates(config: ProjectConfig, worktrees: List<Worktree>): Result<Map<String, WorktreeComposeState>> =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val statuses = composeProjectSource.list().associate { it.name to it.status }
-                worktrees.associate { worktree ->
-                    val project = composeProjectNameOf(config, worktree.path)
-                    worktree.path to WorktreeComposeState(project, statuses[project])
-                }
-            }
-        }
     private val packageCacheSource = ports.packageCaches
     private val derivedDataSource = ports.derivedData
     private val appleSimulators = ports.appleSimulators
@@ -319,9 +312,9 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         TmuxTerminalLauncher(shellCommandExecutor),
         ZellijTerminalLauncher(shellCommandExecutor),
     )
-    private val editorLaunchers = EditorId.entries.map { CommandEditorLauncher(it, shellCommandExecutor, hostEnvironment.os, locator, editorResolver = editorResolver) }
-    private val folderLauncher = SystemFolderLauncher(shellCommandExecutor)
-    private val claudeDesktopLauncher = MacClaudeDesktopLauncher(shellCommandExecutor)
+    private val editorLaunchers = EditorId.entries.associateWith { CommandEditorLauncher(it, shellCommandExecutor, hostEnvironment.os, locator, editorResolver = editorResolver) }
+    private val folderLauncher = SystemFolderLauncher(shellCommandExecutor, hostEnvironment.os)
+    private val claudeDesktopLauncher = MacClaudeDesktopLauncher(shellCommandExecutor, hostEnvironment.os)
     val repositoryTrust: RepositoryTrust = ports.trust
     private val resolveEnvironment = engine.resolveEnvironment
     private val stopSimulator = engine.stopSimulator
@@ -725,7 +718,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
             preferences = tools,
             editorOverride = config.editorOverride,
             openInTerminal = OpenWorktreeInTerminalUseCase(config, terminalLaunchers, resolveEnvironment)::invoke,
-            openInEditor = { path, editor -> editorLaunchers.first { it.editor == editor }.open(path) },
+            openInEditor = { path, editor -> editorLaunchers.getValue(editor).open(path) },
             openFolder = folderLauncher::open,
             openInClaudeDesktop = claudeDesktopLauncher::open,
         ),
@@ -780,11 +773,11 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
                     runCatching { repositoryProvisioningSource.read(config.baseRepositoryPath).providers.dockerCompose }.getOrNull()
                 }
             },
-            readStates = { worktrees -> readComposeStates(config, worktrees) },
+            readStates = { worktrees -> readComposeStates(engine, config, worktrees) },
             run = { worktreePath, action ->
                 engine.runComposeProject(config.baseRepositoryPath, worktreePath, action)
             },
-            down = { worktreePath -> composeProjectSource.down(composeProjectNameOf(config, worktreePath), removeVolumes = false) },
+            down = { worktreePath -> composeProjectSource.down(composeProjectNameOf(engine, config, worktreePath), removeVolumes = false) },
         ),
         xcode = XcodeUseCases(
             provider = {

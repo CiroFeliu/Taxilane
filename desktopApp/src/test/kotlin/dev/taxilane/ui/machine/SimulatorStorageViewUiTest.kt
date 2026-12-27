@@ -109,29 +109,29 @@ class SimulatorStorageViewUiTest {
         orphans: List<SimulatorDevice> = emptyList(),
         deleted: MutableList<List<String>> = mutableListOf(),
         started: MutableList<String> = mutableListOf(),
-    ) = MachineUseCases(
-        listDaemons = { Result.success(emptyList()) },
-        stopDaemons = { Result.failure(IllegalStateException()) },
-        listDerivedData = { Result.success(DerivedDataListing(emptyList(), null)) },
-        measureDerivedData = { _, _ -> emptyFlow() },
-        measureCompilationCache = { Result.success(null) },
-        deleteOrphanedDerivedData = { Result.success(DerivedDataDeletion()) },
-        readEmulatorStates = { _, _ -> Result.success(emptyMap()) },
-        readRunningEmulators = { Result.success(emptyMap()) },
-        startEmulator = { _, _ -> Result.failure(IllegalStateException()) },
-        stopEmulator = { _, _ -> Result.success(null) },
-        stopEmulatorSerials = { _, _ -> Result.success(emptyList()) },
-        readSimulatorStates = { _, _ -> Result.success(states) },
-        startSimulator = { _, path -> started += path; Result.failure(IllegalStateException()) },
-        stopSimulator = { _, path -> started += "stop $path"; Result.success(null) },
-        readSimulatorOrphans = { Result.success(orphans) },
-        deleteSimulators = { deleted += it; Result.success(it) },
-        readPool = { _, _, _, _ -> Result.failure(IllegalStateException()) },
-        trimGradleDaemons = { Result.success(GradleTrim(limit = null)) },
-        resourceSettings = { ResourceSettings() },
-        deleteUnusedSwiftBuilds = { Result.failure(IllegalStateException()) },
-        trimDerivedData = { quota, _, _ -> Result.success(DerivedDataTrim(quota, 0L, 0L)) },
-    )
+    ) = machineUseCases { fake ->
+        fake.listDaemons = { Result.success(emptyList()) }
+        fake.stopDaemons = { Result.failure(IllegalStateException()) }
+        fake.listDerivedData = { Result.success(DerivedDataListing(emptyList(), null)) }
+        fake.measureDerivedData = { _, _ -> emptyFlow() }
+        fake.measureCompilationCache = { Result.success(null) }
+        fake.deleteOrphanedDerivedData = { Result.success(DerivedDataDeletion()) }
+        fake.readEmulatorStates = { _, _ -> Result.success(emptyMap()) }
+        fake.readRunningEmulators = { Result.success(emptyMap()) }
+        fake.startEmulator = { _, _ -> Result.failure(IllegalStateException()) }
+        fake.stopEmulator = { _, _ -> Result.success(null) }
+        fake.stopEmulatorSerials = { _, _ -> Result.success(emptyList()) }
+        fake.readSimulatorStates = { _, _ -> Result.success(states) }
+        fake.startSimulator = { _, path -> started += path; Result.failure(IllegalStateException()) }
+        fake.stopSimulator = { _, path -> started += "stop $path"; Result.success(null) }
+        fake.readSimulatorOrphans = { Result.success(orphans) }
+        fake.deleteSimulators = { deleted += it; Result.success(it) }
+        fake.readPool = { _, _, _, _ -> Result.failure(IllegalStateException()) }
+        fake.trimGradleDaemons = { Result.success(GradleTrim(limit = null)) }
+        fake.resourceSettings = { ResourceSettings() }
+        fake.deleteUnusedSwiftBuilds = { Result.failure(IllegalStateException()) }
+        fake.trimDerivedData = { quota, _, _ -> Result.success(DerivedDataTrim(quota, 0L, 0L)) }
+    }
 
     private fun machine(
         job: Job,
