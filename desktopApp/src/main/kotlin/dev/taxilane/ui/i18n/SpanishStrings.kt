@@ -790,6 +790,8 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
     override val openInOrca = "Abrir en Orca"
     override fun agentStartedInOrca(name: String) = "\"$name\" abierto en Orca; se ha iniciado su agente en una terminal nueva"
     override fun focusedInOrca(name: String) = "\"$name\" ya tenía un agente en marcha en Orca; se ha cambiado a él"
+    override val orcaDevicesNotShown = "no se han mostrado sus dispositivos: $ORCA_DEVICES_NOT_SHOWN_REASON"
+    override fun orcaDevicesNotShownFor(aliases: List<String>) = "no se han mostrado los dispositivos de ${aliases.joinToString()}: $ORCA_DEVICES_NOT_SHOWN_REASON"
     override val openInHerdrApp = "Abrir en la app de Herdr"
     override fun openedInHerdrApp(name: String) = "\"$name\" abierto en la app de Herdr con su agente"
     override fun agentStartedInHerdrApp(name: String) = "\"$name\" estaba abierto en la app de Herdr sin agente; se ha iniciado su agente en una pestaña nueva"
@@ -1206,3 +1208,6 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
     override val composeLeftoversBlockedRemoving = "Se están eliminando los restos"
     override val composeLeftoversBlockedOnlyVolumes = "Solo quedan volúmenes"
 }
+
+private const val ORCA_DEVICES_NOT_SHOWN_REASON =
+    "el simulador está arrancado mientras hay un emulador en marcha o un dispositivo físico en uso, y Orca muestra un solo dispositivo por worktree"

@@ -44,7 +44,6 @@ import dev.taxilane.domain.model.ClaudeComputerUse
 import dev.taxilane.domain.model.OrcaComputerUse
 import dev.taxilane.domain.model.OrcaEmulatorView
 import dev.taxilane.domain.model.RunnerId
-import dev.taxilane.domain.model.RunnerOpening
 import dev.taxilane.domain.model.FetchedStartPoint
 import dev.taxilane.domain.model.MainBranch
 import dev.taxilane.domain.model.Multirepo
@@ -790,7 +789,7 @@ class TaxilaneCli(
             }
         }
         val openings = runner.openGroup(group).getOrThrow()
-        openings.forEach { opening -> opening.result.onSuccess { reportSkippedDevices(opening.path, it) } }
+        openings.forEach { opening -> opening.result.onSuccess { opened -> skippedDevicesLine(opening.path, opened)?.let { err.line(it) } } }
         if (command.json) {
             printJson(groupOpenJson(group.branch, runner.id, openings))
         } else {
@@ -1167,16 +1166,10 @@ class TaxilaneCli(
             }
         }
         val opening = runners.forCommand(command).openWorktree(config, worktree, agent, command.newSession).getOrThrow()
-        reportSkippedDevices(worktree.path, opening)
+        skippedDevicesLine(worktree.path, opening)?.let { err.line(it) }
         if (opening.runner == RunnerId.ORCA) orcaBoard.syncAfterOpen(worktree, config)
         if (command.json) printJson(openJson(worktree.path, worktree.branch, opening)) else out.line(openingLine(worktree.path, opening))
         return EXIT_OK
-    }
-
-    private fun reportSkippedDevices(path: String, opening: RunnerOpening) {
-        if (opening.devicesSkipped) {
-            err.line("taxilane: didn't show $path's devices in Orca: its emulator and simulator are both running, and Orca shows one device per worktree")
-        }
     }
 
     private suspend fun repair(command: CliCommand.Repair): Int {
@@ -1423,7 +1416,7 @@ class TaxilaneCli(
                 ).getOrThrow()
                 acquisition = started.acquisition
                 orcaView = showEmulatorInOrca(worktree.path, started.device.udid) {
-                    readEmulatorStates.runningSerial(config, worktree.path) != null
+                    engine.hasDeviceBesideSimulator(config, worktree.path)
                 }
                 started.device
             }
@@ -1559,8 +1552,8 @@ class TaxilaneCli(
     }
 
     private fun otherDeviceRunning(kind: String): String {
-        val other = if (kind == "emulator") "simulator" else "emulator"
-        return "the worktree's $other is running too, and Orca shows one device per worktree"
+        val other = if (kind == "emulator") "simulator is running too" else "emulator is running too or it holds a physical device"
+        return "the worktree's $other, and Orca shows one device per worktree"
     }
 
     private fun deviceWait(timeout: Duration): DeviceWait {
@@ -2641,7 +2634,7 @@ class TaxilaneCli(
         val name = held.device.displayName
         when (view) {
             OrcaEmulatorView.Shown -> err.line("shown $name in Orca's emulator view")
-            OrcaEmulatorView.Skipped -> err.line("taxilane: didn't show $name in Orca: the worktree's simulator is booted, and Orca would shut it down")
+            OrcaEmulatorView.Skipped -> err.line("taxilane: didn't show $name in Orca: the worktree's simulator is booted, and Orca shows one device per worktree")
             OrcaEmulatorView.Unsupported -> err.line("taxilane: Orca can't show a physical iPhone or iPad, so $name isn't shown in it")
             OrcaEmulatorView.NoTerminals -> err.line(noOrcaTerminalsLine(name))
             is OrcaEmulatorView.Failed -> err.line("taxilane: couldn't show $name in Orca: ${view.message}")
