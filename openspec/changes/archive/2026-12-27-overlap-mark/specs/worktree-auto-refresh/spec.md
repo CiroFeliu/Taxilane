@@ -22,7 +22,7 @@ The system SHALL read a project's overlaps on the first check after its worktree
 - **THEN** the next checks find its Git metadata unchanged and don't read them again
 
 ### Requirement: Limited cost of reading overlaps
-The system SHALL read the overlaps of one project at a time, and SHALL wait after a read, before the next one of the same project, the summaries interval of the refresh cadence or ten times what the last read took, whichever is longer. "Reload" SHALL make them due at the next check. Reading SHALL NOT block the interface nor delay the agent, status and device checks, and the last marks SHALL stay on screen meanwhile.
+The system SHALL read the overlaps of one project at a time, and SHALL wait after a read, before the next one of the same project, the summaries interval of the refresh cadence or ten times what the last read took up to ten minutes, whichever is longer. "Reload" SHALL make them due at the next check. Reading SHALL NOT block the interface nor delay the agent, status and device checks, and the last marks SHALL stay on screen meanwhile.
 
 #### Scenario: Agents committing continuously
 - **WHEN** the profile is Balanced and the worktrees of a shown project get a commit every 5 seconds for two minutes
@@ -39,3 +39,18 @@ The system SHALL read the overlaps of one project at a time, and SHALL wait afte
 #### Scenario: Reload
 - **WHEN** the user presses "Reload" 5 seconds after a read
 - **THEN** the overlaps are read again at the next check
+
+#### Scenario: The machine sleeps during a read
+- **WHEN** the laptop sleeps for eight hours in the middle of a read
+- **THEN** the next read of that project waits ten minutes at most
+
+### Requirement: A read of overlaps gives way
+Removing or cleaning up worktrees of a project SHALL first end the read of its overlaps in progress, which SHALL be due again afterwards. Quitting the app SHALL end the read in progress and leave none of its temporary files.
+
+#### Scenario: Removing during a read
+- **WHEN** the user removes a worktree while its project's overlaps are being read
+- **THEN** the read ends before the folder is removed
+
+#### Scenario: Quitting during a read
+- **WHEN** the user quits the app while overlaps are being read
+- **THEN** no `taxilane-overlap` folder is left in the temporary directory

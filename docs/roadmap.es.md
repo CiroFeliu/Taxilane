@@ -288,14 +288,6 @@ Quedaron fuera:
 - Una única sesión para todo el grupo, con un entorno combinado, como opción junto a un agente por repositorio.
 - El estado del pull request de cada repositorio de un grupo, que depende de la integración con GitHub en estudio.
 
-### Cambios en paralelo que no chocan
-
-`taxilane overlap` lista los archivos que varios worktrees de un repositorio cambian a la vez, y la guía pide a los agentes consultarlo antes de su pull request.
-También dice cuáles de esos archivos darían conflicto al fusionar.
-Lo que queda:
-
-- Una marca en la torre de control en cada worktree cuyos archivos cambia otro worktree, con los archivos y worktrees compartidos en su inspector.
-
 ### Pools propios
 
 Seguimiento de los pools que un repositorio declara en `.taxilane.json`:

@@ -44,6 +44,7 @@ import dev.taxilane.ui.worktree.inspector.ProvisioningSection
 import dev.taxilane.ui.worktree.inspector.ResourcesSection
 import dev.taxilane.ui.worktree.inspector.runsWithLabel
 import dev.taxilane.ui.worktree.inspector.StatusSection
+import dev.taxilane.ui.worktree.inspector.overlapNotice
 
 @Composable
 fun WorktreeDetailPane(
@@ -86,7 +87,12 @@ fun WorktreeDetailPane(
                 onDismiss = { viewModel.dismissReleaseNotices(worktree.path) },
             )
         }
-        StatusSection(status, viewModel.mainBranch?.name)
+        StatusSection(
+            status,
+            viewModel.mainBranch?.name,
+            viewModel.overlaps.sharedOf(worktree.path),
+            overlapNotice(viewModel.overlaps.state, worktree, strings),
+        )
         AgentSection(
             worktree,
             viewModel.agents,

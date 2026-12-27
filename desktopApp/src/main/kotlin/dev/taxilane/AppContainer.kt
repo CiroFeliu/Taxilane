@@ -106,8 +106,8 @@ import dev.taxilane.domain.model.HeadlessAppProcess
 import dev.taxilane.domain.model.HeadlessAppStop
 import dev.taxilane.domain.model.HerdrOpening
 import dev.taxilane.domain.model.ProjectConfig
-import dev.taxilane.domain.model.ProvisionDrift
 import dev.taxilane.domain.model.WorktreeEnvironment
+import dev.taxilane.domain.model.WorktreeOverlap
 import dev.taxilane.domain.model.SimulatorDevice
 import dev.taxilane.domain.model.SimulatorRuntime
 import dev.taxilane.domain.model.Worktree
@@ -140,7 +140,6 @@ import dev.taxilane.domain.usecase.ListWorktreesUseCase
 import dev.taxilane.domain.usecase.MeasureWorktreeSizeUseCase
 import dev.taxilane.domain.usecase.ReadGitMetadataFingerprintUseCase
 import dev.taxilane.domain.usecase.ReadWorktreeStatusUseCase
-import dev.taxilane.domain.usecase.ProvisionResult
 import dev.taxilane.domain.usecase.ReleasedResources
 import dev.taxilane.domain.usecase.DeleteBranchUseCase
 import dev.taxilane.domain.usecase.RemoveWorktreeUseCase
@@ -183,6 +182,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
     val files = TaxilaneFiles(hostEnvironment.home)
     private val settingsFile = JsonSettingsFile(files.settings)
     private val environmentCache = WorktreeEnvironmentCache()
+    private val endedOnExit = WorkEndedOnExit()
     private val hostPorts = hostEnginePorts(hostEnvironment, files, settingsFile, sdkRepository = { hostEnvironment.home }, shareDeviceStates = true)
     val projectRepository = ReportingProjectRepository(hostPorts.projectRepository)
 
@@ -682,6 +682,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         resolveMainBranch = project.resolveMainBranch,
         resolveRecordedBases = { project.resolveRecordedBases() },
         readStatus = engine.readWorktreeStatus,
+        readOverlap = { worktrees -> endedOnExit.run { project.readOverlap(worktrees) } },
         cleanUp = project.cleanUp,
         detectAgents = { worktrees -> detectSessions(listOf(AgentSearch(config.agents.map { it.agentCommand }, worktrees))) },
         measureSize = MeasureWorktreeSizeUseCase(fileManager),
@@ -838,6 +839,7 @@ data class WorktreeUseCases(
     val resolveMainBranch: ResolveMainBranchUseCase,
     val resolveRecordedBases: suspend () -> Result<Map<String, MainBranch>> = { Result.success(emptyMap()) },
     val readStatus: ReadWorktreeStatusUseCase,
+    val readOverlap: suspend (List<Worktree>) -> Result<WorktreeOverlap> = { Result.success(WorktreeOverlap(emptyList(), emptyList())) },
     val cleanUp: CleanUpWorktreesUseCase,
     val detectAgents: suspend (List<Worktree>) -> AgentDetection,
     val measureSize: MeasureWorktreeSizeUseCase,
@@ -861,18 +863,6 @@ data class WorktreeUseCases(
     val headlessApp: HeadlessAppUseCases = HeadlessAppUseCases.NONE,
     val home: String = "",
 )
-
-class ProvisioningUseCases(
-    val check: suspend (String) -> Result<List<ProvisionDrift>>,
-    val provision: suspend (String) -> Result<ProvisionResult>,
-) {
-    companion object {
-        val NONE = ProvisioningUseCases(
-            check = { Result.success(emptyList()) },
-            provision = { Result.success(ProvisionResult(emptyList())) },
-        )
-    }
-}
 
 class ReleaseResourcesUseCases(
     val plan: suspend (Worktree, List<Worktree>) -> WorktreeResourcePlan,

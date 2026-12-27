@@ -32,9 +32,9 @@ Also observed: `git diff --name-only <commit>` rewrites the worktree's `index` w
 
 ### When it is read
 
-`ProjectWorktrees.readStatuses`, the single point every status re-read goes through, marks the project's overlaps as stale. At the end of each check, `WorktreeBoard` hands the shown, idle projects to `OverlapReads`, which reads those that are stale and whose wait has passed.
+`ProjectWorktrees.readStatuses`, the single point every status re-read goes through, marks the project's overlaps as stale. At the start of each check, `WorktreeBoard` hands the shown, idle projects to `OverlapReads`, which picks among those that are stale and whose wait has passed. At the start, because a project whose metadata just changed is busy reloading by the end of the check, and one that changes all the time would never be read.
 
-- The wait is `max(cadence.summaries, 10 × last read)`, counted from the end of the read. The first term reuses an interval that already follows the profile and the battery. The second one keeps a huge repository from reading back to back.
+- The wait is `max(cadence.summaries, min(10 × last read, 10 min))`, counted from the end of the read. The cap is for a machine that sleeps during a read, whose time asleep would count as reading. The first term reuses an interval that already follows the profile and the battery. The second one keeps a huge repository from reading back to back.
 - The stale flag is cleared before reading, so a change that arrives meanwhile causes another read.
 - "Reload" also clears the wait.
 
@@ -42,7 +42,13 @@ Discarded: reading on every check (cost above); a fixed timer (spends CPU with n
 
 ### Where it runs
 
-`OverlapReads` launches one coroutine in the board's scope that goes through the due projects in order, and does nothing if it is already running. The check doesn't wait for it. The use case runs under `withContext(ioDispatcher)`, because it reads `.taxilane.json` and groups the files outside the executor's own dispatcher. Only the final assignment touches Compose state.
+`OverlapReads` starts at most one read per check, in the board's scope, of the due project that has waited longest, and none while one is running. A queue would go on after the window is minimized. The check doesn't wait for it. The use case runs under `withContext(ioDispatcher)`, because it reads `.taxilane.json` and groups the files outside the executor's own dispatcher. Only the final assignment touches Compose state.
+
+A read keeps Git processes running in the worktrees' folders and a temporary repository on disk. So removing and cleaning up cancel it and wait for it first (on Windows a folder in use can't be deleted), and `WorkEndedOnExit` does the same from a JVM shutdown hook, for three seconds at most.
+
+### Which files changed
+
+`git diff --name-only` with `diff.autoRefreshIndex=false` also lists files whose date changed and whose content didn't. `--numstat` compares the content and leaves them out, and still lists binary files and mode changes.
 
 ### Shared or conflicting
 
@@ -64,7 +70,7 @@ The mark distinguishes them. Sharing a file is common and usually harmless; a co
 
 ### File length caps
 
-New code goes in its own files: `OverlapReads.kt`, `ProjectOverlaps.kt`, `OverlapMark.kt`, `inspector/SharedFiles.kt` and `OverlapStrings`, delegated as `XcodeStrings` is. The capped files only get the hooks:
+New code goes in its own files: `OverlapReads.kt`, `ProjectOverlaps.kt`, `OverlapMark.kt`, `inspector/SharedFiles.kt` and `OverlapStrings`, which `Strings` exposes as `overlapTexts` so its own declaration doesn't change in the detekt baseline. The capped files only get the hooks:
 
 - `AppContainer.kt` is at its cap. `ProvisioningUseCases` moves to a file of its own, in the same package, to make room for `readOverlap`, and the cap is lowered. It's a small move because another change is working in that file.
 - `WorktreeBoard.kt` is at its cap. `folderName` and `Worktree.displayName` move to `WorktreeNames.kt`, and the cap is lowered if it applies.

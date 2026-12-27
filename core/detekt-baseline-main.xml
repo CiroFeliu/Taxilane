@@ -271,8 +271,6 @@
     <ID>ReturnCount:WorktreeOverview.kt:fun activityDate: ActivityDate?</ID>
     <ID>ReturnCount:WorktreeOverview.kt:fun isInactive: Boolean</ID>
     <ID>ReturnCount:WorktreeOverview.kt:fun worktreeActivity: Activity</ID>
-    <ID>SpreadOperator:ReadWorktreeOverlapUseCase.kt:ReadWorktreeOverlapUseCase$(worktree, "diff", "--name-only", "--no-renames", "-z", mergeBase.stdout.trim(), *pathspecs.toTypedArray())</ID>
-    <ID>SpreadOperator:ReadWorktreeOverlapUseCase.kt:ReadWorktreeOverlapUseCase$(worktree, "ls-files", "--others", "--exclude-standard", "-z", *pathspecs.toTypedArray())</ID>
     <ID>SwallowedException:AdbPhysicalDevices.kt:AdbPhysicalDevices$error: CommandExecutionException.TimedOut</ID>
     <ID>SwallowedException:AvdFolders.kt:AvdFolders$error: CommandExecutionException</ID>
     <ID>SwallowedException:AvdFolders.kt:AvdFolders$error: IOException</ID>

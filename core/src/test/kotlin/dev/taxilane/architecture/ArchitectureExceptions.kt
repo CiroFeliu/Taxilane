@@ -35,7 +35,7 @@ val FILE_LENGTH_CAPS: Map<String, Int> = mapOf(
     cli("CommandJson.kt") to 948,
     cli("TaxilaneCli.kt") to 3090,
     core("domain/model/WorktreeError.kt") to 456,
-    desktop("AppContainer.kt") to 985,
+    desktop("AppContainer.kt") to 975,
     desktop("main.kt") to 453,
     desktop("ui/machine/MachineResources.kt") to 948,
     desktop("ui/projectconfig/ProjectConfigViewModel.kt") to 811,

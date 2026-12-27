@@ -887,7 +887,7 @@ La rama de la que parte una rama nueva se registra en la configuración de Git d
 
 ### `ReadWorktreeOverlapUseCase`
 
-Encuentra los archivos que más de un worktree cambia respecto a su propia base y predice si fusionar esos worktrees daría conflicto. La lista sale de un `git merge-base`, un `git diff --name-only` y un `git ls-files --others` por worktree. La predicción (`OverlapMergeForecaster`) fusiona cada par de worktrees que comparte un archivo, en una carpeta temporal:
+Encuentra los archivos que más de un worktree cambia respecto a su propia base y predice si fusionar esos worktrees daría conflicto. La lista sale de un `git merge-base`, un `git diff --numstat` y un `git ls-files --others` por worktree; `diff.autoRefreshIndex=false` evita que `git diff` reescriba el índice del worktree, y `--numstat` deja fuera los archivos tocados sin cambios. La predicción (`OverlapMergeForecaster`) fusiona cada par de worktrees que comparte un archivo, en una carpeta temporal:
 
 1. Un repositorio bare vacío toma prestados los objetos del real mediante `objects/info/alternates`. No tiene atributos ni configuración, así que no se ejecuta ningún driver de fusión y toda fusión es la de texto de Git.
 2. Cada worktree se convierte en un commit temporal: se copia su índice, y `git add --all`, `git write-tree` y `git commit-tree` trabajan sobre la copia, con los objetos nuevos en la carpeta temporal y sin hooks. Así cuentan los cambios sin commit y los archivos nuevos.
@@ -895,6 +895,8 @@ Encuentra los archivos que más de un worktree cambia respecto a su propia base 
 4. `git check-attr merge` y `merge.default` (`MergeAttributes`) dicen por qué archivos no puede responder la fusión de texto: con un driver no se puede saber, y con el atributo desactivado o `binary` dos cambios distintos son un conflicto.
 
 `MergeForecast` es `Clean`, `Conflict` o uno de los motivos de `Unknown`: `GitTooOld` (anterior a la 2.38), `MergeDriver`, `MovedOnOneSide` y `Failed`. Un fallo se queda en su par y nunca oculta la lista de archivos.
+
+`WorktreeOverlap.sharedByWorktree()` convierte el resultado en lo que comparte cada worktree y con quién, cada archivo con la respuesta de ese par y los conflictos primero. Lo usan la marca y el detalle de la app de escritorio.
 
 ### `ResolveStartPointUseCase`
 

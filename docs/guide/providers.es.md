@@ -320,6 +320,7 @@ El perfil de capacidad también decide cada cuánto refresca la app de escritori
 | Automático | Equilibrado con 16 GB de memoria o más, Ligero por debajo | | | | |
 
 - "En segundo plano" quiere decir que la ventana está visible pero el foco lo tiene otra app u otra ventana; una vista de máquina mostrada no se refresca entonces más a menudo que los worktrees. Al dar el foco a la ventana se refrescan en el momento los estados y los agentes.
+- Las marcas de archivos compartidos entre worktrees se vuelven a leer solo tras un cambio, y esperan al menos el intervalo de los resúmenes entre dos lecturas de un proyecto.
 - Mientras la ventana está minimizada, en la bandeja o la app está oculta, no se refresca nada por temporizador, salvo recortar los daemons de Gradle a su límite al ritmo de los resúmenes.
 - Con **Automático**, un Mac que funciona con batería usa la cadencia Ligero y vuelve a la suya al enchufarlo; la fuente de alimentación se consulta como mucho una vez por minuto, solo mientras la ventana se muestra. Windows y Linux no la consultan y cuentan como enchufados.
 - Ligar la cadencia de refresco a los perfiles de capacidad es **provisional**: reutiliza una elección que ya existe en lugar de añadir un ajuste, y se revisará cuando se replanteen los Ajustes (ver la [hoja de ruta](../roadmap.es.md)).

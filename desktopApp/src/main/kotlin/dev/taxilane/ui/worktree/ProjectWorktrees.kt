@@ -110,6 +110,7 @@ class ProjectWorktrees(
 
     fun baseOf(worktree: Worktree): Result<MainBranch?> = recordedBases.baseOf(worktree.branch, mainBranch)
     private val statusReadPermits = Semaphore(MAX_PARALLEL_STATUS_READS)
+    val overlaps = ProjectOverlaps({ useCases.readOverlap(worktrees) }, clock, ioDispatcher)
 
     var agents by mutableStateOf<Map<String, List<RunningAgent>>?>(null)
         private set
@@ -278,6 +279,7 @@ class ProjectWorktrees(
 
     fun refresh(remeasureSizes: Boolean = false) {
         if (isCreating) return
+        if (remeasureSizes) overlaps.readSoon()
         val generation = ++listGeneration
         isLoading = true
         lastReadAt = clock()
@@ -450,6 +452,7 @@ class ProjectWorktrees(
     }
 
     private fun readStatuses(generation: Int, listed: List<Worktree>, knownMainBranch: MainBranch?) {
+        overlaps.markStale()
         scope.launch {
             val resolved = knownMainBranch ?: useCases.resolveMainBranch().getOrNull()
             if (!recordedBases.read { generation == listGeneration }) return@launch
@@ -788,6 +791,7 @@ class ProjectWorktrees(
         scope.launch {
             isRemoving = true
             try {
+                overlaps.stopReading()
                 val resources = useCases.releaseResources.plan(worktree, worktrees)
                 useCases.remove(worktree.path, branchToDelete, force, downComposeProject = useCases.compose.provider() != null)
                     .onSuccess { removal ->
@@ -1114,6 +1118,7 @@ class ProjectWorktrees(
         isCleaningUp = true
         var cleanedUp: WorktreeSuccess.CleanedUp? = null
         try {
+            overlaps.stopReading()
             val daemonsBefore = if (stopDaemons) useCases.gradle.listDaemons(listed).getOrNull().orEmpty() else emptyList()
             val mavenDaemonsBefore = if (stopMavenDaemons) useCases.maven.listDaemons(listed).getOrNull().orEmpty() else emptyList()
             val downCompose = isComposeRepository && options.downComposeProjects

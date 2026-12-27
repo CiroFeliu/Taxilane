@@ -38,6 +38,16 @@ class EveryTextTest {
     }
 
     @Test
+    fun `every overlap text has content in every language and shows the values it is given`() {
+        val problems = OverlapStrings::class.declaredMemberFunctions.flatMap { function ->
+            TextSamples.combinations(function.valueParameters()).flatMap { arguments -> problemsOf(function, arguments) { it.overlapTexts } }
+        }
+
+        assertEquals(emptyList(), problems)
+        assertTrue(languages.none { it.overlapTexts.wouldConflict.isBlank() })
+    }
+
+    @Test
     fun `every text function can be sampled`() {
         val unsampled = (Strings::class.declaredMemberFunctions + XcodeStrings::class.declaredMemberFunctions + LegacyMigrationStrings::class.declaredMemberFunctions)
             .filter { function -> function.valueParameters().any { TextSamples.of(it) == null } }
@@ -73,8 +83,8 @@ class EveryTextTest {
     private fun sampledFunctions() =
         (Strings::class.declaredMemberFunctions + XcodeStrings::class.declaredMemberFunctions + LegacyMigrationStrings::class.declaredMemberFunctions).filter { it.name !in describedByEveryErrorTest }
 
-    private fun problemsOf(function: KFunction<*>, arguments: List<Any?>): List<String> = languages.flatMap { strings ->
-        val text = function.call(strings, *arguments.toTypedArray()) as String?
+    private fun problemsOf(function: KFunction<*>, arguments: List<Any?>, receiver: (Strings) -> Any = { it }): List<String> = languages.flatMap { strings ->
+        val text = function.call(receiver(strings), *arguments.toTypedArray()) as String?
         val label = "${strings.language} ${function.name}$arguments"
         when {
             function.name to arguments in emptySummaries -> emptyList()

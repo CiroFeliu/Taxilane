@@ -887,7 +887,7 @@ The branch a new branch starts from is recorded in the repository's Git config a
 
 ### `ReadWorktreeOverlapUseCase`
 
-Finds the files that more than one worktree changes against its own base, and forecasts whether merging those worktrees would conflict. The list comes from one `git merge-base`, `git diff --name-only` and `git ls-files --others` per worktree. The forecast (`OverlapMergeForecaster`) merges each pair of worktrees that shares a file, in a temporary folder:
+Finds the files that more than one worktree changes against its own base, and forecasts whether merging those worktrees would conflict. The list comes from one `git merge-base`, `git diff --numstat` and `git ls-files --others` per worktree; `diff.autoRefreshIndex=false` keeps `git diff` from rewriting the worktree's index, and `--numstat` leaves out files touched without changes. The forecast (`OverlapMergeForecaster`) merges each pair of worktrees that shares a file, in a temporary folder:
 
 1. An empty bare repository borrows the real one's objects through `objects/info/alternates`. It has no attributes and no configuration, so no merge driver runs and every merge is Git's text merge.
 2. Each worktree becomes a temporary commit: its index is copied, and `git add --all`, `git write-tree` and `git commit-tree` run on the copy, with the new objects and no hooks in the temporary folder. This is how uncommitted changes and new files count.
@@ -895,6 +895,8 @@ Finds the files that more than one worktree changes against its own base, and fo
 4. `git check-attr merge` and `merge.default` (`MergeAttributes`) tell which files the text merge can't answer for: a driver makes the answer unknown, and an unset or `binary` attribute makes two different changes a conflict.
 
 `MergeForecast` is `Clean`, `Conflict` or one of the `Unknown` reasons: `GitTooOld` (below 2.38), `MergeDriver`, `MovedOnOneSide` and `Failed`. A failure stays in its pair and never hides the list of files.
+
+`WorktreeOverlap.sharedByWorktree()` turns the result into what each worktree shares and with whom, each file with the answer of that pair and the conflicts first. The desktop app's mark and detail use it.
 
 ### `ResolveStartPointUseCase`
 

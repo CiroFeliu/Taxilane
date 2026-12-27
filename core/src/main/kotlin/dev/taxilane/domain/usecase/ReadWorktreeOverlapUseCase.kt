@@ -1,5 +1,6 @@
 package dev.taxilane.domain.usecase
 
+import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.executor.CommandResult
 import dev.taxilane.domain.executor.CommandTimeouts
 import dev.taxilane.domain.executor.ShellCommandExecutor
@@ -18,6 +19,8 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+
+private val KEEP_INDEX = listOf("-c", "diff.autoRefreshIndex=false")
 
 class ReadWorktreeOverlapUseCase(
     private val config: ProjectConfig,
@@ -43,7 +46,7 @@ class ReadWorktreeOverlapUseCase(
             worktrees.filterNot { it.isBare }.map { worktree ->
                 async {
                     val base = worktree.branch?.let(recordedBases::get) ?: mainBranch
-                    permits.withPermit { changesOf(worktree, base, pathspecs) }
+                    permits.withPermit { changesOrFailureOf(worktree, base, pathspecs) }
                 }
             }.awaitAll()
         }
@@ -67,18 +70,27 @@ class ReadWorktreeOverlapUseCase(
         }
         if (worktree.isPrunable) return skip(OverlapSkipReason.PRUNABLE, null)
         if (base == null) return skip(OverlapSkipReason.NO_BASE, null)
-        val mergeBase = git(worktree, "merge-base", base.ref, "HEAD")
+        val mergeBase = git(worktree, listOf("merge-base", base.ref, "HEAD"))
         if (!mergeBase.isSuccess) return skip(OverlapSkipReason.READ_FAILED, failureDetail(mergeBase))
-        val tracked = git(worktree, "diff", "--name-only", "--no-renames", "-z", mergeBase.stdout.trim(), *pathspecs.toTypedArray())
+        val tracked = git(worktree, KEEP_INDEX + listOf("diff", "--numstat", "--no-renames", "-z", mergeBase.stdout.trim()) + pathspecs)
         if (!tracked.isSuccess) return skip(OverlapSkipReason.READ_FAILED, failureDetail(tracked))
-        val untracked = git(worktree, "ls-files", "--others", "--exclude-standard", "-z", *pathspecs.toTypedArray())
+        val untracked = git(worktree, listOf("ls-files", "--others", "--exclude-standard", "-z") + pathspecs)
         if (!untracked.isSuccess) return skip(OverlapSkipReason.READ_FAILED, failureDetail(untracked))
-        val files = (nulSeparated(tracked.stdout) + nulSeparated(untracked.stdout)).toSortedSet()
+        val files = (nulSeparated(tracked.stdout).map(::numstatPath) + nulSeparated(untracked.stdout)).toSortedSet()
         return WorktreeChanges.Changed(OverlapWorktree(worktree.path, worktree.branch, base.name), files)
     }
 
-    private suspend fun git(worktree: Worktree, vararg args: String): CommandResult =
-        executor.executeWithin(listOf("git", *args), CommandTimeouts.GIT_READ, workingDirectory = worktree.path)
+    private suspend fun changesOrFailureOf(worktree: Worktree, base: MainBranch?, pathspecs: List<String>): WorktreeChanges =
+        try {
+            changesOf(worktree, base, pathspecs)
+        } catch (error: CommandExecutionException) {
+            WorktreeChanges.Skipped(SkippedWorktree(worktree.path, worktree.branch, OverlapSkipReason.READ_FAILED, error.message))
+        }
+
+    private fun numstatPath(entry: String): String = entry.split('\t', limit = NUMSTAT_FIELDS).last()
+
+    private suspend fun git(worktree: Worktree, arguments: List<String>): CommandResult =
+        executor.executeWithin(listOf("git") + arguments, CommandTimeouts.GIT_READ, workingDirectory = worktree.path)
 
     private sealed interface WorktreeChanges {
         data class Changed(val worktree: OverlapWorktree, val files: Set<String>) : WorktreeChanges
@@ -87,6 +99,7 @@ class ReadWorktreeOverlapUseCase(
 
     private companion object {
         const val MAX_CONCURRENT_READS = 8
+        const val NUMSTAT_FIELDS = 3
         const val EXCLUDE_GLOB = ":(exclude,glob)"
     }
 }

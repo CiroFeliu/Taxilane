@@ -31,6 +31,7 @@ import dev.taxilane.domain.usecase.GitFailureCause
 import dev.taxilane.domain.model.PodsInstallReason
 
 interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
+    val overlapTexts: OverlapStrings
     val language: AppLanguage
     val languageName: String
 

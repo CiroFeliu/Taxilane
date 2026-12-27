@@ -106,6 +106,7 @@ data class GitCell(
     val secondLineTooltip: String?,
     val unavailableTooltip: String?,
     val notPushed: Boolean = false,
+    val overlap: OverlapMark? = null,
 )
 
 data class TimeCell(val activity: String?, val isLocked: Boolean, val compactActivity: String? = activity)
@@ -178,6 +179,7 @@ fun worktreeRowModel(
     desktopTurn: WorktreeDesktopTurn? = null,
     headlessApp: HeadlessAppProcess? = null,
     agentsReadAt: Instant? = null,
+    overlap: OverlapMark? = null,
 ): WorktreeRowModel {
     val loaded = (status as? WorktreeStatusState.Loaded)?.status
     val kind = worktreeActivity(worktree, loaded, agents, now, inactiveAfter).badgeKind()
@@ -185,7 +187,7 @@ fun worktreeRowModel(
         badge = kind.badge(strings),
         execution = executionCell(agents, agentsReadAt, now, desktopTurn, emulator, simulator, headlessApp, strings, clickToFocus = true),
         name = nameCell(worktree, origin, projectName, strings).copy(groupTag = groupTag, label = label),
-        git = gitCell(status, loaded, mainBranchName, strings),
+        git = gitCell(status, loaded, mainBranchName, strings).copy(overlap = overlap),
         time = activityDate(worktree, loaded).let { date ->
             TimeCell(
                 activity = date?.let { activityLabel(it, now, strings) },
