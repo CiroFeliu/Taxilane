@@ -17,6 +17,7 @@ import dev.taxilane.domain.model.OrcaOutcome
 import dev.taxilane.domain.model.OrcaRepo
 import dev.taxilane.domain.model.OrcaTerminal
 import dev.taxilane.domain.model.OrcaWorktree
+import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.WorktreeError
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -45,7 +46,22 @@ class OpenGroupInOrcaUseCaseTest {
 
     private suspend fun group() = DetectGroupsUseCase(world.git)(world.members()).groups.single()
 
-    private suspend fun openGroup(orca: FakeOrcaClient) = OpenGroupInOrcaUseCase(orca, resolveEnvironment, orcaLauncher(orca), usesPowerShell = false)(group())
+    private suspend fun openGroup(
+        orca: FakeOrcaClient,
+        runningEmulator: suspend (ProjectConfig, String) -> String? = { _, _ -> null },
+        runningSimulator: suspend (ProjectConfig, String) -> String? = { _, _ -> null },
+        heldPhysicalDevice: suspend (String) -> String? = { null },
+    ) = OpenGroupInOrcaUseCase(
+        orca,
+        resolveEnvironment,
+        orcaLauncher(orca),
+        usesPowerShell = false,
+        devices = OrcaDeviceLookups(
+            runningEmulator = runningEmulator,
+            runningSimulator = runningSimulator,
+            heldPhysicalDevice = heldPhysicalDevice,
+        ),
+    )(group())
 
     private fun openAgent(orca: FakeOrcaClient) =
         OpenMultirepoAgentInOrcaUseCase(orca, orcaLauncher(orca, samePath = samePath))
@@ -70,18 +86,14 @@ class OpenGroupInOrcaUseCaseTest {
     fun `a member with a running emulator gets it shown by its own repository's lookup`() = runTest {
         val orca = FakeOrcaClient()
         val lookups = mutableListOf<Pair<String, String>>()
-        val open = OpenGroupInOrcaUseCase(
+
+        val openings = openGroup(
             orca,
-            resolveEnvironment,
-            orcaLauncher(orca),
-            usesPowerShell = false,
             runningEmulator = { config, path ->
                 lookups += config.baseRepositoryPath to path
                 "emulator-5556".takeIf { config.baseRepositoryPath == world.appBase }
             },
-        )
-
-        val openings = open(group()).getOrThrow()
+        ).getOrThrow()
 
         assertEquals(listOf(world.appBase to appTask, world.apiBase to apiTask), lookups)
         assertEquals(listOf(appTask to "emulator-5556"), orca.attachedEmulators)
@@ -91,18 +103,40 @@ class OpenGroupInOrcaUseCaseTest {
     @Test
     fun `a member with a booted simulator gets it shown by its own repository's lookup`() = runTest {
         val orca = FakeOrcaClient()
-        val open = OpenGroupInOrcaUseCase(
-            orca,
-            resolveEnvironment,
-            orcaLauncher(orca),
-            usesPowerShell = false,
-            runningSimulator = { config, _ -> SIMULATOR_UDID.takeIf { config.baseRepositoryPath == world.apiBase } },
-        )
 
-        val openings = open(group()).getOrThrow()
+        val openings = openGroup(orca, runningSimulator = { config, _ -> SIMULATOR_UDID.takeIf { config.baseRepositoryPath == world.apiBase } }).getOrThrow()
 
         assertEquals(listOf(apiTask to SIMULATOR_UDID), orca.attachedEmulators)
         assertEquals(listOf(null, SIMULATOR_UDID), openings.map { it.result.getOrThrow().simulator })
+    }
+
+    @Test
+    fun `only the member that holds a physical device gets it shown, in place of its running emulator`() = runTest {
+        val orca = FakeOrcaClient()
+
+        val openings = openGroup(
+            orca,
+            runningEmulator = { _, _ -> "emulator-5556" },
+            heldPhysicalDevice = { path -> "R5CT10ABCDE".takeIf { path == appTask } },
+        ).getOrThrow().map { it.result.getOrThrow() }
+
+        assertEquals(listOf(appTask to "R5CT10ABCDE", apiTask to "emulator-5556"), orca.attachedEmulators)
+        assertEquals(listOf("R5CT10ABCDE", null), openings.map { it.physicalDevice })
+        assertEquals(listOf(null, "emulator-5556"), openings.map { it.emulator })
+    }
+
+    @Test
+    fun `a member with a held physical device and a booted simulator gets neither shown`() = runTest {
+        val orca = FakeOrcaClient()
+
+        val openings = openGroup(
+            orca,
+            runningSimulator = { config, _ -> SIMULATOR_UDID.takeIf { config.baseRepositoryPath == world.appBase } },
+            heldPhysicalDevice = { path -> "R5CT10ABCDE".takeIf { path == appTask } },
+        ).getOrThrow().map { it.result.getOrThrow() }
+
+        assertTrue(orca.attachedEmulators.isEmpty())
+        assertEquals(listOf(true, false), openings.map { it.devicesSkipped })
     }
 
     @Test

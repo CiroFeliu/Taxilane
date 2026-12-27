@@ -75,9 +75,11 @@ class OpenWorktreeInOrcaUseCaseTest {
         ResolveWorktreeEnvironmentUseCase(gitExecutor, source, FakeEnvironmentStateStore(), FakePortProbe(), trust = FakeRepositoryTrust(approvesEverything = true)),
         orcaLauncher(orca, ClaudeSessionNaming(registry, isClaudeProcessAlive = { true }, processEnvironment = environment), samePath = samePath),
         usesPowerShell = usesPowerShell,
-        runningEmulator = runningEmulator,
-        runningSimulator = runningSimulator,
-        heldPhysicalDevice = heldPhysicalDevice,
+        devices = OrcaDeviceLookups(
+            runningEmulator = { _, path -> runningEmulator(path) },
+            runningSimulator = { _, path -> runningSimulator(path) },
+            heldPhysicalDevice = heldPhysicalDevice,
+        ),
     )
 
     @Test
@@ -326,6 +328,7 @@ class OpenWorktreeInOrcaUseCaseTest {
             ResolveWorktreeEnvironmentUseCase(gitExecutor, provisioning(), FakeEnvironmentStateStore(), FakePortProbe(), trust = FakeRepositoryTrust(approvesEverything = true)),
             orcaLauncher(orca, samePath = { first, second -> canonical(first) == canonical(second) }),
             usesPowerShell = false,
+            devices = OrcaDeviceLookups(runningEmulator = { _, _ -> null }, runningSimulator = { _, _ -> null }, heldPhysicalDevice = { null }),
         )(tmpTask, sessionName = "main-repo-task-8").getOrThrow()
 
         assertTrue(orca.addedRepos.isEmpty())

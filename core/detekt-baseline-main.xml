@@ -68,9 +68,7 @@
     <ID>LongParameterList:LocalToolDetector.kt:LocalToolDetector</ID>
     <ID>LongParameterList:MigrateLegacyLeftoversUseCase.kt:LegacyMigrationSteps</ID>
     <ID>LongParameterList:NotificationPorts.kt:fun notificationPorts: NotificationPorts</ID>
-    <ID>LongParameterList:OpenWorktreeInOrcaUseCase.kt:OpenWorktreeInOrcaUseCase</ID>
     <ID>LongParameterList:OrcaAgentLauncher.kt:OrcaAgentLauncher$suspend fun start: OrcaOpening</ID>
-    <ID>LongParameterList:OrcaAgentRunner.kt:OrcaAgentRunner</ID>
     <ID>LongParameterList:OrcaWorktreeSync.kt:OrcaWorktreeSync$private suspend fun updateFor: OrcaWorktreeUpdate</ID>
     <ID>LongParameterList:PendingAgentNotifications.kt:PendingAgentNotifications</ID>
     <ID>LongParameterList:PhysicalDeviceUseCases.kt:PhysicalDeviceLedger</ID>
