@@ -3,7 +3,6 @@ package dev.taxilane.domain.usecase
 import dev.taxilane.domain.io.OrcaClient
 import dev.taxilane.domain.model.AgentLaunchConfig
 import dev.taxilane.domain.model.EnvironmentCommand
-import dev.taxilane.domain.model.HostOs
 import dev.taxilane.domain.model.OrcaOpening
 import dev.taxilane.domain.model.OrcaWorkspace
 import dev.taxilane.domain.model.ProjectConfig
@@ -17,10 +16,8 @@ class OpenWorktreeInOrcaUseCase(
     private val orca: OrcaClient,
     private val resolveEnvironment: ResolveWorktreeEnvironmentUseCase,
     private val launcher: OrcaAgentLauncher,
-    private val usesPowerShell: Boolean = HostOs.current().isWindows,
-    private val runningEmulator: suspend (String) -> String? = { null },
-    private val runningSimulator: suspend (String) -> String? = { null },
-    private val heldPhysicalDevice: suspend (String) -> String? = { null },
+    private val usesPowerShell: Boolean,
+    private val devices: OrcaDeviceLookups,
 ) {
     suspend operator fun invoke(
         worktree: Worktree,
@@ -45,9 +42,9 @@ class OpenWorktreeInOrcaUseCase(
     }
 
     private suspend fun showRunningDevice(workspace: OrcaWorkspace, worktreePath: String): ShownDevices {
-        val serial = runSuspendCatching { runningEmulator(worktreePath) }.getOrNull()
-        val udid = runSuspendCatching { runningSimulator(worktreePath) }.getOrNull()
-        val physical = runSuspendCatching { heldPhysicalDevice(worktreePath) }.getOrNull()
+        val serial = runSuspendCatching { devices.runningEmulator(config, worktreePath) }.getOrNull()
+        val udid = runSuspendCatching { devices.runningSimulator(config, worktreePath) }.getOrNull()
+        val physical = runSuspendCatching { devices.heldPhysicalDevice(worktreePath) }.getOrNull()
         return when {
             udid != null && (serial != null || physical != null) -> ShownDevices(skipped = true)
             physical != null -> ShownDevices(physicalDevice = attached(workspace, physical))

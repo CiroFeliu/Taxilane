@@ -95,8 +95,6 @@ val USE_CASE_DEFAULT_EXCEPTIONS: Map<String, Int> = mapOf(
     "ListWorktreesUseCase" to 1,
     "MeasureDerivedDataUseCase" to 3,
     "MeasureWorktreeSizeUseCase" to 1,
-    "OpenGroupInOrcaUseCase" to 3,
-    "OpenWorktreeInOrcaUseCase" to 4,
     "PrepareWorktreeEnvironmentUseCase" to 4,
     "ProvisionWorktreeUseCase" to 4,
     "ReadAgentActivityUseCase" to 2,
