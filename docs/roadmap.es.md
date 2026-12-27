@@ -135,8 +135,7 @@ Taxilane 1.0.0 mantiene los nombres de ShogunAi hasta el 10 de enero de 2027, y 
 
 ### Robustez
 
-- Reconocer una rama mergeada por squash cuyas líneas su destino volvió a cambiar después, o cuyos conflictos se resolvieron de otra forma que en la rama, por ejemplo preguntando a GitHub si su pull request se mergeó.
-  Los merges por squash y rebase cuyos cambios el destino aún contiene ya se detectan, también junto con otras ramas.
+- Reconocer una pull request mergeada en servicios distintos de GitHub, como GitLab, cuando el destino volvió a cambiar sus líneas o sus conflictos se resolvieron de otra forma.
 - Encontrar la causa raíz de los errores que cerraban la ventana de Preferencias, a partir de las entradas que el aislamiento deja ahora en el registro de diagnóstico, y del crash nativo visto en otra máquina que dejó un informe de diagnóstico vacío.
 - Comprobar en un Windows real que borrar y limpiar worktrees con salidas de build de más de 260 caracteres de profundidad funciona ahora (el soporte de rutas largas de Git y el borrado del resto solo están cubiertos con pruebas con dobles).
 - Sacar del hilo de la interfaz los puertos por proyecto de `ProjectWorktrees` que aún se ejecutan en el dispatcher de quien los llama (estados de emuladores y simuladores, puertos, liberar recursos), como ya hacen las vistas de la máquina.

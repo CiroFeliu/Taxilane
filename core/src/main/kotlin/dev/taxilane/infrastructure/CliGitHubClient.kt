@@ -4,12 +4,15 @@ import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.executor.CommandTimeouts
 import dev.taxilane.domain.executor.ShellCommandExecutor
 import dev.taxilane.domain.io.GitHubClient
+import dev.taxilane.domain.model.MergedPullRequest
+import dev.taxilane.domain.model.isObjectId
 import dev.taxilane.domain.model.runSuspendCatching
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 
 class CliGitHubClient(
@@ -26,6 +29,23 @@ class CliGitHubClient(
         val output = run(directory, listOf("issue", "view", number.toString(), "--json", "number"))
         return (output as? JsonObject)?.number() == number
     }
+
+    override suspend fun mergedPullRequests(directory: String, branch: String): List<MergedPullRequest>? {
+        val output = run(
+            directory,
+            listOf("pr", "list", "--head", branch, "--state", "merged", "--limit", "10", "--json", "headRefOid,commits,mergeCommit"),
+        )
+        return (output as? JsonArray)?.mapNotNull { (it as? JsonObject)?.mergedPullRequest() }
+    }
+
+    private fun JsonObject.mergedPullRequest(): MergedPullRequest? {
+        val mergeCommit = (this["mergeCommit"] as? JsonObject)?.objectId("oid") ?: return null
+        val listed = (this["commits"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.objectId("oid") }
+        return MergedPullRequest(listed.toSet() + setOfNotNull(objectId("headRefOid")), mergeCommit)
+    }
+
+    private fun JsonObject.objectId(key: String): String? =
+        (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf(::isObjectId)
 
     private suspend fun run(directory: String, arguments: List<String>): JsonElement? {
         val executable = findExecutable(GH) ?: return null

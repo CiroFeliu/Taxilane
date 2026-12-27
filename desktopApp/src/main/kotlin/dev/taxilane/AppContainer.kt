@@ -102,8 +102,6 @@ import dev.taxilane.ui.shell.AgentChoices
 import dev.taxilane.ui.shell.AndroidCliPreferences
 import dev.taxilane.ui.shell.HerdrAppPreferences
 import dev.taxilane.ui.shell.ToolsPreferences
-import dev.taxilane.domain.model.HeadlessAppProcess
-import dev.taxilane.domain.model.HeadlessAppStop
 import dev.taxilane.domain.model.HerdrOpening
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.ProvisionDrift
@@ -137,6 +135,7 @@ import dev.taxilane.domain.usecase.ListGradleDaemonsUseCase
 import dev.taxilane.domain.usecase.FetchRemoteUseCase
 import dev.taxilane.domain.usecase.ListBranchesUseCase
 import dev.taxilane.domain.usecase.ListWorktreesUseCase
+import dev.taxilane.domain.usecase.MergeLookup
 import dev.taxilane.domain.usecase.MeasureWorktreeSizeUseCase
 import dev.taxilane.domain.usecase.ReadGitMetadataFingerprintUseCase
 import dev.taxilane.domain.usecase.ReadWorktreeStatusUseCase
@@ -682,6 +681,7 @@ class AppContainer(private val hostEnvironment: HostEnvironment = SystemHostEnvi
         resolveMainBranch = project.resolveMainBranch,
         resolveRecordedBases = { project.resolveRecordedBases() },
         readStatus = engine.readWorktreeStatus,
+        recordMergedPullRequest = project.recordMergedPullRequest,
         cleanUp = project.cleanUp,
         detectAgents = { worktrees -> detectSessions(listOf(AgentSearch(config.agents.map { it.agentCommand }, worktrees))) },
         measureSize = MeasureWorktreeSizeUseCase(fileManager),
@@ -838,6 +838,7 @@ data class WorktreeUseCases(
     val resolveMainBranch: ResolveMainBranchUseCase,
     val resolveRecordedBases: suspend () -> Result<Map<String, MainBranch>> = { Result.success(emptyMap()) },
     val readStatus: ReadWorktreeStatusUseCase,
+    val recordMergedPullRequest: suspend (MergeLookup) -> Result<Boolean> = { Result.success(false) },
     val cleanUp: CleanUpWorktreesUseCase,
     val detectAgents: suspend (List<Worktree>) -> AgentDetection,
     val measureSize: MeasureWorktreeSizeUseCase,
@@ -966,20 +967,6 @@ data class EmulatorUseCases(
             start = { Result.failure(WorktreeError.EmulatorProviderNotDeclared) },
             stop = { Result.success(null) },
             stopSerials = { Result.success(emptyList()) },
-        )
-    }
-}
-
-data class HeadlessAppUseCases(
-    val declared: suspend () -> Boolean,
-    val read: suspend (String) -> Result<HeadlessAppProcess?>,
-    val stop: suspend (String) -> Result<HeadlessAppStop>,
-) {
-    companion object {
-        val NONE = HeadlessAppUseCases(
-            declared = { false },
-            read = { Result.success(null) },
-            stop = { Result.success(HeadlessAppStop(wasRunning = false, pid = null)) },
         )
     }
 }

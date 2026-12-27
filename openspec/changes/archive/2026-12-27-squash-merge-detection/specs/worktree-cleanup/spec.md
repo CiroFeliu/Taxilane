@@ -58,6 +58,10 @@ A branch SHALL also read as merged into its base or into the main branch when a 
 - **WHEN** a branch gets a commit after its worktree was selected and before its branch is deleted
 - **THEN** the branch is kept as not merged
 
+#### Scenario: Worktree switched to other work
+- **WHEN** a worktree listed on a merged branch has another commit checked out when its status is read
+- **THEN** it doesn't read as merged
+
 #### Scenario: Merge not fetched yet
 - **WHEN** the pull request was merged on GitHub and the local copy of the target doesn't contain the resulting commit
 - **THEN** the branch doesn't read as merged until the target is fetched
@@ -67,7 +71,7 @@ A branch SHALL also read as merged into its base or into the main branch when a 
 - **THEN** the branch doesn't read as merged
 
 ### Requirement: Accept only a pull request that holds the branch's last commit
-A merged pull request SHALL be recorded for a branch only when the branch's last local commit is one of the pull request's commits. Sharing the branch's name SHALL NOT be enough.
+A merged pull request SHALL be recorded for a branch only when the branch's last local commit is one of the pull request's commits, and its base or the main branch contains the commit the merge produced. Sharing the branch's name SHALL NOT be enough.
 
 #### Scenario: Local branch ahead of its pull request
 - **WHEN** a branch's pull request was merged and the local branch has a commit that was never part of it
@@ -91,6 +95,10 @@ The desktop app and `taxilane clean` SHALL ask GitHub, through the GitHub CLI, o
 #### Scenario: Branch never pushed
 - **WHEN** a diverged branch has no remote branch configured
 - **THEN** GitHub isn't asked about it and its name isn't sent
+
+#### Scenario: Branch that tracks its base
+- **WHEN** a branch was created tracking `origin/develop` and never pushed
+- **THEN** GitHub isn't asked about `develop` nor about the branch
 
 #### Scenario: Remote branch deleted after the merge
 - **WHEN** GitHub deleted the remote branch on merging and a fetch pruned it locally

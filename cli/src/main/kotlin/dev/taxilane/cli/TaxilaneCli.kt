@@ -1,7 +1,6 @@
 package dev.taxilane.cli
 
 import dev.taxilane.BuildInfo
-import dev.taxilane.domain.usecase.baseFor
 import dev.taxilane.engine.AgentRunnerFactory
 import dev.taxilane.engine.TaxilaneEngine
 import dev.taxilane.infrastructure.SystemProcessEnvironmentReader
@@ -804,7 +803,7 @@ class TaxilaneCli(
     }
 
     private suspend fun cleanGroups(context: MultirepoContext, command: CliCommand.Clean, say: (String) -> Unit): Int {
-        val state = readGroups(members(context))
+        val state = CleanupStatuses(engine).readGroups(readGroups, members(context))
         if (!canCleanUp(state.detection, ::warn)) return EXIT_FAILURE
         val selection = selectGroupCleanup(state.groups).let { it.copy(loose = selectLooseCleanup(state.ungrouped)) }
         selection.kept.forEach { kept ->
@@ -1206,11 +1205,7 @@ class TaxilaneCli(
         val config = configFor(workingDirectory)
         val worktrees = engine.project(config).listWorktrees().getOrThrow()
         val mainBranch = engine.project(config).resolveMainBranch().getOrNull()
-        val readStatus = engine.readWorktreeStatus
-        val bases = engine.project(config).resolveRecordedBases()
-        val statusReads = worktrees
-            .filterNot { it.isMain || it.isPrunable || it.isLocked }
-            .associateWith { worktree -> bases.baseFor(worktree.branch, mainBranch).fold({ readStatus(worktree, mainBranch, it) }, { Result.failure(it) }) }
+        val statusReads = CleanupStatuses(engine).read(config, worktrees, mainBranch)
         val statuses = statusReads.mapNotNull { (worktree, read) -> read.getOrNull()?.let { worktree.path to it } }.toMap()
         val detection = engine.agentsForCleanup(config, worktrees)
         if (!canCleanUp(detection, ::warn)) return EXIT_FAILURE
