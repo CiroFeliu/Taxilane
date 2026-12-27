@@ -15,6 +15,7 @@ import dev.taxilane.domain.model.AgentState
 import dev.taxilane.domain.model.DeviceConnection
 import dev.taxilane.domain.model.DeviceLeases
 import dev.taxilane.domain.model.DevicePlatform
+import dev.taxilane.domain.model.GroupWorktree
 import dev.taxilane.domain.model.HerdrAppTerminal
 import dev.taxilane.domain.model.Multirepo
 import dev.taxilane.domain.model.MultirepoDeclaration
@@ -30,6 +31,7 @@ import dev.taxilane.domain.FakeRepositoryProvisioningSource
 import dev.taxilane.domain.model.EnvironmentDeclaration
 import dev.taxilane.domain.model.RepositoryProvisioning
 import dev.taxilane.domain.model.WorktreeError
+import dev.taxilane.domain.model.WorktreeGroup
 import dev.taxilane.domain.model.parseEnvironmentVariable
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
@@ -82,30 +84,47 @@ class AgentRunnerFactoryTest {
         assertEquals(typed.map { it.id to it::class }, RunnerId.entries.map { it to factory.create(it, takesFocus = true)::class })
     }
 
-    @Test
-    fun `the Orca runner shows the physical device the worktree holds`() = runTest {
+    private val phone = PhysicalDevice(DevicePlatform.ANDROID, "R5CT10ABCDE", "R5CT10ABCDE", DeviceConnection.USB)
+
+    private fun portsWithHeldPhone(orca: FakeOrcaClient): EnginePorts {
         val admin = "$repository/.git/worktrees/TASK-8"
         val git = object : ScriptedShellCommandExecutor() {
             override suspend fun respond(command: List<String>, workingDirectory: String?) =
                 FakeShellCommandExecutor.success(command, "$admin\n$repository/.git\n")
         }
-        val phone = PhysicalDevice(DevicePlatform.ANDROID, "R5CT10ABCDE", "R5CT10ABCDE", DeviceConnection.USB)
-        val orca = FakeOrcaClient(
-            repos = listOf(OrcaRepo("r1", repository)),
-            visibleWorktrees = mapOf("r1" to listOf(OrcaWorktree(task.path, createdByOrca = false))),
-        )
-        val ports = fakeEnginePorts(
+        return fakeEnginePorts(
             executor = git,
             trust = FakeRepositoryTrust(approvesEverything = true),
             orca = orca,
             physicalDevices = listOf(FakePhysicalDevices(PhysicalDeviceListing(listOf(phone)))),
             deviceLeases = FakePhysicalDeviceLeaseStore(DeviceLeases(listOf(PhysicalDeviceLease(phone.id, phone.platform, admin, task.path, 0, 0)))),
         )
+    }
 
-        val opening = factoryOver(ports).orca(takesFocus = true).open(config, task, codex, newSession = false).getOrThrow()
+    private fun orcaShowingTask() = FakeOrcaClient(
+        repos = listOf(OrcaRepo("r1", repository)),
+        visibleWorktrees = mapOf("r1" to listOf(OrcaWorktree(task.path, createdByOrca = false))),
+    )
+
+    @Test
+    fun `the Orca runner shows the physical device the worktree holds`() = runTest {
+        val orca = orcaShowingTask()
+
+        val opening = factoryOver(portsWithHeldPhone(orca)).orca(takesFocus = true).open(config, task, codex, newSession = false).getOrThrow()
 
         assertEquals("R5CT10ABCDE", opening.physicalDevice)
         assertEquals(listOf(task.path to "R5CT10ABCDE"), orca.attachedEmulators)
+    }
+
+    @Test
+    fun `the Orca runner shows the physical device a group's member holds`() = runTest {
+        val orca = orcaShowingTask()
+        val group = WorktreeGroup("feature/TASK-8", listOf(GroupWorktree("app", config, task)))
+
+        val opening = factoryOver(portsWithHeldPhone(orca)).create(RunnerId.ORCA, takesFocus = true).openGroup(group).getOrThrow().single()
+
+        assertEquals("R5CT10ABCDE", opening.result.getOrThrow().physicalDevice)
+        assertEquals(listOf("create:${task.path}", "attach:${task.path}:R5CT10ABCDE"), orca.events)
     }
 
     @Test
