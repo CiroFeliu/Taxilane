@@ -3975,8 +3975,8 @@ class ProjectWorktreesTest {
         val spanish = SpanishStrings.successMessage(viewModel.success!!)
         assertTrue(english.startsWith(EnglishStrings.agentStartedInOrca(worktreePath.substringAfterLast('/'))) && "its devices weren't shown" in english, english)
         assertTrue(spanish.startsWith(SpanishStrings.agentStartedInOrca(worktreePath.substringAfterLast('/'))) && "no se han mostrado sus dispositivos" in spanish, spanish)
-        assertTrue(english.endsWith("and Orca shows one device per worktree"), english)
-        assertTrue(spanish.endsWith("y Orca muestra un solo dispositivo por worktree"), spanish)
+        assertTrue(english.endsWith("to show another device; Orca 1.4.305 or newer shows one of them"), english)
+        assertTrue(spanish.endsWith("para mostrar otro dispositivo; Orca 1.4.305 o posterior muestra uno de los dos"), spanish)
 
         skipped = false
         viewModel.openInOrca(target)

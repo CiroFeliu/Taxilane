@@ -16,8 +16,8 @@ What is known about Orca, and where from:
 | Orca 1.4.243 shut down the simulator when another device was shown in its worktree | seen by hand (#542) |
 | Orca 1.4.324 on macOS left the simulator booted when a phone over USB replaced it, 3 of 3 tries, with and without `--focus` | seen by hand (#542) |
 | Until 1.4.304 the switch always shut the replaced simulator down. From 1.4.305 it only shuts down a simulator Orca booted itself | Orca's public source: commit `47b1065208`, "don't shut down a user-booted iOS simulator when attaching another", first released in `v1.4.305` (`v1.4.304` doesn't contain it) |
-| The switch is the same code whatever device replaces the simulator, emulator or phone | read in the source of 1.4.324 (`stopActiveForSwitch`), not checked by hand with an emulator |
-| An Android device that is replaced is never shut down by the switch | read in the same source, not checked by hand |
+| Orca 1.4.324 on macOS left a simulator booted with `simctl` running when an Android emulator replaced it, and left the emulator running when the simulator replaced it, 3 of 3 tries each way, with and without `--focus`, also a minute later | seen by hand for this change, in a throwaway worktree |
+| The switch is the same code whatever device replaces the simulator, emulator or phone, and never shuts down an Android device | read in the source of 1.4.324 (`stopActiveForSwitch`). The simulator shown over a held phone wasn't checked by hand |
 | Orca keeps one active device per worktree, so it can't show two at once. `emulator.tabs.v1` is about listing and closing the worktree's emulator tab | read in the same source (`activeByWorktree`) and in `orca emulator tabs --help` |
 | No capability in `orca status` announces the fix | the commit adds none; `emulator.shutdown-active-device.v1` predates it or is unrelated, its meaning wasn't established |
 
@@ -52,8 +52,8 @@ Taxilane boots the worktree's simulator with `simctl` before it asks Orca to sho
 
 ## Risks / Trade-offs
 
-- [What Orca does when an emulator replaces the simulator, and when the simulator replaces a phone or an emulator, is only read in its source] → the first task checks the three by hand on Orca 1.4.324, with a throwaway repository and the user's permission. If one contradicts the source, the work stops and this design is updated.
-- [A simulator Orca booted itself is still shut down when replaced, on every version: for example one the user boots from Orca's device picker after Taxilane stopped it] → `taxilane simulator start` boots it again; the documentation says so.
+- [What Orca does when the simulator replaces a held phone is only read in its source] → no phone was connected for the hand check; the emulator, which the same code handles, kept running.
+- [A simulator Orca booted itself is still shut down when replaced, on every version: for example one the user boots from Orca's device picker after Taxilane stopped it. This also happens when opening the worktree, where nobody asked to change the device; the code review raised it] → accepted: Taxilane can't tell who booted a simulator, `taxilane simulator start` boots it again, and the documentation says so.
 - [A pre-release of 1.4.305 without the fix would count as newer] → Orca's releases around it aren't pre-releases.
 - [Opening a worktree switches Orca's view to the phone or the emulator when it was showing the simulator from a start] → the other device keeps running and the start shows it again; see the alternative left out.
 - [Orca changes the behaviour again in a later version] → the hand check is repeated when the roadmap's Orca checks are, and the threshold is one constant.
