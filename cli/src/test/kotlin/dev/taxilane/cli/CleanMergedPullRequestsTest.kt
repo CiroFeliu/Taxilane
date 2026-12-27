@@ -31,6 +31,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.exists
+import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.writeText
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -118,7 +119,7 @@ class CleanMergedPullRequestsTest {
             herdrConfig = FakeHerdrConfigSource(),
             orca = FakeOrcaClient(installed = false),
             gitHub = gitHub,
-            multirepos = FakeMultirepoSource(mapOf(product.toString() to declaration)),
+            multirepos = FakeMultirepoSource(mapOf(product.invariantSeparatorsPathString to declaration)),
             environment = hostEnvironment(folder.toString()),
         )
         out.clear()
@@ -140,7 +141,7 @@ class CleanMergedPullRequestsTest {
         assertTrue(gitHub.mergedLookups.isEmpty())
 
         assertEquals(0, run("clean"), err.toString())
-        assertTrue(out.lines().contains("would remove $worktree"), out.toString())
+        assertTrue(out.lines().contains("would remove ${worktree.invariantSeparatorsPathString}"), out.toString())
 
         run("status")
         assertTrue(out.contains("merged"), out.toString())
@@ -187,7 +188,7 @@ class CleanMergedPullRequestsTest {
         val index = Path.of(git("rev-parse", "--absolute-git-dir", directory = worktree), "index")
         index.writeText("not an index")
         assertEquals(0, run("clean"), err.toString())
-        assertTrue(out.startsWith("skipped $worktree"), out.toString())
+        assertTrue(out.startsWith("skipped ${worktree.invariantSeparatorsPathString}"), out.toString())
 
         NioFileManager().deleteRecursively(worktree.toString())
         assertEquals(0, run("clean", from = product), err.toString())
@@ -198,7 +199,7 @@ class CleanMergedPullRequestsTest {
     @Test
     fun `clean of a multirepo folder lists the group and removes it`() {
         assertEquals(0, run("clean", from = product), err.toString())
-        assertTrue(out.contains("would remove") && out.contains(worktree.toString()), out.toString())
+        assertTrue(out.contains("would remove") && out.contains(worktree.invariantSeparatorsPathString), out.toString())
 
         assertEquals(0, run("clean", "--yes", "--delete-branches", from = product), err.toString())
         assertFalse(worktree.exists())
