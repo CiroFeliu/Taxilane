@@ -26,7 +26,7 @@ fun desktopNotificationServices(
         resourcesDirectory = property("compose.application.resources.dir"),
         javaHome = property("java.home").orEmpty(),
         waitForClick = true,
-        windows = { TrayNotifier(AwtTrayBalloon { trayIconImage(darkMenuBar = false) }) },
+        windows = { TrayNotifier(AwtTrayBalloon({ trayIconImage(darkMenuBar = false) })) },
         diagnostics = diagnostics,
     )
     return NotificationServices(JsonNotificationPreferenceRepository(settingsFile), ports.runners, ports.notifier, ports.images, FileAppRequestChannel(files.appRequests))

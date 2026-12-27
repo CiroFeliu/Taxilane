@@ -8,6 +8,7 @@ import dev.taxilane.ui.machine.MachineResource
 import dev.taxilane.ui.palette.PaletteAction
 import dev.taxilane.ui.palette.PaletteCommand
 import dev.taxilane.ui.worktree.WorktreeBoard
+import dev.taxilane.ui.worktree.WorktreeRef
 
 internal fun runnerInUse(tools: ToolsPreferences): RunnerId = tools.defaultRunner ?: RunnerId.HERDR
 
@@ -35,6 +36,17 @@ internal fun sidebarMultirepos(viewModel: ShellViewModel, board: WorktreeBoard):
 internal suspend fun openDroppedFolder(folder: String, belongsToRepository: suspend (String) -> Boolean, viewModel: ShellViewModel) {
     if (belongsToRepository(folder)) viewModel.addProject(folder) else viewModel.addMultirepo(folder)
 }
+
+internal fun machineWorktreeOpening(viewModel: ShellViewModel, board: WorktreeBoard): (String, String) -> Unit = { projectId, path ->
+    board.revealInAllWorktrees(WorktreeRef(projectId, path))
+    viewModel.selectAll()
+}
+
+internal fun projectSaving(viewModel: ShellViewModel, previous: Project?, onRepositoryWritten: (String) -> Unit): (Project, Boolean) -> Unit =
+    { saved, repositoryWritten ->
+        if (repositoryWritten) onRepositoryWritten(saved.id)
+        viewModel.onProjectSaved(saved, previous = previous)
+    }
 
 internal fun openProjectSettings(viewModel: ShellViewModel, projectId: String) {
     viewModel.projects.firstOrNull { it.id == projectId }?.let(viewModel::editProject)

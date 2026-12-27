@@ -1,6 +1,8 @@
 package dev.taxilane.ui.shell
 
 import java.awt.Desktop
+import java.awt.Image
+import java.awt.Taskbar
 import java.awt.desktop.AboutHandler
 import java.awt.desktop.AppReopenedListener
 import java.awt.desktop.PreferencesHandler
@@ -27,6 +29,10 @@ class AppDesktopTest {
         override fun supports(action: Desktop.Action) = action in supported
         override fun browse(uri: URI) {
             browsed += uri
+        }
+        var foregroundRequests = 0
+        override fun requestForeground() {
+            foregroundRequests++
         }
         override fun setAboutHandler(handler: AboutHandler) {
             about = handler
@@ -131,5 +137,30 @@ class AppDesktopTest {
         install(desktop)
 
         assertTrue(calls.isEmpty())
+    }
+
+    @Test
+    fun `the app comes to the front where the desktop allows it`() {
+        val desktop = FakeDesktop(setOf(Desktop.Action.APP_REQUEST_FOREGROUND))
+        val other = FakeDesktop(emptySet())
+
+        requestAppForeground(desktop)
+        requestAppForeground(other)
+        requestAppForeground(null)
+
+        assertEquals(listOf(1, 0), listOf(desktop.foregroundRequests, other.foregroundRequests))
+    }
+
+    @Test
+    fun `the Dock gets the app's icon where there is one`() {
+        val icons = mutableListOf<Image>()
+
+        setDockIcon(icons::add)
+        setDockIcon(null)
+
+        assertEquals(1, icons.size)
+        assertNull(systemDock(supported = false))
+        assumeTrue(Taskbar.isTaskbarSupported())
+        assertEquals(Taskbar.getTaskbar().isSupported(Taskbar.Feature.ICON_IMAGE), systemDock() != null)
     }
 }

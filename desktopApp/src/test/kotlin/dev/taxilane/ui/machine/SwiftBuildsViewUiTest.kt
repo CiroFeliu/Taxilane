@@ -67,29 +67,29 @@ class SwiftBuildsViewUiTest {
         folders: List<AttributedDerivedData>,
         deletion: suspend () -> Result<SwiftBuildDeletion> = { Result.success(SwiftBuildDeletion()) },
         settings: ResourceSettings = ResourceSettings(),
-    ) = MachineUseCases(
-        listDaemons = { Result.success(emptyList()) },
-        stopDaemons = { Result.failure(IllegalStateException()) },
-        listDerivedData = { declaring -> calls.listedFor += declaring; Result.success(DerivedDataListing(folders, null)) },
-        measureDerivedData = { list, _ -> flow { list.forEach { emit(MeasuredSize(it.path, 2 * gigabyte, packagesBytes = 0L)) } } },
-        measureCompilationCache = { Result.success(null) },
-        deleteOrphanedDerivedData = { Result.success(DerivedDataDeletion()) },
-        readEmulatorStates = { _, _ -> Result.success(emptyMap()) },
-        readRunningEmulators = { Result.success(emptyMap()) },
-        startEmulator = { _, _ -> Result.failure(IllegalStateException()) },
-        stopEmulator = { _, _ -> Result.success(null) },
-        stopEmulatorSerials = { _, _ -> Result.success(emptyList()) },
-        readSimulatorStates = { _, _ -> Result.success(emptyMap()) },
-        startSimulator = { _, _ -> Result.failure(IllegalStateException()) },
-        stopSimulator = { _, _ -> Result.success(null) },
-        readSimulatorOrphans = { Result.success(emptyList()) },
-        deleteSimulators = { Result.success(it) },
-        readPool = { _, _, _, _ -> Result.failure(IllegalStateException()) },
-        trimGradleDaemons = { Result.success(GradleTrim(limit = null)) },
-        resourceSettings = { settings },
-        deleteUnusedSwiftBuilds = { declaring -> calls.deletedFor += declaring; deletion() },
-        trimDerivedData = { quota, declaring, _ -> calls.trimmedFor += declaring; Result.success(DerivedDataTrim(quota, 0L, 0L)) },
-    )
+    ) = machineUseCases { fake ->
+        fake.listDaemons = { Result.success(emptyList()) }
+        fake.stopDaemons = { Result.failure(IllegalStateException()) }
+        fake.listDerivedData = { declaring -> calls.listedFor += declaring; Result.success(DerivedDataListing(folders, null)) }
+        fake.measureDerivedData = { list, _ -> flow { list.forEach { emit(MeasuredSize(it.path, 2 * gigabyte, packagesBytes = 0L)) } } }
+        fake.measureCompilationCache = { Result.success(null) }
+        fake.deleteOrphanedDerivedData = { Result.success(DerivedDataDeletion()) }
+        fake.readEmulatorStates = { _, _ -> Result.success(emptyMap()) }
+        fake.readRunningEmulators = { Result.success(emptyMap()) }
+        fake.startEmulator = { _, _ -> Result.failure(IllegalStateException()) }
+        fake.stopEmulator = { _, _ -> Result.success(null) }
+        fake.stopEmulatorSerials = { _, _ -> Result.success(emptyList()) }
+        fake.readSimulatorStates = { _, _ -> Result.success(emptyMap()) }
+        fake.startSimulator = { _, _ -> Result.failure(IllegalStateException()) }
+        fake.stopSimulator = { _, _ -> Result.success(null) }
+        fake.readSimulatorOrphans = { Result.success(emptyList()) }
+        fake.deleteSimulators = { Result.success(it) }
+        fake.readPool = { _, _, _, _ -> Result.failure(IllegalStateException()) }
+        fake.trimGradleDaemons = { Result.success(GradleTrim(limit = null)) }
+        fake.resourceSettings = { settings }
+        fake.deleteUnusedSwiftBuilds = { declaring -> calls.deletedFor += declaring; deletion() }
+        fake.trimDerivedData = { quota, declaring, _ -> calls.trimmedFor += declaring; Result.success(DerivedDataTrim(quota, 0L, 0L)) }
+    }
 
     private fun machine(useCases: MachineUseCases, job: Job) = MachineResources(
         scope = CoroutineScope(Dispatchers.Unconfined + job),

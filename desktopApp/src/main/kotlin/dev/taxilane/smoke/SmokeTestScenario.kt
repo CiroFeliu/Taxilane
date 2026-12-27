@@ -8,6 +8,7 @@ import dev.taxilane.domain.model.HooksInstallState
 import dev.taxilane.ui.projectconfig.ProjectConfigViewModel
 import dev.taxilane.ui.projectconfig.SaveOutcome
 import dev.taxilane.ui.shell.ClaudeHooksState
+import dev.taxilane.ui.shell.HooksAction
 import dev.taxilane.ui.shell.TourState
 import dev.taxilane.ui.shell.TourStep
 import java.nio.file.Files
@@ -39,7 +40,7 @@ class SmokeTestScenario(
         return SmokeTestReport(
             steps = steps.toList(),
             commandLineTool = hooks.toolStatus,
-            hooksState = hooks.status?.state,
+            hooksState = hooksState(),
             repairSuggested = repairSuggested,
             tourReached = tourReached,
             tourToolStepShown = tourToolStepShown,
@@ -59,27 +60,23 @@ class SmokeTestScenario(
         val status = hooks.toolStatus ?: return skip(SmokeStepName.INSTALL_COMMAND, "state unknown")
         if (!hooks.offersToolInstallation) return skip(SmokeStepName.INSTALL_COMMAND, "not offered: ${describe(status)}")
         hooks.installTool()
-        val error = hooks.toolError
-        val installed = hooks.toolStatus
-        when {
-            error != null -> fail(SmokeStepName.INSTALL_COMMAND, error.messageOrName())
-            installed == null -> fail(SmokeStepName.INSTALL_COMMAND, "the command-line tool's state couldn't be read after installing")
-            else -> pass(SmokeStepName.INSTALL_COMMAND, describe(installed))
-        }
+        val error = hooks.toolError ?: hooks.toolReadError
+        if (error != null) fail(SmokeStepName.INSTALL_COMMAND, error.messageOrName())
+        else pass(SmokeStepName.INSTALL_COMMAND, listOfNotNull(hooks.toolStatus).joinToString(transform = ::describe))
     }
 
     private fun installHooks() {
         if (!hooks.canChangeHooks) return skip(SmokeStepName.INSTALL_HOOKS, "not offered: the command isn't usable by the hooks")
-        hooks.error?.let { return fail(SmokeStepName.INSTALL_HOOKS, it.messageOrName()) }
-        if (hooks.status?.state == HooksInstallState.INSTALLED) return pass(SmokeStepName.INSTALL_HOOKS, "already installed in ${hooks.status?.path}")
-        val action = hooks.installAction ?: return fail(SmokeStepName.INSTALL_HOOKS, "the hooks' state couldn't be read")
-        hooks.request(action)
-        val pending = hooks.pending ?: return fail(SmokeStepName.INSTALL_HOOKS, hooks.error?.messageOrName() ?: "no change was offered")
+        val status = hooks.status ?: return fail(SmokeStepName.INSTALL_HOOKS, "the hooks' state couldn't be read: ${problem(hooks.error)}")
+        if (status.state == HooksInstallState.INSTALLED) return pass(SmokeStepName.INSTALL_HOOKS, "already installed in ${status.path}")
+        hooks.request(HooksAction.INSTALL)
+        val pending = hooks.pending ?: return fail(SmokeStepName.INSTALL_HOOKS, "no change was offered: ${problem(hooks.error)}")
         hooks.confirm()
-        hooks.error?.let { return fail(SmokeStepName.INSTALL_HOOKS, it.messageOrName()) }
-        if (hooks.status?.state == HooksInstallState.INSTALLED) pass(SmokeStepName.INSTALL_HOOKS, "installed in ${pending.path}")
-        else fail(SmokeStepName.INSTALL_HOOKS, "the hooks read as ${hooks.status?.state} after installing in ${pending.path}")
+        if (hooksState() == HooksInstallState.INSTALLED) pass(SmokeStepName.INSTALL_HOOKS, "installed in ${pending.path}")
+        else fail(SmokeStepName.INSTALL_HOOKS, "the hooks read as ${hooksState()} after installing in ${pending.path}: ${problem(hooks.error)}")
     }
+
+    private fun hooksState(): HooksInstallState? = hooks.status?.state
 
     private suspend fun walkTour() {
         tour.start()
@@ -89,9 +86,8 @@ class SmokeTestScenario(
             tour.continueFromTool()
         }
         tourReached = tour.step
-        tour.error?.let { return fail(SmokeStepName.TOUR, it.messageOrName()) }
-        if (tour.step != TourStep.OPEN_AGENT) return fail(SmokeStepName.TOUR, "the tour stopped at ${tour.step}")
-        val project = tour.project?.config?.baseRepositoryPath
+        if (tour.step != TourStep.OPEN_AGENT) return fail(SmokeStepName.TOUR, "the tour stopped at ${tour.step}: ${problem(tour.error)}")
+        val project = listOfNotNull(tour.project).joinToString { it.config.baseRepositoryPath }
         tour.confirmEnd().onFailure { return fail(SmokeStepName.TOUR, "the tour started but couldn't be ended: ${it.messageOrName()}") }
         tour.close()
         pass(SmokeStepName.TOUR, "reached ${TourStep.OPEN_AGENT} with its sample in $project, then ended")
@@ -110,9 +106,9 @@ class SmokeTestScenario(
             return null
         }
         localFiles.forEach(form::addSecretFile)
-        val outcome = form.submit().let { if (it is SaveOutcome.NeedsPreview) form.submit(previewConfirmed = true) else it }
+        val outcome = form.submit()
         if (outcome !is SaveOutcome.Saved) {
-            fail(SmokeStepName.ADD_PROJECT, "the project for $repository couldn't be saved: ${describe(outcome)}")
+            fail(SmokeStepName.ADD_PROJECT, "the project for $repository couldn't be saved: ${describeOutcome(outcome)}")
             skip(SmokeStepName.CREATE_WORKTREE, "no project")
             return null
         }
@@ -170,17 +166,9 @@ class SmokeTestScenario(
         if (status.restartNeeded) append(", restart needed")
     }
 
-    private fun describe(outcome: SaveOutcome): String = when (outcome) {
-        is SaveOutcome.Failed -> outcome.error.messageOrName()
-        is SaveOutcome.Invalid -> "invalid ${outcome.firstInvalidField}"
-        is SaveOutcome.InvalidRepositoryConfig -> "invalid repository setting ${outcome.field}"
-        is SaveOutcome.NeedsPreview -> "the repository change wasn't confirmed"
-        is SaveOutcome.Saved -> "saved"
-    }
-
     private fun isPattern(entry: String): Boolean = entry.any { it in PATTERN_CHARACTERS }
 
-    private fun Throwable.messageOrName(): String = message ?: this::class.simpleName.orEmpty()
+    private fun problem(error: Throwable?): String = listOfNotNull(error).joinToString { it.messageOrName() }
 
     companion object {
         const val REPOSITORY_VARIABLE = "TAXILANE_SMOKE_TEST_REPOSITORY"
@@ -188,3 +176,13 @@ class SmokeTestScenario(
         private const val PATTERN_CHARACTERS = "*?["
     }
 }
+
+internal fun describeOutcome(outcome: SaveOutcome): String = when (outcome) {
+    is SaveOutcome.Failed -> outcome.error.messageOrName()
+    is SaveOutcome.Invalid -> "invalid ${outcome.firstInvalidField}"
+    is SaveOutcome.InvalidRepositoryConfig -> "invalid repository setting ${outcome.field}"
+    is SaveOutcome.NeedsPreview -> "the repository change wasn't confirmed"
+    is SaveOutcome.Saved -> "saved"
+}
+
+private fun Throwable.messageOrName(): String = message ?: this::class.simpleName.orEmpty()

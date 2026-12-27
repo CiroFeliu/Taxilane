@@ -1,5 +1,6 @@
 package dev.taxilane.diagnostics
 
+import kotlin.test.assertNull
 import dev.taxilane.domain.model.DiagnosticKind
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -63,5 +64,30 @@ class UiFreezeWatchdogTest {
     private fun waitUntil(condition: () -> Boolean) {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
         while (!condition() && System.nanoTime() < deadline) Thread.sleep(10)
+    }
+
+    @Test
+    fun `without an interface thread the freeze has no stack, and starting twice watches once`() {
+        uiThread = null
+        watchdog.start()
+        watchdog.start()
+        block(1500)
+
+        waitUntil { log.entries.isNotEmpty() }
+        Thread.sleep(300)
+
+        assertNull(log.entries.single().stackTrace)
+    }
+
+    @Test
+    fun `a freeze still going on when it stops isn't recorded`() {
+        watchdog.start()
+        block(3_000)
+        Thread.sleep(1_000)
+
+        watchdog.stop()
+        Thread.sleep(300)
+
+        assertTrue(log.entries.isEmpty())
     }
 }

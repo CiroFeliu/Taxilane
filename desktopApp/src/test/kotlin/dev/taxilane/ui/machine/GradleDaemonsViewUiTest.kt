@@ -13,7 +13,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
-import dev.taxilane.MachineUseCases
 import dev.taxilane.domain.model.AgentSessionRef
 import dev.taxilane.domain.model.DaemonKind
 import dev.taxilane.domain.model.DaemonProcess
@@ -47,30 +46,30 @@ class GradleDaemonsViewUiTest {
 
     private val listedPaths = mutableListOf<List<String>>()
 
-    private fun useCases(daemons: List<DaemonProcess>) = MachineUseCases(
-        listDaemons = { paths -> listedPaths += paths; Result.success(daemons) },
-        stopDaemons = { Result.failure(IllegalStateException()) },
-        listDerivedData = { Result.success(DerivedDataListing(emptyList(), null)) },
-        measureDerivedData = { _, _ -> emptyFlow() },
-        measureCompilationCache = { Result.success(null) },
-        measurePackageCaches = { Result.success(PackageCacheSizes()) },
-        deleteOrphanedDerivedData = { Result.success(DerivedDataDeletion()) },
-        readEmulatorStates = { _, _ -> Result.success(emptyMap()) },
-        readRunningEmulators = { Result.success(emptyMap()) },
-        startEmulator = { _, _ -> Result.failure(IllegalStateException()) },
-        stopEmulator = { _, _ -> Result.success(null) },
-        stopEmulatorSerials = { _, _ -> Result.success(emptyList()) },
-        readSimulatorStates = { _, _ -> Result.success(emptyMap()) },
-        startSimulator = { _, _ -> Result.failure(IllegalStateException()) },
-        stopSimulator = { _, _ -> Result.success(null) },
-        readSimulatorOrphans = { Result.success(emptyList()) },
-        deleteSimulators = { Result.success(it) },
-        readPool = { _, _, _, _ -> Result.failure(IllegalStateException()) },
-        trimGradleDaemons = { Result.success(GradleTrim(limit = null)) },
-        resourceSettings = { ResourceSettings() },
-        trimDerivedData = { quota, _, _ -> Result.success(DerivedDataTrim(quota, 0L, 0L)) },
-        resolveDerivedDataQuota = { _, _ -> DerivedDataQuota(DerivedDataQuotaMode.NONE, null) },
-    )
+    private fun useCases(daemons: List<DaemonProcess>) = machineUseCases { fake ->
+        fake.listDaemons = { paths -> listedPaths += paths; Result.success(daemons) }
+        fake.stopDaemons = { Result.failure(IllegalStateException()) }
+        fake.listDerivedData = { Result.success(DerivedDataListing(emptyList(), null)) }
+        fake.measureDerivedData = { _, _ -> emptyFlow() }
+        fake.measureCompilationCache = { Result.success(null) }
+        fake.measurePackageCaches = { Result.success(PackageCacheSizes()) }
+        fake.deleteOrphanedDerivedData = { Result.success(DerivedDataDeletion()) }
+        fake.readEmulatorStates = { _, _ -> Result.success(emptyMap()) }
+        fake.readRunningEmulators = { Result.success(emptyMap()) }
+        fake.startEmulator = { _, _ -> Result.failure(IllegalStateException()) }
+        fake.stopEmulator = { _, _ -> Result.success(null) }
+        fake.stopEmulatorSerials = { _, _ -> Result.success(emptyList()) }
+        fake.readSimulatorStates = { _, _ -> Result.success(emptyMap()) }
+        fake.startSimulator = { _, _ -> Result.failure(IllegalStateException()) }
+        fake.stopSimulator = { _, _ -> Result.success(null) }
+        fake.readSimulatorOrphans = { Result.success(emptyList()) }
+        fake.deleteSimulators = { Result.success(it) }
+        fake.readPool = { _, _, _, _ -> Result.failure(IllegalStateException()) }
+        fake.trimGradleDaemons = { Result.success(GradleTrim(limit = null)) }
+        fake.resourceSettings = { ResourceSettings() }
+        fake.trimDerivedData = { quota, _, _ -> Result.success(DerivedDataTrim(quota, 0L, 0L)) }
+        fake.resolveDerivedDataQuota = { _, _ -> DerivedDataQuota(DerivedDataQuotaMode.NONE, null) }
+    }
 
     private fun daemon(pid: Long, state: DaemonState, holder: HoldingBuild? = null) = DaemonProcess(pid, DaemonKind.GRADLE, "8.10", 0, null, state, holder)
 

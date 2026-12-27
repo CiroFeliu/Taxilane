@@ -1,6 +1,5 @@
 package dev.taxilane.ui.machine
 
-import dev.taxilane.MachineUseCases
 import dev.taxilane.domain.model.ComposeDownReport
 import dev.taxilane.domain.model.ComposeLeftoversReport
 import dev.taxilane.domain.model.ComposeResource
@@ -74,43 +73,43 @@ internal class MachineFake {
     var quotaResolutions = 0
     var quotaGate: CompletableDeferred<Unit>? = null
 
-    fun useCases() = MachineUseCases(
-        listDaemons = { daemonListings++; daemons },
-        stopDaemons = { deviceGate?.await(); stopDaemons },
-        listDerivedData = { derivedDataListings++; derivedData },
-        measureDerivedData = { folders, _ ->
+    fun useCases() = machineUseCases { fake ->
+        fake.listDaemons = { daemonListings++; daemons }
+        fake.stopDaemons = { deviceGate?.await(); stopDaemons }
+        fake.listDerivedData = { derivedDataListings++; derivedData }
+        fake.measureDerivedData = { folders, _ ->
             flow {
                 folders.forEach { folder ->
                     measureGate?.await()
                     emit(MeasuredSize(folder.path, sizes[folder.path]))
                 }
             }
-        },
-        measureCompilationCache = { compilationCacheMeasurements++; compilationCache },
-        measurePackageCaches = { packageCaches },
-        deleteOrphanedDerivedData = { deviceGate?.await(); deletion },
-        readEmulatorStates = { config, _ -> emulatorStates(config) },
-        readRunningEmulators = { running },
-        startEmulator = { _, _ -> startedEmulator },
-        readPool = { kind, _, _, _ -> pools[kind]?.let { Result.success(it) } ?: Result.failure(IllegalStateException("no pool")) },
-        trimGradleDaemons = { trims++; trim },
-        resourceSettings = { settings },
-        stopEmulator = { _, _ -> deviceGate?.await(); stopEmulator },
-        stopEmulatorSerials = { _, serials -> deviceGate?.await(); stoppedSerials += serials; stopSerials },
-        readSimulatorStates = { config, _ -> simulatorStates(config) },
-        startSimulator = { _, _ -> startedSimulator },
-        stopSimulator = { _, _ -> Result.success(null) },
-        readSimulatorOrphans = { orphans },
-        deleteSimulators = { udids -> deviceGate?.await(); deleteSimulators ?: Result.success(udids) },
-        trimDerivedData = { quotaBytes, _, _ -> derivedDataTrim(quotaBytes) },
-        resolveDerivedDataQuota = { settings, _ -> quotaResolutions++; quotaGate?.await(); quota(settings) },
-        listMavenDaemons = { mavenDaemons },
-        stopMavenDaemons = { deviceGate?.await(); stopMaven },
-        listComposeProjects = { _, _, root -> composeRoots += root; composeProjects },
-        takeDownComposeProjects = { deviceGate?.await(); downReport },
-        listComposeLeftovers = { _, _ -> leftovers },
-        removeComposeLeftovers = { config, _, _ -> deviceGate?.await(); removedLeftovers += config.baseRepositoryPath; leftoversRemoval },
-    )
+        }
+        fake.measureCompilationCache = { compilationCacheMeasurements++; compilationCache }
+        fake.measurePackageCaches = { packageCaches }
+        fake.deleteOrphanedDerivedData = { deviceGate?.await(); deletion }
+        fake.readEmulatorStates = { config, _ -> emulatorStates(config) }
+        fake.readRunningEmulators = { running }
+        fake.startEmulator = { _, _ -> startedEmulator }
+        fake.readPool = { kind, _, _, _ -> pools[kind]?.let { Result.success(it) } ?: Result.failure(IllegalStateException("no pool")) }
+        fake.trimGradleDaemons = { trims++; trim }
+        fake.resourceSettings = { settings }
+        fake.stopEmulator = { _, _ -> deviceGate?.await(); stopEmulator }
+        fake.stopEmulatorSerials = { _, serials -> deviceGate?.await(); stoppedSerials += serials; stopSerials }
+        fake.readSimulatorStates = { config, _ -> simulatorStates(config) }
+        fake.startSimulator = { _, _ -> startedSimulator }
+        fake.stopSimulator = { _, _ -> Result.success(null) }
+        fake.readSimulatorOrphans = { orphans }
+        fake.deleteSimulators = { udids -> deviceGate?.await(); deleteSimulators ?: Result.success(udids) }
+        fake.trimDerivedData = { quotaBytes, _, _ -> derivedDataTrim(quotaBytes) }
+        fake.resolveDerivedDataQuota = { settings, _ -> quotaResolutions++; quotaGate?.await(); quota(settings) }
+        fake.listMavenDaemons = { mavenDaemons }
+        fake.stopMavenDaemons = { deviceGate?.await(); stopMaven }
+        fake.listComposeProjects = { _, _, root -> composeRoots += root; composeProjects }
+        fake.takeDownComposeProjects = { deviceGate?.await(); downReport }
+        fake.listComposeLeftovers = { _, _ -> leftovers }
+        fake.removeComposeLeftovers = { config, _, _ -> deviceGate?.await(); removedLeftovers += config.baseRepositoryPath; leftoversRemoval }
+    }
 
     companion object {
         fun project(id: String, worktreesRoot: String = "/home/dev/projects") = Project(

@@ -287,4 +287,12 @@ class ClaudeHooksStateTest {
         assertNotNull(state.toolReadError)
         assertEquals(CommandLineToolState.AVAILABLE, state.toolStatus?.state)
     }
+
+    @Test
+    fun `before the command is read nothing is offered about it`() {
+        val state = state()
+
+        assertFalse(state.offersToolInstallation)
+        assertFalse(state.toolNeedsRepair)
+    }
 }

@@ -46,8 +46,10 @@ class UiFreezeWatchdog(
         }
     }
 
-    private fun captureStack(): String =
-        uiThread()?.stackTrace?.joinToString("\n") { "\tat $it" }.orEmpty()
+    private fun captureStack(): String {
+        val thread = uiThread() ?: return ""
+        return thread.stackTrace.joinToString("\n") { "\tat $it" }
+    }
 
     private fun record(duration: Duration, stack: String) {
         log.record(

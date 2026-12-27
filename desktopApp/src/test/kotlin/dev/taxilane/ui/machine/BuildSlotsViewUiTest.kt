@@ -135,27 +135,34 @@ class BuildSlotsViewUiTest {
 
     private fun useCases(): MachineUseCases {
         val unused = IllegalStateException("not used")
-        return MachineUseCases(
-            listDaemons = { Result.failure(unused) },
-            stopDaemons = { Result.failure(unused) },
-            listDerivedData = { Result.failure(unused) },
-            measureDerivedData = { _, _ -> emptyFlow() },
-            measureCompilationCache = { Result.failure(unused) },
-            deleteOrphanedDerivedData = { Result.failure(unused) },
-            readEmulatorStates = { _, _ -> Result.failure(unused) },
-            readRunningEmulators = { Result.failure(unused) },
-            startEmulator = { _, _ -> Result.failure(unused) },
-            readPool = { _, _, _, _ -> Result.failure(unused) },
-            trimGradleDaemons = { Result.failure(unused) },
-            resourceSettings = { ResourceSettings() },
-            stopEmulator = { _, _ -> Result.failure(unused) },
-            stopEmulatorSerials = { _, _ -> Result.failure(unused) },
-            readSimulatorStates = { _, _ -> Result.failure(unused) },
-            startSimulator = { _, _ -> Result.failure(unused) },
-            stopSimulator = { _, _ -> Result.failure(unused) },
-            readSimulatorOrphans = { Result.failure(unused) },
-            deleteSimulators = { Result.failure(unused) },
-            readBuildTurn = { Result.success(turn) },
-        )
+        return machineUseCases { fake ->
+            fake.listDaemons = { Result.failure(unused) }
+            fake.stopDaemons = { Result.failure(unused) }
+            fake.listDerivedData = { Result.failure(unused) }
+            fake.measureDerivedData = { _, _ -> emptyFlow() }
+            fake.measureCompilationCache = { Result.failure(unused) }
+            fake.deleteOrphanedDerivedData = { Result.failure(unused) }
+            fake.readEmulatorStates = { _, _ -> Result.failure(unused) }
+            fake.readRunningEmulators = { Result.failure(unused) }
+            fake.startEmulator = { _, _ -> Result.failure(unused) }
+            fake.readPool = { _, _, _, _ -> Result.failure(unused) }
+            fake.trimGradleDaemons = { Result.failure(unused) }
+            fake.resourceSettings = { ResourceSettings() }
+            fake.stopEmulator = { _, _ -> Result.failure(unused) }
+            fake.stopEmulatorSerials = { _, _ -> Result.failure(unused) }
+            fake.readSimulatorStates = { _, _ -> Result.failure(unused) }
+            fake.startSimulator = { _, _ -> Result.failure(unused) }
+            fake.stopSimulator = { _, _ -> Result.failure(unused) }
+            fake.readSimulatorOrphans = { Result.failure(unused) }
+            fake.deleteSimulators = { Result.failure(unused) }
+            fake.readBuildTurn = { Result.success(turn) }
+        }
+    }
+
+    @Test
+    fun `before the turn is read only its explanation is shown`() = runComposeUiTest {
+        setContent { MaterialTheme { BuildSlotsView(machine()) { _, _ -> } } }
+
+        onAllNodesWithText("No build is running.").assertCountEquals(0)
     }
 }
