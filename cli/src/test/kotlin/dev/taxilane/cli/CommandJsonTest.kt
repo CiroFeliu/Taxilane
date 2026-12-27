@@ -325,14 +325,16 @@ class CommandJsonTest {
         val openings = listOf(
             GroupRunnerOpening("api", "/wt/api", Result.failure(IllegalStateException("orca failed"))),
             GroupRunnerOpening("app", "/wt/app", Result.success(RunnerOpening(RunnerId.ORCA, RunnerOutcome.OPENED, "w1", "claude", devicesSkipped = true))),
+            GroupRunnerOpening("web", "/wt/web", Result.success(RunnerOpening(RunnerId.ORCA, RunnerOutcome.OPENED, "w2", "claude", physicalDevice = "R5CT10ABCDE"))),
         )
 
         val repos = groupOpenJson("feature/TASK-1", RunnerId.ORCA, openings).objects("repos")
 
-        assertEquals(listOf("failed", "opened"), repos.map { it.text("result") })
-        assertEquals(listOf("orca failed", null), repos.map { it.text("error") })
-        assertEquals(listOf("false", "true"), repos.map { it.text("devicesSkipped") })
-        assertEquals(listOf(null, "claude"), repos.map { it.text("agent") })
+        assertEquals(listOf("failed", "opened", "opened"), repos.map { it.text("result") })
+        assertEquals(listOf("orca failed", null, null), repos.map { it.text("error") })
+        assertEquals(listOf("false", "true", "false"), repos.map { it.text("devicesSkipped") })
+        assertEquals(listOf(null, null, "R5CT10ABCDE"), repos.map { it.text("physicalDevice") })
+        assertEquals(listOf(null, "claude", "claude"), repos.map { it.text("agent") })
     }
 
     @Test

@@ -10,6 +10,7 @@ import dev.taxilane.domain.usecase.HerdrAppAgentLauncher
 import dev.taxilane.domain.usecase.HerdrAppAgentRunner
 import dev.taxilane.domain.usecase.OrcaAgentLauncher
 import dev.taxilane.domain.usecase.OrcaAgentRunner
+import dev.taxilane.domain.usecase.OrcaDeviceLookups
 import kotlin.time.Duration
 
 class AgentRunnerFactory(
@@ -34,9 +35,11 @@ class AgentRunnerFactory(
         engine.resolveEnvironment,
         OrcaAgentLauncher(ports.orca, sessionNaming(), timeout = agentStartTimeout, takesFocus = takesFocus),
         usesPowerShell = isWindows,
-        runningEmulator = engine.readEmulatorStates::runningSerial,
-        runningSimulator = engine.readSimulatorStates::runningUdid,
-        heldPhysicalDevice = engine.physicalDeviceLedger::connectedAndroidSerial,
+        devices = OrcaDeviceLookups(
+            runningEmulator = engine.readEmulatorStates::runningSerial,
+            runningSimulator = engine.readSimulatorStates::runningUdid,
+            heldPhysicalDevice = engine.physicalDeviceLedger::connectedAndroidSerial,
+        ),
     )
 
     fun herdrApp(takesFocus: Boolean): HerdrAppAgentRunner = HerdrAppAgentRunner(
