@@ -10,6 +10,7 @@ import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.usecase.ReadWorktreeOverlapUseCase
 import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeFalse
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.FileTime
@@ -386,19 +387,31 @@ class OverlapMergesRealGitTest {
     }
 
     @Test
-    fun `binary files, mode changes and names with tabs count as changed`() {
+    fun `binary files and mode changes count as changed`() {
         val worktrees = listOf(worktree("first"), worktree("second"))
-        write(repository, "tab\tname.txt", "base")
         repository.resolve("image.bin").writeBytes(byteArrayOf(0, 1))
         commit(repository, "more files")
         worktrees.forEach { worktree ->
             git(worktree, "merge", "--quiet", "develop")
-            write(worktree, "tab\tname.txt", "changed")
             worktree.resolve("image.bin").writeBytes(byteArrayOf(0, 2))
             git(worktree, "update-index", "--chmod=+x", "app.txt")
             worktree.resolve("app.txt").toFile().setExecutable(true)
         }
 
-        assertEquals(setOf("app.txt", "image.bin", "tab\tname.txt"), forecasts(*worktrees.toTypedArray()).keys)
+        assertEquals(setOf("app.txt", "image.bin"), forecasts(*worktrees.toTypedArray()).keys)
+    }
+
+    @Test
+    fun `names with tabs count as changed`() {
+        assumeFalse("Windows doesn't allow tabs in file names", isWindowsHost)
+        val worktrees = listOf(worktree("first"), worktree("second"))
+        write(repository, "tab\tname.txt", "base")
+        commit(repository, "more files")
+        worktrees.forEach { worktree ->
+            git(worktree, "merge", "--quiet", "develop")
+            write(worktree, "tab\tname.txt", "changed")
+        }
+
+        assertEquals(setOf("tab\tname.txt"), forecasts(*worktrees.toTypedArray()).keys)
     }
 }
