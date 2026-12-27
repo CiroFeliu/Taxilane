@@ -72,8 +72,11 @@ private fun agentLine(agent: RunningAgent, session: String?, focusTarget: Boolea
     return if (focusTarget) "$located — ${strings.clickToFocus}" else located
 }
 
-private fun stateSource(agent: RunningAgent, strings: Strings): String =
-    if (agent.state == AgentState.BACKGROUND) strings.backgroundStateSource else strings.agentStateSource(agent.stateSource)
+private fun stateSource(agent: RunningAgent, strings: Strings): String = when {
+    agent.state != AgentState.BACKGROUND -> strings.agentStateSource(agent.stateSource)
+    agent.backgroundShells.isEmpty() -> strings.subagentStateSource
+    else -> strings.backgroundStateSource
+}
 
 private fun backgroundCommands(agent: RunningAgent): List<String> =
     agent.backgroundShells.mapNotNull { it.command?.let(::shortCommand) }

@@ -337,4 +337,30 @@ class PendingAgentNotificationsTest {
         assertFalse(checked)
         assertTrue(notifier.shown.isEmpty())
     }
+
+    private val withRecords = PendingAgentNotifications(
+        store, sessions, ReadAgentActivityUseCase(sessions, isAlive = { true })::stateOf, { herdr }, runners, notifier, NoNotificationImages,
+        { NotificationPreferences(blocked = true, done = true) }, { AppLanguage.ENGLISH }, { appRunning }, { clock },
+    )
+
+    @Test
+    fun `a session that waits for a subagent is silent until the turn after it`() = runTest {
+        val waiting = AgentSessionRecord("s1", "claude", AgentState.BACKGROUND, clock, "/t.jsonl", 10, backgroundAgents = true)
+        sessions.write(login.worktreePath, waiting)
+        sessions.transcripts = mapOf("/t.jsonl" to clock + grace)
+        sessions.conversations = mapOf("/t.jsonl" to clock)
+        withRecords.schedule("s1", login)
+        clock += grace
+
+        assertNull(withRecords.notifyDue())
+        assertTrue(notifier.shown.isEmpty())
+        assertEquals(waiting, sessions.list(login.worktreePath).single())
+
+        record(login, "s1", AgentState.DONE)
+        withRecords.schedule("s1", login)
+        clock += grace
+        withRecords.notifyDue()
+
+        assertEquals("Claude is done", notifier.shown.single().title)
+    }
 }

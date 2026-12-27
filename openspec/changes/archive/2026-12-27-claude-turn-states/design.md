@@ -6,6 +6,7 @@ See proposal.md for the motivation. What shapes the approach:
 
 - `taxilane hook agent-state` writes one record per session. The desktop app and `taxilane status` read it through `DetectRunningAgentsUseCase`; the notifications of the command line, through `ReadAgentActivityUseCase.stateOf`.
 - `background` already exists as a stored state, but only as a mark that `PendingAgentNotifications` leaves after finding background shells. Readers turn it back into done and look for the shells again with `ps`. A subagent runs inside the Claude process, so `ps` can't confirm it.
+- A blocked or done record whose transcript is modified more than a second later reads as working, a rule written twice, in those two classes. It assumed that nothing writes to a finished session. In 150 local transcripts, with 1184 finished turns, Claude Code wrote 355 away summaries after a turn, the earliest 3 minutes later, besides titles, costs and links to pull requests.
 - The Herdr sidebar report already reads running subagents from the `Stop` input (archived change `herdr-stale-state`).
 
 Checked in Claude Code's [hooks reference](https://code.claude.com/docs/en/hooks) and changelog on 2026-12-27:
@@ -38,7 +39,7 @@ Checked in Claude Code's [hooks reference](https://code.claude.com/docs/en/hooks
 **Non-Goals:**
 
 - Other background tasks (`workflow`, `teammate`, `monitor`, `cloud session`, `MCP task`) and scheduled wakeups. Herdr's sidebar doesn't count them either; they become a roadmap bullet.
-- How leases of emulators, simulators and pools treat a session: one waiting for a subagent keeps counting as done there, as today.
+- Protecting the emulators, simulators and pools of a session that waits for a subagent: it keeps counting as done there, as today.
 - The "out of quota" state, other agents, and notifications on Windows and Linux.
 - A permission a subagent asked for, once granted: outside a runner the session still reads "needs you" until its next turn, as today.
 
@@ -56,8 +57,19 @@ With Claude Code from 2.1.145 to 2.1.287, `idle_prompt` may arrive while the sub
 
 Alternative: a `SubagentStop` hook, whose input also lists the tasks. Everyone would have to reinstall the hooks to learn what the two events above already say.
 
-### Transcript writes don't end it
-A blocked or done record whose transcript is written later reads as working, because granting a permission fires no hook. That rule isn't applied to a session waiting for subagents: Claude Code writes to the transcript during the wait (in a sample of 16 local waits, 6 away summaries were written before the subagent reported back), and the end of the wait does fire a hook. If another tool's `Stop` hook makes Claude continue, the session reads in background instead of working until its next stop; neither notifies.
+### Only the conversation resumes a finished session
+For a done session, or one waiting for subagents, a later write counts only when the transcript's last `user` or `assistant` entry is later than the record. A subagent's own entries don't count. Those marked as meta do: in the same transcripts, 21 of the 23 meta messages written after a turn started another one, and system reminders arrive together with a prompt.
+
+The rule can't just go away for finished sessions: a turn that starts when a background command ends isn't among the ones the reference says fire `UserPromptSubmit`, and another tool's `Stop` hook can make Claude continue.
+
+The transcript's format is internal to Claude Code, so it's a refinement with a way back: the file is read only when it was modified after the record, only its last 512 KB (the last entry of the conversation was within 261 KB of the end in the 150 transcripts), and when no such entry is found any write counts, as today.
+
+Blocked sessions keep the rule as it is: the write that follows a granted permission is what it was made for.
+
+Alternatives: listing the entries that don't count breaks with each new one Claude Code adds. The session registry's status is only read by the app and `status`, not by the notifications or the leases.
+
+### One rule, next to the store
+`AgentSessionStore` gains the two times of a transcript: when it was written and when its conversation last moved. The state a record has now is one function over the store, used by `DetectRunningAgentsUseCase` and `ReadAgentActivityUseCase`, which both lose their `transcriptModifiedAt` parameter and its default. The leases read the same function, so an away summary no longer protects a finished session's devices.
 
 ### Runners
 A runner's state replaces the hook's today, which would hide the wait: Herdr counts it as working. After merging the runners, a session with the mark is set to in background unless:
@@ -65,12 +77,12 @@ A runner's state replaces the hook's today, which would hide the wait: Herdr cou
 - a runner says it is blocked: a subagent can ask for a permission;
 - Herdr says it is done or idle: Herdr shows working for as long as a subagent runs, so it is the one that notices a subagent stopped by hand. The sidebar ends its label the same way.
 
-Orca's and the Herdr app's done don't count as an end. A session paired with a runner's row by guess is left as the runner says, as already happens with background shells. The mark travels in `DetectedAgent`, and its background shells are still listed when there are any.
+Orca's and the Herdr app's done don't count as an end. A session paired with a runner's row by guess is left as the runner says, as already happens with background shells. The mark travels in `DetectedAgent` with the time of the record: a runner that counts the wait as working says when the turn started, and the session has to count from its end. Herdr's done or idle clears the mark as its panes are merged, before Orca or the Herdr app can replace the state. The session's background shells are still listed when there are any.
 
 The rule goes in a file of its own next to `AgentSessionPairing.kt`: `DetectRunningAgentsUseCase.kt` is 26 lines under the length limit.
 
 ### Notifications
-The hook compares states with `BACKGROUND`, so the end of the turn schedules nothing, and the later change to done or blocked counts as a change from in background, which already notifies. `ReadAgentActivityUseCase.stateOf` returns `BACKGROUND` for a marked record, which silences a notification already scheduled. The desktop app needs no change: its tracker works on the detected states. `ReadAgentActivityUseCase.invoke`, which the leases read, doesn't change.
+The hook compares states with `BACKGROUND`, so the end of the turn schedules nothing, and the later change to done or blocked counts as a change from in background, which already notifies. `ReadAgentActivityUseCase.stateOf` returns `BACKGROUND` for a marked record, which silences a notification already scheduled. The desktop app needs no change: its tracker works on the detected states. `ReadAgentActivityUseCase.invoke`, which the leases read, gives done for it.
 
 ### Types that don't wait are listed; everything else needs you
 An unknown or missing type stays "needs you": a false alarm is noticed at once, while a missed one leaves an agent waiting. Alternative: listing only those that wait, which would silence any type Claude Code adds later.
@@ -83,7 +95,9 @@ An ignored notification writes nothing, so it doesn't refresh the record, notify
 ### The tooltip
 Without background shells, "State from Claude Code's background processes" would be false. In that case the source line says Claude Code is waiting for a background subagent. The `--json` output keeps its shape: `state` is `background` and `background`, which lists commands, is empty.
 
-### Barrier
+### Barriers
+The rule about transcripts is written once, and the count of defaults of both use cases goes down in `ArchitectureExceptions.kt`, so neither can take its own clock again.
+
 A test goes through every type of the table above with its expected state, plus an unknown one and none, so changing what a type means takes changing the table. Nothing automatic can detect a type that Claude Code adds: the tests don't read its documentation.
 
 ## Risks / Trade-offs
@@ -91,4 +105,5 @@ A test goes through every type of the table above with its expected state, plus 
 - [A subagent stopped by hand outside Herdr with no `idle_prompt` after it leaves the session in background until the next prompt] → the person who stopped it is looking at that session; the record also goes when Claude exits.
 - [`background_tasks` doesn't document the values of `status`] → only `running`, the value in its example and the one the sidebar already relies on, counts; with any other the turn reads done, as today.
 - [Herdr may briefly say idle right after the turn ends] → the state flickers for one refresh at most, and notifications wait 8 seconds and read it again.
+- [Claude Code changes the transcript's entries] → no entry is recognised and any write counts, today's behaviour.
 - [Another change touches `TaxilaneCli.kt` at the same time] → this one only removes a function and edits the hook's few lines.
