@@ -1,5 +1,9 @@
 package dev.taxilane.diagnostics
 
+import androidx.compose.ui.ExperimentalComposeUiApi
+import java.awt.GraphicsEnvironment
+import javax.swing.JWindow
+import org.junit.Assume.assumeFalse
 import dev.taxilane.domain.model.DiagnosticKind
 import kotlinx.coroutines.CancellationException
 import kotlin.test.Test
@@ -45,5 +49,15 @@ class SecondaryWindowErrorHandlerTest {
 
         assertTrue(log.entries.isEmpty())
         assertTrue(calls.isEmpty())
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun `a window's errors go to the handler`() {
+        assumeFalse(GraphicsEnvironment.isHeadless())
+
+        handler.asWindowExceptionHandlerFactory().exceptionHandler(JWindow()).onException(IllegalStateException("boom"))
+
+        assertEquals(1, log.entries.size)
     }
 }

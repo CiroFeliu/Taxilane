@@ -10,6 +10,7 @@ import java.net.URI
 interface AppDesktop {
     fun supports(action: Desktop.Action): Boolean
     fun browse(uri: URI)
+    fun requestForeground()
     fun setAboutHandler(handler: AboutHandler)
     fun setPreferencesHandler(handler: PreferencesHandler)
     fun setQuitHandler(handler: QuitHandler)
@@ -19,6 +20,7 @@ interface AppDesktop {
 private class AwtAppDesktop(private val desktop: Desktop) : AppDesktop {
     override fun supports(action: Desktop.Action): Boolean = desktop.isSupported(action)
     override fun browse(uri: URI) = desktop.browse(uri)
+    override fun requestForeground() = desktop.requestForeground(true)
     override fun setAboutHandler(handler: AboutHandler) = desktop.setAboutHandler(handler)
     override fun setPreferencesHandler(handler: PreferencesHandler) = desktop.setPreferencesHandler(handler)
     override fun setQuitHandler(handler: QuitHandler) = desktop.setQuitHandler(handler)
@@ -27,3 +29,7 @@ private class AwtAppDesktop(private val desktop: Desktop) : AppDesktop {
 
 fun systemDesktop(supported: Boolean = Desktop.isDesktopSupported()): AppDesktop? =
     if (supported) AwtAppDesktop(Desktop.getDesktop()) else null
+
+fun requestAppForeground(desktop: AppDesktop? = systemDesktop()) {
+    if (desktop?.supports(Desktop.Action.APP_REQUEST_FOREGROUND) == true) desktop.requestForeground()
+}

@@ -192,4 +192,23 @@ class ShellActionsTest {
 
         assertEquals(ShellDestination.ProjectSettings(project.id), viewModel.destination)
     }
+
+    @Test
+    fun `a worktree opened from the machine view is selected among all of them`() {
+        machineWorktreeOpening(viewModel, board)(ref.projectId, ref.path)
+
+        assertEquals(ShellDestination.All(), viewModel.destination)
+        assertEquals(ref.path, board.selectedWorktree?.worktree?.path)
+    }
+
+    @Test
+    fun `saving a project says when its repository's file was written`() {
+        val written = mutableListOf<String>()
+        val save = projectSaving(viewModel, project, written::add)
+
+        save(project, false)
+        assertEquals(emptyList(), written)
+        save(project, true)
+        assertEquals(listOf(project.id), written)
+    }
 }

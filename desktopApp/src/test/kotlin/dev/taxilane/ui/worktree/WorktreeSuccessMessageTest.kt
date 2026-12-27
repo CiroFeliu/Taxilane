@@ -117,4 +117,10 @@ class WorktreeSuccessMessageTest {
         assertNull(PendingSuccess("unknown", created).action(strings, board))
         assertNull(PendingSuccess(repository.id, WorktreeSuccess.RepairedAfterMove).action(strings, board))
     }
+
+    @Test
+    fun `a worktree already open says it was focused`() {
+        assertEquals(strings.focusedInHerdr("TASK-123"), strings.successMessage(WorktreeSuccess.OpenedInHerdr(path, HerdrOutcome.ALREADY_OPEN)))
+        assertEquals(strings.focusedInOrca("TASK-123"), strings.successMessage(WorktreeSuccess.OpenedInOrca(path, OrcaOutcome.ALREADY_OPEN)))
+    }
 }

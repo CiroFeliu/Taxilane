@@ -1,5 +1,10 @@
 package dev.taxilane.infrastructure
 
+import org.junit.Assume.assumeTrue
+import java.awt.image.BufferedImage
+import java.awt.event.ActionEvent
+import java.awt.TrayIcon
+import java.awt.SystemTray
 import dev.taxilane.domain.io.SystemNotification
 import dev.taxilane.domain.model.AppRequest
 import kotlinx.coroutines.test.runTest
@@ -33,5 +38,21 @@ class TrayNotifierTest {
         }
 
         TrayNotifier(balloon).show(notification) {}
+    }
+
+    @Test
+    fun `one tray icon shows every balloon and a click goes to the last one`() {
+        assumeTrue(SystemTray.isSupported())
+        val added = mutableListOf<TrayIcon>()
+        val shown = mutableListOf<String>()
+        val clicks = mutableListOf<String>()
+        val balloon = AwtTrayBalloon({ BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB) }, added::add) { _, title, body -> shown += "$title: $body" }
+
+        balloon.display("Claude needs you", "api") { clicks += "first" }
+        balloon.display("Claude is done", "app") { clicks += "second" }
+        added.single().actionListeners.forEach { it.actionPerformed(ActionEvent(added.single(), 0, "click")) }
+
+        assertEquals(listOf("Claude needs you: api", "Claude is done: app"), shown)
+        assertEquals(listOf("second"), clicks)
     }
 }

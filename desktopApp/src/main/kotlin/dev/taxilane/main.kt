@@ -12,27 +12,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isAltPressed
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.isMetaPressed
-import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.type
 import dev.taxilane.ui.actions.ActionId
 import dev.taxilane.ui.LocalPathPicker
 import dev.taxilane.ui.NativeFolderPicker
-import dev.taxilane.ui.isShortcutModifier
 import androidx.compose.ui.platform.LocalClipboard
 import dev.taxilane.diagnostics.SecondaryWindowErrorHandler
-import dev.taxilane.diagnostics.UiFreezeWatchdog
 import dev.taxilane.diagnostics.asWindowExceptionHandlerFactory
 import dev.taxilane.diagnostics.copyDiagnosticReport
 import dev.taxilane.ui.shell.InstallationCheckWindow
 import dev.taxilane.ui.shell.MainWindowRefocusEffect
 import dev.taxilane.diagnostics.diagnosticsExceptionHandler
-import dev.taxilane.diagnostics.installUncaughtExceptionLogging
-import dev.taxilane.domain.io.DiagnosticsLog
 import dev.taxilane.ui.components.LocalShownErrorLog
 import dev.taxilane.ui.components.copyText
 import dev.taxilane.ui.shell.rememberAppMessages
@@ -46,9 +37,14 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.taxilane.cli.runTaxilane
+import dev.taxilane.diagnostics.installDiagnostics
+import dev.taxilane.ui.shell.isFormerOpenShortcut
+import dev.taxilane.ui.shell.requestAppForeground
+import dev.taxilane.ui.shell.setDockIcon
+import dev.taxilane.ui.shell.toKeyPress
+import dev.taxilane.ui.tray.runTrayAction
 import dev.taxilane.smoke.SmokeTestWindowEffect
 import dev.taxilane.smoke.runSmokeTest
-import dev.taxilane.smoke.smokeTestReportPath
 import dev.taxilane.smoke.smokeTestWindowPath
 import dev.taxilane.ui.components.OpenMenus
 import dev.taxilane.ui.components.TextInputFocus
@@ -78,7 +74,7 @@ import dev.taxilane.ui.shell.rememberRestoredWindowState
 import dev.taxilane.ui.shell.saveWindowBounds
 import dev.taxilane.ui.tray.CloseAction
 import dev.taxilane.ui.tray.TaxilaneTray
-import dev.taxilane.ui.tray.TrayAction
+import dev.taxilane.ui.tray.TrayAppActions
 import dev.taxilane.ui.tray.TrayLaunchWatch
 import dev.taxilane.ui.tray.TrayPreferences
 import dev.taxilane.ui.worktree.InactivityPreferences
@@ -89,11 +85,8 @@ import dev.taxilane.ui.tray.runsHeadless
 import dev.taxilane.ui.worktree.WorktreeBoard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.awt.Desktop
 import java.awt.Dimension
 import java.awt.SystemTray
-import java.awt.Taskbar
-import java.awt.Toolkit
 import java.awt.Window as AwtWindow
 import javax.swing.JFrame
 import javax.swing.SwingUtilities
@@ -104,21 +97,20 @@ private val MinimumWindowSize = Dimension(720, 480)
 private val UpdateCheckInterval = 24.hours
 private const val AppRequestPollInterval = 500L
 
-fun main(args: Array<String>) {
-    val cliArguments = args.filterNot { it.startsWith("-psn_") }
-    if (cliArguments.isNotEmpty()) exitProcess(runTaxilane(cliArguments.toTypedArray()))
-    val variable = SystemHostEnvironment.forCommandLine()::variable
-    smokeTestReportPath(cliArguments, variable)?.let { exitProcess(runSmokeTest(it, variable)) }
-    val home = SystemHostEnvironment.forCommandLine().home
-    if (!userFolderReady(home, NioUserFolderStore(), { JsonLanguagePreferenceRepository(JsonSettingsFile(it)).load() })) exitProcess(1)
-    configureMacApplication()
-    openWindow()
-}
+fun main(args: Array<String>) = StartActions(
+    commandLine = { runTaxilane(it.toTypedArray()) },
+    smokeTest = { runSmokeTest(it, SystemHostEnvironment.forCommandLine()::variable) { AppContainer() } },
+    prepareUserFolder = {
+        userFolderReady(SystemHostEnvironment.forCommandLine().home, NioUserFolderStore(), { JsonLanguagePreferenceRepository(JsonSettingsFile(it)).load() })
+    },
+    openWindow = ::openWindow,
+    exit = { exitProcess(it) },
+).start(args.toList()) { SystemHostEnvironment.forCommandLine().variable(it) }
 
 @OptIn(ExperimentalComposeUiApi::class)
 private fun openWindow() = application {
     val appContainer = remember { AppContainer() }
-    remember(appContainer) { installDiagnostics(appContainer.diagnosticsLog) }
+    remember(appContainer) { installDiagnostics(appContainer.diagnosticsLog, SwingUtilities::invokeLater) }
     val diagnosticsHandler = remember(appContainer) { diagnosticsExceptionHandler(appContainer.diagnosticsLog) }
     val appearance = remember {
         Appearance(appContainer.themePreferenceRepository, appContainer.languagePreferenceRepository)
@@ -254,9 +246,7 @@ private fun openWindow() = application {
                     viewModel = shellViewModelForTray,
                     board = boardForTray,
                     launches = trayLaunches,
-                    showMainWindow = showMainWindow,
-                    openPreferences = openPreferences,
-                    quit = requestQuit,
+                    app = TrayAppActions(showMainWindow, openPreferences, requestQuit),
                 )
             },
         )
@@ -280,7 +270,7 @@ private fun openWindow() = application {
         onPreviewKeyEvent = { event ->
             if (event.key == Key.Escape && event.type == KeyEventType.KeyUp && !OpenMenus.handleEscape()) escapeWorktreeView.value?.invoke()
             val openSelected = openSelectedWorktree.value
-            if (openSelected != null && !TextInputFocus.isActive && isFormerOpenShortcut(event)) {
+            if (openSelected != null && !TextInputFocus.isActive && isFormerOpenShortcut(event.toKeyPress())) {
                 openSelected()
                 true
             } else {
@@ -384,62 +374,4 @@ private fun openWindow() = application {
             AboutWindow(appearance, onClose = { aboutOpen = false })
         }
     }
-}
-
-private fun installDiagnostics(log: DiagnosticsLog) {
-    installUncaughtExceptionLogging(log)
-    var eventThread: Thread? = null
-    SwingUtilities.invokeLater { eventThread = Thread.currentThread() }
-    UiFreezeWatchdog(log, post = SwingUtilities::invokeLater, uiThread = { eventThread }).start()
-}
-
-private fun runTrayAction(
-    action: TrayAction,
-    viewModel: ShellViewModel,
-    board: WorktreeBoard,
-    launches: TrayLaunchWatch,
-    showMainWindow: () -> Unit,
-    openPreferences: () -> Unit,
-    quit: () -> Unit,
-) {
-    when (action) {
-        TrayAction.ShowWindow -> showMainWindow()
-        TrayAction.NewWorktree -> {
-            showMainWindow()
-            if (viewModel.canCreateWorktree) board.openCreateDialog() else viewModel.navigate(ShellDestination.All()) { board.openCreateDialog() }
-        }
-        is TrayAction.OpenProject -> {
-            showMainWindow()
-            viewModel.projects.firstOrNull { it.id == action.projectId }?.let(viewModel::selectProject)
-        }
-        is TrayAction.ShowWorktree -> {
-            showMainWindow()
-            viewModel.navigate(ShellDestination.All()) { board.revealInAllWorktrees(action.ref) }
-        }
-        is TrayAction.Run -> {
-            launches.started(action.ref, board.actionErrors[action.ref])
-            board.perform(action.ref, action.id)
-        }
-        TrayAction.Preferences -> openPreferences()
-        TrayAction.Quit -> quit()
-    }
-}
-
-private fun isFormerOpenShortcut(event: KeyEvent): Boolean {
-    val modifierPressed = isShortcutModifier(meta = event.isMetaPressed, ctrl = event.isCtrlPressed)
-    return event.type == KeyEventType.KeyDown && event.key == Key.E && modifierPressed && !event.isShiftPressed && !event.isAltPressed
-}
-
-private fun requestAppForeground() {
-    if (!Desktop.isDesktopSupported()) return
-    val desktop = Desktop.getDesktop()
-    if (desktop.isSupported(Desktop.Action.APP_REQUEST_FOREGROUND)) desktop.requestForeground(true)
-}
-
-private fun setDockIcon() {
-    if (!Taskbar.isTaskbarSupported()) return
-    val taskbar = Taskbar.getTaskbar()
-    if (!taskbar.isSupported(Taskbar.Feature.ICON_IMAGE)) return
-    val iconUrl = Thread.currentThread().contextClassLoader.getResource("icons/dock.png") ?: return
-    taskbar.iconImage = Toolkit.getDefaultToolkit().createImage(iconUrl)
 }
