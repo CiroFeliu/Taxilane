@@ -64,6 +64,7 @@ import dev.taxilane.domain.usecase.ReadReleaseRecordUseCase
 import dev.taxilane.domain.usecase.ReadResourcePoolUseCase
 import dev.taxilane.domain.usecase.ReadSimulatorStatesUseCase
 import dev.taxilane.domain.usecase.ReadWorktreeStatusUseCase
+import dev.taxilane.domain.usecase.RecordMergedPullRequestUseCase
 import dev.taxilane.domain.usecase.ReleaseBuildSlotUseCase
 import dev.taxilane.domain.usecase.ReleaseDesktopTurnUseCase
 import dev.taxilane.domain.usecase.ReleasePhysicalDeviceUseCase
@@ -122,6 +123,7 @@ class TaxilaneEngine(
     val resolveStartPoint = ResolveStartPointUseCase(executor)
     val resolveBaseBranch = ResolveBaseBranchUseCase(executor)
     val readWorktreeStatus = ReadWorktreeStatusUseCase(executor, fileManager)
+    val recordMergedPullRequest = RecordMergedPullRequestUseCase(executor, ports.gitHub) { options.clock().toEpochMilli() }
     val detectGroups = DetectGroupsUseCase(executor)
     val detectStacks = DetectRepositoryStacksUseCase(fileManager)
     val detectMobileSecrets = DetectMobileSecretsUseCase(executor, fileManager, provisioningSource)

@@ -119,8 +119,7 @@ Taxilane 1.0.0 keeps the ShogunAi names working until January 10, 2027, and the 
 
 ### Robustness
 
-- Recognizing a branch squash-merged whose lines its target changed again afterwards, or whose conflicts were resolved differently from the branch, for example by asking GitHub whether its pull request was merged.
-  Squash and rebase merges whose changes the target still holds are detected, together with other branches too.
+- Recognizing a merged pull request on hosts other than GitHub, such as GitLab, when the target changed its lines again or its conflicts were resolved differently.
 - Finding the root cause of the errors that closed the Preferences window, from the entries the isolation now leaves in the diagnostics log, and of the native crash seen on another machine that left an empty diagnostic report.
 - Checking on a real Windows machine that removing and cleaning up worktrees with build outputs deeper than 260 characters now succeeds (Git's long path support and the leftover fallback are covered by tests with fakes only).
 - Moving the per-project ports of `ProjectWorktrees` that still run on the caller's dispatcher (emulator and simulator states, ports, releasing resources) off the interface thread, as the machine views now do.

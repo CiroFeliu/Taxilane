@@ -18,6 +18,7 @@ class PortDefaultsTest {
     fun `without GitHub there are no pull requests or issues`() = runTest {
         assertNull(GitHubClient.NONE.pullRequestFor("/projects/main-repo", "feature/TASK-123"))
         assertFalse(GitHubClient.NONE.issueExists("/projects/main-repo", 123))
+        assertNull(GitHubClient.NONE.mergedPullRequests("/projects/main-repo", "feature/TASK-1"))
     }
 
     @Test

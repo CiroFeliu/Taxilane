@@ -579,10 +579,13 @@ Recuerda la carpeta donde Orca creó un worktree por última vez (`workspacesRoo
 interface GitHubClient {
     suspend fun pullRequestFor(directory: String, branch: String): Int?
     suspend fun issueExists(directory: String, number: Int): Boolean
+    suspend fun mergedPullRequests(directory: String, branch: String): List<MergedPullRequest>?
 }
 ```
 
-Las consultas a GitHub que necesita la sincronización con Orca: la pull request más reciente cuya rama de origen es una rama dada, y si existe una issue, ambas en el repositorio de un directorio. Una consulta que falta o falla es `null` o `false`, nunca un error. `NONE` no encuentra nada.
+Las consultas a GitHub que necesitan la sincronización con Orca y la comprobación de merges: la pull request más reciente cuya rama de origen es una rama dada, y si existe una issue, ambas en el repositorio de un directorio. Una consulta que falta o falla es `null` o `false`, nunca un error. `NONE` no encuentra nada.
+
+`mergedPullRequests` lista las pull requests mergeadas cuya rama de origen es una rama dada, cada una con sus commits y el commit que produjo su merge. Una lista vacía significa que no hay ninguna, y `null` que no se pudo preguntar a GitHub.
 
 ### `GradleDaemonSource`
 
@@ -777,11 +780,25 @@ Un merge por squash o rebase deja la rama por delante de su destino, porque sus 
 3. `git config --null --name-only --get-regexp '^merge\..*\.driver$'` lista los drivers de merge que el usuario tiene configurados. Si falla (cualquier código distinto de 0 o 1), o un nombre contiene `=` y no se puede pasar con `-c`, la rama no se lee como mergeada.
 4. `git --git-dir=. --attr-source=<árbol vacío> -c core.attributesFile= -c merge.renormalize=false -c merge.default= -c merge.<driver>.driver=<merge de texto>… merge-tree --write-tree <destino> <rama>` los mergea sin tocar el índice ni un árbol de trabajo, y sin los atributos del repositorio ni el `merge.default` del usuario (vacío, Git recurre a su merge de texto interno aunque haya un driver configurado con el nombre `text`), para que un driver de merge como `merge=union` no pueda hacer desaparecer el cambio de una rama. Git siempre lee `.git/info/attributes`, así que cada driver que podría nombrar (`union`, `binary` y los configurados) se sustituye, solo para este comando, por `git merge-file`, el merge de texto del propio Git; un archivo binario siempre da conflicto. Git escribe los archivos temporales de ese driver en la carpeta actual, así que el comando se ejecuta en el directorio Git del worktree. Un merge limpio (código 0) cuyo árbol es el del destino significa que el destino contiene los cambios de la rama; otro árbol, o conflictos (código 1), significa que no.
 
-El coste es un merge de los archivos que cambiaron ambos lados, más un proceso corto por cada uno de ellos que tenga un driver en `.git/info/attributes`, así que no crece con los commits que ganó el destino desde que la rama se bifurcó. Una rama mergeada por squash junto con otras ramas, o tras resolver conflictos a su manera, se lee como mergeada; una cuyas líneas el destino volvió a cambiar después del merge no, así que se elimina a mano. Un paso que falla o no se puede leer, o un merge que supera su timeout, significa no mergeada.
+El coste es un merge de los archivos que cambiaron ambos lados, más un proceso corto por cada uno de ellos que tenga un driver en `.git/info/attributes`, así que no crece con los commits que ganó el destino desde que la rama se bifurcó. Una rama mergeada por squash junto con otras ramas, o tras resolver conflictos a su manera, se lee como mergeada; una cuyas líneas el destino volvió a cambiar después del merge no, salvo que su [pull request mergeada](#pull-requests-mergeadas) esté registrada. Un paso que falla o no se puede leer, o un merge que supera su timeout, significa no mergeada.
 
 Un Git anterior a 2.40 rechaza `--write-tree` o `--attr-source` (cualquier código distinto de 0 o 1), y la comprobación recurre a comparar parches: que `git rev-list --cherry-pick --right-only --count <destino>...<rama>` sea `0` es un merge por rebase; si no, `git commit-tree <rama>^{tree} -p <punto de bifurcación> -m squash` construye un commit sin referenciar con todo el cambio de la rama, con autor, committer y fecha fijos para que el mismo estado de la rama dé siempre el mismo objeto, y que el mismo recuento sobre `<destino>...<ese commit>` sea `0` es un merge por squash. Esa comparación calcula el parche de cada commit que ganó el destino desde la bifurcación, lo que tarda segundos por worktree en repositorios grandes.
 
 El borrado de ramas (`DeleteMergedBranchUseCase`, la limpieza) aplica la misma comprobación cuando falla `git merge-base --is-ancestor`.
+
+#### Pull requests mergeadas
+
+Cuando los archivos no demuestran un merge, una pull request mergeada sí puede: GitHub sabe qué commits tenía y en qué commit se convirtió.
+La prueba se registra en la configuración de Git del repositorio como `branch.<rama>.taxilane-merged-pr`, con el último commit de la rama y el commit del merge, y Git la mueve o la borra con la rama.
+`isMergedByPullRequest` la lee cuando la comprobación de squash y rebase dice que no, tanto para el estado como para el borrado de ramas, y la rama solo se lee como mergeada si sigue apuntando al commit registrado y el destino contiene el commit del merge.
+Por eso un commit posterior al merge, un destino sin traer con fetch o un merge en otra rama se leen como no mergeada. Esta comprobación nunca usa la red.
+
+`RecordMergedPullRequestUseCase` pregunta a GitHub y escribe el registro. La app de escritorio lo llama después de mostrar cada estado, y `taxilane clean` antes de seleccionar; `taxilane status`, nunca.
+
+- Solo pregunta por worktrees enlazados y sin bloquear cuya rama no está mergeada, va por delante y por detrás de un destino y tiene una rama remota configurada, y por el nombre de esa rama remota.
+- Solo registra un merge cuando el último commit de la rama es uno de los commits de la pull request y un destino contiene el commit del merge.
+- Recuerda en memoria los commits de la rama y de sus destinos cuando preguntó por última vez, y no vuelve a preguntar hasta que uno se mueve: un merge solo puede contar cuando el destino lo contiene.
+- Tras un fallo no pregunta nada en ese repositorio durante 10 minutos. Como mucho hay 4 consultas a la vez.
 
 ### `CleanUpWorktreesUseCase`
 
@@ -908,7 +925,7 @@ Encuentra el repositorio base (worktree principal) que contiene un directorio, p
 
 ### `DeleteMergedBranchUseCase`
 
-Borra una rama local solo cuando está mergeada en su base registrada o en la rama principal del proyecto, resuelta con `ResolveMainBranchUseCase` (`git merge-base --is-ancestor <rama> <ref>` contra cada una, recurriendo a la [comprobación de squash y rebase](#merges-por-squash-y-rebase), y después `git branch -D -- <rama>`, la misma regla que usa la limpieza), y devuelve si se borró en vez de fallar. Una rama mergeada solo en su upstream se conserva, y un nombre que empieza por `-` es `InvalidRef`. Lo usan los hooks `WorktreeRemove` de Claude Code y de Herdr del CLI, donde conservar la rama es lo esperado y no un error.
+Borra una rama local solo cuando está mergeada en su base registrada o en la rama principal del proyecto, resuelta con `ResolveMainBranchUseCase` (`git merge-base --is-ancestor <rama> <ref>` contra cada una, recurriendo a la [comprobación de squash y rebase](#merges-por-squash-y-rebase) y a su [pull request mergeada](#pull-requests-mergeadas) registrada, y después `git branch -D -- <rama>`, la misma regla que usa la limpieza), y devuelve si se borró en vez de fallar. Una rama mergeada solo en su upstream se conserva, y un nombre que empieza por `-` es `InvalidRef`. Lo usan los hooks `WorktreeRemove` de Claude Code y de Herdr del CLI, donde conservar la rama es lo esperado y no un error.
 
 ### `ProvisionWorktreeUseCase`
 
