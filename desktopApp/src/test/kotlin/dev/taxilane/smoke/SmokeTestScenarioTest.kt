@@ -2,6 +2,7 @@ package dev.taxilane.smoke
 
 import dev.taxilane.ui.projectconfig.RepositoryConfigField
 import dev.taxilane.ui.projectconfig.SaveOutcome
+import dev.taxilane.domain.io.FileManager
 import dev.taxilane.domain.io.LauncherFiles
 import java.io.IOException
 import dev.taxilane.domain.FakeFileManager
@@ -46,6 +47,7 @@ class SmokeTestScenarioTest {
 
     private val launcherFiles = FakeLauncherFiles()
     private val settingsFiles = FakeFileManager()
+    private var hooksFiles: FileManager = settingsFiles
     private val userPath = mutableListOf<String>()
     private val projects = FakeProjectRepository()
     private val root = Files.createTempDirectory("smoke-test").toFile()
@@ -125,7 +127,7 @@ class SmokeTestScenarioTest {
         inspect: suspend (String) -> Result<RepositoryInspection> = { Result.success(RepositoryInspection(it, "main")) },
     ): SmokeTestScenario {
         val hooks = ClaudeHooksState(
-            hooks = ClaudeCodeHooks(settingsFiles),
+            hooks = ClaudeCodeHooks(hooksFiles),
             settingsPath = { settingsPath() },
             tool = tool,
             installNotice = NoticeDismissal({ false }) {},
@@ -387,11 +389,16 @@ class SmokeTestScenarioTest {
         val changed = run(scenario())
         settingsPath = { SETTINGS }
         settingsFiles.failWrites = true
+        val readOnly = run(scenario())
+        hooksFiles = object : FileManager by settingsFiles {
+            override fun canWriteThroughLink(path: String): Boolean = true
+        }
         val unwritable = run(scenario())
 
         assertNull(malformed.hooksState)
         assertTrue("couldn't be read" in malformed.detail(SmokeStepName.INSTALL_HOOKS))
         assertTrue("no change was offered" in changed.detail(SmokeStepName.INSTALL_HOOKS))
+        assertTrue("no change was offered" in readOnly.detail(SmokeStepName.INSTALL_HOOKS))
         assertTrue("read as MISSING" in unwritable.detail(SmokeStepName.INSTALL_HOOKS))
     }
 
