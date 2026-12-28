@@ -4,6 +4,7 @@ import dev.taxilane.domain.io.ClaudeSessionRegistry
 import dev.taxilane.domain.io.ProcessEnvironmentReader
 import dev.taxilane.domain.model.AGENT_START_SECONDS
 import dev.taxilane.domain.model.ClaudeSession
+import dev.taxilane.domain.model.isClaudeExecutable
 import dev.taxilane.domain.model.namedClaudeCommand
 import dev.taxilane.domain.model.sameDirectory
 import dev.taxilane.domain.model.uniqueSessionName
@@ -72,5 +73,5 @@ fun isLiveClaudeProcess(pid: Long): Boolean = ProcessHandle.of(pid).map(::isLive
 internal fun isLiveClaudeProcess(handle: ProcessHandle): Boolean {
     if (!handle.isAlive) return false
     val command = handle.info().command().orElse(null) ?: return true
-    return command.substringAfterLast('/').substringAfterLast('\\') in setOf("claude", "claude.exe")
+    return isClaudeExecutable(command)
 }

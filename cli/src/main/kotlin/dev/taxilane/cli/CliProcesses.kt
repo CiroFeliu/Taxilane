@@ -1,5 +1,6 @@
 package dev.taxilane.cli
 
+import dev.taxilane.domain.model.isClaudeExecutable
 import java.io.File
 
 internal fun absolutePath(path: String, workingDirectory: String, isAbsolute: (String) -> Boolean = { File(it).isAbsolute }): String =
@@ -10,7 +11,7 @@ internal fun claudeAncestorPid(
     commandOf: (ProcessHandle) -> String = { it.info().command().orElse("") },
 ): Long? =
     generateSequence(start) { it.parent().orElse(null) }
-        .firstOrNull { commandOf(it).substringAfterLast('/') == "claude" }
+        .firstOrNull { isClaudeExecutable(commandOf(it)) }
         ?.pid()
 
 internal fun hasClaudeAncestor(

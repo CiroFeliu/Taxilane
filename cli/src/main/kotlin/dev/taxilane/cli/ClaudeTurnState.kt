@@ -26,6 +26,8 @@ internal fun claudeStateOf(event: String, input: JsonObject): AgentState? = when
     else -> null
 }
 
+internal fun JsonObject.startsSession(): Boolean = text("source") != "compact"
+
 internal fun JsonObject.notificationType(): String? = text("notification_type")
 
 internal fun JsonObject.hasRunningSubagent(): Boolean =

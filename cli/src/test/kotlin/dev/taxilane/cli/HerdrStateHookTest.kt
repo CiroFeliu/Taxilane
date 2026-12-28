@@ -7,6 +7,7 @@ import dev.taxilane.domain.io.BackgroundCommandLauncher
 import dev.taxilane.domain.model.AgentState
 import dev.taxilane.domain.model.AppLanguage
 import dev.taxilane.domain.usecase.HerdrAgentStateReporter
+import dev.taxilane.domain.usecase.HerdrWatchClaims
 import dev.taxilane.domain.usecase.HerdrSidebarColors
 import dev.taxilane.engine.fakeEnginePorts
 import dev.taxilane.infrastructure.HostNotificationSetup
@@ -29,7 +30,7 @@ class HerdrStateHookTest {
     }
     private val environment = mapOf("HERDR_ENV" to "1", "HERDR_PANE_ID" to "w1:p2")
     private fun hook(nested: Boolean = false) =
-        HerdrStateHook(HerdrAgentStateReporter(FakeHerdrClient(), { AppLanguage.ENGLISH }, { false }), HerdrSidebarColors(FakeHerdrClient(), FakeHerdrConfigSource(), InMemoryFileManager(), "/home/dev") {}, environment::get, launcher) { nested }
+        HerdrStateHook(HerdrAgentStateReporter(FakeHerdrClient(), { AppLanguage.ENGLISH }, HerdrWatchClaims(InMemoryFileManager(), "/home/dev/.taxilane/herdr-watches"), { false }), HerdrSidebarColors(FakeHerdrClient(), FakeHerdrConfigSource(), InMemoryFileManager(), "/home/dev") {}, environment::get, launcher) { nested }
 
     @Test
     fun `a report without a known Claude process carries no pid`() {
@@ -86,7 +87,7 @@ class HerdrStateHookTest {
         val ports = fakeEnginePorts(fileManager = files, herdr = herdr)
         val setup = HostNotificationSetup(environment, TaxilaneFiles(home.path), ports.executor)
 
-        repeat(3) { herdrStateHook(ports, environment, setup).run(HookHerdrState("w1:p2", it + 1L, AgentState.DONE)) }
+        repeat(3) { herdrStateHook(ports, environment, setup, "/home/dev/.taxilane/herdr-watches").run(HookHerdrState("w1:p2", it + 1L, AgentState.DONE)) }
         val logged = File(home, ".taxilane/logs/diagnostics.log").readLines()
         home.deleteRecursively()
 
@@ -102,7 +103,7 @@ class HerdrStateHookTest {
         files.readOnly += config
         val herdr = FakeHerdrClient()
 
-        herdrStateHook(fakeEnginePorts(fileManager = files, herdr = herdr), hostEnvironment("/home/dev"), null).run(HookHerdrState("w1:p2", 1, AgentState.DONE))
+        herdrStateHook(fakeEnginePorts(fileManager = files, herdr = herdr), hostEnvironment("/home/dev"), null, "/home/dev/.taxilane/herdr-watches").run(HookHerdrState("w1:p2", 1, AgentState.DONE))
 
         assertEquals(1, herdr.reportedMetadata.size)
         assertEquals("read-only", files.readText("/home/dev/.taxilane/herdr-sidebar-colors"))

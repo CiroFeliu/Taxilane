@@ -28,6 +28,10 @@ See proposal.md for the four bugs. What shapes the approach:
 
 `isClaudeExecutable(command)` in `core/domain/model` accepts a last path segment `claude` or `claude.exe`, or a path whose two folders above the file are `claude/versions`. Both separators are accepted. `claudeAncestorPid` (`cli`) and `isLiveClaudeProcess` (`core`) call it, so `claudeAncestorPid` also gains `claude.exe`.
 
+Finding the process where it wasn't found before (Linux's native installation, Windows) exposes how a failed process listing reads: "still running". On Windows, or on a Linux whose `ps` doesn't take these options, every finished turn would stay `in background` for 12 hours. So a listing that fails when the turn ends now reads as no shells and the turn is `done`; a listing that fails during a watch still keeps the label. This replaces the earlier behaviour "a failed listing is in background until a listing says otherwise", whose test changes.
+
+Alternative discarded: not sending the pid on Windows. It needs the operating system in the hook and leaves the Linux case unsolved.
+
 Alternative discarded: resolving `~/.local/bin/claude` and comparing it with the process's executable. It needs the file system and the user's home in a function that today only reads a string, and it fails when Claude Code updates itself while a session runs, since the link then points at a newer version.
 
 Matching on the folders also covers Linux reporting `<path> (deleted)` after an update removed the running version's file.
@@ -48,12 +52,15 @@ Alternative discarded: clearing only on `startup`. A session resumed or cleared 
 
 ### The newest watch of a pane is written to a file
 
-`HerdrWatchClaims` (`core/domain/usecase`, over the `FileManager` port) keeps one file per pane in `~/.taxilane/herdr-watches/`, named after the pane id reduced to `[A-Za-z0-9_.-]`, holding the sequence of the newest report that watches it.
+`HerdrWatchClaims` (`core/domain/usecase`, over the `FileManager` port) keeps one file per watched session in `~/.taxilane/herdr-watches/`, named after Claude's session id reduced to `[A-Za-z0-9_.-]` (the pane id when the hook gave none), holding the sequence of the newest report that watches it.
+
+The session, not the pane, names the file: pane ids are counters of one Herdr server (`w1:p1`), so two servers would share files, and a pane that moves gets another id while its session keeps its own.
 
 - A report that starts a watch writes its sequence, unless the file already holds a higher one.
 - Each check of a watch reads the file first; a higher sequence ends the watch with nothing reported, before listing processes.
 - A watch that ends removes the file when it still holds its own sequence.
 - A read or write that fails counts as "no newer watch": reporting never fails because of this file.
+- A watch that finds its end and a newer claim in the same check reports nothing.
 
 The reporter takes the claims as a constructor parameter; `herdrStateHook` builds them from `ports.fileManager` and `TaxilaneFiles`.
 
@@ -68,7 +75,7 @@ The existing reproducing test shares one reporter between both reports. It is re
 
 ## Risks / Trade-offs
 
-- [A watch killed before it ends leaves its file behind] → The file is a few bytes per pane id and the next watch of that pane overwrites it, since sequences are times and only grow.
+- [A watch killed before it ends leaves its file behind] → The file is a few bytes per session and nothing reads it again once the session is over.
 - [Two reports write the file at the same time] → Read-compare-write isn't atomic; the worst case is the older sequence written last, so the older watch stays until the next report, as before this change.
 - [A `fork` that should have kept the label] → It gets cleared and the next event of the session reports again.
 - [Claude Code changes the layout of its native installation] → The process isn't found, as before this change; the rule lives in one function with its tests.

@@ -24,6 +24,7 @@ data class HerdrHookReport(
 class HerdrAgentStateReporter(
     private val herdr: HerdrClient,
     private val language: () -> AppLanguage,
+    private val claims: HerdrWatchClaims,
     private val backgroundShells: suspend (Long) -> Boolean?,
 ) {
 
@@ -41,7 +42,7 @@ class HerdrAgentStateReporter(
     }
 
     private suspend fun show(paneId: String, state: AgentState, hook: HerdrHookReport) {
-        val background = state == AgentState.DONE && (hook.backgroundAgents || !shellsEnded(hook.claudePid))
+        val background = state == AgentState.DONE && (hook.backgroundAgents || hook.claudePid?.let { backgroundShells(it) } == true)
         val shown = if (background) AgentState.BACKGROUND else state
         val reported = metadata(paneId, shown, hook.sequence)
         val watch = watchFor(shown, hook)
@@ -97,13 +98,16 @@ class HerdrAgentStateReporter(
     }
 
     private suspend fun settle(reported: HerdrPaneMetadata, sessionId: String?, watch: Watch) {
+        val watched = sessionId ?: reported.paneId
+        claims.claim(watched, reported.sequence)
         var outcome: Outcome = Outcome.Waiting
         var checks = 0
         while (outcome == Outcome.Waiting && checks++ < MAX_CHECKS) {
             delay(CHECK_INTERVAL_MILLIS)
-            outcome = check(reported, sessionId, watch)
+            outcome = if (claims.hasNewer(watched, reported.sequence)) Outcome.Stopped else check(reported, sessionId, watch)
         }
-        val ended = outcome as? Outcome.Ended ?: return
+        claims.release(watched, reported.sequence)
+        val ended = (outcome as? Outcome.Ended)?.takeUnless { claims.hasNewer(watched, reported.sequence) } ?: return
         val paneId = ended.paneId
         val sequence = reported.sequence + 1
         send { herdr.reportPaneMetadata(metadata(paneId, watch.next, sequence)) }

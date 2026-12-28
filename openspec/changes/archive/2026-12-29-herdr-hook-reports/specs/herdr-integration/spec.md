@@ -31,14 +31,18 @@ Each report and clear Taxilane sends to a Herdr pane SHALL carry a sequence Herd
 ## ADDED Requirements
 
 ### Requirement: A newer report takes over the watch
-When a report to a pane starts a watch while an earlier report to the same pane is still watching it, the earlier watch SHALL stop within about 5 seconds and report nothing, also when both reports show the same state. Only the newest watch SHALL go on listing processes and SHALL report the state that follows.
+When a report of a session starts a watch while an earlier report of the same session is still watching its pane, the earlier watch SHALL stop within about 5 seconds and report nothing, also when both reports show the same state and when the pane moved in between. For a session Herdr doesn't name, the pane stands for it. Only the newest watch SHALL go on listing processes and SHALL report the state that follows.
 
 #### Scenario: A second Stop with the shell still running
 - **WHEN** a `Stop` reported `claude · in background` to a pane, and another `Stop` of the same session arrives while the background shell still runs
 - **THEN** the second report shows `claude · in background` with its own sequence, the first watch stops, and once the shell finishes Taxilane reports `claude · done` once, with the second report's sequence plus one
 
+#### Scenario: The pane moved between two Stops
+- **WHEN** a `Stop` reported `claude · in background` to pane `w1:p1`, the pane is moved and becomes `w2:p1`, and another `Stop` of the same session arrives while the shell still runs
+- **THEN** the first watch stops and only the second one reports `claude · done` to `w2:p1`
+
 #### Scenario: The watch file can't be read or written
-- **WHEN** Taxilane can't read or write the file that names the newest watch of a pane
+- **WHEN** Taxilane can't read or write the file that names the newest watch of a session
 - **THEN** each watch goes on as if no newer one existed, and the hook reports as before
 
 ### Requirement: The Claude Code process is recognised by its executable
@@ -55,3 +59,10 @@ Taxilane SHALL take a process for Claude Code when its executable is named `clau
 #### Scenario: Another program
 - **WHEN** a hook runs under a shell started by `/usr/bin/zsh` with no Claude Code process above it
 - **THEN** Taxilane finds no Claude Code process and reports without one
+
+### Requirement: A turn whose shells can't be listed is done
+When listing the processes fails as a turn ends with no subagent running, Taxilane SHALL report `done`, since nothing says a background shell runs. A listing that fails later, while a pane is watched in background, SHALL keep the label, as before.
+
+#### Scenario: No process listing on the machine
+- **WHEN** a `Stop` arrives on a machine where the processes can't be listed, such as Windows
+- **THEN** Taxilane reports `claude · done` and starts no watch
