@@ -84,6 +84,31 @@ class ShowEmulatorInOrcaUseCaseTest {
     }
 
     @Test
+    fun `an Orca that leaves the simulator booted shows the device beside the other one without looking for it`() = runTest {
+        val orca = FakeOrcaClient(psRows = listed, terminals = terminals, version = "1.4.305")
+        var looked = false
+
+        val view = useCase(orca)(worktree, "emulator-5556") {
+            looked = true
+            true
+        }
+
+        assertEquals(OrcaEmulatorView.Shown, view)
+        assertFalse(looked)
+        assertEquals(listOf(worktree to "emulator-5556"), orca.attachedEmulators)
+    }
+
+    @Test
+    fun `the last Orca that shuts the simulator down and one without a version skip the device`() = runTest {
+        listOf("1.4.304", null).forEach { version ->
+            val orca = FakeOrcaClient(psRows = listed, terminals = terminals, version = version)
+
+            assertEquals(OrcaEmulatorView.Skipped, useCase(orca)(worktree, SIMULATOR_UDID) { true })
+            assertTrue(orca.attachedEmulators.isEmpty())
+        }
+    }
+
+    @Test
     fun `a worktree Orca doesn't list is not open even when the other device runs`() = runTest {
         val orca = FakeOrcaClient(psRows = emptyList())
         var looked = false

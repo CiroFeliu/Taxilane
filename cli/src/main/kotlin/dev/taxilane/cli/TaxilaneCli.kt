@@ -1513,16 +1513,11 @@ class TaxilaneCli(
     private fun reportOrcaView(kind: String, device: String, view: OrcaEmulatorView?) {
         when (view) {
             OrcaEmulatorView.Shown -> err.line("shown $device in Orca's emulator view")
-            OrcaEmulatorView.Skipped -> err.line("taxilane: didn't show the $kind in Orca: ${otherDeviceRunning(kind)}")
+            OrcaEmulatorView.Skipped -> err.line(skippedStartLine(kind))
             OrcaEmulatorView.NoTerminals -> err.line(noOrcaTerminalsLine(device))
             is OrcaEmulatorView.Failed -> err.line("taxilane: couldn't show the $kind in Orca: ${view.message}")
             else -> Unit
         }
-    }
-
-    private fun otherDeviceRunning(kind: String): String {
-        val other = if (kind == "emulator") "simulator is running too" else "emulator is running too or it holds a physical device"
-        return "the worktree's $other, and Orca shows one device per worktree"
     }
 
     private fun deviceWait(timeout: Duration): DeviceWait {
@@ -2532,7 +2527,7 @@ class TaxilaneCli(
         val name = held.device.displayName
         when (view) {
             OrcaEmulatorView.Shown -> err.line("shown $name in Orca's emulator view")
-            OrcaEmulatorView.Skipped -> err.line("taxilane: didn't show $name in Orca: the worktree's simulator is booted, and Orca shows one device per worktree")
+            OrcaEmulatorView.Skipped -> err.line(skippedDeviceLine(name))
             OrcaEmulatorView.Unsupported -> err.line("taxilane: Orca can't show a physical iPhone or iPad, so $name isn't shown in it")
             OrcaEmulatorView.NoTerminals -> err.line(noOrcaTerminalsLine(name))
             is OrcaEmulatorView.Failed -> err.line("taxilane: couldn't show $name in Orca: ${view.message}")

@@ -9,6 +9,7 @@ import dev.taxilane.domain.model.AgentActivity
 import dev.taxilane.domain.model.AgentState
 import dev.taxilane.domain.model.AgentTool
 import dev.taxilane.domain.model.ORCA_MINIMUM_VERSION
+import dev.taxilane.domain.model.isOlderOrcaVersion
 import dev.taxilane.domain.model.ORCA_START_SECONDS
 import dev.taxilane.domain.model.OrcaAgent
 import dev.taxilane.domain.model.OrcaPort
@@ -48,7 +49,7 @@ class CliOrcaClient(
         val runtime = result.field("runtime") as? JsonObject
         val running = (runtime?.get("reachable") as? JsonPrimitive)?.booleanOrNull ?: false
         val version = runtime?.string("appVersion")
-        if (running && version != null && isOlder(version, ORCA_MINIMUM_VERSION)) {
+        if (running && version != null && isOlderOrcaVersion(version, ORCA_MINIMUM_VERSION)) {
             throw WorktreeError.OrcaCommandFailed(
                 command(listOf("status")),
                 "Orca $version is too old; Taxilane needs Orca $ORCA_MINIMUM_VERSION or newer",
@@ -281,15 +282,5 @@ class CliOrcaClient(
         private const val FOLDER_WORKSPACE = "folder-workspace"
         private const val FOLDER_PREFIX = "folder:"
         private const val MAC_APP_BINARY = "/Applications/Orca.app/Contents/Resources/bin/orca"
-
-        fun isOlder(version: String, minimum: String): Boolean {
-            val parts = version.split('.', '-').map { it.toIntOrNull() ?: 0 }
-            val required = minimum.split('.').map { it.toInt() }
-            for (index in required.indices) {
-                val part = parts.getOrNull(index) ?: 0
-                if (part != required[index]) return part < required[index]
-            }
-            return false
-        }
     }
 }

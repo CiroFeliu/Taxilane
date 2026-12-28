@@ -90,4 +90,13 @@ class OrcaWiringTest {
 
         assertEquals(listOf(task.path to started.device.udid), orca.attachedEmulators)
     }
+
+    @Test
+    fun `in an Orca that leaves the simulator booted a simulator started from the app is shown beside the held phone`() = runTest {
+        orca.version = "1.4.305"
+
+        val started = engine.startSimulatorShownInOrca(config, task.path).getOrThrow()
+
+        assertEquals(listOf(task.path to started.device.udid), orca.attachedEmulators)
+    }
 }
