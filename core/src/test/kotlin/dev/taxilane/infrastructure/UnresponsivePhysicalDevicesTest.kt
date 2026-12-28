@@ -41,13 +41,13 @@ class UnresponsivePhysicalDevicesTest {
             osName = "Mac OS X",
             logDirectory = Files.createTempDirectory("adb-physical"),
         ),
-    ) { "/repo" }
+    )
 
     @Test
     fun `a device whose properties don't answer is pending and unresponsive and the others are listed`() = runTest {
         val executor = executor(mutableSetOf("R5CT10ABCDE"))
 
-        val listing = physical(executor).list()
+        val listing = physical(executor).list(listOf("/repo"))
 
         assertEquals(listOf("XMPOCO0123456789"), listing.devices.map { it.transport })
         assertEquals(listOf(PendingDevice(DevicePlatform.ANDROID, "R5CT10ABCDE", DeviceUsability.UNRESPONSIVE)), listing.pending)
@@ -59,10 +59,10 @@ class UnresponsivePhysicalDevicesTest {
         val hung = mutableSetOf("R5CT10ABCDE", "XMPOCO0123456789")
         val devices = physical(executor(hung))
 
-        assertEquals(2, devices.list().pending.size)
+        assertEquals(2, devices.list(listOf("/repo")).pending.size)
         assertEquals(CommandTimeouts.DEVICE_PROBE.inWholeMilliseconds, currentTime)
 
         hung.clear()
-        assertEquals(listOf("R5CT10ABCDE", "XMPOCO0123456789"), devices.list().devices.map { it.transport }.sorted())
+        assertEquals(listOf("R5CT10ABCDE", "XMPOCO0123456789"), devices.list(listOf("/repo")).devices.map { it.transport }.sorted())
     }
 }

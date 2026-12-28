@@ -120,9 +120,8 @@ fun cliEnginePorts(
     desktopTurns: DesktopTurnStore = NioDesktopTurnStore(files.folder),
     buildTurns: BuildTurnStore = NioBuildTurnStore(files.folder),
     foregroundCommands: ForegroundCommandRunner = FakeForegroundCommandRunner(),
-    workingDirectory: String = environment.home,
     physicalDevices: List<PhysicalDevices> = listOf(
-        AdbPhysicalDevices(androidSdk) { workingDirectory },
+        AdbPhysicalDevices(androidSdk),
         DevicectlPhysicalDevices(executor, if (environment.os == HostOs.MACOS) "Mac OS X" else environment.os.name),
     ),
     deviceInventory: PhysicalDeviceInventoryStore = NioPhysicalDeviceInventoryStore(files.folder),

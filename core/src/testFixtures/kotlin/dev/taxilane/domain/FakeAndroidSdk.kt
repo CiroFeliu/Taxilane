@@ -51,8 +51,11 @@ class FakeAndroidSdk(
 
     private val location = SdkLocation("/home/dev/Android/sdk", "/home/dev/Android/sdk/emulator/emulator", "/home/dev/Android/sdk/platform-tools/adb")
 
-    override fun locate(repositoryPath: String): SdkLocation {
+    val locatedAmong = mutableListOf<List<String>>()
+
+    override fun locateAmong(folders: List<String>, lastResort: List<String>): SdkLocation {
         locates++
+        locatedAmong += folders + lastResort
         if (missing) throw WorktreeError.AndroidSdkNotFound(listOf("ANDROID_HOME", "/home/dev/Android/sdk"))
         return location
     }

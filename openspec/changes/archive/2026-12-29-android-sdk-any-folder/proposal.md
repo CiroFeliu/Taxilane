@@ -8,7 +8,7 @@
 
 - The listing of physical Android devices looks for the SDK in the repositories the command is about (the one containing the folder or path asked about, the ones `--all` reads, the worktree acquiring a device) and in every registered project, instead of the working directory. The answer is the same from the repository's folder, from a subfolder, from outside and with `--watch`.
 - The desktop app finds an SDK set only in a registered project's `local.properties`, which it never did: it looked from the home folder.
-- When a platform's devices couldn't be read (no Android SDK found, or `adb devices` failed), its recorded devices are reported with an unknown connection and the reason, never as disconnected: in `taxilane status`, `taxilane device status`, `taxilane device list`, the resource pool lines, the reasons `taxilane device acquire` gives, and the desktop app's device rows. In JSON, `connected` is `null` for them.
+- When a platform's devices couldn't be read (no Android SDK found, or `adb devices` failed), its recorded devices are reported with an unknown connection and the reason, never as disconnected: in `taxilane status`, `taxilane device status`, `taxilane device list`, the resource pool lines, the reasons `taxilane device acquire` gives, and the desktop app's device rows. In JSON, `connected` is `null` for them and a new `connectionProblem` key says why (`sdk-not-found` or `adb-failed`, `null` otherwise).
 - A machine without an Android SDK and without recorded Android devices keeps seeing nothing about Android, as today.
 
 ## Capabilities
@@ -27,4 +27,4 @@ None.
 - `cli`: `Main.kt` no longer passes the working directory for the SDK; `status`, `device` and `pool` pass the repositories they read and print the unknown connection.
 - `desktopApp`: the device rows of Machine and of the worktree's detail show the unknown connection; two new strings in English and Spanish.
 - Docs: `docs/guide/cli.md`, `docs/guide/desktop-app.md`, `docs/architecture/domain.md` and the infrastructure page, in both languages.
-- JSON: `connected` can be `null` in `taxilane status --json` and in `taxilane device status|acquire --json`, where it was always a boolean.
+- JSON: `connected` can be `null` in `taxilane status --json` and in `taxilane device status|acquire --json`, where it was always a boolean, and every device object gains `connectionProblem`.

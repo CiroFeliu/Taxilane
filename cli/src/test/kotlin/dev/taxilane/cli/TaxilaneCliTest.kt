@@ -241,7 +241,6 @@ class TaxilaneCliTest {
                 herdrAppConfig = FakeHerdrAppConfigSource(herdrAppWorktreesRoot),
                 gitHub = gitHub,
                 orcaWorkspaces = orcaWorkspaces,
-                workingDirectory = workingDirectory,
                 herdr = herdr,
                 trust = trust,
                 environment = hostEnvironment("/home/dev", environment),

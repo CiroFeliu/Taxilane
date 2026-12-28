@@ -47,7 +47,6 @@ private fun runHeadless(args: Array<String>): Int {
         environment,
         files,
         JsonSettingsFile(files.settings),
-        sdkRepository = { workingDirectory },
         shareDeviceStates = false,
     )
     val out = utf8Stream(FileDescriptor.out)

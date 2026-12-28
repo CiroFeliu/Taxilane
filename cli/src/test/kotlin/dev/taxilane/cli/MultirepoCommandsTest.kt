@@ -159,7 +159,6 @@ class MultirepoCommandsTest {
                 herdrConfig = FakeHerdrConfigSource(),
                 orca = orca,
                 herdrApp = herdrApp,
-                workingDirectory = workingDirectory,
                 environment = hostEnvironment(variables = mapOf("CLAUDE_ENV_FILE" to envFile.toString())),
                 herdr = herdrClient,
                 agentSessions = sessionStore,

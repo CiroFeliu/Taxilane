@@ -36,10 +36,11 @@ class LocalAndroidSdk(
 
     private val isWindows: Boolean get() = osName.startsWith("Windows", ignoreCase = true)
 
-    override fun locate(repositoryPath: String): SdkLocation {
-        val candidates = sdkCandidates(repositoryPath)
-        val root = candidates.map { it.second }.firstOrNull { fileManager.exists(executablePath(it, EMULATOR)) }
-            ?: throw WorktreeError.AndroidSdkNotFound(candidates.map { (source, path) -> "$source ($path)" })
+    override fun locateAmong(folders: List<String>, lastResort: List<String>): SdkLocation {
+        val checked = mutableListOf<String>()
+        val root = sdkCandidates(folders, lastResort).onEach { (source, path) -> checked += "$source ($path)" }.map { it.second }
+            .firstOrNull { fileManager.exists(executablePath(it, EMULATOR)) }
+            ?: throw WorktreeError.AndroidSdkNotFound(checked)
         return SdkLocation(root = root, emulator = executablePath(root, EMULATOR), adb = executablePath(root, ADB))
     }
 
@@ -123,18 +124,26 @@ class LocalAndroidSdk(
         return result.stdout
     }
 
-    private fun sdkCandidates(repositoryPath: String): List<Pair<String, String>> = buildList {
-        environmentVariable("ANDROID_HOME")?.takeIf { it.isNotBlank() }?.let { add("ANDROID_HOME" to it) }
-        environmentVariable("ANDROID_SDK_ROOT")?.takeIf { it.isNotBlank() }?.let { add("ANDROID_SDK_ROOT" to it) }
-        val root = repositoryPath.trimEnd('/')
-        (listOf("") + nestedGradleBuildFolders(fileManager, root)).forEach { folder ->
+    private fun sdkCandidates(folders: List<String>, lastResort: List<String>): Sequence<Pair<String, String>> = sequence {
+        yieldAll(listOfNotNull(inVariable("ANDROID_HOME"), inVariable("ANDROID_SDK_ROOT")))
+        val first = folders.map { it.trimEnd('/') }.distinct()
+        val last = lastResort.map { it.trimEnd('/') }.distinct() - first.toSet()
+        val relativeLabels = first.size == 1 && last.isEmpty()
+        first.forEach { yieldAll(declaredIn(it, relativeLabels)) }
+        yield("default location" to defaultSdkPath())
+        last.forEach { yieldAll(declaredIn(it, relativeLabels = false)) }
+    }
+
+    private fun inVariable(name: String): Pair<String, String>? = environmentVariable(name)?.takeIf { it.isNotBlank() }?.let { name to it }
+
+    private fun declaredIn(root: String, relativeLabels: Boolean): List<Pair<String, String>> = runSuspendCatching {
+        (listOf("") + nestedGradleBuildFolders(fileManager, root)).mapNotNull { folder ->
             val properties = if (folder.isEmpty()) LOCAL_PROPERTIES else "$folder/$LOCAL_PROPERTIES"
             fileManager.readProperties("$root/$properties")["sdk.dir"]
                 ?.takeIf { it.isNotBlank() }
-                ?.let { add("$properties sdk.dir" to it) }
+                ?.let { "${if (relativeLabels) properties else "$root/$properties"} sdk.dir" to it }
         }
-        add("default location" to defaultSdkPath())
-    }
+    }.getOrDefault(emptyList())
 
     private fun defaultSdkPath(): String = when {
         isWindows -> listOf(environmentVariable("LOCALAPPDATA") ?: "$userHome\\AppData\\Local", "Android", "Sdk").joinToString("\\")

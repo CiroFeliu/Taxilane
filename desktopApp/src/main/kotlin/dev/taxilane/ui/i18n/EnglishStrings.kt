@@ -645,6 +645,8 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
     override val deviceWithdrawn = "Withdrawn"
     override val deviceFree = "Free"
     override val deviceDisconnected = "Disconnected"
+    override fun deviceConnectionUnknown(sdkNotFound: Boolean) =
+        "Connection unknown: " + if (sdkNotFound) "Android SDK not found" else "adb failed"
     override fun deviceHeldUntil(until: String) = "Lease until $until"
     override val deviceUnauthorized = "Allow USB debugging on the device"
     override val deviceOffline = "Offline"

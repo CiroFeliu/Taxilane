@@ -23,20 +23,19 @@ See `proposal.md` for the motivation.
 - Changing where the emulator use cases look for the SDK.
 - Reporting a failed `devicectl` read for iOS. The model carries the platform, so it can be added later, but `DevicectlPhysicalDevices` isn't touched.
 - Telling the user how to install or configure an SDK.
-- Adding a field to the JSON outputs: `connected` becomes `null`, the reason is in the text output only.
 
 ## Decisions
 
 ### The port receives the repositories to look in
 
-`PhysicalDevices.list(repositories: List<String>)`. `AdbPhysicalDevices` loses its lambda and `hostEnginePorts` its `sdkRepository` parameter; `DevicectlPhysicalDevices` ignores the argument.
+`PhysicalDevices.list(folders: List<String>, lastResort: List<String>)`. `AdbPhysicalDevices` loses its lambda and `hostEnginePorts` its `sdkRepository` parameter; `DevicectlPhysicalDevices` ignores the argument.
 
-`PhysicalDeviceLedger.listing(repositories)` adds every registered project's repository to the ones it is given, so a machine-wide read (the desktop app, `taxilane device list` from the home folder) finds an SDK any registered project declares. The ledger gets two functions from the engine: `knownRepositories` (the project catalog, empty when it can't be read, a failure swallowed in the engine, not in the use case file) and `repositoryOf(worktreePath)` (the main repository of a worktree, `null` outside one).
+`PhysicalDeviceLedger.listing(folders)` passes the folders it is given and, as the last resort, the worktrees that hold a device and every registered project's repository, so a machine-wide read (the desktop app, `taxilane device list` from the home folder) finds an SDK any of them declares. The last resort comes after the default location: a repository without `local.properties` reads its emulators with the default SDK, and its physical devices must not be read with another project's `adb`, whose server could restart the other's on every read (found in code review). The ledger gets two functions from the engine: `knownRepositories` (the project catalog, empty when it can't be read, a failure swallowed in the engine, not in the use case file) and `repositoryOf(worktreePath)` (the main repository of a worktree, `null` outside one).
 
 Who passes what:
 
-- `ReadPhysicalDevicesUseCase.invoke(repositories)` and `ifAnyHeld(repositories)`: no default value. `taxilane status` passes the repositories it reads (one, or all with `--all`, resolved to their main worktree, so a subfolder works); `taxilane device list|status|lend|…` and `taxilane pool` pass the repository containing the folder or path, or none outside a repository; the desktop app passes none.
-- `AcquirePhysicalDeviceUseCase`, `connectedAndroidSerial` and `variablesFor` resolve the repository of the worktree they are called for.
+- `ReadPhysicalDevicesUseCase.invoke(repositories)` and `ifAnyHeld(repositories)`: no default value. `taxilane status` passes the folder asked about and the repositories it reads (one, or all with `--all`, resolved to their main worktree, so a subfolder works); `taxilane device list|status` and `taxilane pool` pass the working directory or the worktree and the repository containing it; the desktop app passes none.
+- `AcquirePhysicalDeviceUseCase`, `connectedAndroidSerial` and `variablesFor` pass the worktree they are called for and its repository. The worktree goes first because its own `local.properties` is what the old lookup from the working directory found when an agent ran the command there (found in code review).
 
 Alternatives discarded:
 
@@ -46,7 +45,7 @@ Alternatives discarded:
 
 ### One lookup over several repositories in the `AndroidSdk` port
 
-`AndroidSdk.locateAmong(repositories: List<String>): SdkLocation`, implemented in `LocalAndroidSdk` by the same candidate list as `locate`: the two environment variables, each repository's `local.properties` (root and nested Gradle builds) in the order given, the default location. `locate(repository)` becomes `locateAmong(listOf(repository))`, so its behaviour and its error text don't change. With several repositories the `local.properties` candidates are labelled with their full path in `AndroidSdkNotFound.checked`.
+`AndroidSdk.locateAmong(folders: List<String>, lastResort: List<String>): SdkLocation`, with `locate(repository)` as a default method of the port that calls it, implemented in `LocalAndroidSdk` by the same candidate list `locate` had: the two environment variables, each folder's `local.properties` (root and nested Gradle builds) in the order given, the default location, and each last resort's `local.properties`. The candidates are a lazy sequence, so a file is read only when nothing before it has the SDK, and a folder whose `local.properties` can't be read is skipped: one malformed file in a registered project must not hide a valid `ANDROID_HOME` (found in code review). With one repository its behaviour and its error text don't change. With several folders the `local.properties` candidates are labelled with their full path in `AndroidSdkNotFound.checked`.
 
 Trying `locate` once per repository from the adapter was discarded: with no repository at all it would never check the environment variables or the default location, and it would need a made-up folder (today's home folder) to do so.
 
@@ -71,20 +70,21 @@ A new `@Serializable` class isn't added, so `core`'s maximum of missed branches 
 | Output | Before | After |
 |---|---|---|
 | `status` note | `android-device(A55, disconnected)` | `android-device(A55, connection unknown: Android SDK not found)` |
-| `status --json`, `device status|acquire --json` | `"connected": false` | `"connected": null` |
+| `status --json`, `device status|acquire --json` | `"connected": false` | `"connected": null, "connectionProblem": "sdk-not-found"` (or `"adb-failed"`) |
+| `device list --all --json`, `pool --json` devices | `"connection": null` | the same, plus `"connectionProblem"` |
 | `device status`, pool lines, holder notes | `disconnected` | `connection unknown: <reason>` |
 | `device list --all` line | `disconnected, last seen …` | `connection unknown: <reason>, last seen …` |
 | `device list` with recorded devices of an unread platform | `no physical device connected` | `Android devices couldn't be read: <reason>` after the connected ones, and no "no physical device connected" line |
-| `device acquire` failure | `A55 isn't connected (last seen …); connect it` | `A55's connection couldn't be read: <reason>` |
-| Desktop, worktree detail | "Disconnected" chip | "Connection unknown" warning chip with the reason as tooltip text |
-| Desktop, Machine | "Last seen …" chip | "Connection unknown" warning chip, and **Forget** stays offered |
+| `device acquire` failure | `A55 isn't connected (last seen …); connect it. Wait for one with --wait` | `A55's connection couldn't be read: <reason>`, followed by `Set ANDROID_HOME, or sdk.dir in the repository's local.properties` or `Check that adb runs` instead of the `--wait` advice when nothing else blocks |
+| Desktop, worktree detail | "Disconnected" chip | "Connection unknown: Android SDK not found" (or "adb failed") warning chip |
+| Desktop, Machine | "Last seen …" chip | the same warning chip, and **Forget** stays offered |
 
-`device list --json` without `--all` stays an array of the connected devices: its shape can't carry a note, and `--all --json` already gives `"connection": null`.
+`connectionProblem` is a new key of every device object in JSON, `null` when the connection is known, so the shape is the same in both cases. `device list --json` without `--all` stays an array of the connected devices: its shape can't carry a note, and `--all --json` gives `"connection": null` with the problem.
 
 ### Files at their caps
 
 - `WorktreeError.kt` (456): the text of `PhysicalDeviceUnavailable` and `holdNote` move to a new `PhysicalDeviceTexts.kt` in the same package, and the cap goes down to the new length.
-- `TaxilaneCli.kt` (2967): the three reads change in place; the function that turns a folder into the repositories to look in goes in `DeviceText.kt`'s neighbour `DeviceRepositories.kt`. No line is added.
+- `TaxilaneCli.kt` (2967): the three reads change in place; each passes `listOfNotNull(engine.resolveRepository(folder).getOrNull())` or the project's repository inline. No line is added.
 - `AppContainer.kt` (932): `DesktopSystem` loses a line.
 - `PhysicalDeviceUseCases.kt` keeps its single discarded failure.
 
@@ -98,7 +98,7 @@ A new `@Serializable` class isn't added, so `core`'s maximum of missed branches 
 ## Risks / Trade-offs
 
 - [`connected` can be `null` in JSON where it was a boolean] → A script that tests `== false` stops treating an unreadable device as unplugged, which is the point; one that expects a boolean type sees `null` only when the SDK or adb is broken. Documented in the CLI guide.
-- [Two registered projects declare different SDKs] → The first found wins, in the order given and then catalog order. Any of them lists the same devices; different `adb` versions restarting each other's server is an existing risk of having two SDKs, not a new one.
+- [Two registered projects declare different SDKs] → They are only a last resort, after the default location; then the first found wins, in catalog order. Any of them lists the same devices; different `adb` versions restarting each other's server is an existing risk of having two SDKs, not a new one.
 - [Reading `local.properties` of every registered project on each device read] → A few small file reads per project, only when devices are read at all (someone holds or waits for one, or a device command runs), and the environment variables and the first match still win. `nestedGradleBuildFolders` lists one folder per repository, as the desktop app already did for the whole home folder.
 - [The project catalog can't be read] → The device read goes on with the repositories it was given; the catalog's own commands keep reporting the failure.
 - [Change wider than the two lines of the issue] → The port change is the design decision the issue leaves open; the unknown state is its second expected behaviour. iOS and the emulators are left out.

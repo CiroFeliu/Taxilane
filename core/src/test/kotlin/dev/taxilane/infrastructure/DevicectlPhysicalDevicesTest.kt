@@ -46,29 +46,29 @@ class DevicectlPhysicalDevicesTest {
     fun `a paired iPhone on the network is listed, the simulator skipped and the file deleted`() = runTest {
         val (executor, devices) = devicectl("devicectl-network.json")
 
-        assertEquals(listOf(iphone), devices.list().devices)
+        assertEquals(listOf(iphone), devices.list(emptyList()).devices)
         assertEquals(listOf("xcrun", "devicectl", "list", "devices", "--json-output", output.toString()), executor.executedCommands.single())
         assertFalse(output.exists())
     }
 
     @Test
     fun `a paired iPhone by USB is listed as USB`() = runTest {
-        assertEquals(listOf(iphone.copy(connection = DeviceConnection.USB)), devicectl("devicectl-usb.json").second.list().devices)
+        assertEquals(listOf(iphone.copy(connection = DeviceConnection.USB)), devicectl("devicectl-usb.json").second.list(emptyList()).devices)
     }
 
     @Test
     fun `the properties dictionary alone is enough`() = runTest {
-        assertEquals(listOf(iphone.copy(connection = DeviceConnection.USB)), devicectl("devicectl-properties-only.json").second.list().devices)
+        assertEquals(listOf(iphone.copy(connection = DeviceConnection.USB)), devicectl("devicectl-properties-only.json").second.list(emptyList()).devices)
     }
 
     @Test
     fun `an unplugged device isn't listed`() = runTest {
-        assertEquals(emptyList(), devicectl("devicectl-unplugged.json").second.list().devices)
+        assertEquals(emptyList(), devicectl("devicectl-unplugged.json").second.list(emptyList()).devices)
     }
 
     @Test
     fun `developer mode off and unpaired devices can't be used`() = runTest {
-        val devices = devicectl("devicectl-unusable.json").second.list().devices
+        val devices = devicectl("devicectl-unusable.json").second.list(emptyList()).devices
 
         assertEquals(listOf(DeviceUsability.DEVELOPER_MODE_OFF, DeviceUsability.UNPAIRED), devices.map { it.usability })
         assertEquals("Test iPad", devices.first().name)
@@ -78,19 +78,19 @@ class DevicectlPhysicalDevicesTest {
     fun `Linux runs nothing`() = runTest {
         val (executor, devices) = devicectl("devicectl-usb.json", osName = "Linux")
 
-        assertEquals(emptyList(), devices.list().devices)
+        assertEquals(emptyList(), devices.list(emptyList()).devices)
         assertTrue(executor.executedCommands.isEmpty())
     }
 
     @Test
     fun `a failing devicectl, an unreadable file or no temp file lists nothing`() = runTest {
-        assertEquals(emptyList(), devicectl("devicectl-usb.json", exitCode = 1).second.list().devices)
+        assertEquals(emptyList(), devicectl("devicectl-usb.json", exitCode = 1).second.list(emptyList()).devices)
         assertFalse(output.exists())
         val unreadable = DevicectlPhysicalDevices(FakeShellCommandExecutor { command -> Files.delete(Path.of(command.last())); FakeShellCommandExecutor.success(command) }, "Mac OS X") {
             output.also { Files.writeString(it, "") }
         }
-        assertEquals(emptyList(), unreadable.list().devices)
-        assertEquals(emptyList(), DevicectlPhysicalDevices(FakeShellCommandExecutor(), "Mac OS X") { throw IOException("no temp") }.list().devices)
+        assertEquals(emptyList(), unreadable.list(emptyList()).devices)
+        assertEquals(emptyList(), DevicectlPhysicalDevices(FakeShellCommandExecutor(), "Mac OS X") { throw IOException("no temp") }.list(emptyList()).devices)
     }
 
     @Test

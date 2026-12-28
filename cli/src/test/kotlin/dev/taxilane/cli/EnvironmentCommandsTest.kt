@@ -145,7 +145,6 @@ class EnvironmentCommandsTest {
                 derivedData = FakeDerivedDataSource(),
                 herdrConfig = FakeHerdrConfigSource(),
                 orca = orca,
-                workingDirectory = workingDirectory,
                 environment = hostEnvironment(variables = environment),
                 trust = trust,
                 deviceWaitQueue = waitQueue,

@@ -122,7 +122,6 @@ class ProjectAndAppCommandsTest {
                 derivedData = FakeDerivedDataSource(),
                 herdrConfig = FakeHerdrConfigSource(),
                 orca = FakeOrcaClient(installed = false),
-                workingDirectory = workingDirectory,
                 environment = hostEnvironment(),
                 multirepos = multirepos,
             ),

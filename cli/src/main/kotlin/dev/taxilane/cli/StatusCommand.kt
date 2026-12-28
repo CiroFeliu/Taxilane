@@ -58,13 +58,13 @@ internal class RepositoryStatusReader(
 
     suspend fun read(directory: String): RepositoryStatus {
         val config = configFor(directory)
-        return coroutineScope { read(config, async { readMachine() }, Semaphore(MAX_CONCURRENT_STATUS_READS)) }
+        return coroutineScope { read(config, async { readMachine(listOf(directory, config.baseRepositoryPath)) }, Semaphore(MAX_CONCURRENT_STATUS_READS)) }
     }
 
-    suspend fun readMachine(): MachineReads = coroutineScope {
+    suspend fun readMachine(repositories: List<String>): MachineReads = coroutineScope {
         val desktopRead = async { engine.readDesktopTurn().getOrElse { DesktopTurnState(holder = null, waiting = emptyList()) } }
         val buildsRead = async { engine.readBuildTurn().getOrElse { BuildTurnState.EMPTY } }
-        val devicesRead = async { engine.readPhysicalDevices.ifAnyHeld() }
+        val devicesRead = async { engine.readPhysicalDevices.ifAnyHeld(repositories) }
         val herdrApp = ports.herdrAppConfig.worktreesRoot()?.takeIf { ports.herdrApp.isInstalled() }?.let { HerdrAppFolder(it, inUse = runnerInUse() == RunnerId.HERDR_APP) }
         MachineReads(desktopRead.await(), buildsRead.await(), devicesRead.await(), ports.herdrConfig.worktreesRoot(), herdrApp)
     }

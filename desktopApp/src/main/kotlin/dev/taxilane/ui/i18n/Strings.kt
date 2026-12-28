@@ -513,6 +513,7 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     val deviceWithdrawn: String
     val deviceFree: String
     val deviceDisconnected: String
+    fun deviceConnectionUnknown(sdkNotFound: Boolean): String
     fun deviceHeldUntil(until: String): String
     val deviceUnauthorized: String
     val deviceOffline: String

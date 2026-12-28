@@ -4797,6 +4797,23 @@ class ProjectWorktreesTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test
+    fun `the detail shows an unknown connection, not a disconnected device, when the devices couldn't be read`() = runComposeUiTest {
+        val fixture = physicalDevicesFor(worktreePath)
+        val held = fixture.state.devices.first()
+        val problem = dev.taxilane.domain.model.DeviceReadProblem.SDK_NOT_FOUND
+        fixture.state = fixture.state.copy(
+            devices = listOf(held.copy(connected = null, holder = held.holder?.copy(connected = null, connectionProblem = problem), connectionProblem = problem)),
+        )
+        runBlocking { fixture.watch.refresh() }
+        val holder = loadedProjectWorktrees(useCases(listingResponder()))
+        setContent { MaterialTheme { WorktreeDetailPane(worktree, config, holder, physicalDevices = fixture.watch) } }
+
+        onNodeWithText("Connection unknown: Android SDK not found").assertIsDisplayed()
+        assertEquals(0, onAllNodesWithText("Disconnected").fetchSemanticsNodes().size)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
     fun `the detail says when the user withdrew a device`() = runComposeUiTest {
         val fixture = dev.taxilane.ui.machine.PhysicalDevicesFixture()
         fixture.state = fixture.state.copy(losses = listOf(fixture.loss(dev.taxilane.domain.model.DeviceLossReason.WITHDRAWN).copy(worktreePath = worktreePath)))

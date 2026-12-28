@@ -175,6 +175,26 @@ class PhysicalDevicesViewUiTest {
     }
 
     @Test
+    fun `a device whose platform couldn't be read shows an unknown connection and can still be forgotten`() = runComposeUiTest {
+        val problem = dev.taxilane.domain.model.DeviceReadProblem.TOOL_FAILED
+        fixture.state = fixture.state.copy(devices = fixture.state.devices.map { if (it.device.id == fixture.a55.id) it.copy(connectionProblem = problem) else it })
+        runBlocking { fixture.watch.refresh() }
+        setContent { MaterialTheme { PhysicalDevicesView(machine()) { _, _ -> } } }
+
+        onNodeWithText("Connection unknown: adb failed").assertIsDisplayed()
+        assertEquals(0, onAllNodesWithText("Last seen ${fixture.lastSeen.toLastSeenText()}").fetchSemanticsNodes().size)
+        assertEquals(1, onAllNodesWithText("Forget").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun `the unknown connection says why in both languages`() {
+        assertEquals(
+            listOf("Connection unknown: Android SDK not found", "Connection unknown: adb failed", "Conexión desconocida: no se encuentra el SDK de Android", "Conexión desconocida: adb ha fallado"),
+            listOf(EnglishStrings, dev.taxilane.ui.i18n.SpanishStrings).flatMap { strings -> listOf(true, false).map(strings::deviceConnectionUnknown) },
+        )
+    }
+
+    @Test
     fun `every usability has a label`() {
         assertEquals(
             listOf("Allow USB debugging on the device", "Offline", "Connecting", "Not paired with this Mac", "Turn on developer mode", "Connecting", "Not responding"),

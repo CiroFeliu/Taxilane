@@ -162,6 +162,7 @@ Provisioning and bounded resources for the stacks where a fresh worktree is furt
   - Uninstalling the project's app from a device when it's released.
   - Showing a worktree's physical devices in its row of the worktree list.
   - Giving the device's name more room in the Devices view, which cuts it at the default window width.
+  - Reporting an unknown connection for iPhones and iPads when `devicectl` fails, as Android devices do when `adb` fails.
 - Simulator storage follow-ups:
   - A `taxilane doctor` warning when simulator runtimes unused for a long time take a lot of disk.
   - A status bar item for the simulator storage, so its size is seen without opening the iOS simulators view.
