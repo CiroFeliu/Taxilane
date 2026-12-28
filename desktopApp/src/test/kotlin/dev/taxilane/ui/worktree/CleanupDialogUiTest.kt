@@ -1,5 +1,9 @@
 package dev.taxilane.ui.worktree
 
+import dev.taxilane.domain.usecase.AvdDeletion
+import dev.taxilane.domain.model.AvdProblem
+import dev.taxilane.domain.model.AvdFailure
+import dev.taxilane.domain.model.OwnedAvd
 import dev.taxilane.domain.usecase.AgentDetection
 import dev.taxilane.domain.ScriptedShellCommandExecutor
 import androidx.compose.foundation.layout.Box
@@ -140,10 +144,10 @@ class CleanupDialogUiTest {
         val checkboxes = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
         listOf(0, 4, 3, 7, 1, 2, 5, 6).forEach { index -> onAllNodes(checkboxes)[index].performSemanticsAction(SemanticsActions.OnClick) }
         runOnIdle {
-            assertTrue(board.cleanupDeleteBranches)
-            assertFalse(board.cleanupDownComposeProjects)
-            assertFalse(board.cleanupRemoveComposeVolumes)
-            assertFalse(board.cleanupDeleteDerivedData)
+            assertTrue(board.cleanupChoices.deleteBranches)
+            assertFalse(board.cleanupChoices.downComposeProjects)
+            assertFalse(board.cleanupChoices.removeComposeVolumes)
+            assertFalse(board.cleanupChoices.deleteDerivedData)
         }
 
         runOnIdle { board.confirmCleanup() }
@@ -247,5 +251,32 @@ class CleanupDialogUiTest {
 
         runOnIdle { board.holder("docs")!!.cleanupAgents.dismissUncheckedNotice() }
         onNodeWithText(strings.cleanupAgentsUnchecked).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the cleanup dialog lists the orphaned AVDs, and a cleanup that keeps one says why`() = runComposeUiTest {
+        val orphan = OwnedAvd("Pixel__taxilane_TASK-0_0a1b2c3d", "/home/dev/projects/worktrees/TASK-0")
+        val kept = AvdFailure(AvdProblem.EmulatorUnidentified("emulator-5560"))
+        val board = uiBoard(listOf(docs)) { _, useCases ->
+            useCases.copy(
+                emulator = EmulatorUseCases.NONE.copy(
+                    declared = { true },
+                    orphans = { Result.success(listOf(orphan)) },
+                    deleteOrphans = { AvdDeletion(failures = listOf(kept)) },
+                ),
+            )
+        }
+        board.show("docs")
+        show(board)
+        waitUntil(timeoutMillis = 5_000) { board.holder("docs")!!.orphanedAvds.found.isNotEmpty() }
+
+        runOnIdle { board.openCleanup() }
+        waitForText(strings.orphanedAvds(listOf(orphan.name)))
+        onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))[2].performSemanticsAction(SemanticsActions.OnClick)
+        runOnIdle { assertFalse(board.cleanupChoices.deleteOrphanedAvds) }
+        runOnIdle { board.cleanupChoices.deleteOrphanedAvds = true }
+
+        runOnIdle { board.confirmCleanup() }
+        waitForText("emulator-5560 didn't say which AVD it runs.")
     }
 }

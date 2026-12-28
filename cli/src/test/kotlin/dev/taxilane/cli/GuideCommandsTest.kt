@@ -341,7 +341,7 @@ class GuideCommandsTest {
         assertEquals(0, cli().run(listOf("guide", "cleanup")))
 
         assertTrue(out.contains("Ask before running `taxilane clean --yes`"), out.toString())
-        listOf("--stop-emulators", "--stop-gradle-daemons", "--delete-simulators", "--delete-derived-data", "--delete-branches")
+        listOf("--stop-emulators", "--stop-gradle-daemons", "--delete-simulators", "--prune-avds", "--delete-derived-data", "--delete-branches")
             .forEach { assertTrue(out.contains(it), it) }
     }
 

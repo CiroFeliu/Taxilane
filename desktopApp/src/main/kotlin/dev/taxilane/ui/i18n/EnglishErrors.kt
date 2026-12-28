@@ -281,6 +281,8 @@ private fun englishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
         is AvdProblem.DeleteFailed -> ErrorTexts("The worktree's AVD ${problem.avd} couldn't be deleted.", "Delete it in Android Studio's Device Manager.")
         is AvdProblem.ListFailed -> ErrorTexts("The worktree's AVDs couldn't be looked up, so they were kept.", "Delete them in Android Studio's Device Manager.")
         is AvdProblem.EmulatorNotStopped -> ErrorTexts("${problem.serial} didn't stop, so its worktree's AVDs were kept.", "Close that emulator and delete them in Android Studio's Device Manager.")
+        is AvdProblem.StillInUse -> ErrorTexts("${problem.serial} still runs the AVD ${problem.avd} for a worktree that was moved.", "Close that emulator and clean up again.")
+        is AvdProblem.EmulatorUnidentified -> ErrorTexts("${problem.serial} didn't say which AVD it runs.", "Close that emulator and clean up again.")
     }
     is WorktreeError.PhysicalDeviceWaitTimedOut -> ErrorTexts(
         "No device was free within ${error.waited.toMinutes()} min.",

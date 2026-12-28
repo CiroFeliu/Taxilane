@@ -1492,7 +1492,7 @@ class WorktreeBoardTest {
 
         assertEquals(listOf("api", "main-repo"), board.cleanupProjects.map { it.project.id })
         assertEquals(listOf(1, 2), board.cleanupProjects.map { it.worktrees.size })
-        assertFalse(board.cleanupDeleteBranches)
+        assertFalse(board.cleanupChoices.deleteBranches)
 
         board.dismissCleanup()
         assertFalse(board.isCleanupDialogOpen)

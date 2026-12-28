@@ -83,7 +83,6 @@
     <ID>LongParameterList:TrimDerivedDataUseCase.kt:TrimDerivedDataUseCase$suspend operator fun invoke: Result&lt;DerivedDataTrim&gt;</ID>
     <ID>LongParameterList:VersionedJsonFile.kt:VersionedJsonFile</ID>
     <ID>LongParameterList:WaitInLine.kt:WaitInLine$suspend fun &lt;T, B : Any&gt; await: Waited&lt;T&gt;</ID>
-    <ID>LongParameterList:WorktreeAvdRemoval.kt:WorktreeAvdRemoval</ID>
     <ID>LongParameterList:WorktreeCreation.kt:internal suspend fun addWorktreeAndCopySecrets: Worktree</ID>
     <ID>LongParameterList:WorktreeCreation.kt:private suspend fun copySecretsOrRollback</ID>
     <ID>LongParameterList:WorktreeCreation.kt:private suspend fun recordBaseBranchOrRollback</ID>

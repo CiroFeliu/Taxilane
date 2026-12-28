@@ -688,6 +688,8 @@ class AppContainer(
             start = { worktreePath -> startEmulatorShownInOrca(config, worktreePath) },
             stop = { worktreePath -> stopEmulator(config, worktreePath) },
             stopSerials = { serials -> runCatching { stopEmulator.stopSerials(config, serials) } },
+            orphans = { withContext(Dispatchers.IO) { engine.deleteOrphanedAvds.orphans(config) } },
+            deleteOrphans = { chosen -> withContext(Dispatchers.IO) { engine.deleteOrphanedAvds(config, chosen) } },
             readRelease = { worktreePath -> readReleaseRecord(worktreePath, ResourceKind.EMULATOR) },
         ),
         headlessApp = HeadlessAppUseCases(
@@ -936,24 +938,5 @@ data class HerdrAppUseCases(
 ) {
     companion object {
         val NONE = HerdrAppUseCases(open = { _, _, _ -> Result.failure(HerdrAppError.NotInstalled) })
-    }
-}
-
-data class EmulatorUseCases(
-    val declared: suspend () -> Boolean,
-    val readStates: suspend (List<Worktree>) -> Result<Map<String, WorktreeEmulator>>,
-    val start: suspend (String) -> Result<DeviceStart<WorktreeEmulator>>,
-    val stop: suspend (String) -> Result<WorktreeEmulator?>,
-    val stopSerials: suspend (List<String>) -> Result<List<WorktreeEmulator>>,
-    val readRelease: suspend (String) -> ReleaseRecord? = { null },
-) {
-    companion object {
-        val NONE = EmulatorUseCases(
-            declared = { false },
-            readStates = { Result.success(emptyMap()) },
-            start = { Result.failure(WorktreeError.EmulatorProviderNotDeclared) },
-            stop = { Result.success(null) },
-            stopSerials = { Result.success(emptyList()) },
-        )
     }
 }

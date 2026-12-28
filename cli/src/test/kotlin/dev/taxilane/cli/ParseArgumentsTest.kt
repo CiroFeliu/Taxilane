@@ -190,6 +190,7 @@ class ParseArgumentsTest {
         assertEquals(CliCommand.SimulatorGradleInit(install = false), command("simulator", "gradle-init", "uninstall"))
         assertEquals("'simulator gradle-init' needs install or uninstall", usageError("simulator", "gradle-init"))
         assertEquals(CliCommand.Clean(confirmed = true, deleteSimulators = true), command("clean", "--yes", "--delete-simulators"))
+        assertEquals(CliCommand.Clean(confirmed = true, pruneAvds = true), command("clean", "--yes", "--prune-avds"))
     }
 
     @Test

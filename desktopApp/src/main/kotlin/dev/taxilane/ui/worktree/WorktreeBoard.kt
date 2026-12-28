@@ -164,20 +164,8 @@ class WorktreeBoard(
 
     var cleanupScope by mutableStateOf<List<String>?>(null)
         private set
-    var cleanupDeleteBranches by mutableStateOf(false)
-    var cleanupStopGradleDaemons by mutableStateOf(true)
-    var cleanupStopMavenDaemons by mutableStateOf(true)
-    var cleanupStopEmulators by mutableStateOf(true)
-    var cleanupDeleteSimulators by mutableStateOf(true)
-    var cleanupDeleteDerivedData by mutableStateOf(true)
-    private var downComposeProjects by mutableStateOf(true)
-    var cleanupDownComposeProjects: Boolean
-        get() = downComposeProjects
-        set(value) {
-            downComposeProjects = value
-            if (!value) cleanupRemoveComposeVolumes = false
-        }
-    var cleanupRemoveComposeVolumes by mutableStateOf(false)
+    var cleanupChoices by mutableStateOf(CleanupChoices())
+        private set
     var isCleaningUp by mutableStateOf(false)
         private set
     var cleanupSuccess by mutableStateOf<WorktreeSuccess.CleanedUp?>(null)
@@ -751,7 +739,7 @@ class WorktreeBoard(
 
     fun openGroupCleanup(group: ChangeGroup) {
         if (!canCleanUpGroup(group)) return
-        resetCleanupOptions()
+        cleanupChoices = CleanupChoices()
         cleanupOnly = group.members.mapTo(mutableSetOf()) { it.entry.worktree.path }
         group.members.map { it.entry.holder }.distinct().forEach { it.lookUpCleanupCandidatesInHerdr() }
         cleanupScope = group.members.map { it.entry.project.id }.distinct()
@@ -1129,22 +1117,11 @@ class WorktreeBoard(
 
     fun openCleanup(projectId: String? = null) {
         if (!canCleanUp(projectId)) return
-        resetCleanupOptions()
+        cleanupChoices = CleanupChoices()
         cleanupOnly = null
         val targets = cleanupTargets(projectId)
         targets.forEach { it.holder.lookUpCleanupCandidatesInHerdr() }
         cleanupScope = targets.map { it.project.id }
-    }
-
-    private fun resetCleanupOptions() {
-        cleanupDeleteBranches = false
-        cleanupStopGradleDaemons = true
-        cleanupStopMavenDaemons = true
-        cleanupStopEmulators = true
-        cleanupDeleteSimulators = true
-        cleanupDeleteDerivedData = true
-        cleanupDownComposeProjects = true
-        cleanupRemoveComposeVolumes = false
     }
 
     fun dismissCleanup() {
@@ -1156,16 +1133,7 @@ class WorktreeBoard(
     fun confirmCleanup() {
         val holders = cleanupProjects.map { it.holder }
         if (holders.isEmpty() || isCleaningUp) return
-        val options = CleanupOptions(
-            deleteBranches = cleanupDeleteBranches,
-            stopGradleDaemons = cleanupStopGradleDaemons,
-            stopMavenDaemons = cleanupStopMavenDaemons,
-            stopEmulators = cleanupStopEmulators,
-            deleteSimulators = cleanupDeleteSimulators,
-            deleteDerivedData = cleanupDeleteDerivedData,
-            downComposeProjects = cleanupDownComposeProjects,
-            removeComposeVolumes = cleanupDownComposeProjects && cleanupRemoveComposeVolumes,
-        )
+        val options = cleanupChoices.toOptions()
         val only = cleanupOnly
         isCleaningUp = true
         viewModelScope.launch {

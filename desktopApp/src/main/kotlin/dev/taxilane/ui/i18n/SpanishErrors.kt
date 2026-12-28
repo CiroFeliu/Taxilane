@@ -282,6 +282,8 @@ private fun spanishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
         is AvdProblem.DeleteFailed -> ErrorTexts("No se pudo borrar el AVD ${problem.avd} del worktree.", "Bórralo en el Device Manager de Android Studio.")
         is AvdProblem.ListFailed -> ErrorTexts("No se pudieron buscar los AVD del worktree, así que se conservaron.", "Bórralos en el Device Manager de Android Studio.")
         is AvdProblem.EmulatorNotStopped -> ErrorTexts("${problem.serial} no se paró, así que se conservaron los AVD de su worktree.", "Cierra ese emulador y bórralos en el Device Manager de Android Studio.")
+        is AvdProblem.StillInUse -> ErrorTexts("${problem.serial} sigue ejecutando el AVD ${problem.avd} para un worktree que se movió.", "Cierra ese emulador y vuelve a limpiar.")
+        is AvdProblem.EmulatorUnidentified -> ErrorTexts("${problem.serial} no dijo qué AVD ejecuta.", "Cierra ese emulador y vuelve a limpiar.")
     }
     is WorktreeError.PhysicalDeviceWaitTimedOut -> ErrorTexts(
         "Ningún dispositivo quedó libre en ${error.waited.toMinutes()} min.",

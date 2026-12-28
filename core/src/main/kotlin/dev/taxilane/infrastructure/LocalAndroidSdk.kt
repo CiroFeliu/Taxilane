@@ -7,6 +7,7 @@ import dev.taxilane.domain.io.AndroidSdk
 import dev.taxilane.domain.io.EmulatorProcess
 import dev.taxilane.domain.io.FileManager
 import dev.taxilane.domain.model.EmulatorState
+import dev.taxilane.domain.model.OwnedAvd
 import dev.taxilane.domain.model.SdkLocation
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.emulatorSerial
@@ -77,9 +78,22 @@ class LocalAndroidSdk(
         return launch(emulatorCommand(sdk, avd, consolePort, noWindow, audio), log)
     }
 
-    override suspend fun cloneAvd(base: String, worktreePath: String): String = avdFolders.clone(base, worktreePath)
+    override suspend fun runningAvd(sdk: SdkLocation, serial: String): String? {
+        val result = try {
+            executor.executeWithin(listOf(sdk.adb, "-s", serial, "emu", "avd", "name"), CommandTimeouts.DEVICE_PROBE)
+        } catch (_: CommandExecutionException) {
+            return null
+        }
+        return if (result.isSuccess) parseAvdName(result.stdout) else null
+    }
+
+    override suspend fun cloneAvd(base: String, repositoryPath: String, worktreePath: String): String =
+        avdFolders.clone(base, repositoryPath, worktreePath)
 
     override fun worktreeAvds(worktreePath: String): List<String> = avdFolders.worktreeAvds(worktreePath)
+
+    override fun ownedAvds(repositoryPath: String, worktreeFolders: List<String>): List<OwnedAvd> =
+        avdFolders.ownedAvds(repositoryPath, worktreeFolders)
 
     override fun deleteAvd(name: String) = avdFolders.delete(name)
 
@@ -155,6 +169,11 @@ internal fun parseAdbDevices(output: String): Map<String, String> =
             if (parts.size >= 2) parts[0] to parts[1] else null
         }
         .toMap()
+
+internal fun parseAvdName(output: String): String? {
+    val lines = output.lines().map { it.trim() }.filter { it.isNotEmpty() }
+    return if (lines.size == 2 && lines.last() == "OK") lines.first() else null
+}
 
 internal fun parseGetprop(output: String): Map<String, String> =
     output.lineSequence()

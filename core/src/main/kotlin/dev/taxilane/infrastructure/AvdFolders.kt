@@ -5,7 +5,9 @@ import dev.taxilane.domain.executor.CommandTimeouts
 import dev.taxilane.domain.executor.ShellCommandExecutor
 import dev.taxilane.domain.model.AvdFailure
 import dev.taxilane.domain.model.AvdProblem
+import dev.taxilane.domain.model.OwnedAvd
 import dev.taxilane.domain.model.runSuspendCatching
+import dev.taxilane.domain.model.sameDirectory
 import java.io.IOException
 import java.io.UncheckedIOException
 import java.nio.file.Files
@@ -36,9 +38,12 @@ class AvdFolders(
 
     fun cloneName(base: String, worktreePath: String): String = base + WORKTREE_AVD_MARKER + worktreeKey(worktreePath)
 
-    suspend fun clone(base: String, worktreePath: String): String {
+    suspend fun clone(base: String, repositoryPath: String, worktreePath: String): String {
         val name = cloneName(base, worktreePath)
-        if (home.resolve("$name$INI").exists()) return name
+        if (home.resolve("$name$INI").exists()) {
+            recordMissingOwner(name, repositoryPath, worktreePath)
+            return name
+        }
         val baseIni = home.resolve("$base$INI")
         if (!baseIni.exists()) throw AvdFailure(AvdProblem.FolderMissing(base, baseIni.toString()))
         val baseLines = baseIni.readLines()
@@ -52,6 +57,7 @@ class AvdFolders(
             copy(base, source, target)
             removeLocks(target)
             renameInConfig(target.resolve(CONFIG_INI), name)
+            recordOwner(name, repositoryPath, worktreePath)
             ini.writeText(cloneIni(baseLines, name, target).joinToString("\n", postfix = "\n"))
         } catch (error: IOException) {
             discard(target, ini)
@@ -65,21 +71,73 @@ class AvdFolders(
 
     fun worktreeAvds(worktreePath: String): List<String> {
         val suffix = WORKTREE_AVD_MARKER + worktreeKey(worktreePath)
+        return avdNames().filter { it.endsWith(suffix) }
+    }
+
+    fun ownedAvds(repositoryPath: String, worktreeFolders: List<String>): List<OwnedAvd> {
+        val folders = worktreeFolders.filter { Paths.get(it).isDirectory() }
+        return avdNames().filter(::isWorktreeAvd).mapNotNull { name ->
+            try {
+                ownerOf(name, repositoryPath, folders)?.let { OwnedAvd(name, it) }
+            } catch (_: IOException) {
+                null
+            }
+        }
+    }
+
+    private fun ownerOf(name: String, repositoryPath: String, worktreeFolders: List<String>): String? {
+        if (!pointsToItself(name)) return null
+        val record = home.resolve("$name$AVD_SUFFIX").resolve(OWNER_INI)
+        val candidates = if (record.exists()) recordedOwner(record.readLines(), name, repositoryPath) else rebuiltOwners(name, worktreeFolders)
+        return candidates.firstOrNull { name.endsWith(WORKTREE_AVD_MARKER + worktreeKey(it)) }
+    }
+
+    private fun pointsToItself(name: String): Boolean {
+        val ini = home.resolve("$name$INI")
+        if (!ini.exists()) return true
+        val declared = ini.readLines().valueOf(PATH_KEY).orEmpty()
+        return sameDirectory(declared, home.resolve("$name$AVD_SUFFIX").toString())
+    }
+
+    private fun recordedOwner(record: List<String>, name: String, repositoryPath: String): List<String> {
+        val repository = record.valueOf(REPOSITORY_KEY).orEmpty()
+        val isOwn = record.valueOf(ID_KEY) == name && sameDirectory(repository, repositoryPath)
+        return if (isOwn) listOfNotNull(record.valueOf(WORKTREE_KEY)) else emptyList()
+    }
+
+    private fun rebuiltOwners(name: String, worktreeFolders: List<String>): List<String> {
+        val base = name.substringBefore(WORKTREE_AVD_MARKER)
+        if (!home.resolve("$base$INI").exists()) return emptyList()
+        val folder = name.substringAfter(WORKTREE_AVD_MARKER).dropLast(HASH_LENGTH + 1)
+        return worktreeFolders.map { "${it.trimEnd('/', '\\')}/$folder" }
+    }
+
+    private fun avdNames(): List<String> {
         val names = Files.list(home.takeIf { it.isDirectory() } ?: return emptyList()).use { entries ->
             entries.toList().map { it.name }
         }
         return names.filter { it.endsWith(INI) || it.endsWith(AVD_SUFFIX) }
             .map { it.removeSuffix(INI).removeSuffix(AVD_SUFFIX) }
-            .filter { it.endsWith(suffix) }
             .distinct()
             .sorted()
+    }
+
+    private fun recordMissingOwner(name: String, repositoryPath: String, worktreePath: String) {
+        if (home.resolve("$name$AVD_SUFFIX").resolve(OWNER_INI).exists()) return
+        runSuspendCatching { recordOwner(name, repositoryPath, worktreePath) }
+    }
+
+    private fun recordOwner(name: String, repositoryPath: String, worktreePath: String) {
+        home.resolve("$name$AVD_SUFFIX").resolve(OWNER_INI)
+            .writeText("$ID_KEY=$name\n$REPOSITORY_KEY=$repositoryPath\n$WORKTREE_KEY=$worktreePath\n")
     }
 
     fun delete(name: String) {
         if (!isWorktreeAvd(name)) throw AvdFailure(AvdProblem.DeleteFailed(name, "it isn't an AVD made for a worktree"))
         try {
+            val folder = home.resolve("$name$AVD_SUFFIX")
             deleteTree(home.resolve("$name$INI"))
-            deleteTree(home.resolve("$name$AVD_SUFFIX"))
+            deleteTree(folder, last = folder.resolve(OWNER_INI))
         } catch (error: IOException) {
             throw AvdFailure(AvdProblem.DeleteFailed(name, error.toString()))
         }
@@ -128,9 +186,9 @@ class AvdFolders(
         paths.forEach { runSuspendCatching { deleteTree(it) } }
     }
 
-    private fun deleteTree(path: Path) {
+    private fun deleteTree(path: Path, last: Path = path) {
         if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) return
-        walk(path).sortedDescending().forEach(Files::deleteIfExists)
+        walk(path).sortedDescending().sortedBy { listOf(last, path).indexOf(it) }.forEach(Files::deleteIfExists)
     }
 
     private fun walk(root: Path): List<Path> =
@@ -154,11 +212,15 @@ class AvdFolders(
         private const val AVD_SUFFIX = ".avd"
         private const val LOCK_SUFFIX = ".lock"
         private const val CONFIG_INI = "config.ini"
+        private const val OWNER_INI = "taxilane.ini"
+        private const val ID_KEY = "AvdId"
+        private const val REPOSITORY_KEY = "repository"
+        private const val WORKTREE_KEY = "worktree"
         private const val PATH_KEY = "path"
         private const val RELATIVE_PATH_KEY = "path.rel"
         private const val FOLDER_NAME_LENGTH = 40
         private const val HASH_LENGTH = 8
-        private val RENAMED_CONFIG_KEYS = listOf("AvdId", "avd.ini.displayname")
+        private val RENAMED_CONFIG_KEYS = listOf(ID_KEY, "avd.ini.displayname")
         private val NAME_UNSAFE = Regex("[^A-Za-z0-9._-]")
 
         fun isWorktreeAvd(name: String): Boolean = WORKTREE_AVD_MARKER in name
