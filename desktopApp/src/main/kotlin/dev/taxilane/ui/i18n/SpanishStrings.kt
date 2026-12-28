@@ -1,6 +1,7 @@
 package dev.taxilane.ui.i18n
 
 import dev.taxilane.domain.model.CheckState
+import dev.taxilane.domain.model.ORCA_KEEPS_SIMULATOR_VERSION
 import dev.taxilane.domain.model.InstallationCheck
 import dev.taxilane.domain.model.InstallationReport
 import dev.taxilane.domain.model.AgentStateSource
@@ -1218,4 +1219,5 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
 }
 
 private const val ORCA_DEVICES_NOT_SHOWN_REASON =
-    "el simulador está arrancado mientras hay un emulador en marcha o un dispositivo físico en uso, y Orca muestra un solo dispositivo por worktree"
+    "el simulador está arrancado mientras hay un emulador en marcha o un dispositivo físico en uso, y una Orca anterior a la $ORCA_KEEPS_SIMULATOR_VERSION " +
+        "lo apagaría para mostrar otro dispositivo; Orca $ORCA_KEEPS_SIMULATOR_VERSION o posterior muestra uno de los dos"

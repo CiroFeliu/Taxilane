@@ -682,7 +682,7 @@ class DeviceCommandsTest {
 
         assertEquals(0, cli(orcaClient = FakeOrcaClient(psRows = listed)).run(listOf("device", "acquire", "--android", "--json")), err.toString())
         assertEquals("skipped", json().getValue("orcaView").jsonPrimitive.content)
-        assertTrue("the worktree's simulator is booted, and Orca shows one device per worktree" in err, err.toString())
+        assertTrue("the worktree's simulator is booted, and an Orca older than 1.4.305 would shut the simulator down to show another device; Orca 1.4.305 or newer shows one of them" in err, err.toString())
         out.clear()
         environmentStore.resourcesByAdminDirectory.remove(admin1)
 
@@ -690,6 +690,31 @@ class DeviceCommandsTest {
         assertEquals(0, cli(orcaClient = failing).run(listOf("device", "acquire", "--android")))
         assertTrue("couldn't show Pixel 8 in Orca: no device" in err, err.toString())
         assertTrue(out.startsWith("already held"), out.toString())
+    }
+
+    @Test
+    fun `an Orca that leaves the simulator booted shows the acquired device beside it`() {
+        provisioning = FakeRepositoryProvisioningSource(
+            byRepository = mapOf(
+                base to dev.taxilane.domain.model.RepositoryProvisioning(
+                    providers = dev.taxilane.domain.model.RepositoryProviders(iosSimulator = dev.taxilane.domain.model.IosSimulatorProvider()),
+                ),
+            ),
+        )
+        environmentStore.resourcesByAdminDirectory[admin1] = mapOf("ios-simulator" to "SIM-1")
+        simulators.addExisting("SIM-1", "Taxilane · main-repo · TASK-1", dev.taxilane.domain.model.SimulatorState.BOOTED)
+        devices.connected = listOf(pixel)
+        val orca = FakeOrcaClient(
+            psRows = listOf(OrcaWorktree(task1, createdByOrca = false)),
+            terminals = mapOf(task1 to listOf(dev.taxilane.domain.model.OrcaTerminal("term_1", task1))),
+            version = "1.4.305",
+        )
+
+        assertEquals(0, cli(orcaClient = orca).run(listOf("device", "acquire", "--android", "--json")), err.toString())
+
+        assertEquals("shown", json().getValue("orcaView").jsonPrimitive.content)
+        assertTrue("shown Pixel 8 in Orca's emulator view" in err, err.toString())
+        assertEquals(1, orca.attachedEmulators.size)
     }
 
     @Test

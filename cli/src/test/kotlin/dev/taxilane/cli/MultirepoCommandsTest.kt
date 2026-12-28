@@ -450,9 +450,27 @@ class MultirepoCommandsTest {
         assertEquals(0, exitCode, err.toString())
         assertEquals(
             "taxilane: didn't show $worktreesRoot/app/TASK-1's devices in Orca: its simulator is booted while an emulator runs or a physical device is held, " +
-                "and Orca shows one device per worktree\n",
+                "and an Orca older than 1.4.305 would shut the simulator down to show another device; Orca 1.4.305 or newer shows one of them\n",
             err.toString(),
         )
+    }
+
+    @Test
+    fun `open a group in an Orca that leaves the simulator booted shows the member's emulator and skips nothing`() {
+        groupTask1()
+        environmentStore.portsByAdminDirectory["$appBase/.git"] = mapOf("emulator" to 5556)
+        environmentStore.resourcesByAdminDirectory["$appBase/.git"] = mapOf("ios-simulator" to "SIM-APP")
+        androidSdk.states["emulator-5556"] = EmulatorState.RUNNING
+        appleSimulators.addExisting("SIM-APP", "Taxilane · product-app · TASK-1", SimulatorState.BOOTED)
+        val devices = RepositoryProvisioning(providers = RepositoryProviders(emulator = EmulatorProvider(), iosSimulator = IosSimulatorProvider()))
+        val orca = FakeOrcaClient(version = "1.4.305")
+
+        val exitCode = cli(orca = orca, provisioning = FakeRepositoryProvisioningSource(byRepository = mapOf(appBase to devices)))
+            .run(listOf("open", "TASK-1", "--orca"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals("", err.toString())
+        assertEquals(listOf("emulator-5556"), orca.attachedEmulators.map { it.second })
     }
 
     @Test

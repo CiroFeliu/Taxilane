@@ -4274,7 +4274,47 @@ class TaxilaneCliTest {
 
     private fun devicesNotShown(path: String): String =
         "taxilane: didn't show $path's devices in Orca: its simulator is booted while an emulator runs or a physical device is held, " +
-            "and Orca shows one device per worktree\n"
+            "and an Orca older than 1.4.305 would shut the simulator down to show another device; Orca 1.4.305 or newer shows one of them\n"
+
+    @Test
+    fun `open in an Orca that leaves the simulator booted shows the emulator beside it and skips nothing`() {
+        environmentStore.portsByAdminDirectory["$base/.git/worktrees/TASK-1"] = mapOf("emulator" to 5556)
+        androidSdk.states["emulator-5556"] = EmulatorState.RUNNING
+        environmentStore.resourcesByAdminDirectory["$base/.git/worktrees/TASK-1"] = mapOf("ios-simulator" to "SIM-MERGED")
+        appleSimulators.addExisting("SIM-MERGED", "Taxilane · main-repo · TASK-1", SimulatorState.BOOTED)
+        val provisioning = FakeRepositoryProvisioningSource(
+            byRepository = mapOf(
+                base to RepositoryProvisioning(providers = RepositoryProviders(emulator = EmulatorProvider(), iosSimulator = IosSimulatorProvider())),
+            ),
+        )
+        val orca = FakeOrcaClient(repos = listOf(OrcaRepo("r1", base)), visibleWorktrees = mapOf("r1" to listOf(OrcaWorktree(merged, false))), version = "1.4.305")
+
+        val exitCode = cli(executorWithAdminDirectories(), provisioning = provisioning, orca = orca).run(listOf("open", "TASK-1", "--orca"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals("opened $merged in Orca with Claude (terminal term_1), with emulator-5556 in its emulator view\n", out.toString())
+        assertEquals("", err.toString())
+        assertEquals(listOf(merged to "emulator-5556"), orca.attachedEmulators)
+    }
+
+    @Test
+    fun `simulator start in an Orca that leaves the simulator booted shows it while the worktree holds a phone`() {
+        holdPixel()
+        val provisioning = FakeRepositoryProvisioningSource(
+            byRepository = mapOf(base to RepositoryProvisioning(providers = RepositoryProviders(iosSimulator = IosSimulatorProvider()))),
+        )
+        val orca = FakeOrcaClient(
+            psRows = listOf(OrcaWorktree(merged, false)),
+            terminals = mapOf(merged to listOf(OrcaTerminal("term_1", merged))),
+            version = "1.4.305",
+        )
+
+        val exitCode = cli(executorWithAdminDirectories(), provisioning = provisioning, orca = orca).run(listOf("simulator", "start", merged, "--json"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals("shown", Json.parseToJsonElement(out.toString()).jsonObject["orcaView"]?.jsonPrimitive?.content)
+        assertEquals(1, orca.attachedEmulators.size)
+    }
 
     @Test
     fun `open in orca with the simulator booted and a phone held shows neither and doesn't blame the emulator`() {
@@ -4307,7 +4347,7 @@ class TaxilaneCliTest {
         assertEquals(0, exitCode, err.toString())
         assertEquals("skipped", Json.parseToJsonElement(out.toString()).jsonObject["orcaView"]?.jsonPrimitive?.content)
         assertTrue(
-            err.contains("taxilane: didn't show the simulator in Orca: the worktree's emulator is running too or it holds a physical device, and Orca shows one device per worktree"),
+            err.contains("taxilane: didn't show the simulator in Orca: the worktree's emulator is running too or it holds a physical device, and an Orca older than 1.4.305 would shut the simulator down to show another device; Orca 1.4.305 or newer shows one of them"),
             err.toString(),
         )
         assertTrue(orca.attachedEmulators.isEmpty())
