@@ -84,6 +84,16 @@ class CliHerdrAppClientEnvironmentTest {
     }
 
     @Test
+    fun `a value shorter than four characters stays in the app's explanation and never in the command`() = runTest {
+        val short = EnvironmentCommand.launchLine(listOf("ROOT" to "/", "PORT" to "80"), "claude -n TASK-123", usesPowerShell = false)
+
+        failures(short) { CommandResult(it, 1, "", "can't open /srv/app on port 8080") }.forEach { error ->
+            assertEquals("can't open /srv/app on port 8080", error.detail)
+            assertTrue("env 'ROOT=<hidden>' 'PORT=<hidden>' claude -n TASK-123" in argvOf(error.command), error.command.toString())
+        }
+    }
+
+    @Test
     fun `a line without environment keeps the command and the app's explanation`() = runTest {
         val line = AgentLaunchLine.plain("claude -n TASK-123")
 

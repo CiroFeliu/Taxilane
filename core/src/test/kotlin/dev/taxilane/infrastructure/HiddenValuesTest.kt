@@ -52,6 +52,14 @@ class HiddenValuesTest {
     }
 
     @Test
+    fun `a launch line's values shorter than four characters stay in a text, so its paths and numbers do`() {
+        val line = EnvironmentCommand.launchLine(listOf("ROOT" to "/", "PORT" to "80", "TRIMMED" to "  ab  ", "LONG" to "made"), "claude", usesPowerShell = false)
+
+        assertEquals("can't open /srv/app on port 8080 for ab: <hidden>", HiddenValues.of(line).hide("can't open /srv/app on port 8080 for ab: made"))
+        assertEquals("<hidden>srv<hidden>app", HiddenValues(listOf("/"), jsonDepth = 0).hide("/srv/app"))
+    }
+
+    @Test
     fun `a launch line's values are hidden as given, as written in the line and inside JSON`() {
         listOf(false, true).forEach { usesPowerShell ->
             val line = EnvironmentCommand.launchLine(listOf("QUOTED" to "it's \"made-up\""), "claude", usesPowerShell)

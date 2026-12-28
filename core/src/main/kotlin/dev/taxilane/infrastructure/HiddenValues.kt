@@ -4,11 +4,10 @@ import dev.taxilane.domain.model.AgentLaunchLine
 import dev.taxilane.domain.model.HIDDEN_VALUE
 import kotlinx.serialization.json.JsonPrimitive
 
-internal class HiddenValues(values: List<String>, jsonDepth: Int) {
+internal class HiddenValues(values: List<String>, jsonDepth: Int, minimumLength: Int = 1) {
 
-    private val forms = values.flatMap { value -> listOf(value, value.trim()) }
+    private val forms = values.filter { it.trim().length >= minimumLength }.flatMap { value -> listOf(value, value.trim()) }
         .flatMap { value -> generateSequence(listOf(value)) { forms -> forms.flatMap(::escapedAsJson) }.take(jsonDepth + 1).flatten() }
-        .filter { it.isNotEmpty() }
         .distinct()
 
     fun hide(text: String): String {
@@ -31,9 +30,10 @@ internal class HiddenValues(values: List<String>, jsonDepth: Int) {
 
     companion object {
         private const val LAUNCH_LINE_JSON_DEPTH = 2
+        private const val LAUNCH_LINE_MINIMUM_LENGTH = 4
         val NONE = HiddenValues(emptyList(), 0)
 
-        fun of(line: AgentLaunchLine): HiddenValues = HiddenValues(line.values, LAUNCH_LINE_JSON_DEPTH)
+        fun of(line: AgentLaunchLine): HiddenValues = HiddenValues(line.values, LAUNCH_LINE_JSON_DEPTH, LAUNCH_LINE_MINIMUM_LENGTH)
 
         private fun escapedAsJson(value: String): List<String> {
             val escaped = JsonPrimitive(value).toString().removeSurrounding("\"")

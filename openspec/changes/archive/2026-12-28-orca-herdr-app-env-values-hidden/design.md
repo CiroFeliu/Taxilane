@@ -51,6 +51,8 @@ Each client builds the argv twice, with the text to run and with the text to sho
 
 The remover is the algorithm of `HerdrEnvironmentValues.hide`, moved to a file of its own (`HiddenValues.kt`) so the three clients share it: every occurrence of every form of every value is marked and each marked stretch becomes one `<hidden>`. `HerdrEnvironmentValues` keeps its argv parsing and its forms. For a launch line the forms are each listed value, also trimmed, each also escaped as a JSON string once and twice, with and without the optional `\/` escape of slashes: the Herdr app gets the line inside a JSON array, so its answer can repeat it escaped, and escaped again inside a JSON answer Taxilane couldn't read and shows raw.
 
+A value shorter than four characters (`/`, `1`, `80`) is not looked for in the explanation, a decision of the maintainer after the cross review: it can't be told from ordinary text, replacing it tells nothing, and it breaks the paths and numbers of the tool's answer, which also stops the diagnostics redaction from recognizing those paths. The command never shows it, whatever its length. Failed Herdr commands keep their own rule (every value), since `HerdrEnvironmentValues` belongs to a change still in review.
+
 `<hidden>` becomes one constant in the domain (`HIDDEN_VALUE`), used by the line's builder and by the remover.
 
 Alternative discarded: cleaning the whole error (command included) with the remover instead of building the shown argv. Replacing text inside a quoted shell line or a JSON array can leave the names unreadable, and a short value would distort the rest of the command.
@@ -65,8 +67,9 @@ No architecture test is added: "no value in these errors" is about data. The str
 
 ## Risks / Trade-offs
 
-- [A short value (`1`, `true`) that also appears in the tool's explanation is replaced there] → The command and Taxilane's own texts stay intact and the names say which variables were involved. Same trade-off as for Herdr.
-- [A value that is a piece of a path (`/`, `/srv`) is replaced inside a path of the tool's explanation, and the diagnostics redaction, which runs later, may no longer recognize what is left as a path] → Found by the cross review and left as it is: it needs a variable whose value is a path fragment and a tool that names another private path in its answer, and the same holds for failed Herdr commands. Whether very short values should be left alone in the explanation is the maintainer's call.
+- [A value of four characters or a little more (`true`, `8080`) that also appears in the tool's explanation is replaced there] → The command and Taxilane's own texts stay intact and the names say which variables were involved.
+- [A secret shorter than four characters would stay in the tool's explanation if the tool repeats it outside the command] → Accepted: such a value protects nothing, and the command, which is where it always is, never shows it.
+- [A value that is a piece of a path (`/`, `/srv`) is replaced inside a path of the tool's explanation, and the diagnostics redaction, which runs later, may no longer recognize what is left as a path] → Found by the cross review. Values shorter than four characters are left alone in the explanation (see the decision above); a longer path fragment is still replaced, which needs a tool that names another private path under it in its answer. Failed Herdr commands still replace short values, and aligning them is left to a change on `HerdrEnvironmentValues`.
 - [The tool repeats a value in a form the remover doesn't look for (URL-encoded, `\u` escapes, another shell's quoting)] → It would get through in the explanation only; the command never holds it. The forms cover the line as passed and JSON.
 - [A future throw site builds the error with the argv that was run] → Each client builds its errors through one private function that only knows the shown argv; the tests cover each failure with an environment.
 - [A future caller builds a line with values through `AgentLaunchLine.plain`] → `EnvironmentCommand.launchLine` is the documented builder and the only one the openings use; the desktop test runs the real openings' launchers.

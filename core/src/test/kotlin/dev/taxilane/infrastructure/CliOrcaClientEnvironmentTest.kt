@@ -78,6 +78,16 @@ class CliOrcaClientEnvironmentTest {
     }
 
     @Test
+    fun `a value shorter than four characters stays in Orca's explanation and never in the command`() = runTest {
+        val short = EnvironmentCommand.launchLine(listOf("ROOT" to "/", "PORT" to "80"), "claude -n main-repo-task-1", usesPowerShell = false)
+
+        val error = failure(short) { CommandResult(it, 1, "", "can't open /srv/app on port 8080") }
+
+        assertEquals("can't open /srv/app on port 8080", error.detail)
+        assertEquals("env 'ROOT=<hidden>' 'PORT=<hidden>' claude -n main-repo-task-1", error.command[8])
+    }
+
+    @Test
     fun `a line without environment keeps the command and Orca's explanation`() = runTest {
         val line = AgentLaunchLine.plain("claude -n main-repo-task-1")
 
