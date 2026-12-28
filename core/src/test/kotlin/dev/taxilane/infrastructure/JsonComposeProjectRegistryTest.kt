@@ -1,8 +1,11 @@
 package dev.taxilane.infrastructure
 
 import dev.taxilane.domain.io.ComposeRegistryEntry
+import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermissions
+import org.junit.Assume.assumeTrue
 import kotlin.io.path.createDirectories
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
@@ -40,7 +43,8 @@ class JsonComposeProjectRegistryTest {
     @Test
     fun `a file that holds one worktree per project gains the project's other worktrees`() {
         storage.parent.createDirectories()
-        storage.writeText("""{"repositories":{"${Path.of(repository).toRealPath()}":[{"project":"shared-stack","worktreePath":"/worktrees/TASK-1"}]}}""")
+        val key = Json.encodeToString(Path.of(repository).toRealPath().toString())
+        storage.writeText("""{"repositories":{$key:[{"project":"shared-stack","worktreePath":"/worktrees/TASK-1"}]}}""")
 
         registry.record(repository, ComposeRegistryEntry("shared-stack", "/worktrees/TASK-2"))
 
@@ -101,6 +105,33 @@ class JsonComposeProjectRegistryTest {
         moved.deleteIfExists()
 
         assertEquals(emptySet(), registry.recordedElsewhere(repository))
+    }
+
+    @Test
+    fun `names recorded by a repository whose parent folder is gone too are still recorded elsewhere`() {
+        val volume = home.resolve("volume").also { it.createDirectories() }
+        val unmounted = volume.resolve("main-repo").also { it.createDirectories() }
+        registry.record(unmounted.toString(), ComposeRegistryEntry("main-repo-task-9", "$unmounted-worktrees/TASK-9"))
+
+        unmounted.deleteIfExists()
+        volume.deleteIfExists()
+
+        assertEquals(setOf("main-repo-task-9"), registry.recordedElsewhere(repository))
+    }
+
+    @Test
+    fun `names recorded by a repository whose folder can't be reached are still recorded elsewhere`() {
+        assumeTrue(home.fileSystem.supportedFileAttributeViews().contains("posix"))
+        val locked = home.resolve("locked").also { it.createDirectories() }
+        val hidden = locked.resolve("main-repo").also { it.createDirectories() }
+        registry.record(hidden.toString(), ComposeRegistryEntry("main-repo-task-9", "$hidden-worktrees/TASK-9"))
+        Files.setPosixFilePermissions(locked, emptySet())
+        assumeTrue(!hidden.exists())
+
+        val elsewhere = runCatching { registry.recordedElsewhere(repository) }
+        Files.setPosixFilePermissions(locked, PosixFilePermissions.fromString("rwx------"))
+
+        assertEquals(setOf("main-repo-task-9"), elsewhere.getOrThrow())
     }
 
     @Test

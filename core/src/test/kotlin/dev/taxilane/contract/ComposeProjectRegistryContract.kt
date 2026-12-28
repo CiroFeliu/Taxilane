@@ -83,4 +83,32 @@ abstract class ComposeProjectRegistryContract {
         assertEquals(setOf("main-repo-task-2"), registry.recordedElsewhere(repository))
         assertEquals(setOf("shared-stack"), registry.recordedElsewhere(other))
     }
+
+    @Test
+    fun `releasing forgets only the entries of projects another repository records and says which those are`() {
+        val repository = repository("main-repo")
+        val other = repository("other")
+        listOf(first, own).forEach { registry.record(repository, it) }
+        registry.record(other, second)
+
+        val elsewhere = registry.release(repository, setOf(first, own))
+
+        assertEquals(setOf("shared-stack"), elsewhere)
+        assertEquals(listOf(own), registry.entries(repository))
+        assertEquals(listOf(second), registry.entries(other))
+    }
+
+    @Test
+    fun `of two repositories that release the same project, the second finds it recorded nowhere else and keeps its entry`() {
+        val repository = repository("main-repo")
+        val other = repository("other")
+        registry.record(repository, first)
+        registry.record(other, second)
+
+        assertEquals(setOf("shared-stack"), registry.release(repository, setOf(first)))
+        assertEquals(emptySet(), registry.release(other, setOf(second)))
+
+        assertEquals(emptyList(), registry.entries(repository))
+        assertEquals(listOf(second), registry.entries(other))
+    }
 }

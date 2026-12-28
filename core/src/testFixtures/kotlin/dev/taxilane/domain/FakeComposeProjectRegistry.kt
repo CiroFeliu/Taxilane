@@ -30,4 +30,11 @@ class FakeComposeProjectRegistry(
 
     override fun recordedElsewhere(repositoryPath: String): Set<String> =
         recorded.filterKeys { it != repositoryPath }.values.flatten().map { it.project }.toSet()
+
+    override fun release(repositoryPath: String, entries: Set<ComposeRegistryEntry>): Set<String> {
+        if (failing) throw IllegalStateException("registry not writable")
+        val elsewhere = recordedElsewhere(repositoryPath)
+        recorded[repositoryPath]?.removeAll { it in entries && it.project in elsewhere }
+        return elsewhere
+    }
 }

@@ -195,7 +195,7 @@ When the repository declares the provider, the detail of a worktree whose folder
 - **THEN** the detail has no Compose section and Docker isn't run
 
 ### Requirement: Keep a Compose project that is still used elsewhere
-When removing a worktree takes its Compose projects down, the system SHALL keep a project and all its resources when another existing worktree of the repository has it recorded or is named after it, or when another repository has it recorded, and SHALL report each kept project Docker knows with the reason. It SHALL forget the removed worktree's use of a kept project. When the worktrees can't be listed, every other recorded worktree SHALL count as existing.
+When removing a worktree takes its Compose projects down, the system SHALL keep a project and all its resources when another existing worktree of the repository has it recorded or is named after it, or when another repository has it recorded, and SHALL report each kept project Docker knows with the reason. It SHALL forget the removed worktree's use of a kept project. When the worktrees can't be listed, every other recorded worktree SHALL count as existing. A worktree Git lists as prunable SHALL NOT count as existing when its folder is gone while the folder that held it is still there. A project taken down with no resource left SHALL no longer be recorded for the repository. A project kept because it was started from another worktree SHALL be recorded for that worktree instead of the removed one. Two repositories that remove the last worktree of a project they share at the same time SHALL NOT both keep it.
 
 #### Scenario: Same project name in two repositories
 - **WHEN** `~/work/api` and `~/personal/api` both have a worktree `TASK-1`, the second recorded `api-task-1`, and the worktree of the first is removed
@@ -214,12 +214,56 @@ When removing a worktree takes its Compose projects down, the system SHALL keep 
 - **THEN** the project is taken down
 
 #### Scenario: Started from another worktree
-- **WHEN** only the removed worktree has `shared-stack` recorded and Docker says its compose files are inside another existing worktree
-- **THEN** the project isn't taken down
+- **WHEN** only the removed worktree has `shared-stack` recorded and Docker says its compose files exist inside another existing worktree and none inside the removed one
+- **THEN** the project isn't taken down, the registry holds it for that other worktree and it isn't listed as left behind by a removed worktree
+
+#### Scenario: Compose file in the removed worktree
+- **WHEN** Docker says one compose file of the project is inside the removed worktree and another inside the main checkout
+- **THEN** the project is taken down
+
+#### Scenario: Compose file that no longer exists
+- **WHEN** Docker says the project's compose file is at a path that no longer exists, inside the main checkout
+- **THEN** the file doesn't count and the project is taken down
+
+#### Scenario: Started elsewhere and the worktrees can't be listed
+- **WHEN** only the removed worktree has `shared-stack` recorded, the worktrees can't be listed and Docker says its compose files exist outside the removed worktree
+- **THEN** the project isn't taken down and it stays recorded for the removed worktree, so it is listed later as left behind
+
+#### Scenario: Worktree whose folder was deleted
+- **WHEN** the only other worktree that recorded the project is one Git lists as prunable, and its folder is gone while the folder that held it is still there
+- **THEN** the project is taken down
+
+#### Scenario: Worktree on a volume that isn't mounted
+- **WHEN** the other worktree that recorded the project is listed as prunable and the folder that held it is missing too
+- **THEN** the project is kept
+
+#### Scenario: Compose file linked into a worktree
+- **WHEN** the compose file Docker reports is a link inside another existing worktree to a file in the main checkout
+- **THEN** the project counts as started from that worktree, not from the main checkout
+
+#### Scenario: Compose file that can't be reached
+- **WHEN** Docker says the project's compose file is inside another existing worktree and permissions hide whether the file exists
+- **THEN** the file counts and the project is kept
+
+#### Scenario: Registry that can be read but not written
+- **WHEN** another repository recorded the project name and the registry file can't be locked or written
+- **THEN** the project is kept
+
+#### Scenario: Taken down with nothing left
+- **WHEN** a project is taken down and none of its resources is left
+- **THEN** the registry no longer holds it for the repository, and another repository that uses the same name later doesn't keep its own because of it
 
 #### Scenario: Other repository that no longer exists
-- **WHEN** the project name is recorded only by a repository whose folder is gone
+- **WHEN** the project name is recorded only by a repository whose folder is gone while the folder that held it is still there
 - **THEN** the project is taken down
+
+#### Scenario: Other repository that can't be reached
+- **WHEN** the project name is recorded by a repository whose folder can't be read, or whose parent folder is missing too, as on a volume that isn't mounted
+- **THEN** the project is kept
+
+#### Scenario: Two repositories remove their last worktree at once
+- **WHEN** two repositories that recorded the same project name each remove their last worktree at the same time
+- **THEN** the first to release its entry keeps the project and the other takes it down
 
 #### Scenario: Project Docker doesn't know
 - **WHEN** a kept project was never started and has no resource
