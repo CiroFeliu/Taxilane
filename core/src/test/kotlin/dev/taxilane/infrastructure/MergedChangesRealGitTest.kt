@@ -4,6 +4,7 @@ import dev.taxilane.domain.executor.CommandResult
 import dev.taxilane.domain.executor.ShellCommandExecutor
 import dev.taxilane.domain.usecase.holdsChangesOf
 import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeFalse
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.createTempDirectory
@@ -69,6 +70,15 @@ class MergedChangesRealGitTest {
         commit("$branch draft")
         editLine(line, text)
         commit("$branch final")
+        git("switch", "--quiet", "develop")
+    }
+
+    private fun onBranch(branch: String, changes: () -> Unit) {
+        val exists = runBlocking {
+            executor.executeWithin(listOf("git", "rev-parse", "--verify", "--quiet", "refs/heads/$branch"), 30.seconds, repository.toString(), environment)
+        }.isSuccess
+        if (exists) git("switch", "--quiet", branch) else git("switch", "--quiet", "-c", branch, "develop")
+        changes()
         git("switch", "--quiet", "develop")
     }
 
@@ -294,6 +304,125 @@ class MergedChangesRealGitTest {
         squashInto("feature")
         editLine(2, "edited again")
         commit("edit again")
+
+        assertFalse(holds("feature"))
+    }
+
+    @Test
+    fun `a squash-merged branch that then undoes part of its change isn't merged`() {
+        write("notes.txt", "notes")
+        commit("add notes")
+        onBranch("feature") {
+            editLine(2, "feature")
+            write("notes.txt", "feature notes")
+            commit("feature")
+        }
+        squashInto("feature")
+        developCommit("later.txt")
+        onBranch("feature") {
+            write("notes.txt", "notes")
+            commit("undo notes")
+        }
+
+        assertFalse(holds("feature"))
+    }
+
+    @Test
+    fun `a squash-merged branch that then undoes some lines of a file isn't merged`() {
+        onBranch("feature") {
+            editLine(2, "feature")
+            editLine(8, "feature too")
+            commit("feature")
+        }
+        squashInto("feature")
+        developCommit("later.txt")
+        onBranch("feature") {
+            editLine(8, "line 8")
+            commit("undo line 8")
+        }
+
+        assertFalse(holds("feature"))
+    }
+
+    @Test
+    fun `a squash-merged branch that then undoes its change to a file named with a space isn't merged`() {
+        assumeFalse("Windows doesn't allow a file named with a space", isWindowsHost)
+        write(" ", "blank")
+        commit("add a file named with a space")
+        onBranch("feature") {
+            editLine(2, "feature")
+            write(" ", "feature")
+            commit("feature")
+        }
+        squashInto("feature")
+        onBranch("feature") {
+            write(" ", "blank")
+            commit("undo the file named with a space")
+        }
+
+        assertFalse(holds("feature"))
+    }
+
+    @Test
+    fun `a squash-merged branch that then undoes its change to a submodule ignored in diffs isn't merged`() {
+        fun submoduleAt(commit: Char) = git("update-index", "--add", "--cacheinfo", "160000,${commit.toString().repeat(40)},sub")
+        Files.createDirectories(repository.resolve("sub"))
+        write(".gitmodules", "[submodule \"sub\"]\n\tpath = sub\n\turl = ./sub\n\tignore = all")
+        submoduleAt('a')
+        commit("add a submodule")
+        onBranch("feature") {
+            editLine(2, "feature")
+            submoduleAt('b')
+            commit("feature")
+        }
+        squashInto("feature")
+        developCommit("later.txt")
+        onBranch("feature") {
+            submoduleAt('a')
+            commit("undo the submodule")
+        }
+
+        assertFalse(holds("feature"))
+    }
+
+    @Test
+    fun `a squash merge of a branch with drafts holds its changes after the target changes the same file`() {
+        branchWithLineEdit("feature", 2, "feature")
+        squashInto("feature")
+        editLine(8, "later")
+        commit("edit line 8")
+
+        assertTrue(holds("feature"))
+    }
+
+    @Test
+    fun `a squash merge of a branch that merged its target holds its changes after the target changes the same lines again`() {
+        onBranch("feature") {
+            editLine(2, "feature")
+            commit("feature")
+        }
+        editLine(8, "develop")
+        commit("edit line 8")
+        onBranch("feature") { git("merge", "--quiet", "--no-edit", "develop") }
+        squashInto("feature")
+        editLine(8, "develop again")
+        commit("edit line 8 again")
+
+        assertTrue(holds("feature"))
+    }
+
+    @Test
+    fun `a squash-merged branch that put back lines the target then changed isn't merged`() {
+        onBranch("feature") {
+            editLine(5, "scratch")
+            commit("scratch")
+            editLine(5, "line 5")
+            editLine(2, "feature")
+            commit("feature")
+        }
+        squashInto("feature")
+        editLine(5, "develop")
+        commit("edit line 5")
 
         assertFalse(holds("feature"))
     }

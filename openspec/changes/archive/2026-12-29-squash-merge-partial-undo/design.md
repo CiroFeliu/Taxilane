@@ -18,7 +18,7 @@ With Git 2.54 in scratch repositories:
 |---|---|
 | The issue's steps, and the same with two lines of one file | `merge-tree` from the fork point gives the target's tree |
 | The same merge with the squashed commit's tree as `--merge-base` | clean, with another tree |
-| Does `--merge-base` take a tree? | Yes. The option exists since Git 2.40 and takes a tree since 2.45 |
+| Does `--merge-base` take a tree? | Yes with 2.54. The option exists since Git 2.40 and takes a tree since 2.45; before, only a commit |
 | A branch that merged `develop`, was squash-merged, and whose target changed again a line `develop` had changed before that merge, with the branch's first commit as base | conflict, although nothing was undone |
 | The same, with `merge-tree <fork point> <that commit>` as base | clean, the target's tree |
 
@@ -41,14 +41,14 @@ The merge from the fork point misses the bug because the fork point isn't the st
 
 After the merge from the fork point leaves the target's tree:
 
-1. `git log --format=%x00%H -c --no-renames --name-only <fork point>..<branch>` lists the branch's commits with the files each changed. `-c` lists, for a merge commit, the files that differ from all its parents, so every state of a file in the branch's history appears with the commit that produced it.
-2. `git diff --no-renames --name-only <branch> <target>` lists the files where the target differs from the branch.
+1. `git log --format=%x01%H --no-show-signature -c -z --no-renames --ignore-submodules=none --name-only <fork point>..<branch>` lists the branch's commits with the files each changed. `-c` lists, for a merge commit, the files that differ from all its parents, so every state of a file in the branch's history appears with the commit that produced it.
+2. `git diff -z --no-renames --ignore-submodules=none --name-only <branch> <target>` lists the files where the target differs from the branch.
 3. With no file in both lists, the branch reads as merged, as today. A file the branch never changed has no state to hold, and a file where the target equals the branch has nothing undone.
-4. Otherwise, each commit that changed a file of both lists is a candidate. For each one, `merge-tree --write-tree <fork point> <commit>` gives that commit brought up to date with the fork point, and `merge-tree --write-tree --merge-base=<that tree> <target> <branch>` must be clean and give the target's tree. Candidates that give the same tree are merged once, and one that gives the branch's own tree is skipped, since merging the branch from itself changes nothing.
+4. Otherwise, each commit that changed a file of both lists is a candidate. For each one, `merge-tree --write-tree <fork point> <commit>` gives that commit brought up to date with the fork point, `git commit-tree <that tree> -m base` a commit for it, and `merge-tree --write-tree --merge-base=<that commit> <target> <branch>` must be clean and give the target's tree. Candidates that give the same tree are merged once, and one that gives the branch's own tree is skipped, since merging the branch from itself changes nothing.
 
-Both lists come from Git with the same quoting, so file names are compared as text. Every merge uses the same flags as the first one (no attributes, drivers replaced by the text merge) and runs in the Git directory.
+Both lists are read with `-z`, so file names arrive as they are, and the executor's trimming of trailing whitespace can't drop a name made of spaces. With `-z`, Git puts a line feed before the first file of a commit that isn't a merge, so a name is looked up with and without it. Every merge uses the same flags as the first one (no attributes, drivers replaced by the text merge) and runs in the Git directory.
 
-Any other outcome reads as unmerged: another tree, a conflict, a timeout, a failed or unreadable `log` or `diff`, or a Git that rejects a tree as merge base.
+Any other outcome reads as unmerged: another tree, a conflict, a timeout of any of these commands, or a failed `log`, `diff`, `commit-tree` or merge.
 
 Alternatives considered:
 
@@ -66,9 +66,17 @@ More than 50 distinct candidates read as unmerged without merging. Each costs tw
 
 The check goes in `UndoneChanges.kt` beside `MergedChanges.kt`, which keeps one call. `mergeAsPlainText` takes the merge's own arguments so both files build the same command.
 
-### Git from 2.40 to 2.44
+### A commit for each base
 
-It accepts `--merge-base` only with a commit. Building a commit for the base would write a new object on every read, so the check fails there and the branch reads as unmerged, only when the lists share a file. The patch comparison used below 2.40 already reads the bug as unmerged, and doesn't change.
+Git from 2.40 to 2.44 accepts `--merge-base` only with a commit, and Ubuntu 24.04 ships 2.43. So each base tree gets a commit with no parents, built with `commit-tree` and the fixed author, committer and date of `SQUASH_COMMIT_ENVIRONMENT`: the same tree always gives the same object, written once. Every Git that reaches this check (2.40 or later) then runs the same commands, which the real-Git tests cover. The patch comparison used below 2.40 already reads the bug as unmerged, and doesn't change.
+
+Alternative considered: the tree itself as base, which Git takes since 2.45, reading the branch as unmerged with an older one. It was the first plan; the cross review pointed out that the tests, and squash merges recognized today, would fail with Git 2.43.
+
+### Changes after the reviews
+
+- File names are read with `-z` and never filtered as blank: a file named with a space was dropped from both lists, and undoing it read as merged.
+- Both lists pass `--ignore-submodules=none`: with `ignore = all` in `.gitmodules` or `diff.ignoreSubmodules`, a submodule was in neither list, and undoing its change read as merged.
+- A timeout of `log`, `diff` or `commit-tree` reads as unmerged instead of failing the whole status, as the spec's "The states can't be compared" requires.
 
 ### Tests and barrier
 
@@ -79,10 +87,10 @@ It accepts `--merge-base` only with a commit. Building a commit for the base wou
 
 ## Risks / Trade-offs
 
-- [A branch that restored lines the target later changed on its own stops reading as merged] → Safe side; stated in the spec and the guides; a recorded pull request recognizes it.
+- [A branch that restored lines the target later changed on its own, or lines next to ones the target changed, stops reading as merged] → Safe side; stated in the spec and the guides; a recorded pull request recognizes it.
 - [A commit that conflicts with the fork point is brought up to date with the conflict markers in its tree] → The markers differ from both sides, so those regions read as unmerged only where the target and the branch differ.
-- [A squash-merged branch with candidates pays two merges for each on every read] → Only when the target changed a file the branch touched, and capped at 50.
-- [Git 2.40 to 2.44 reads more squash merges as unmerged] → Only with a shared file; the guides say which Git recognizes them.
+- [A squash-merged branch with candidates pays two merges and a `commit-tree` for each on every read] → Only when the target changed a file the branch touched, and capped at 50.
+- [A file named with the byte 0x01 followed by an object id would be read as a commit of the log] → Such a name isn't expected; the commit doesn't exist, so bringing it up to date fails and the branch reads as unmerged when one of its files is shared.
 
 ## Migration Plan
 

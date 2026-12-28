@@ -8,8 +8,7 @@ A branch that was squash-merged and then undoes part of its own change still rea
 
 - A branch no longer reads as merged from its files when the target holds a state the branch has since moved away from: after a squash merge, a later commit that undoes part of the change, in another file or in other lines of the same file, keeps the branch as unmerged.
 - The cases recognized today keep reading as merged: squash and rebase merges, a target that moved on (also in files the branch touched), several branches squashed together, and a branch that merged its target before being squash-merged.
-- A branch that changed some lines and put them back, when the target later changed those same lines on its own, now reads as unmerged. Its files can't tell that case from the bug, and the doubt keeps the branch. A recorded merged pull request still recognizes it.
-- With a Git from 2.40 to 2.44, a squash-merged branch reads as unmerged when the target later changed a file the branch touched, because that Git can't run the new check.
+- A branch that changed some lines and put them back, when the target later changed those same lines or the ones next to them on its own, now reads as unmerged. Its files can't tell that case from the bug, and the doubt keeps the branch. A recorded merged pull request still recognizes it.
 
 ## Capabilities
 
