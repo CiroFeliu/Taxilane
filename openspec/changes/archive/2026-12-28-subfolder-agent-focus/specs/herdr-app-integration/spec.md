@@ -16,3 +16,11 @@ When opening a worktree or the main checkout in the Herdr app, Taxilane SHALL co
 #### Scenario: Agent in a subfolder of a worktree
 - **WHEN** an agent runs in a Herdr app terminal in a subfolder of worktree `TASK-123` and the user opens `TASK-123` in the Herdr app
 - **THEN** the app focuses that terminal and the outcome is "focused"
+
+#### Scenario: Agents in the checkout's folder and in a subfolder
+- **WHEN** one agent runs in the main checkout's folder and another in a subfolder, and the user opens the main checkout in the Herdr app without asking for a terminal
+- **THEN** the app focuses the agent in the checkout's own folder
+
+#### Scenario: Session of an agent in a subfolder
+- **WHEN** the only live agent is a Claude session named `main-repo-app` in `~/projects/main-repo/app` and the user runs `taxilane open ~/projects/main-repo --herdr-app --json`
+- **THEN** the output reports `session_name` `main-repo-app`
