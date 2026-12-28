@@ -28,22 +28,32 @@ class JsonComposeProjectRegistry(
             val key = keyOf(repositoryPath)
             val current = repositories[key].orEmpty()
             if (stored in current) return@update repositories
-            repositories + (key to current.filterNot { it.project == stored.project } + stored)
+            repositories + (key to current + stored)
         }
     }
 
     override fun drop(repositoryPath: String, projects: Set<String>) {
         if (projects.isEmpty()) return
+        removeEntries(repositoryPath) { it.project in projects }
+    }
+
+    override fun forget(repositoryPath: String, entries: Set<ComposeRegistryEntry>) {
+        if (entries.isEmpty()) return
+        val forgotten = entries.map { StoredEntry(it.project, it.worktreePath) }.toSet()
+        removeEntries(repositoryPath) { it in forgotten }
+    }
+
+    private fun removeEntries(repositoryPath: String, gone: (StoredEntry) -> Boolean) {
         update { repositories ->
             val key = keyOf(repositoryPath)
-            val kept = repositories[key].orEmpty().filterNot { it.project in projects }
+            val kept = repositories[key].orEmpty().filterNot(gone)
             if (kept.isEmpty()) repositories - key else repositories + (key to kept)
         }
     }
 
     override fun recordedElsewhere(repositoryPath: String): Set<String> {
         val key = keyOf(repositoryPath)
-        return read().repositories.filterKeys { it != key }.values.flatten().map { it.project }.toSet()
+        return read().repositories.filterKeys { it != key && Path.of(it).exists() }.values.flatten().map { it.project }.toSet()
     }
 
     private fun update(change: (Map<String, List<StoredEntry>>) -> Map<String, List<StoredEntry>>) {

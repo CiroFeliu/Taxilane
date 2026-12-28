@@ -21,6 +21,14 @@ When removing a worktree takes its Compose projects down, the system SHALL keep 
 - **WHEN** the only other worktree that recorded the project is no longer a worktree of the repository
 - **THEN** the project is taken down
 
+#### Scenario: Started from another worktree
+- **WHEN** only the removed worktree has `shared-stack` recorded and Docker says its compose files are inside another existing worktree
+- **THEN** the project isn't taken down
+
+#### Scenario: Other repository that no longer exists
+- **WHEN** the project name is recorded only by a repository whose folder is gone
+- **THEN** the project is taken down
+
 #### Scenario: Project Docker doesn't know
 - **WHEN** a kept project was never started and has no resource
 - **THEN** it isn't reported as kept

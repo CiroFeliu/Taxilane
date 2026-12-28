@@ -10,5 +10,7 @@ interface ComposeProjectRegistry {
 
     fun drop(repositoryPath: String, projects: Set<String>)
 
+    fun forget(repositoryPath: String, entries: Set<ComposeRegistryEntry>)
+
     fun recordedElsewhere(repositoryPath: String): Set<String>
 }

@@ -32,7 +32,7 @@ val ARGV_EXCEPTIONS: Set<String> = setOf(
 )
 
 val FILE_LENGTH_CAPS: Map<String, Int> = mapOf(
-    cli("CommandJson.kt") to 850,
+    cli("CommandJson.kt") to 846,
     cli("TaxilaneCli.kt") to 2967,
     core("domain/model/WorktreeError.kt") to 456,
     desktop("AppContainer.kt") to 932,

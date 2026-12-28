@@ -15,13 +15,17 @@ class FakeComposeProjectRegistry(
     override fun record(repositoryPath: String, entry: ComposeRegistryEntry) {
         if (failing) throw IllegalStateException("registry not writable")
         val entries = recorded.getOrPut(repositoryPath) { mutableListOf() }
-        entries.removeAll { it.project == entry.project }
-        entries += entry
+        if (entry !in entries) entries += entry
     }
 
     override fun drop(repositoryPath: String, projects: Set<String>) {
         if (failing) throw IllegalStateException("registry not writable")
         recorded[repositoryPath]?.removeAll { it.project in projects }
+    }
+
+    override fun forget(repositoryPath: String, entries: Set<ComposeRegistryEntry>) {
+        if (failing) throw IllegalStateException("registry not writable")
+        recorded[repositoryPath]?.removeAll { it in entries }
     }
 
     override fun recordedElsewhere(repositoryPath: String): Set<String> =
