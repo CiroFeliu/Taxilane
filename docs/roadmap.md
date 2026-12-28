@@ -207,8 +207,8 @@ In order:
   - A group's worktrees shown as children of the multirepo agent's workspace.
     Orca 1.4.243 accepts a Git or "Open as Folder" workspace as the parent of an existing worktree, but not a folder workspace.
   - A worktree running both its emulator and its simulator shown in Orca's emulator view.
-    Orca 1.4.243 shows one device per worktree and shuts down the simulator it replaces, so Taxilane shows neither for now.
-    Orca 1.4.324 left the simulator booted when a physical Android device replaced it, so one of the two could be shown (#555).
+    Orca 1.4.324 shows one device per worktree.
+    Taxilane shows one of the two with Orca 1.4.305 or newer, and neither with an older one, which shuts down the simulator it replaces.
   - A physical iPhone or iPad shown in Orca's emulator view, once Orca can stream one.
 - Checking:
   - That Orca streams a physical Android device attached by its transport serial over wireless debugging (over USB it does, on 1.4.324), and that the worktree's emulator keeps running.

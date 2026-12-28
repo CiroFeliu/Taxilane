@@ -115,6 +115,82 @@ class OpenWorktreeInOrcaUseCaseTest {
         assertTrue(orca.attachedEmulators.isEmpty())
     }
 
+    private fun keepingSimulator() = FakeOrcaClient(repos = listOf(known), visibleWorktrees = visible, version = "1.4.305")
+
+    @Test
+    fun `an Orca that leaves the simulator booted shows the held physical device beside it`() = runTest {
+        val orca = keepingSimulator()
+
+        val opening = useCase(orca, runningSimulator = { SIMULATOR_UDID }, heldPhysicalDevice = { "R5CT10ABCDE" })(task).getOrThrow()
+
+        assertEquals("R5CT10ABCDE", opening.physicalDevice)
+        assertNull(opening.simulator)
+        assertFalse(opening.devicesSkipped)
+        assertEquals(listOf(task.path to "R5CT10ABCDE"), orca.attachedEmulators)
+    }
+
+    @Test
+    fun `an Orca that leaves the simulator booted shows the running emulator beside it`() = runTest {
+        val orca = keepingSimulator()
+
+        val opening = useCase(orca, runningEmulator = { "emulator-5556" }, runningSimulator = { SIMULATOR_UDID })(task).getOrThrow()
+
+        assertEquals("emulator-5556", opening.emulator)
+        assertNull(opening.simulator)
+        assertFalse(opening.devicesSkipped)
+        assertEquals(listOf(task.path to "emulator-5556"), orca.attachedEmulators)
+    }
+
+    @Test
+    fun `with the three devices an Orca that leaves the simulator booted shows the physical one`() = runTest {
+        val orca = keepingSimulator()
+
+        val opening = useCase(orca, runningEmulator = { "emulator-5556" }, runningSimulator = { SIMULATOR_UDID }, heldPhysicalDevice = { "R5CT10ABCDE" })(task)
+            .getOrThrow()
+
+        assertEquals("R5CT10ABCDE", opening.physicalDevice)
+        assertNull(opening.emulator)
+        assertNull(opening.simulator)
+        assertFalse(opening.devicesSkipped)
+    }
+
+    @Test
+    fun `the last Orca that shuts the simulator down shows neither device`() = runTest {
+        val orca = FakeOrcaClient(repos = listOf(known), visibleWorktrees = visible, version = "1.4.304")
+
+        val opening = useCase(orca, runningEmulator = { "emulator-5556" }, runningSimulator = { SIMULATOR_UDID })(task).getOrThrow()
+
+        assertTrue(opening.devicesSkipped)
+        assertTrue(orca.attachedEmulators.isEmpty())
+    }
+
+    @Test
+    fun `an Orca whose status can't be read when choosing the device shows neither`() = runTest {
+        val orca = keepingSimulator()
+
+        val opening = useCase(
+            orca,
+            runningSimulator = {
+                orca.statusFailure = IllegalStateException("runtime_unavailable")
+                SIMULATOR_UDID
+            },
+            heldPhysicalDevice = { "R5CT10ABCDE" },
+        )(task).getOrThrow()
+
+        assertTrue(opening.devicesSkipped)
+        assertTrue(orca.attachedEmulators.isEmpty())
+    }
+
+    @Test
+    fun `Orca's version is read only when the simulator is booted beside another device`() = runTest {
+        val alone = keepingSimulator()
+        useCase(alone, runningSimulator = { SIMULATOR_UDID })(task).getOrThrow()
+        val beside = keepingSimulator()
+        useCase(beside, runningSimulator = { SIMULATOR_UDID }, heldPhysicalDevice = { "R5CT10ABCDE" })(task).getOrThrow()
+
+        assertEquals(alone.statusChecks + 1, beside.statusChecks)
+    }
+
     @Test
     fun `opens a focused terminal with the environment and the named agent`() = runTest {
         val orca = FakeOrcaClient(repos = listOf(known), visibleWorktrees = visible)
