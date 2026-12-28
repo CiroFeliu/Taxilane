@@ -15,6 +15,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.addJsonObject
@@ -34,9 +36,15 @@ data class HooksPreview(
     val events: List<String> get() = (added.map { it.event } + replaced.map { it.event } + removed.map { it.event }).distinct()
 }
 
-data class DesiredHook(val event: String, val command: String, val matcher: String? = null, val condition: String? = null)
+data class DesiredHook(
+    val event: String,
+    val command: String,
+    val matcher: String? = null,
+    val condition: String? = null,
+    val timeout: Int? = null,
+)
 
-private data class InstalledHook(val command: String, val matcher: String?, val condition: String?)
+private data class InstalledHook(val command: String, val matcher: String?, val condition: String?, val timeout: Double? = null)
 
 data class HooksStatus(val path: String, val state: HooksInstallState, val events: List<String>)
 
@@ -126,8 +134,8 @@ class ClaudeCodeHooks(private val fileManager: FileManager) {
         val replaced = mutableListOf<HookReplacement>()
         val removed = mutableListOf<HookEntry>()
         (DESIRED.map { it.event } + hooks.keys).distinct().forEach { event ->
-            val found = installedHooks(hooks[event])
             val wanted = if (install) desiredFor(event) else emptyList()
+            val found = comparable(installedHooks(hooks[event]), wanted)
             if (isCurrent(found, wanted)) return@forEach
             val remaining = found.toMutableList()
             val missing = wanted.filterNot { remaining.remove(it.installed()) }
@@ -144,7 +152,19 @@ class ClaudeCodeHooks(private val fileManager: FileManager) {
 
     private fun desiredFor(event: String): List<DesiredHook> = DESIRED.filter { it.event == event }
 
-    private fun DesiredHook.installed(): InstalledHook = InstalledHook(command, matcher, condition)
+    private fun DesiredHook.installed(): InstalledHook = InstalledHook(command, matcher, condition, timeout?.toDouble())
+
+    private fun comparable(found: List<InstalledHook>, wanted: List<DesiredHook>): List<InstalledHook> = found.map { hook ->
+        val minimum = wanted.firstOrNull { it.installed().copy(timeout = null) == hook.copy(timeout = null) }?.timeout?.toDouble()
+        val seconds = hook.timeout ?: 0.0
+        hook.copy(
+            timeout = when {
+                minimum == null -> null
+                seconds >= minimum -> minimum
+                else -> seconds
+            },
+        )
+    }
 
     private fun isCurrent(found: List<InstalledHook>, wanted: List<DesiredHook>): Boolean =
         found.groupingBy { it }.eachCount() == wanted.map { it.installed() }.groupingBy { it }.eachCount()
@@ -152,7 +172,7 @@ class ClaudeCodeHooks(private val fileManager: FileManager) {
     private fun installedHooks(groups: JsonElement?): List<InstalledHook> =
         (groups as? JsonArray).orEmpty().flatMap { group ->
             val matcher = (group as? JsonObject)?.get(MATCHER)?.string()
-            taxilaneHooks(group).map { InstalledHook(commandOf(it), matcher, it[IF]?.string()) }
+            taxilaneHooks(group).map { InstalledHook(commandOf(it), matcher, it[IF]?.string(), timeoutOf(it)?.doubleOrNull) }
         }
 
     private fun taxilaneHooks(group: JsonElement): List<JsonObject> =
@@ -163,6 +183,28 @@ class ClaudeCodeHooks(private val fileManager: FileManager) {
 
     private fun commandOf(hook: JsonObject): String = hook["command"]?.string().orEmpty()
 
+    private fun timeoutOf(hook: JsonObject): JsonPrimitive? = (hook[TIMEOUT] as? JsonPrimitive)?.takeIf { !it.isString && it.doubleOrNull != null }
+
+    private fun longerTimeout(groups: JsonElement?, hook: DesiredHook): JsonPrimitive? {
+        val minimum = hook.timeout ?: return null
+        return (groups as? JsonArray).orEmpty().flatMap(::taxilaneHooks).mapNotNull(::timeoutOf).filter { it.double > minimum }.maxByOrNull { it.double }
+    }
+
+    private fun withTimeouts(groups: JsonElement?, wanted: List<DesiredHook>): JsonArray =
+        JsonArray(
+            (groups as? JsonArray).orEmpty().map { group ->
+                val inner = (group as? JsonObject)?.get(HOOKS) as? JsonArray ?: return@map group
+                val matcher = group[MATCHER]?.string()
+                JsonObject(group + (HOOKS to JsonArray(inner.map { if (isTaxilaneHook(it)) withTimeout(it.jsonObject, matcher, wanted) else it })))
+            },
+        )
+
+    private fun withTimeout(hook: JsonObject, matcher: String?, wanted: List<DesiredHook>): JsonObject {
+        val installed = InstalledHook(commandOf(hook), matcher, hook[IF]?.string())
+        val minimum = wanted.firstOrNull { it.installed().copy(timeout = null) == installed }?.timeout ?: return hook
+        return if ((timeoutOf(hook)?.double ?: 0.0) >= minimum) hook else JsonObject(hook + (TIMEOUT to JsonPrimitive(minimum)))
+    }
+
     private fun JsonElement.string(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 
     private fun applyInstall(settings: JsonObject): JsonObject {
@@ -170,8 +212,9 @@ class ClaudeCodeHooks(private val fileManager: FileManager) {
         val rebuilt = LinkedHashMap<String, JsonElement>(hooks)
         DESIRED.map { it.event }.distinct().forEach { event ->
             val wanted = desiredFor(event)
-            if (isCurrent(installedHooks(hooks[event]), wanted)) return@forEach
-            rebuilt[event] = JsonArray(stripped(hooks[event]) + wanted.map(::group))
+            if (isCurrent(comparable(installedHooks(hooks[event]), wanted), wanted)) return@forEach
+            rebuilt[event] = withTimeouts(hooks[event], wanted).takeIf { isCurrent(comparable(installedHooks(it), wanted), wanted) }
+                ?: JsonArray(stripped(hooks[event]) + wanted.map { group(it, longerTimeout(hooks[event], it)) })
         }
         hooks.keys.filter { event -> DESIRED.none { it.event == event } }.forEach { event -> restoreStripped(rebuilt, hooks, event) }
         return withHooks(settings, JsonObject(rebuilt))
@@ -201,13 +244,14 @@ class ClaudeCodeHooks(private val fileManager: FileManager) {
             }
         }
 
-    private fun group(hook: DesiredHook): JsonElement = buildJsonObject {
+    private fun group(hook: DesiredHook, longerTimeout: JsonPrimitive?): JsonElement = buildJsonObject {
         hook.matcher?.let { put(MATCHER, it) }
         putJsonArray(HOOKS) {
             addJsonObject {
                 put("type", "command")
                 put("command", hook.command)
                 hook.condition?.let { put(IF, it) }
+                (longerTimeout ?: hook.timeout?.let(::JsonPrimitive))?.let { put(TIMEOUT, it) }
             }
         }
     }
@@ -226,6 +270,8 @@ class ClaudeCodeHooks(private val fileManager: FileManager) {
         private const val HOOKS = "hooks"
         private const val MATCHER = "matcher"
         private const val IF = "if"
+        private const val TIMEOUT = "timeout"
+        const val SESSION_END_TIMEOUT_SECONDS = 10
 
         val DESIRED: List<DesiredHook> = listOf(
             DesiredHook("WorktreeCreate", "taxilane hook worktree-create"),
@@ -234,7 +280,7 @@ class ClaudeCodeHooks(private val fileManager: FileManager) {
             DesiredHook("UserPromptSubmit", "taxilane hook agent-state"),
             DesiredHook("Notification", "taxilane hook agent-state"),
             DesiredHook("Stop", "taxilane hook agent-state"),
-            DesiredHook("SessionEnd", "taxilane hook agent-state"),
+            DesiredHook("SessionEnd", "taxilane hook agent-state", timeout = SESSION_END_TIMEOUT_SECONDS),
             DesiredHook("PreToolUse", "taxilane hook desktop-turn", matcher = "Bash", condition = "Bash(*computer *)"),
             DesiredHook("PreToolUse", "taxilane hook desktop-turn", matcher = ClaudeComputerUse.hookMatcher),
             DesiredHook("PreToolUse", "taxilane hook build-turn", matcher = "Bash", condition = "Bash(*gradle*)"),

@@ -25,5 +25,5 @@ None.
 
 - `core`: `ClaudeCodeHooks` (the desired hooks, the comparison with the installed ones and what is written) and its tests.
 - `docs/agents.md`, `docs/guide/cli.md` and their Spanish translations: the time limit of the `SessionEnd` hook.
-- No change to the CLI's or the desktop app's code: both read the state and the preview from `ClaudeCodeHooks`.
+- `cli`: `taxilane guide status` decides its warning about the `SessionStart` hook from that event alone. The hooks commands and the desktop app don't change: both read the state and the preview from `ClaudeCodeHooks`.
 - Users of earlier versions see their hooks as outdated once, until they update them.
