@@ -19,7 +19,6 @@ import dev.taxilane.domain.model.HerdrOutcome
 import dev.taxilane.domain.model.ObservedPort
 import dev.taxilane.domain.usecase.OrcaOrigins
 import dev.taxilane.domain.model.MainBranch
-import dev.taxilane.domain.model.ProvisionDrift
 import dev.taxilane.domain.model.WorktreeEnvironment
 import dev.taxilane.domain.model.RunningAgent
 import dev.taxilane.domain.model.TerminalId
@@ -111,6 +110,7 @@ class ProjectWorktrees(
 
     fun baseOf(worktree: Worktree): Result<MainBranch?> = recordedBases.baseOf(worktree.branch, mainBranch)
     private val statusReadPermits = Semaphore(MAX_PARALLEL_STATUS_READS)
+    val overlaps = ProjectOverlaps({ useCases.readOverlap(worktrees) }, clock, ioDispatcher)
 
     var agents by mutableStateOf<Map<String, List<RunningAgent>>?>(null)
         private set
@@ -281,6 +281,7 @@ class ProjectWorktrees(
 
     fun refresh(remeasureSizes: Boolean = false) {
         if (isCreating) return
+        if (remeasureSizes) overlaps.readSoon()
         val generation = ++listGeneration
         isLoading = true
         lastReadAt = clock()
@@ -453,6 +454,7 @@ class ProjectWorktrees(
     }
 
     private fun readStatuses(generation: Int, listed: List<Worktree>, knownMainBranch: MainBranch?) {
+        overlaps.markStale()
         scope.launch {
             val resolved = knownMainBranch ?: useCases.resolveMainBranch().getOrNull()
             if (!recordedBases.read { generation == listGeneration }) return@launch
@@ -790,6 +792,7 @@ class ProjectWorktrees(
         scope.launch {
             isRemoving = true
             try {
+                overlaps.stopReading()
                 val resources = useCases.releaseResources.plan(worktree, worktrees)
                 useCases.remove(worktree.path, branchToDelete, force, downComposeProject = useCases.compose.provider() != null)
                     .onSuccess { removal ->
@@ -1117,6 +1120,7 @@ class ProjectWorktrees(
         isCleaningUp = true
         var cleanedUp: WorktreeSuccess.CleanedUp? = null
         try {
+            overlaps.stopReading()
             val daemonsBefore = if (stopDaemons) useCases.gradle.listDaemons(listed).getOrNull().orEmpty() else emptyList()
             val mavenDaemonsBefore = if (stopMavenDaemons) useCases.maven.listDaemons(listed).getOrNull().orEmpty() else emptyList()
             val downCompose = isComposeRepository && options.downComposeProjects
@@ -1259,12 +1263,6 @@ private const val COPIED_FEEDBACK_DURATION_MS = 2000L
 private const val MAX_PARALLEL_STATUS_READS = 4
 
 enum class CreateMode { NEW_BRANCH, EXISTING_BRANCH }
-
-sealed interface ProvisioningState {
-    data object Checking : ProvisioningState
-    data object Unavailable : ProvisioningState
-    data class Checked(val drift: List<ProvisionDrift>) : ProvisioningState
-}
 
 enum class FingerprintCheck { RELOADED, UNCHANGED, UNREADABLE }
 

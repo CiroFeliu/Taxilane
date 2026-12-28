@@ -31,6 +31,7 @@ import dev.taxilane.domain.usecase.GitFailureCause
 import dev.taxilane.domain.model.PodsInstallReason
 
 object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigrationStrings by SpanishLegacyMigrationStrings, UninstallStrings by SpanishUninstallStrings {
+    override val overlapTexts = SpanishOverlapStrings
     override val language = AppLanguage.SPANISH
     override val languageName = "Español"
 

@@ -23,6 +23,7 @@ import dev.taxilane.domain.model.MavenDaemonProcess
 import dev.taxilane.domain.model.MavenProvider
 import dev.taxilane.domain.model.OrcaRepo
 import dev.taxilane.domain.model.OrcaWorktree
+import dev.taxilane.domain.model.OverlapSkipReason
 import dev.taxilane.domain.model.RepositoryProviders
 import dev.taxilane.domain.model.RepositoryProvisioning
 import dev.taxilane.domain.model.TerminalId
@@ -191,6 +192,14 @@ class WorktreeWiringTest {
         assertEquals(emptyMap(), worktrees.resolveRecordedBases().getOrThrow())
         assertEquals(setOf(world.repository, task.path), worktrees.list().getOrThrow().map { it.path }.toSet())
         assertEquals(emptyMap(), worktrees.detectAgents(listOf(task)).agents.filterValues { it.isNotEmpty() })
+    }
+
+    @Test
+    fun `the overlap of the project's worktrees is read`() = runTest {
+        val overlap = container().worktreeUseCases(world.config).readOverlap(listOf(task.copy(isPrunable = true))).getOrThrow()
+
+        assertEquals(emptyList(), overlap.files)
+        assertEquals(listOf(task.path to OverlapSkipReason.PRUNABLE), overlap.skipped.map { it.path to it.reason })
     }
 
     @Test

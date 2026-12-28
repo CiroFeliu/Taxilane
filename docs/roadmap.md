@@ -268,14 +268,6 @@ Left out:
 - A single session for the whole group, with a combined environment, as an option next to one agent per repository.
 - The pull request state of each repository of a group, which depends on the GitHub integration under exploration.
 
-### Parallel changes that don't collide
-
-`taxilane overlap` lists the files that several worktrees of a repository change at once, and the guide tells agents to check it before their pull request.
-It also says which of those files would conflict when merged.
-What's left:
-
-- A mark in the control tower on each worktree whose files another worktree changes, with the shared files and worktrees in its inspector.
-
 ### Custom pools
 
 Follow-ups of the pools a repository declares in `.taxilane.json`:

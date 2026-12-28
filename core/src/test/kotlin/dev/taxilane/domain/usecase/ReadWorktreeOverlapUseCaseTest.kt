@@ -3,7 +3,9 @@ package dev.taxilane.domain.usecase
 import dev.taxilane.domain.FakeRepositoryProvisioningSource
 import dev.taxilane.domain.InMemoryFileManager
 import dev.taxilane.domain.ScriptedShellCommandExecutor
+import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.executor.CommandResult
+import dev.taxilane.domain.executor.ShellCommandExecutor
 import dev.taxilane.domain.model.OverlapSkipReason
 import dev.taxilane.domain.model.OverlapWorktree
 import dev.taxilane.domain.model.ProjectConfig
@@ -17,6 +19,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 
 class ReadWorktreeOverlapUseCaseTest {
 
@@ -41,14 +44,14 @@ class ReadWorktreeOverlapUseCaseTest {
 
         override suspend fun respond(command: List<String>, workingDirectory: String?): CommandResult {
             commands += workingDirectory to command
-            val subcommand = command[1]
+            val subcommand = if (command[1] == "-c") command[3] else command[1]
             failures[workingDirectory.orEmpty() to subcommand]?.let { return it.copy(command = command) }
             if (unreachableRefs && subcommand == "rev-parse") throw java.io.IOException("git couldn't start")
             return when (subcommand) {
                 "rev-parse" -> result(command, exitCode = if (command.last().removePrefix("refs/remotes/origin/") in remoteBranches) 0 else 1)
                 "config" -> if (recordedBases.isEmpty()) result(command, exitCode = 1) else result(command, recordedBases)
                 "merge-base" -> result(command, "base-of-${command[2]}\n")
-                "diff" -> result(command, tracked[workingDirectory].orEmpty())
+                "diff" -> result(command, tracked[workingDirectory].orEmpty().split("\u0000").filter { it.isNotEmpty() }.joinToString("") { "1\t0\t$it\u0000" })
                 "ls-files" -> result(command, untracked[workingDirectory].orEmpty())
                 else -> result(command, exitCode = 1)
             }
@@ -57,7 +60,7 @@ class ReadWorktreeOverlapUseCaseTest {
         fun commandsIn(path: String): List<List<String>> = commands.filter { it.first == path }.map { it.second }
     }
 
-    private fun useCase(git: RepositoryGit, provisioning: RepositoryProvisioning = RepositoryProvisioning(), unreadable: Boolean = false) =
+    private fun useCase(git: ShellCommandExecutor, provisioning: RepositoryProvisioning = RepositoryProvisioning(), unreadable: Boolean = false) =
         ReadWorktreeOverlapUseCase(
             config,
             git,
@@ -84,7 +87,7 @@ class ReadWorktreeOverlapUseCaseTest {
         assertEquals(
             listOf(
                 listOf("git", "merge-base", "origin/develop", "HEAD"),
-                listOf("git", "diff", "--name-only", "--no-renames", "-z", "base-of-origin/develop", "--", "."),
+                listOf("git", "-c", "diff.autoRefreshIndex=false", "diff", "--numstat", "--no-renames", "-z", "base-of-origin/develop", "--", "."),
                 listOf("git", "ls-files", "--others", "--exclude-standard", "-z", "--", "."),
             ),
             git.commandsIn(task1.path).take(3),
@@ -228,13 +231,35 @@ class ReadWorktreeOverlapUseCaseTest {
     }
 
     @Test
+    fun `a worktree whose commands can't start is skipped and the others are still compared`() = runTest {
+        val git = RepositoryGit(tracked = mapOf(task1.path to nul("a.kt"), task2.path to nul("a.kt")))
+        val withoutFolder = object : ShellCommandExecutor by git {
+            override suspend fun executeWithin(
+                command: List<String>,
+                timeout: Duration,
+                workingDirectory: String?,
+                environment: Map<String, String>,
+            ): CommandResult {
+                if (workingDirectory == task3.path) throw CommandExecutionException(command, java.io.IOException("No such file or directory"))
+                return git.executeWithin(command, timeout, workingDirectory, environment)
+            }
+        }
+
+        val overlap = useCase(withoutFolder)(listOf(task1, task2, task3)).getOrThrow()
+
+        val detail = "Could not start the command: git merge-base origin/develop HEAD"
+        assertEquals(listOf(SkippedWorktree(task3.path, task3.branch, OverlapSkipReason.READ_FAILED, detail)), overlap.skipped)
+        assertEquals(listOf("a.kt"), overlap.files.map { it.path })
+    }
+
+    @Test
     fun `a failure without output is described by its exit code`() = runTest {
         val git = RepositoryGit(failures = mapOf((task1.path to "merge-base") to result(emptyList(), exitCode = 128)))
 
         val skipped = useCase(git)(listOf(task1)).getOrThrow().skipped.single()
 
         assertEquals("exit code 128", skipped.detail)
-        assertFalse(git.commandsIn(task1.path).any { it[1] == "diff" })
+        assertFalse(git.commandsIn(task1.path).any { "diff" in it })
     }
 }
 

@@ -321,6 +321,7 @@ The capacity profile also sets how often the desktop app refreshes what it shows
 | Automatic | Balanced with 16 GB of memory or more, Light below | | | | |
 
 - "In the background" means the window is visible but another app or window has the focus; a shown machine view then refreshes no more often than the worktrees. Focusing the window refreshes the statuses and agents at once.
+- The marks of files shared between worktrees are read again only after a change, waiting at least the sidebar summaries' interval between two reads of a project.
 - While the window is minimized, in the tray or the app is hidden, nothing is refreshed on a timer, except trimming Gradle daemons to their limit at the summaries' pace.
 - With **Automatic**, a Mac running on battery uses the Light cadence and goes back when it's plugged in; the power source is checked at most once a minute, only while the window is shown. Windows and Linux don't check it and count as plugged in.
 - Tying the refresh cadence to the capacity profiles is **provisional**: it reuses a choice that exists today instead of adding a setting, and will be revisited when Settings is rethought (see the [roadmap](../roadmap.md)).

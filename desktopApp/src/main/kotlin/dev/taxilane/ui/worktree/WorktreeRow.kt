@@ -1,9 +1,11 @@
 package dev.taxilane.ui.worktree
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -235,7 +237,10 @@ private fun GitCellView(git: GitCell) {
                 CellLine {}
             }
             GitCellState.READY -> {
-                CellLine { git.changes?.let { TooltipText(it, git.changesTooltip, Status.WARNING) } }
+                CellLine(Modifier.fillMaxWidth()) {
+                    Box(Modifier.weight(1f)) { git.changes?.let { TooltipText(it, git.changesTooltip, Status.WARNING) } }
+                    git.overlap?.let { OverlapMarkIcon(it) }
+                }
                 CellLine {
                     git.secondLine?.let { TooltipText(it, git.secondLineTooltip, null) }
                     if (git.notPushed) NotPushedIcon()

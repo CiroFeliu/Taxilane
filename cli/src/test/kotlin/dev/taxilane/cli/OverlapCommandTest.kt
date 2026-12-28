@@ -112,9 +112,9 @@ class OverlapCommandTest {
                 command.take(2) == listOf("git", "symbolic-ref") -> "origin/develop\n"
                 command.take(2) == listOf("git", "config") -> "branch.feature/TASK-3.gh-merge-base epic/redesign\n"
                 command.take(2) == listOf("git", "merge-base") -> "mergebase\n"
-                command.take(2) == listOf("git", "diff") && worktree in failingDiff ->
+                command.getOrNull(3) == "diff" && worktree in failingDiff ->
                     return CommandResult(command, 128, "", "fatal: bad object mergebase")
-                command.take(2) == listOf("git", "diff") -> changes[worktree].orEmpty().joinToString("") { "$it\u0000" }
+                command.getOrNull(3) == "diff" -> changes[worktree].orEmpty().joinToString("") { "1\t0\t$it\u0000" }
                 else -> ""
             }
             return CommandResult(command, 0, stdout, "")
@@ -348,12 +348,12 @@ class OverlapCommandTest {
         val executor = git()
 
         assertEquals(0, cli(executor = executor, provisioning = provisioning).run(listOf("overlap")))
-        val excluded = executor.calls.filter { it.first.take(2) == listOf("git", "diff") }
+        val excluded = executor.calls.filter { it.first.getOrNull(3) == "diff" }
         assertTrue(excluded.all { it.first.takeLast(3) == listOf("--", ".", ":(exclude,glob)docs/roadmap*.md") }, excluded.toString())
 
         executor.calls.clear()
         assertEquals(0, cli(executor = executor, provisioning = provisioning).run(listOf("overlap", "--all")))
-        val all = executor.calls.filter { it.first.take(2) == listOf("git", "diff") }
+        val all = executor.calls.filter { it.first.getOrNull(3) == "diff" }
         assertTrue(all.isNotEmpty() && all.all { it.first.takeLast(2) == listOf("--", ".") }, all.toString())
     }
 

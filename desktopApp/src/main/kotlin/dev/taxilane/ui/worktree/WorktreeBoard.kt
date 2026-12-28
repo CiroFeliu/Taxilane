@@ -75,7 +75,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import java.time.Instant
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
 
@@ -101,8 +100,9 @@ class WorktreeBoard(
     private var notificationCheck: Job? = null
     private val listPermits = Semaphore(MAX_PARALLEL_LISTS)
     private val sizeQueue = SizeQueue(viewModelScope)
+    private val overlapReads = OverlapReads(viewModelScope)
     private var entries by mutableStateOf<Map<String, Entry>>(emptyMap())
-    private val checkLoop = BoardCheckLoop(viewModelScope, cadence, { notifications.isWatching }, { checkProjects(it.devices) }, ::checkAgents)
+    private val checkLoop = BoardCheckLoop(viewModelScope, cadence, { notifications.isWatching }, ::checkProjects, ::checkAgents)
 
     val projects: List<Project>
         get() = entries.values.map { it.project }
@@ -905,7 +905,8 @@ class WorktreeBoard(
 
     fun stopWatching() = checkLoop.stop()
 
-    private suspend fun checkProjects(deviceRefreshInterval: Duration) {
+    private suspend fun checkProjects(cadence: RefreshCadence) {
+        overlapReads.readNextDue(shownEntries().map { it.holder }.filterNot { it.isBusy }.map { it.overlaps }, cadence.summaries)
         desktopTurn.refresh()
         physicalDevices.refresh()
         val unchanged = shownEntries()
@@ -921,7 +922,7 @@ class WorktreeBoard(
         applyMultirepoAgents(detected.reported)
         observeAgents(loaded, detected.reported)
         syncOrca(loaded.flatMap { orcaSyncItems(it.holder) })
-        unchanged.forEach { entry -> if (deviceRefreshes.isDue(entry.project.id, deviceRefreshInterval)) entry.holder.refreshDevices() }
+        unchanged.forEach { entry -> if (deviceRefreshes.isDue(entry.project.id, cadence.devices)) entry.holder.refreshDevices() }
     }
 
     private suspend fun checkAgents() {
@@ -1187,10 +1188,6 @@ class WorktreeBoard(
 }
 
 data class WorktreeRef(val projectId: String, val path: String)
-
-private fun folderName(path: String): String = path.replace('\\', '/').trimEnd('/').substringAfterLast('/')
-
-private fun Worktree.displayName(): String = branch ?: folderName(path)
 
 data class WorktreeGroup(
     val project: Project,
