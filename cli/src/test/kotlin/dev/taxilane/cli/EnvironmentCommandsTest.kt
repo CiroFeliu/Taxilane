@@ -496,7 +496,7 @@ class EnvironmentCommandsTest {
 
         assertEquals("\"skipped\"", jsonOut().getValue("orcaView").toString())
         assertTrue(
-            err.contains("taxilane: didn't show the emulator in Orca: the worktree's simulator is running too, and Orca shows one device per worktree"),
+            err.contains("taxilane: didn't show the emulator in Orca: the worktree's simulator is running too, and an Orca older than 1.4.305 would shut the simulator down to show another device; Orca 1.4.305 or newer shows one of them"),
             err.toString(),
         )
         assertTrue(orca.attachedEmulators.isEmpty())
@@ -514,6 +514,27 @@ class EnvironmentCommandsTest {
         assertEquals("\"skipped\"", jsonOut().getValue("orcaView").toString())
         assertTrue(err.contains("taxilane: didn't show the simulator in Orca: the worktree's emulator is running too"), err.toString())
         assertTrue(orca.attachedEmulators.isEmpty())
+    }
+
+    @Test
+    fun `in an Orca that leaves the simulator booted each start shows its device beside the other one`() {
+        assertEquals(0, cli(withBothDevices()).run(listOf("simulator", "start")))
+        store.writePorts("$common/worktrees/TASK-123", mapOf("emulator" to 5554))
+        androidSdk.states["emulator-5554"] = EmulatorState.RUNNING
+        val orca = openInOrca().also { it.version = "1.4.305" }
+        out.clear()
+        err.clear()
+
+        assertEquals(0, cli(withBothDevices(), orca = orca).run(listOf("emulator", "start", "--json")))
+        assertEquals("\"shown\"", jsonOut().getValue("orcaView").toString())
+        out.clear()
+        assertEquals(0, cli(withBothDevices(), orca = orca).run(listOf("simulator", "start", "--json")))
+        assertEquals("\"shown\"", jsonOut().getValue("orcaView").toString())
+
+        assertEquals(listOf("emulator-5554"), orca.attachedEmulators.map { it.second }.take(1))
+        assertEquals(2, orca.attachedEmulators.size)
+        assertFalse(err.contains("didn't show"), err.toString())
+        assertTrue(appleSimulators.shutDown.isEmpty())
     }
 
     @Test
