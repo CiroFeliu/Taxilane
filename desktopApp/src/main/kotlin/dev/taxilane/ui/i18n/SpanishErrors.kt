@@ -4,6 +4,7 @@ import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.model.AGENT_START_SECONDS
 import dev.taxilane.domain.model.AvdFailure
 import dev.taxilane.domain.model.AvdProblem
+import dev.taxilane.domain.model.AgentFileFailure
 import dev.taxilane.domain.model.CustomPoolFailure
 import dev.taxilane.domain.model.FetchChoiceNotSaved
 import dev.taxilane.domain.model.HerdrAppError
@@ -266,6 +267,7 @@ private fun spanishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
         is HotMcpLaunchProblem.Unreadable -> ErrorTexts("No se pudo leer el arranque del servidor MCP de Hot Reload de ${problem.module}.", "Vuelve a lanzar el comando para leerlo otra vez con Gradle.")
     }
     is CustomPoolFailure -> spanishCustomPoolTexts(error.problem)
+    is AgentFileFailure -> spanishAgentFileTexts(error.problem)
     is ProjectsFileReplaced -> ErrorTexts(
         "No se pudo leer el archivo de proyectos ${error.path}, así que se ha escrito uno nuevo solo con el cambio que acabas de hacer, sin los demás proyectos.",
         "El archivo anterior se conserva como ${error.path}.unreadable-<fecha>. Restáuralo para recuperar los demás proyectos.",
@@ -280,6 +282,8 @@ private fun spanishWorktreeTexts(error: WorktreeError, gitCause: GitFailureCause
         is AvdProblem.DeleteFailed -> ErrorTexts("No se pudo borrar el AVD ${problem.avd} del worktree.", "Bórralo en el Device Manager de Android Studio.")
         is AvdProblem.ListFailed -> ErrorTexts("No se pudieron buscar los AVD del worktree, así que se conservaron.", "Bórralos en el Device Manager de Android Studio.")
         is AvdProblem.EmulatorNotStopped -> ErrorTexts("${problem.serial} no se paró, así que se conservaron los AVD de su worktree.", "Cierra ese emulador y bórralos en el Device Manager de Android Studio.")
+        is AvdProblem.StillInUse -> ErrorTexts("${problem.serial} sigue ejecutando el AVD ${problem.avd} para un worktree que se movió.", "Cierra ese emulador y vuelve a limpiar.")
+        is AvdProblem.EmulatorUnidentified -> ErrorTexts("${problem.serial} no dijo qué AVD ejecuta.", "Cierra ese emulador y vuelve a limpiar.")
     }
     is WorktreeError.PhysicalDeviceWaitTimedOut -> ErrorTexts(
         "Ningún dispositivo quedó libre en ${error.waited.toMinutes()} min.",

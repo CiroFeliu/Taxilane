@@ -4,6 +4,7 @@ import dev.taxilane.domain.FakeShellCommandExecutor
 import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.model.AvdFailure
 import dev.taxilane.domain.model.AvdProblem
+import dev.taxilane.domain.model.OwnedAvd
 import kotlinx.coroutines.test.runTest
 import org.junit.Assume.assumeTrue
 import java.io.File
@@ -28,6 +29,7 @@ class AvdFoldersTest {
 
     private val root: Path = Files.createTempDirectory("avd-folders")
     private val home: Path = root.resolve("avd").createDirectories()
+    private val repository = "/home/dev/projects/main-repo"
     private val worktree = "/home/dev/projects/main-repo-worktrees/TASK-123"
     private val locked = mutableListOf<File>()
 
@@ -88,7 +90,7 @@ class AvdFoldersTest {
     fun `cloning copies the AVD's files without its locks and points the copy at itself`() = runTest {
         val base = baseAvd()
 
-        val name = folders().clone("Pixel_8_API_35", worktree)
+        val name = folders().clone("Pixel_8_API_35", repository, worktree)
 
         assertEquals("Pixel_8_API_35__taxilane_${AvdFolders.worktreeKey(worktree)}", name)
         val copy = home.resolve("$name.avd")
@@ -109,10 +111,10 @@ class AvdFoldersTest {
     fun `an existing clone is reused as it is`() = runTest {
         baseAvd()
         val executor = FakeShellCommandExecutor()
-        val name = folders().clone("Pixel_8_API_35", worktree)
+        val name = folders().clone("Pixel_8_API_35", repository, worktree)
         home.resolve("$name.avd/userdata-qemu.img").writeText("the worktree's own data")
 
-        assertEquals(name, folders(osName = "Mac OS X", executor = executor).clone("Pixel_8_API_35", worktree))
+        assertEquals(name, folders(osName = "Mac OS X", executor = executor).clone("Pixel_8_API_35", repository, worktree))
 
         assertEquals("the worktree's own data", home.resolve("$name.avd/userdata-qemu.img").readText())
         assertTrue(executor.executedCommands.isEmpty())
@@ -124,8 +126,8 @@ class AvdFoldersTest {
         Files.delete(data.resolve("config.ini"))
         baseAvd("Tablet_API_35", ini = "target=android-35\n")
 
-        val name = folders().clone("Pixel_8_API_35", worktree)
-        val tablet = folders().clone("Tablet_API_35", worktree)
+        val name = folders().clone("Pixel_8_API_35", repository, worktree)
+        val tablet = folders().clone("Tablet_API_35", repository, worktree)
 
         assertEquals("signed-in session", home.resolve("$name.avd/userdata-qemu.img").readText())
         assertFalse(home.resolve("$name.avd/config.ini").exists())
@@ -138,7 +140,7 @@ class AvdFoldersTest {
         val name = folders().cloneName("Pixel_8_API_35", worktree)
         home.resolve("$name.avd/leftover").createDirectories().resolve("half.img").writeText("half")
 
-        folders().clone("Pixel_8_API_35", worktree)
+        folders().clone("Pixel_8_API_35", repository, worktree)
 
         assertFalse(home.resolve("$name.avd/leftover").exists())
         assertTrue(home.resolve("$name.avd/userdata-qemu.img").exists())
@@ -146,11 +148,11 @@ class AvdFoldersTest {
 
     @Test
     fun `cloning an AVD whose files are missing fails naming them`() = runTest {
-        val missingIni = assertFailsWith<AvdFailure> { folders().clone("Pixel_8_API_35", worktree) }
+        val missingIni = assertFailsWith<AvdFailure> { folders().clone("Pixel_8_API_35", repository, worktree) }
         assertEquals(AvdProblem.FolderMissing("Pixel_8_API_35", home.resolve("Pixel_8_API_35.ini").toString()), missingIni.problem)
 
         home.resolve("Pixel_8_API_35.ini").writeText("path=/opt/avds/gone.avd\n")
-        val missingFolder = assertFailsWith<AvdFailure> { folders().clone("Pixel_8_API_35", worktree) }
+        val missingFolder = assertFailsWith<AvdFailure> { folders().clone("Pixel_8_API_35", repository, worktree) }
         assertEquals(AvdProblem.FolderMissing("Pixel_8_API_35", Paths.get("/opt/avds/gone.avd").toString()), missingFolder.problem)
     }
 
@@ -162,7 +164,7 @@ class AvdFoldersTest {
             FakeShellCommandExecutor.success(command)
         }
 
-        val name = folders(osName = "Mac OS X", executor = executor).clone("Pixel_8_API_35", worktree)
+        val name = folders(osName = "Mac OS X", executor = executor).clone("Pixel_8_API_35", repository, worktree)
 
         assertEquals(listOf(listOf("cp", "-c", "-R", base.toString(), home.resolve("$name.avd").toString())), executor.executedCommands)
         assertTrue(home.resolve("$name.ini").exists())
@@ -178,7 +180,7 @@ class AvdFoldersTest {
             FakeShellCommandExecutor.failure(command, stderr = "No space left on device\n")
         }
 
-        val error = assertFailsWith<AvdFailure> { folders(osName = "Mac OS X", executor = failing).clone("Pixel_8_API_35", worktree) }
+        val error = assertFailsWith<AvdFailure> { folders(osName = "Mac OS X", executor = failing).clone("Pixel_8_API_35", repository, worktree) }
 
         assertEquals(AvdProblem.CloneFailed("Pixel_8_API_35", "No space left on device"), error.problem)
         assertFalse(home.resolve("$name.avd").exists())
@@ -190,7 +192,7 @@ class AvdFoldersTest {
         baseAvd()
         val hanging = FakeShellCommandExecutor { command -> throw CommandExecutionException.TimedOut(command, 1.seconds) }
 
-        val error = assertFailsWith<AvdFailure> { folders(osName = "Mac OS X", executor = hanging).clone("Pixel_8_API_35", worktree) }
+        val error = assertFailsWith<AvdFailure> { folders(osName = "Mac OS X", executor = hanging).clone("Pixel_8_API_35", repository, worktree) }
 
         assertIs<AvdProblem.CloneFailed>(error.problem)
         assertTrue("did not finish" in error.message)
@@ -202,7 +204,7 @@ class AvdFoldersTest {
         lock(base.resolve("snapshots"))
         val name = folders().cloneName("Pixel_8_API_35", worktree)
 
-        val error = assertFailsWith<AvdFailure> { folders().clone("Pixel_8_API_35", worktree) }
+        val error = assertFailsWith<AvdFailure> { folders().clone("Pixel_8_API_35", repository, worktree) }
 
         assertIs<AvdProblem.CloneFailed>(error.problem)
         assertFalse(home.resolve("$name.avd").exists())
@@ -214,9 +216,9 @@ class AvdFoldersTest {
         baseAvd()
         baseAvd("Tablet_API_35")
         val avds = folders()
-        val pixel = avds.clone("Pixel_8_API_35", worktree)
-        val tablet = avds.clone("Tablet_API_35", worktree)
-        avds.clone("Pixel_8_API_35", "/home/dev/projects/main-repo-worktrees/TASK-456")
+        val pixel = avds.clone("Pixel_8_API_35", repository, worktree)
+        val tablet = avds.clone("Tablet_API_35", repository, worktree)
+        avds.clone("Pixel_8_API_35", repository, "/home/dev/projects/main-repo-worktrees/TASK-456")
         home.resolve("notes.txt").writeText("")
 
         assertEquals(listOf(pixel, tablet), avds.worktreeAvds(worktree))
@@ -227,7 +229,7 @@ class AvdFoldersTest {
     fun `deleting removes the clone's folder and ini and nothing else`() = runTest {
         baseAvd()
         val avds = folders()
-        val name = avds.clone("Pixel_8_API_35", worktree)
+        val name = avds.clone("Pixel_8_API_35", repository, worktree)
 
         avds.delete(name)
 
@@ -251,11 +253,123 @@ class AvdFoldersTest {
     fun `a clone that can't be deleted fails naming it`() = runTest {
         baseAvd()
         val avds = folders()
-        val name = avds.clone("Pixel_8_API_35", worktree)
+        val name = avds.clone("Pixel_8_API_35", repository, worktree)
         lock(home.resolve("$name.avd/snapshots"))
 
         val error = assertFailsWith<AvdFailure> { avds.delete(name) }
 
         assertEquals(name, assertIs<AvdProblem.DeleteFailed>(error.problem).avd)
+    }
+
+    private val worktrees: Path = root.resolve("main-repo-worktrees").createDirectories()
+
+    private fun owned(vararg folders: Path = arrayOf(worktrees)) = folders().ownedAvds(repository, folders.map { it.toString() })
+
+    private fun record(name: String): Path = home.resolve("$name.avd/taxilane.ini")
+
+    @Test
+    fun `a copy records its owner, and an older one gets the record on its next start`() = runTest {
+        baseAvd()
+        val name = folders().clone("Pixel_8_API_35", repository, worktree)
+        val expected = "AvdId=$name\nrepository=$repository\nworktree=$worktree\n"
+        assertEquals(expected, record(name).readText())
+
+        Files.delete(record(name))
+        folders().clone("Pixel_8_API_35", repository, worktree)
+
+        assertEquals(expected, record(name).readText())
+        assertEquals(listOf(OwnedAvd(name, worktree)), owned())
+    }
+
+    @Test
+    fun `a record that can't be written on an existing copy doesn't stop its start`() = runTest {
+        baseAvd()
+        val name = folders().clone("Pixel_8_API_35", repository, worktree)
+        home.resolve("$name.avd").toFile().deleteRecursively()
+
+        assertEquals(name, folders().clone("Pixel_8_API_35", repository, worktree))
+
+        assertFalse(record(name).exists())
+    }
+
+    @Test
+    fun `a copy without a record is owned by the worktrees folder its name was made from`() = runTest {
+        baseAvd()
+        val path = "$worktrees/TASK-9"
+        val name = folders().clone("Pixel_8_API_35", repository, path)
+        Files.delete(record(name))
+        val shortened = folders().clone("Pixel_8_API_35", repository, "$worktrees/" + "a".repeat(60))
+        Files.delete(record(shortened))
+
+        assertEquals(listOf(OwnedAvd(name, path)), owned())
+        assertEquals(emptyList(), owned(root.resolve("elsewhere").createDirectories()))
+        worktrees.toFile().deleteRecursively()
+        assertEquals(emptyList(), owned())
+    }
+
+    @Test
+    fun `an AVD that isn't provably this repository's copy is never owned`() = runTest {
+        baseAvd()
+        baseAvd("Mine__taxilane_favourite")
+        val avds = folders()
+        val name = avds.clone("Pixel_8_API_35", repository, worktree)
+        avds.clone("Pixel_8_API_35", "/home/dev/projects/api", "/home/dev/projects/api-worktrees/TASK-1")
+        home.resolve("$name.avd").toFile().copyRecursively(home.resolve("${name}_2.avd").toFile())
+        home.resolve("${name}_2.ini").writeText("path=${home.resolve("${name}_2.avd")}\n")
+        val renamed = avds.clone("Pixel_8_API_35", repository, "$worktrees/TASK-2")
+        record(renamed).writeText("AvdId=$renamed\nrepository=$repository\nworktree=$worktrees/TASK-3\n")
+        val incomplete = avds.clone("Pixel_8_API_35", repository, "$worktrees/TASK-4")
+        record(incomplete).writeText("AvdId=$incomplete\nrepository=$repository\n")
+        val anonymous = avds.clone("Pixel_8_API_35", repository, "$worktrees/TASK-5")
+        record(anonymous).writeText("AvdId=$anonymous\n")
+
+        assertEquals(listOf(OwnedAvd(name, worktree)), owned())
+    }
+
+    @Test
+    fun `a copy whose ini points elsewhere, or can't be read, isn't owned`() = runTest {
+        baseAvd()
+        val avds = folders()
+        val name = avds.clone("Pixel_8_API_35", repository, worktree)
+        val ini = home.resolve("$name.ini")
+
+        ini.writeText("path=${home.resolve("Pixel_8_API_35.avd")}\n")
+        assertEquals(emptyList(), owned())
+        ini.writeText("target=android-35\n")
+        assertEquals(emptyList(), owned())
+        Files.delete(ini)
+        assertEquals(listOf(OwnedAvd(name, worktree)), owned())
+        ini.createDirectories()
+        assertEquals(emptyList(), owned())
+    }
+
+    @Test
+    fun `an AVD duplicated under another name from a copy without a record isn't owned`() = runTest {
+        baseAvd()
+        val name = folders().clone("Pixel_8_API_35", repository, "$worktrees/TASK-9")
+        Files.delete(record(name))
+        val duplicate = "Copy_of_$name"
+        home.resolve("$name.avd").toFile().copyRecursively(home.resolve("$duplicate.avd").toFile())
+        home.resolve("$duplicate.ini").writeText("path=${home.resolve("$duplicate.avd")}\n")
+
+        assertEquals(listOf(OwnedAvd(name, "$worktrees/TASK-9")), owned())
+    }
+
+    @Test
+    fun `a copy that is only half deleted keeps its record, so it can be found again`() = runTest {
+        baseAvd()
+        val name = folders().clone("Pixel_8_API_35", repository, worktree)
+        val stuck = home.resolve("$name.avd/a-stuck-folder").createDirectories()
+        stuck.resolve("file").writeText("busy")
+        stuck.toFile().setWritable(false)
+        locked += stuck.toFile()
+        assumeTrue(!Files.isWritable(stuck))
+
+        assertFailsWith<AvdFailure> { folders().delete(name) }
+
+        assertEquals(listOf(OwnedAvd(name, worktree)), owned())
+        stuck.toFile().setWritable(true)
+        folders().delete(name)
+        assertFalse(home.resolve("$name.avd").exists())
     }
 }

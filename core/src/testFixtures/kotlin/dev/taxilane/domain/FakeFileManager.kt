@@ -132,7 +132,10 @@ class FakeFileManager(
 
     var outsidePaths: Set<String> = emptySet()
 
-    override fun isInside(root: String, path: String): Boolean = path !in outsidePaths
+    override fun isInside(root: String, path: String): Boolean =
+        path !in outsidePaths && (path == root || path.startsWith("${root.trimEnd('/')}/"))
+
+    override fun realPath(path: String): String? = path.takeIf { it in paths }
 
     override fun copy(source: String, destination: String) {
         if (source in failCopyFor) throw IOException("failed to copy $source")

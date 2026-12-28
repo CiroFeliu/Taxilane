@@ -103,8 +103,6 @@ import dev.taxilane.ui.shell.AgentChoices
 import dev.taxilane.ui.shell.AndroidCliPreferences
 import dev.taxilane.ui.shell.HerdrAppPreferences
 import dev.taxilane.ui.shell.ToolsPreferences
-import dev.taxilane.domain.model.HeadlessAppProcess
-import dev.taxilane.domain.model.HeadlessAppStop
 import dev.taxilane.domain.model.HerdrOpening
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.WorktreeEnvironment
@@ -135,6 +133,7 @@ import dev.taxilane.domain.usecase.ListGradleDaemonsUseCase
 import dev.taxilane.domain.usecase.FetchRemoteUseCase
 import dev.taxilane.domain.usecase.ListBranchesUseCase
 import dev.taxilane.domain.usecase.ListWorktreesUseCase
+import dev.taxilane.domain.usecase.MergeLookup
 import dev.taxilane.domain.usecase.MeasureWorktreeSizeUseCase
 import dev.taxilane.domain.usecase.ReadGitMetadataFingerprintUseCase
 import dev.taxilane.domain.usecase.ReadWorktreeStatusUseCase
@@ -326,11 +325,6 @@ class AppContainer(
             showEmulatorInOrca(worktreePath, it.device.serial) { readSimulatorStates.runningUdid(config, worktreePath) != null }
         }
 
-    private suspend fun startSimulatorShownInOrca(config: ProjectConfig, worktreePath: String): Result<DeviceStart<WorktreeSimulator>> =
-        startSimulator(config, worktreePath).onSuccess {
-            showEmulatorInOrca(worktreePath, it.device.udid) { readEmulatorStates.runningSerial(config, worktreePath) != null }
-        }
-
     val simulatorSetup = object : SimulatorSetup {
         override fun isAvailable(repositoryPath: String): Boolean =
             declaresSupportedProvider(appleSimulators.isSupported(), repositoryProvisioningSource, repositoryPath, RepositoryProviders::iosSimulator)
@@ -424,7 +418,6 @@ class AppContainer(
     private val readPool = engine.readPool
     private val trimGradleDaemons = engine.trimGradleDaemons
     val resources = ResourcePreferences(resourceLimitsRepository, resolveResourceLimits, showsSimulators = appleSimulators.isSupported(), showsDerivedDataQuota = derivedDataSource.isSupported())
-    private val startSimulator = engine.startSimulator
     private val startEmulator = engine.startEmulator
     private val showEmulatorInOrca = engine.showEmulatorInOrca
     private val stopEmulator = engine.stopEmulator
@@ -519,7 +512,7 @@ class AppContainer(
         stopEmulator = { config, worktreePath -> stopEmulator(config, worktreePath) },
         stopEmulatorSerials = { config, serials -> runCatching { stopEmulator.stopSerials(config, serials) } },
         readSimulatorStates = { config, worktrees -> readSimulatorStates(config, worktrees) },
-        startSimulator = { config, worktreePath -> startSimulatorShownInOrca(config, worktreePath) },
+        startSimulator = { config, worktreePath -> engine.startSimulatorShownInOrca(config, worktreePath) },
         stopSimulator = { config, worktreePath -> stopSimulator(config, worktreePath) },
         readSimulatorOrphans = { config -> deleteSimulators.orphans(config) },
         deleteSimulators = { udids -> deleteSimulators(udids) },
@@ -676,6 +669,7 @@ class AppContainer(
         resolveRecordedBases = { project.resolveRecordedBases() },
         readStatus = engine.readWorktreeStatus,
         readOverlap = { worktrees -> endedOnExit.run { project.readOverlap(worktrees) } },
+        recordMergedPullRequest = project.recordMergedPullRequest,
         cleanUp = project.cleanUp,
         detectAgents = { worktrees -> detectSessions(listOf(AgentSearch(config.agents.map { it.agentCommand }, worktrees))) },
         measureSize = MeasureWorktreeSizeUseCase(fileManager),
@@ -695,6 +689,8 @@ class AppContainer(
             start = { worktreePath -> startEmulatorShownInOrca(config, worktreePath) },
             stop = { worktreePath -> stopEmulator(config, worktreePath) },
             stopSerials = { serials -> runCatching { stopEmulator.stopSerials(config, serials) } },
+            orphans = { withContext(Dispatchers.IO) { engine.deleteOrphanedAvds.orphans(config) } },
+            deleteOrphans = { chosen -> withContext(Dispatchers.IO) { engine.deleteOrphanedAvds(config, chosen) } },
             readRelease = { worktreePath -> readReleaseRecord(worktreePath, ResourceKind.EMULATOR) },
         ),
         headlessApp = HeadlessAppUseCases(
@@ -709,7 +705,7 @@ class AppContainer(
         simulator = SimulatorUseCases(
             declared = { withContext(Dispatchers.IO) { simulatorSetup.isAvailable(config.baseRepositoryPath) } },
             readStates = { worktrees -> readSimulatorStates(config, worktrees) },
-            start = { worktreePath -> startSimulatorShownInOrca(config, worktreePath) },
+            start = { worktreePath -> engine.startSimulatorShownInOrca(config, worktreePath) },
             stop = { worktreePath -> stopSimulator(config, worktreePath) },
             orphans = { deleteSimulators.orphans(config) },
             delete = { udids -> deleteSimulators(udids) },
@@ -833,6 +829,7 @@ data class WorktreeUseCases(
     val resolveRecordedBases: suspend () -> Result<Map<String, MainBranch>> = { Result.success(emptyMap()) },
     val readStatus: ReadWorktreeStatusUseCase,
     val readOverlap: suspend (List<Worktree>) -> Result<WorktreeOverlap> = { Result.success(WorktreeOverlap(emptyList(), emptyList())) },
+    val recordMergedPullRequest: suspend (MergeLookup) -> Result<Boolean> = { Result.success(false) },
     val cleanUp: CleanUpWorktreesUseCase,
     val detectAgents: suspend (List<Worktree>) -> AgentDetection,
     val measureSize: MeasureWorktreeSizeUseCase,
@@ -931,38 +928,5 @@ data class HerdrAppUseCases(
 ) {
     companion object {
         val NONE = HerdrAppUseCases(open = { _, _, _ -> Result.failure(HerdrAppError.NotInstalled) })
-    }
-}
-
-data class EmulatorUseCases(
-    val declared: suspend () -> Boolean,
-    val readStates: suspend (List<Worktree>) -> Result<Map<String, WorktreeEmulator>>,
-    val start: suspend (String) -> Result<DeviceStart<WorktreeEmulator>>,
-    val stop: suspend (String) -> Result<WorktreeEmulator?>,
-    val stopSerials: suspend (List<String>) -> Result<List<WorktreeEmulator>>,
-    val readRelease: suspend (String) -> ReleaseRecord? = { null },
-) {
-    companion object {
-        val NONE = EmulatorUseCases(
-            declared = { false },
-            readStates = { Result.success(emptyMap()) },
-            start = { Result.failure(WorktreeError.EmulatorProviderNotDeclared) },
-            stop = { Result.success(null) },
-            stopSerials = { Result.success(emptyList()) },
-        )
-    }
-}
-
-data class HeadlessAppUseCases(
-    val declared: suspend () -> Boolean,
-    val read: suspend (String) -> Result<HeadlessAppProcess?>,
-    val stop: suspend (String) -> Result<HeadlessAppStop>,
-) {
-    companion object {
-        val NONE = HeadlessAppUseCases(
-            declared = { false },
-            read = { Result.success(null) },
-            stop = { Result.success(HeadlessAppStop(wasRunning = false, pid = null)) },
-        )
     }
 }

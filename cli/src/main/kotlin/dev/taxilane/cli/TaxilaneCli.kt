@@ -1,7 +1,6 @@
 package dev.taxilane.cli
 
 import dev.taxilane.BuildInfo
-import dev.taxilane.domain.usecase.baseFor
 import dev.taxilane.engine.AgentRunnerFactory
 import dev.taxilane.engine.TaxilaneEngine
 import dev.taxilane.infrastructure.SystemProcessEnvironmentReader
@@ -44,7 +43,6 @@ import dev.taxilane.domain.model.ClaudeComputerUse
 import dev.taxilane.domain.model.OrcaComputerUse
 import dev.taxilane.domain.model.OrcaEmulatorView
 import dev.taxilane.domain.model.RunnerId
-import dev.taxilane.domain.model.RunnerOpening
 import dev.taxilane.domain.model.FetchedStartPoint
 import dev.taxilane.domain.model.MainBranch
 import dev.taxilane.domain.model.Multirepo
@@ -67,11 +65,10 @@ import dev.taxilane.domain.model.WorktreeOrigin
 import dev.taxilane.domain.model.WorktreeSimulator
 import dev.taxilane.domain.model.XcodeProvider
 import dev.taxilane.domain.usecase.AvdDeletion
+import dev.taxilane.domain.usecase.total
 import dev.taxilane.domain.usecase.BranchDeletion
 import dev.taxilane.domain.usecase.AgentInstructionsBlock
 import dev.taxilane.domain.usecase.ClaudeCodeHooks
-import dev.taxilane.domain.usecase.GuideBlockState
-import dev.taxilane.domain.usecase.GuideBlockStatus
 import dev.taxilane.domain.model.HooksInstallState
 import dev.taxilane.domain.usecase.HooksPreview
 import dev.taxilane.domain.executor.OutputChannel
@@ -88,7 +85,9 @@ import dev.taxilane.domain.usecase.findWorktreeTarget
 import dev.taxilane.domain.usecase.HerdrPluginHealth
 import dev.taxilane.domain.usecase.MachineUninstall
 import dev.taxilane.domain.usecase.MachineUninstallPaths
+import dev.taxilane.domain.model.AgentFile
 import dev.taxilane.domain.model.GuideAgentPaths
+import dev.taxilane.domain.model.UserFile
 import dev.taxilane.domain.model.InstallChannel
 import dev.taxilane.domain.model.HerdrPlugin
 import dev.taxilane.domain.model.HerdrPluginState
@@ -260,6 +259,7 @@ class TaxilaneCli(
     private val stopSimulator = engine.stopSimulator
     private val readSimulatorStates = engine.readSimulatorStates
     private val deleteSimulators = engine.deleteSimulators
+    private val cleanupAvds = CleanupAvds(engine, ::warn)
     private val prepareEnvironment = engine.prepareEnvironment
     private val startEmulator = engine.startEmulator
     private val stopEmulator = engine.stopEmulator
@@ -372,7 +372,7 @@ class TaxilaneCli(
             is HookHerdrState -> herdrState.run(command)
             is CliCommand.Hooks -> hooks(command)
             is CliCommand.Guide -> guide(command)
-            is CliCommand.GuideBlock -> guideBlock(command)
+            is CliCommand.GuideBlock -> guideBlock.run(command)
             is CliCommand.GradleStop -> gradleStop(command)
             is CliCommand.Pool -> pool(command)
             is PoolSlotCommand -> poolSlot(command)
@@ -790,7 +790,7 @@ class TaxilaneCli(
             }
         }
         val openings = runner.openGroup(group).getOrThrow()
-        openings.forEach { opening -> opening.result.onSuccess { reportSkippedDevices(opening.path, it) } }
+        openings.forEach { opening -> opening.result.onSuccess { opened -> skippedDevicesLine(opening.path, opened)?.let { err.line(it) } } }
         if (command.json) {
             printJson(groupOpenJson(group.branch, runner.id, openings))
         } else {
@@ -804,7 +804,8 @@ class TaxilaneCli(
     }
 
     private suspend fun cleanGroups(context: MultirepoContext, command: CliCommand.Clean, say: (String) -> Unit): Int {
-        val state = readGroups(members(context))
+        if (command.pruneAvds) warn("taxilane: $PRUNE_AVDS only works inside a repository; run it in the one whose AVD copies you want to delete")
+        val state = CleanupStatuses(engine).readGroups(readGroups, members(context))
         if (!canCleanUp(state.detection, ::warn)) return EXIT_FAILURE
         val selection = selectGroupCleanup(state.groups).let { it.copy(loose = selectLooseCleanup(state.ungrouped)) }
         selection.kept.forEach { kept ->
@@ -850,7 +851,7 @@ class TaxilaneCli(
             val paths = worktrees.map { it.member.worktree.path }.toSet()
             val candidates = all.filter { it.path in paths }
             val plan = CleanJson(dryRun = false, candidates = candidates.map { CleanCandidateJson(it.path, it.branch, it.isPrunable) })
-            val code = cleanCandidates(config, all, engine.project(config).resolveMainBranch().getOrNull(), candidates, plan, command.copy(json = false), say)
+            val code = cleanCandidates(config, all, engine.project(config).resolveMainBranch().getOrNull(), candidates, plan, command.copy(json = false, pruneAvds = false), say)
             if (code != EXIT_OK) exitCode = code
         }
         if (command.json) {
@@ -1115,10 +1116,11 @@ class TaxilaneCli(
         removal.herdrAppFailure?.let { err.line(herdrAppCloseFailure(worktree.path, it)) }
         removal.headlessAppFailure?.let { err.line(headlessStopFailure(worktree.path, it)) }
         removal.poolReleaseFailures.forEach { err.line("taxilane: ${it.message}") }
-        reportAvds(removal.avds, say)
+        cleanupAvds.report(removal.avds, say)
         removal.compose?.let { reportComposeTeardown(it, "the Compose project was kept", say, ::warn) }
         val released = releaseResources.release(config, plan)
-        released.stoppedEmulators.forEach { say("stopped emulator $it") }
+        val stoppedLater = released.stoppedEmulators - removal.avds.stoppedEmulators.toSet()
+        stoppedLater.forEach { say("stopped emulator $it") }
         released.stoppedSimulators.forEach { say("stopped simulator $it") }
         released.stoppedDaemons.forEach { say("stopped Gradle daemon $it") }
         released.failures.forEach { err.line("taxilane: $it") }
@@ -1135,7 +1137,7 @@ class TaxilaneCli(
                     worktree.branch,
                     branchDeleted,
                     branchKeptReason,
-                    released.stoppedEmulators,
+                    removal.avds.stoppedEmulators + stoppedLater,
                     released.stoppedSimulators,
                     released.stoppedDaemons,
                     released.failures,
@@ -1167,16 +1169,10 @@ class TaxilaneCli(
             }
         }
         val opening = runners.forCommand(command).openWorktree(config, worktree, agent, command.newSession).getOrThrow()
-        reportSkippedDevices(worktree.path, opening)
+        skippedDevicesLine(worktree.path, opening)?.let { err.line(it) }
         if (opening.runner == RunnerId.ORCA) orcaBoard.syncAfterOpen(worktree, config)
         if (command.json) printJson(openJson(worktree.path, worktree.branch, opening)) else out.line(openingLine(worktree.path, opening))
         return EXIT_OK
-    }
-
-    private fun reportSkippedDevices(path: String, opening: RunnerOpening) {
-        if (opening.devicesSkipped) {
-            err.line("taxilane: didn't show $path's devices in Orca: its emulator and simulator are both running, and Orca shows one device per worktree")
-        }
     }
 
     private suspend fun repair(command: CliCommand.Repair): Int {
@@ -1206,11 +1202,7 @@ class TaxilaneCli(
         val config = configFor(workingDirectory)
         val worktrees = engine.project(config).listWorktrees().getOrThrow()
         val mainBranch = engine.project(config).resolveMainBranch().getOrNull()
-        val readStatus = engine.readWorktreeStatus
-        val bases = engine.project(config).resolveRecordedBases()
-        val statusReads = worktrees
-            .filterNot { it.isMain || it.isPrunable || it.isLocked }
-            .associateWith { worktree -> bases.baseFor(worktree.branch, mainBranch).fold({ readStatus(worktree, mainBranch, it) }, { Result.failure(it) }) }
+        val statusReads = CleanupStatuses(engine).read(config, worktrees, mainBranch)
         val statuses = statusReads.mapNotNull { (worktree, read) -> read.getOrNull()?.let { worktree.path to it } }.toMap()
         val detection = engine.agentsForCleanup(config, worktrees)
         if (!canCleanUp(detection, ::warn)) return EXIT_FAILURE
@@ -1243,19 +1235,20 @@ class TaxilaneCli(
         } else {
             emptyList()
         }
-        if (candidates.isEmpty() && simulators.orphans.isEmpty() && derivedDataOrphans.isEmpty()) {
+        val orphanedAvds = if (command.pruneAvds) cleanupAvds.orphans(config, command.confirmed) else OrphanedAvdPlan()
+        if (listOf(candidates, simulators.orphans, orphanedAvds.names, derivedDataOrphans).all { it.isEmpty() }) {
             if (command.json) printJson(cleanJson(plan)) else out.line("Nothing to clean up.")
             return EXIT_OK
         }
         val daemons = if (command.stopGradleDaemons) daemonsBeforeCleanup(worktrees) else emptyList()
         val mavenDaemons = if (command.stopMavenDaemons) mavenDaemonsBeforeCleanup(config, worktrees) else emptyList()
-        val emulators = if (command.stopEmulators) emulatorsBeforeCleanup(config, candidates) else emptyMap()
         val closeHerdrWorkspaces = engine.project(config).closeHerdrWorkspaces
         val closeOrcaTerminals = engine.closeOrcaTerminals
         val downCompose = command.downComposeProjects && declaresCompose(config.baseRepositoryPath)
         if (!command.confirmed) {
+            val avdPlan = cleanupAvds.plan(config, candidates, orphanedAvds, command.stopEmulators)
             if (command.json) {
-                printJson(cleanJson(plan))
+                printJson(cleanJson(plan.copy(avdPlan = avdPlan)))
                 return EXIT_OK
             }
             val herdrWorkspaces = closeHerdrWorkspaces.openWorkspaces(candidates.map { it.path })
@@ -1271,16 +1264,15 @@ class TaxilaneCli(
                 .forEach { out.line("would stop Gradle daemon $it") }
             idleMavenDaemonsOfRemovedWorktrees(mavenDaemons, worktrees, candidates.map { it.path })
                 .forEach { out.line("would stop Maven daemon $it") }
-            emulators.values.forEach { out.line("would stop emulator $it") }
-            candidates.flatMap { runCatching { engine.removeWorktreeAvds.avdsOf(config, it.path) }.getOrDefault(emptyList()) }
-                .forEach { out.line("would delete AVD $it") }
+            avdPlanLines(avdPlan).forEach { out.line(it) }
             simulators.byWorktree.values.forEach { out.line("would delete simulator ${it.name} (${it.udid})") }
             simulators.orphans.forEach { out.line("would delete orphaned simulator ${it.name} (${it.udid})") }
             derivedDataOrphans.forEach { out.line("would delete orphaned DerivedData ${it.path}") }
             if (downCompose) composeProjectsOf(config, candidates).forEach { out.line("would take down Compose project $it") }
-            out.line(dryRunHint(command, candidates.size, simulators.orphans.isNotEmpty(), derivedDataOrphans.isNotEmpty()))
+            out.line(dryRunHint(command, candidates.size, simulators.orphans.isNotEmpty(), orphanedAvds.names.isNotEmpty(), derivedDataOrphans.isNotEmpty()))
             return EXIT_OK
         }
+        val emulators = if (command.stopEmulators) cleanupAvds.runningEmulators(config, candidates) else emptyMap()
         val report = engine.project(config).cleanUp(
             candidates,
             mainBranch,
@@ -1296,8 +1288,10 @@ class TaxilaneCli(
         report.herdrAppFailures.forEach { err.line(herdrAppCloseFailure(it.path, it.error)) }
         report.headlessAppFailures.forEach { err.line(headlessStopFailure(it.path, it.error)) }
         report.poolReleaseFailures.forEach { err.line("taxilane: ${it.error.message}") }
-        report.deletedAvds.forEach { say("deleted AVD $it") }
-        report.avdFailures.forEach { err.line("taxilane: ${it.error.message}") }
+        val handled = candidates.map { it.path }.toSet()
+        val prunedAvds = if (command.pruneAvds) engine.deleteOrphanedAvds(config) { it.worktreePath !in handled } else AvdDeletion()
+        val avds = report.avds.values.total() + prunedAvds
+        cleanupAvds.report(avds, say)
         val compose = ComposeTeardown(report.composeDown, report.composeUnavailable, report.composeResources)
         reportComposeTeardown(compose, "the Compose projects were kept", say, ::warn)
         val deletedBranches = if (command.deleteBranches) {
@@ -1309,7 +1303,7 @@ class TaxilaneCli(
         val stoppedDaemons = if (pids.isNotEmpty()) stopDaemonsAfterCleanup(pids, say) else emptyList()
         val mavenPids = idleMavenDaemonsOfRemovedWorktrees(mavenDaemons, worktrees, report.removed)
         val stoppedMavenDaemons = if (mavenPids.isNotEmpty()) stopMavenDaemonsAfterCleanup(mavenPids, say) else emptyList()
-        val removedEmulators = report.removed.mapNotNull { emulators[it] }
+        val removedEmulators = report.removed.mapNotNull { emulators[it] } - avds.stoppedEmulators.toSet()
         val stoppedEmulators = if (removedEmulators.isNotEmpty()) stopEmulatorsAfterCleanup(config, removedEmulators, say) else emptyList()
         var deletedSimulators = emptyList<String>()
         if (command.deleteSimulators) {
@@ -1347,9 +1341,9 @@ class TaxilaneCli(
                         failures = report.failures.map { CleanFailureJson(it.path, it.error.message) } + derivedDataFailures,
                         gradleDaemonsStopped = stoppedDaemons,
                         mavenDaemonsStopped = stoppedMavenDaemons,
-                        emulatorsStopped = stoppedEmulators,
+                        emulatorsStopped = avds.stoppedEmulators + stoppedEmulators,
                         simulatorsDeleted = deletedSimulators,
-                        avdsDeleted = report.deletedAvds,
+                        avdsDeleted = avds.deleted,
                         derivedDataDeleted = derivedDataDeleted,
                         composeProjectsDown = report.composeDown?.takenDown,
                         composeResources = report.composeResources,
@@ -1358,31 +1352,6 @@ class TaxilaneCli(
             )
         }
         return if (report.failures.isEmpty() && !derivedDataFailed) EXIT_OK else EXIT_FAILURE
-    }
-
-    private fun dryRunHint(command: CliCommand.Clean, worktrees: Int, simulatorOrphans: Boolean, derivedDataOrphans: Boolean): String {
-        val flags = listOfNotNull(
-            "--delete-branches".takeIf { command.deleteBranches },
-            "--stop-gradle-daemons".takeIf { command.stopGradleDaemons },
-            "--stop-maven-daemons".takeIf { command.stopMavenDaemons },
-            "--stop-emulators".takeIf { command.stopEmulators },
-            "--delete-simulators".takeIf { command.deleteSimulators },
-            "--delete-derived-data".takeIf { command.deleteDerivedData },
-            "--down-compose-projects".takeIf { command.downComposeProjects },
-            "--compose-volumes".takeIf { command.removeComposeVolumes },
-            "--yes",
-        )
-        val what = listOfNotNull(
-            when (worktrees) {
-                0 -> null
-                1 -> "the worktree"
-                else -> "the worktrees"
-            },
-            "the orphaned simulators".takeIf { simulatorOrphans },
-            "the orphaned DerivedData".takeIf { derivedDataOrphans },
-        )
-        val listed = if (what.size > 1) what.dropLast(1).joinToString(", ") + " and " + what.last() else what.single()
-        return "Run 'taxilane clean ${flags.joinToString(" ")}' to remove $listed."
     }
 
     private fun groupFailureReason(error: Throwable): String =
@@ -1423,7 +1392,7 @@ class TaxilaneCli(
                 ).getOrThrow()
                 acquisition = started.acquisition
                 orcaView = showEmulatorInOrca(worktree.path, started.device.udid) {
-                    readEmulatorStates.runningSerial(config, worktree.path) != null
+                    engine.hasDeviceBesideSimulator(config, worktree.path)
                 }
                 started.device
             }
@@ -1486,13 +1455,6 @@ class TaxilaneCli(
         out.line("Installed $path")
         return EXIT_OK
     }
-
-    private suspend fun emulatorsBeforeCleanup(config: ProjectConfig, candidates: List<Worktree>): Map<String, String> =
-        readEmulatorStates(config, candidates)
-            .onFailure { err.line("taxilane: couldn't read emulators: ${it.message}") }
-            .getOrDefault(emptyMap())
-            .filterValues { it.state != EmulatorState.STOPPED }
-            .mapValues { it.value.serial }
 
     private suspend fun stopEmulatorsAfterCleanup(config: ProjectConfig, serials: List<String>, say: (String) -> Unit): List<String> =
         runCatching { stopEmulator.stopSerials(config, serials) }
@@ -1559,8 +1521,8 @@ class TaxilaneCli(
     }
 
     private fun otherDeviceRunning(kind: String): String {
-        val other = if (kind == "emulator") "simulator" else "emulator"
-        return "the worktree's $other is running too, and Orca shows one device per worktree"
+        val other = if (kind == "emulator") "simulator is running too" else "emulator is running too or it holds a physical device"
+        return "the worktree's $other, and Orca shows one device per worktree"
     }
 
     private fun deviceWait(timeout: Duration): DeviceWait {
@@ -1819,80 +1781,14 @@ class TaxilaneCli(
         return EXIT_OK
     }
 
-    private val instructionsBlock = AgentInstructionsBlock(fileManager)
-
-    private suspend fun guideBlock(command: CliCommand.GuideBlock): Int {
-        if (command.action == GuideAction.STATUS) return guideStatus(command)
-        val (_, path) = guideTarget(command)
-        val install = command.action == GuideAction.INSTALL
-        val current = instructionsBlock.status(path)
-        val warnings = guideDuplicateWarnings(listOf(current)).takeIf { install }.orEmpty()
-        val upToDate = if (install) current.state == GuideBlockState.INSTALLED else !current.hasBlock
-        if (upToDate) {
-            if (command.json) printJson(guideResultJson(current, applied = false, warnings = warnings)) else {
-                out.line(if (install) "The Taxilane guide block is already installed in $path" else "There is no Taxilane guide block in $path")
-                warnings.forEach { err.line("taxilane: warning: $it") }
-            }
-            return EXIT_OK
-        }
-        if (!command.json) {
-            out.line(if (install) "Will write this block to $path:" else "Will remove the Taxilane guide block from $path")
-            if (install) out.line(AgentInstructionsBlock.current())
-        }
-        val confirmed = command.yes || (!command.json && confirm(if (install) "Write it? [y/N] " else "Remove it? [y/N] "))
-        val result = if (!confirmed) current else if (install) instructionsBlock.install(path) else instructionsBlock.uninstall(path)
-        when {
-            command.json -> printJson(guideResultJson(result, applied = confirmed, warnings = warnings))
-            confirmed -> {
-                out.line(if (install) "Installed in $path" else "Removed from $path")
-                warnings.forEach { err.line("taxilane: warning: $it") }
-            }
-            else -> out.line("Nothing written.")
-        }
-        return EXIT_OK
-    }
-
-    private suspend fun guideTarget(command: CliCommand.GuideBlock): Pair<String, String> = when {
-        command.agent != null -> command.agent to guideAgentPath(command.agent)
-        command.project -> "project" to projectInstructionsPath()
-        else -> "file" to absolute(command.file!!)
+    private val guideBlock by lazy {
+        GuideBlockCommands(
+            AgentInstructionsBlock(fileManager), workingDirectory, ::guideAgentPath, ::worktreeTopLevel, ::sessionStartHookInstalled,
+            GuideConsole({ out.line(it) }, { err.line(it) }, ::confirm),
+        )
     }
 
     private fun guideAgentPath(agent: String): String = GuideAgentPaths.forAgent(agent, environmentVariable(GuideAgentPaths.CODEX_HOME), userHome)
-
-    private suspend fun projectInstructionsPath(): String =
-        worktreeTopLevel(workingDirectory).trimEnd('/') + "/AGENTS.md"
-
-    private fun guideDuplicateWarnings(statuses: List<GuideBlockStatus>): List<String> =
-        statuses.filter { it.duplicatesOutside }.map {
-            "${it.path} mentions 'taxilane new', 'taxilane open' or 'taxilane clean' outside the block, so it may repeat the guide; " +
-                "run 'taxilane guide --migrate --file ${it.path}' to review it"
-        }
-
-    private suspend fun guideStatus(command: CliCommand.GuideBlock): Int {
-        val targets = buildList {
-            GUIDE_AGENTS.forEach { add(it to guideAgentPath(it)) }
-            runSuspendCatching { projectInstructionsPath() }.getOrNull()?.let { add("project" to it) }
-            command.file?.let { add("file" to absolute(it)) }
-        }
-        val statuses = targets.map { (label, path) -> label to instructionsBlock.status(path) }
-        val warnings = guideDuplicateWarnings(statuses.map { it.second }) + hookAndBlockWarnings(statuses)
-        if (command.json) {
-            printJson(guideStatusJson(statuses, warnings))
-            return EXIT_OK
-        }
-        statuses.forEach { (label, status) -> out.line("$label: ${status.state.name.lowercase()}  ${status.path}") }
-        warnings.forEach { err.line("taxilane: warning: $it") }
-        return EXIT_OK
-    }
-
-    private suspend fun hookAndBlockWarnings(statuses: List<Pair<String, GuideBlockStatus>>): List<String> {
-        val readByClaude = statuses.filter { (label, status) -> label in setOf("project", "file") && status.hasBlock }
-        if (readByClaude.isEmpty() || !sessionStartHookInstalled()) return emptyList()
-        return readByClaude.map { (_, status) ->
-            "Claude Code gets the rules twice: its SessionStart hook is installed and ${status.path} also has the block"
-        }
-    }
 
     private suspend fun sessionStartHookInstalled(): Boolean {
         val paths = listOfNotNull(
@@ -2519,15 +2415,10 @@ class TaxilaneCli(
         removal.herdrAppFailure?.let { err.line(herdrAppCloseFailure(worktree.path, it)) }
         removal.headlessAppFailure?.let { err.line(headlessStopFailure(worktree.path, it)) }
         removal.poolReleaseFailures.forEach { err.line("taxilane: ${it.message}") }
-        reportAvds(removal.avds) {}
+        cleanupAvds.report(removal.avds) {}
         removal.compose?.let { reportComposeTeardown(it, "the Compose project was kept", {}, ::warn) }
         reportKeptBranch(worktree.branch, removal.branch)
         return EXIT_OK
-    }
-
-    private fun reportAvds(avds: AvdDeletion, say: (String) -> Unit) {
-        avds.deleted.forEach { say("deleted AVD $it") }
-        avds.failures.forEach { err.line("taxilane: ${it.message}") }
     }
 
     private fun headlessStopFailure(path: String, error: WorktreeError) =
@@ -2641,7 +2532,7 @@ class TaxilaneCli(
         val name = held.device.displayName
         when (view) {
             OrcaEmulatorView.Shown -> err.line("shown $name in Orca's emulator view")
-            OrcaEmulatorView.Skipped -> err.line("taxilane: didn't show $name in Orca: the worktree's simulator is booted, and Orca would shut it down")
+            OrcaEmulatorView.Skipped -> err.line("taxilane: didn't show $name in Orca: the worktree's simulator is booted, and Orca shows one device per worktree")
             OrcaEmulatorView.Unsupported -> err.line("taxilane: Orca can't show a physical iPhone or iPad, so $name isn't shown in it")
             OrcaEmulatorView.NoTerminals -> err.line(noOrcaTerminalsLine(name))
             is OrcaEmulatorView.Failed -> err.line("taxilane: couldn't show $name in Orca: ${view.message}")
@@ -2757,16 +2648,17 @@ class TaxilaneCli(
     private suspend fun hooks(command: CliCommand.Hooks): Int {
         if (command.action == HooksAction.STATUS) return hooksStatus(command)
         if (command.herdr) return installHerdrPlugin(command)
-        val path = hooksSettingsPath(command.project)
+        val file = hooksSettings(command.project)
+        val path = file.path
         val install = command.action == HooksAction.INSTALL
-        val preview = (if (install) claudeHooks.previewInstall(path) else claudeHooks.previewUninstall(path)).getOrThrow()
+        val preview = (if (install) claudeHooks.previewInstall(file) else claudeHooks.previewUninstall(file)).getOrThrow()
         if (preview.isEmpty) {
             if (command.json) printJson(hooksResultJson(path, preview, applied = false)) else out.line(hooksUpToDate(install, path))
             return EXIT_OK
         }
         if (!command.json) printHooksPreview(path, preview)
         val confirmed = command.yes || (!command.json && confirm(if (install) "Install them? [y/N] " else "Remove them? [y/N] "))
-        if (confirmed) (if (install) claudeHooks.install(path) else claudeHooks.uninstall(path)).getOrThrow()
+        if (confirmed) (if (install) claudeHooks.install(file) else claudeHooks.uninstall(file)).getOrThrow()
         when {
             command.json -> printJson(hooksResultJson(path, preview, applied = confirmed))
             confirmed -> out.line(if (install) "Installed in $path" else "Removed from $path")
@@ -2779,18 +2671,14 @@ class TaxilaneCli(
         if (install) "Taxilane's hooks are already installed in $path" else "There are no Taxilane hooks in $path"
 
     private fun printHooksPreview(path: String, preview: HooksPreview) {
-        out.line("Changes to $path:")
+        out.line("Changes to ${withLinkTarget(path, preview.linkTarget)}:")
         preview.added.forEach { out.line("  + ${it.event}: ${it.command}") }
         preview.replaced.forEach { out.line("  ~ ${it.event}: ${it.from.joinToString()} -> ${it.to}") }
         preview.removed.forEach { out.line("  - ${it.event}: ${it.command}") }
     }
 
-    private suspend fun hooksSettingsPath(project: Boolean): String =
-        if (project) {
-            ClaudeCodeHooks.projectSettingsPath(worktreeTopLevel(workingDirectory))
-        } else {
-            userHooksSettingsPath()
-        }
+    private suspend fun hooksSettings(project: Boolean): AgentFile =
+        if (project) ClaudeCodeHooks.projectSettings(worktreeTopLevel(workingDirectory)) else UserFile(userHooksSettingsPath())
 
     private suspend fun currentProjectHooksSettingsPath(): String? =
         runSuspendCatching { ClaudeCodeHooks.projectSettingsPath(worktreeTopLevel(workingDirectory)) }.getOrNull()

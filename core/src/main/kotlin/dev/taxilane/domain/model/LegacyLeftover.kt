@@ -4,7 +4,10 @@ sealed interface LegacyLeftover {
     data class UserFolder(val path: String, val alongsideCurrent: Boolean) : LegacyLeftover
     data class RepositoryConfig(val path: String) : LegacyLeftover
     data class MultirepoDeclaration(val path: String) : LegacyLeftover
-    data class Hooks(val settingsPath: String, val inRepository: Boolean) : LegacyLeftover
+    data class Hooks(val settings: AgentFile) : LegacyLeftover {
+        val settingsPath: String get() = settings.path
+        val inRepository: Boolean get() = settings is RepositoryFile
+    }
     data class InitScript(val path: String) : LegacyLeftover
     data class Launcher(val path: String) : LegacyLeftover
     data object HerdrPlugin : LegacyLeftover

@@ -39,7 +39,10 @@ import dev.taxilane.domain.model.PhysicalDeviceListing
 import dev.taxilane.domain.model.RepositoryApprovalSubject
 import dev.taxilane.domain.model.AgentLaunchConfig
 import dev.taxilane.domain.model.ClaudeSession
+import dev.taxilane.domain.model.EmulatorProvider
+import dev.taxilane.domain.model.EmulatorState
 import dev.taxilane.domain.model.EnvironmentDeclaration
+import dev.taxilane.domain.model.IosSimulatorProvider
 import dev.taxilane.domain.model.OrcaTerminal
 import dev.taxilane.domain.model.OrcaWorktree
 import dev.taxilane.domain.model.RepositoryProvisioning
@@ -58,6 +61,7 @@ import dev.taxilane.domain.model.Project
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.ResourceSettings
 import dev.taxilane.domain.model.RunnerId
+import dev.taxilane.domain.model.SimulatorState
 import dev.taxilane.domain.model.WorkspaceSetting
 import dev.taxilane.domain.model.WorktreeError
 import kotlinx.serialization.json.Json
@@ -110,6 +114,8 @@ class MultirepoCommandsTest {
     private val err = StringBuilder()
     private val envFile = Files.createTempFile("claude-env", ".sh")
     private val environmentStore = FakeEnvironmentStateStore()
+    private val androidSdk = FakeAndroidSdk()
+    private val appleSimulators = FakeAppleSimulators()
 
     @AfterTest
     fun tearDown() {
@@ -144,8 +150,8 @@ class MultirepoCommandsTest {
                 gradleUserHome = "/home/dev/.gradle",
                 environmentStateStore = environmentStore,
                 portProbe = FakePortProbe(),
-                androidSdk = FakeAndroidSdk(),
-                appleSimulators = FakeAppleSimulators(),
+                androidSdk = androidSdk,
+                appleSimulators = appleSimulators,
                 kmpTestWiring = FakeKmpTestWiring(),
                 resourceLimits = FakeResourceLimitsRepository(ResourceSettings(CapacityProfile.PER_WORKTREE)),
                 machineCapacity = FakeMachineCapacity(),
@@ -428,6 +434,26 @@ class MultirepoCommandsTest {
         assertTrue(out.contains("opened $worktreesRoot/app/TASK-1 in Orca with"), out.toString())
         assertTrue(out.contains("(terminal term_2)"), out.toString())
         assertTrue(herdr.opened.isEmpty())
+    }
+
+    @Test
+    fun `open a group in Orca says which member's devices weren't shown and why`() {
+        groupTask1()
+        environmentStore.portsByAdminDirectory["$appBase/.git"] = mapOf("emulator" to 5556)
+        environmentStore.resourcesByAdminDirectory["$appBase/.git"] = mapOf("ios-simulator" to "SIM-APP")
+        androidSdk.states["emulator-5556"] = EmulatorState.RUNNING
+        appleSimulators.addExisting("SIM-APP", "Taxilane · product-app · TASK-1", SimulatorState.BOOTED)
+        val devices = RepositoryProvisioning(providers = RepositoryProviders(emulator = EmulatorProvider(), iosSimulator = IosSimulatorProvider()))
+
+        val exitCode = cli(orca = FakeOrcaClient(), provisioning = FakeRepositoryProvisioningSource(byRepository = mapOf(appBase to devices)))
+            .run(listOf("open", "TASK-1", "--orca"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals(
+            "taxilane: didn't show $worktreesRoot/app/TASK-1's devices in Orca: its simulator is booted while an emulator runs or a physical device is held, " +
+                "and Orca shows one device per worktree\n",
+            err.toString(),
+        )
     }
 
     @Test
@@ -1963,6 +1989,16 @@ class MultirepoCommandsTest {
             out.contains("Run 'taxilane clean --delete-branches --stop-gradle-daemons --stop-maven-daemons --stop-emulators --delete-simulators --delete-derived-data --down-compose-projects --yes' to remove the groups."),
             out.toString(),
         )
+    }
+
+    @Test
+    fun `clean in the multirepo folder says that pruning AVDs works inside a repository`() {
+        groupTask1(merged = true)
+
+        assertEquals(0, cli().run(listOf("clean", "--yes", "--prune-avds")), err.toString())
+
+        assertTrue(err.contains("--prune-avds only works inside a repository"), err.toString())
+        assertTrue(out.contains("removed $worktreesRoot"), out.toString())
     }
 
     @Test

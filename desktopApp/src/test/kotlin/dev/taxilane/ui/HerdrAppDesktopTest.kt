@@ -67,7 +67,7 @@ class HerdrAppDesktopTest {
     @Test
     fun `multirepo notices name the Herdr app for every outcome and for groups`() {
         val agent = RunnerOutcome.entries.map { EnglishStrings.multirepoNoticeMessage(MultirepoNotice.AgentOpened(RunnerId.HERDR_APP, it)) }
-        val group = MultirepoNotice.GroupOpened("TASK-123", listOf("app" to RunnerOutcome.OPENED, "api" to RunnerOutcome.FOCUSED), RunnerId.HERDR_APP)
+        val group = MultirepoNotice.GroupOpened("TASK-123", listOf("app" to RunnerOutcome.OPENED, "api" to RunnerOutcome.FOCUSED), withoutDevices = emptyList(), RunnerId.HERDR_APP)
 
         assertTrue(agent.all { "Herdr app" in it })
         assertEquals(3, agent.toSet().size)

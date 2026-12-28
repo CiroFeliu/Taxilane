@@ -18,6 +18,7 @@ import dev.taxilane.ui.components.NoticeKind
 import dev.taxilane.ui.components.Spacing
 import dev.taxilane.ui.components.TaxilaneDialog
 import dev.taxilane.ui.i18n.LocalStrings
+import dev.taxilane.ui.i18n.describe
 import kotlinx.coroutines.launch
 
 internal const val UninstallButtonTag = "uninstall-taxilane"
@@ -58,7 +59,10 @@ private fun UninstallDialog(preview: UninstallPreview, state: UninstallState, on
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text(strings.uninstallDialogIntro, style = MaterialTheme.typography.bodyMedium)
             if (preview.isEmpty) Text(strings.uninstallNothingLeft, style = MaterialTheme.typography.bodySmall)
-            preview.items.forEach { Text(strings.uninstallItem(it.kind, it.path), style = MaterialTheme.typography.bodySmall) }
+            preview.items.forEach { item ->
+                Text(strings.uninstallItem(item.kind, item.path), style = MaterialTheme.typography.bodySmall)
+                item.problem?.let { Text(strings.describe(it).summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            }
             preview.herdrRemoval?.let { Text(strings.uninstallHerdrNote(it.joinToString(" ")), style = MaterialTheme.typography.bodySmall) }
         }
     }

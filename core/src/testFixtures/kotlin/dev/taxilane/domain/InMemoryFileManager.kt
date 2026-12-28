@@ -123,10 +123,10 @@ class InMemoryFileManager(
 
     override fun isInside(root: String, path: String): Boolean {
         val realRoot = real(root) ?: return false
-        val existing = nearestExisting(normalize(path))
-        val realExisting = real(existing) ?: existing
-        return isUnder(realExisting, realRoot)
+        return real(nearestExisting(normalize(path)))?.let { isUnder(it, realRoot) } ?: false
     }
+
+    override fun realPath(path: String): String? = real(path)
 
     override fun copy(source: String, destination: String) {
         if (source in failCopyFor) throw IOException("failed to copy $source")

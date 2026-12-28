@@ -47,6 +47,8 @@ class NioFileManager(
         existing.toRealPath().startsWith(realRoot)
     }.getOrDefault(false)
 
+    override fun realPath(path: String): String? = runCatching { Path.of(path).toRealPath().toString() }.getOrNull()
+
     override fun copy(source: String, destination: String) {
         val destinationPath = Path.of(destination)
         Files.createDirectories(destinationPath.toAbsolutePath().parent)

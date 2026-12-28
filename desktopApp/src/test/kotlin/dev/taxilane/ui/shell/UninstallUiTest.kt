@@ -1,5 +1,7 @@
 package dev.taxilane.ui.shell
 
+import dev.taxilane.domain.model.AgentFileFailure
+import dev.taxilane.domain.model.AgentFileProblem
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -114,5 +116,22 @@ class UninstallUiTest {
 
         onNodeWithText("Taxilane no dejó nada más en esta máquina; desinstalar solo cierra la app.").assertIsDisplayed()
         onNodeWithText("El plugin de Taxilane para Herdr se queda; quítalo con: herdr plugin uninstall taxilane.worktrees").assertIsDisplayed()
+    }
+
+    @Test
+    fun `an item that can't be removed says why before confirming`() = runComposeUiTest {
+        val problem = AgentFileFailure(AgentFileProblem.NotWritable("/home/dev/dotfiles/settings.json"))
+        val state = state(UninstallPreview(listOf(hooks.copy(problem = problem))))
+        setContent {
+            CompositionLocalProvider(LocalStrings provides EnglishStrings) {
+                MaterialTheme { Column { UninstallSection(state) } }
+            }
+        }
+
+        onNodeWithTag(UninstallButtonTag).performClick()
+        waitForIdle()
+
+        onNodeWithText("/home/dev/dotfiles/settings.json can't be written, so it was left unchanged.").assertIsDisplayed()
+        assertEquals(0, applied)
     }
 }

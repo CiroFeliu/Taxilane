@@ -87,6 +87,7 @@ sealed interface CliCommand {
         val stopMavenDaemons: Boolean = false,
         val stopEmulators: Boolean = false,
         val deleteSimulators: Boolean = false,
+        val pruneAvds: Boolean = false,
         val deleteDerivedData: Boolean = false,
         val downComposeProjects: Boolean = false,
         val removeComposeVolumes: Boolean = false,

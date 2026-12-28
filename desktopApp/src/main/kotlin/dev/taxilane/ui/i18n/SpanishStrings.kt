@@ -297,7 +297,8 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
         HooksAction.UPDATE -> "Actualizar los hooks"
         HooksAction.REMOVE -> "Quitar los hooks"
     }
-    override fun claudeHooksChangesIn(path: String) = "Cambios en $path:"
+    override fun claudeHooksChangesIn(path: String, linkTarget: String?) =
+        if (linkTarget == null) "Cambios en $path:" else "Cambios en $path (un enlace a ${printable(linkTarget)}):"
     override fun claudeHooksAdded(entry: HookEntry) = "Añadir a ${entry.event}: ${entry.command}"
     override fun claudeHooksReplaced(replacement: HookReplacement) =
         "Reemplazar en ${replacement.event}: ${replacement.from.joinToString()} por ${replacement.to}"
@@ -485,6 +486,10 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
         "Simuladores cuyo worktree ya no existe, que también se borran: ${names.joinToString()}"
     override fun simulatorsDeleted(count: Int) = if (count == 1) "1 simulador borrado" else "$count simuladores borrados"
     override fun avdsDeleted(count: Int) = if (count == 1) "1 AVD de emulador borrado" else "$count AVD de emulador borrados"
+    override val alsoDeleteOrphanedAvds = "Borrar también las copias de AVD del emulador cuyo worktree ya no existe"
+    override fun orphanedAvds(names: List<String>) = "Parando antes el emulador que ejecute alguna: ${names.joinToString()}"
+    override fun worktreeAvdsKept(path: String, reason: String) = "Eliminado, pero se conservaron copias de AVD de «$path»: $reason"
+    override fun orphanedAvdsKept(reason: String) = "Se conservaron copias de AVD cuyo worktree ya no existe: $reason"
     override val emulatorSection = "Emulador de Android"
     override val emulatorSectionDescription =
         "Este repositorio da a cada worktree su propio emulador (ANDROID_SERIAL). Estos ajustes solo se aplican en esta máquina."
@@ -791,6 +796,8 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
     override val openInOrca = "Abrir en Orca"
     override fun agentStartedInOrca(name: String) = "\"$name\" abierto en Orca; se ha iniciado su agente en una terminal nueva"
     override fun focusedInOrca(name: String) = "\"$name\" ya tenía un agente en marcha en Orca; se ha cambiado a él"
+    override val orcaDevicesNotShown = "no se han mostrado sus dispositivos: $ORCA_DEVICES_NOT_SHOWN_REASON"
+    override fun orcaDevicesNotShownFor(aliases: List<String>) = "no se han mostrado los dispositivos de ${aliases.joinToString()}: $ORCA_DEVICES_NOT_SHOWN_REASON"
     override val openInHerdrApp = "Abrir en la app de Herdr"
     override fun openedInHerdrApp(name: String) = "\"$name\" abierto en la app de Herdr con su agente"
     override fun agentStartedInHerdrApp(name: String) = "\"$name\" estaba abierto en la app de Herdr sin agente; se ha iniciado su agente en una pestaña nueva"
@@ -1207,3 +1214,6 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
     override val composeLeftoversBlockedRemoving = "Se están eliminando los restos"
     override val composeLeftoversBlockedOnlyVolumes = "Solo quedan volúmenes"
 }
+
+private const val ORCA_DEVICES_NOT_SHOWN_REASON =
+    "el simulador está arrancado mientras hay un emulador en marcha o un dispositivo físico en uso, y Orca muestra un solo dispositivo por worktree"

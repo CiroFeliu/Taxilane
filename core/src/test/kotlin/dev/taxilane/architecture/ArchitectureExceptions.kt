@@ -32,19 +32,19 @@ val ARGV_EXCEPTIONS: Set<String> = setOf(
 )
 
 val FILE_LENGTH_CAPS: Map<String, Int> = mapOf(
-    cli("CommandJson.kt") to 948,
-    cli("TaxilaneCli.kt") to 3079,
+    cli("CommandJson.kt") to 850,
+    cli("TaxilaneCli.kt") to 2967,
     core("domain/model/WorktreeError.kt") to 456,
-    desktop("AppContainer.kt") to 968,
+    desktop("AppContainer.kt") to 932,
     desktop("ui/machine/MachineResources.kt") to 948,
     desktop("ui/projectconfig/ProjectConfigViewModel.kt") to 811,
     desktop("ui/projectconfig/ProjectSettingsView.kt") to 817,
     desktop("ui/shell/AppShell.kt") to 500,
     desktop("ui/shell/ShellViewModel.kt") to 414,
     desktop("ui/shell/Sidebar.kt") to 620,
-    desktop("ui/worktree/ProjectWorktrees.kt") to 1282,
-    desktop("ui/worktree/WorktreeBoard.kt") to 1268,
-    desktop("ui/worktree/WorktreeListPane.kt") to 697,
+    desktop("ui/worktree/ProjectWorktrees.kt") to 1277,
+    desktop("ui/worktree/WorktreeBoard.kt") to 1233,
+    desktop("ui/worktree/WorktreeListPane.kt") to 696,
     desktop("ui/worktree/WorktreeScreen.kt") to 432,
 )
 
@@ -53,11 +53,10 @@ val FILE_LENGTH_EXEMPT_FOLDERS: Map<String, String> = mapOf(
 )
 
 val MODEL_VOCABULARY_EXCEPTIONS: Set<String> = setOf(
-    "CleanupReport.avdFailures",
+    "CleanupReport.avds",
     "CleanupReport.composeDown",
     "CleanupReport.composeResources",
     "CleanupReport.composeUnavailable",
-    "CleanupReport.deletedAvds",
     "CleanupReport.herdrAppFailures",
     "CleanupReport.herdrFailures",
     "CleanupReport.orcaFailures",

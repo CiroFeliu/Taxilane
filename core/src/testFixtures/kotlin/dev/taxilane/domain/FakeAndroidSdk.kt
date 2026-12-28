@@ -3,9 +3,11 @@ package dev.taxilane.domain
 import dev.taxilane.domain.io.AndroidSdk
 import dev.taxilane.domain.io.EmulatorProcess
 import dev.taxilane.domain.model.EmulatorState
+import dev.taxilane.domain.model.OwnedAvd
 import dev.taxilane.domain.model.SdkLocation
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.emulatorSerial
+import dev.taxilane.infrastructure.AvdFolders
 
 class FakeAndroidSdk(
     var avds: List<String> = listOf("Medium_Phone_API_35"),
@@ -94,12 +96,26 @@ class FakeAndroidSdk(
         return deviceStates(sdk).filterKeys { it in serials }
     }
 
-    override suspend fun cloneAvd(base: String, worktreePath: String): String {
+    val owners: MutableMap<String, String> = mutableMapOf()
+    val runningAvds: MutableMap<String, String> = mutableMapOf()
+
+    override suspend fun runningAvd(sdk: SdkLocation, serial: String): String? = runningAvds[serial]
+
+    override suspend fun cloneAvd(base: String, repositoryPath: String, worktreePath: String): String {
         cloneFailure?.let { throw it }
+        owners[cloneName(base, worktreePath)] = repositoryPath
         return cloneName(base, worktreePath).also { clones.getOrPut(worktreePath) { mutableSetOf() } += it }
     }
 
     override fun worktreeAvds(worktreePath: String): List<String> = clones[worktreePath].orEmpty().sorted()
+
+    override fun ownedAvds(repositoryPath: String, worktreeFolders: List<String>): List<OwnedAvd> =
+        clones.flatMap { (worktree, names) -> names.map { OwnedAvd(it, worktree) } }
+            .filter { avd ->
+                val owner = owners[avd.name]
+                if (owner != null) owner == repositoryPath else avd.worktreePath.substringBeforeLast('/') in worktreeFolders
+            }
+            .sortedBy { it.name }
 
     override fun deleteAvd(name: String) {
         deleteFailure?.let { throw it }
@@ -110,6 +126,7 @@ class FakeAndroidSdk(
     override fun startEmulator(sdk: SdkLocation, avd: String, consolePort: Int, noWindow: Boolean, audio: Boolean): EmulatorProcess {
         started += Started(avd, consolePort, noWindow, audio)
         states[emulatorSerial(consolePort)] = EmulatorState.BOOTING
+        runningAvds[emulatorSerial(consolePort)] = avd
         pollsSinceStart = 0
         return process
     }
@@ -120,7 +137,8 @@ class FakeAndroidSdk(
         stopFailure?.let { throw it }
         stopped += serial
         states.remove(serial)
+        runningAvds.remove(serial)
     }
 }
 
-fun cloneName(base: String, worktreePath: String): String = "${base}__taxilane_${worktreePath.trimEnd('/').substringAfterLast('/')}"
+fun cloneName(base: String, worktreePath: String): String = base + AvdFolders.WORKTREE_AVD_MARKER + AvdFolders.worktreeKey(worktreePath)

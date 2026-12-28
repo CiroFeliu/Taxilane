@@ -74,7 +74,8 @@ New code goes in its own files: `OverlapReads.kt`, `ProjectOverlaps.kt`, `Overla
 
 - `AppContainer.kt` is at its cap. `ProvisioningUseCases` moves to a file of its own, in the same package, to make room for `readOverlap`, and the cap is lowered. It's a small move because another change is working in that file.
 - `WorktreeBoard.kt` is at its cap. `folderName` and `Worktree.displayName` move to `WorktreeNames.kt`, and the cap is lowered if it applies.
-- `ProjectWorktrees.kt` and `WorktreeListPane.kt` have room for their one or two lines.
+- `ProjectWorktrees.kt` no longer had room for its five lines after merging the base, which had grown it close to its cap. `ProvisioningState` moves to a file of its own and the cap is lowered.
+- `WorktreeListPane.kt` has room for its one line.
 
 ### Barriers
 

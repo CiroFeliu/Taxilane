@@ -9,6 +9,7 @@ import dev.taxilane.domain.usecase.CommandLineToolInstallation
 import dev.taxilane.domain.usecase.CommandLineToolStatus
 import dev.taxilane.domain.model.CommandLineToolState
 import dev.taxilane.domain.model.HooksInstallState
+import dev.taxilane.domain.model.UserFile
 import dev.taxilane.domain.model.runSuspendCatching
 import dev.taxilane.domain.usecase.HooksPreview
 import dev.taxilane.domain.usecase.HooksStatus
@@ -110,7 +111,7 @@ class ClaudeHooksState(
     fun request(action: HooksAction) {
         if (action != HooksAction.REMOVE && !canChangeHooks) return
         val path = settingsPath()
-        val preview = if (action == HooksAction.REMOVE) hooks.previewUninstall(path) else hooks.previewInstall(path)
+        val preview = if (action == HooksAction.REMOVE) hooks.previewUninstall(UserFile(path)) else hooks.previewInstall(UserFile(path))
         preview.onSuccess {
             error = null
             pending = PendingHooksChange(action, path, it)
@@ -124,7 +125,7 @@ class ClaudeHooksState(
     fun confirm() {
         val change = pending ?: return
         pending = null
-        val result = if (change.action == HooksAction.REMOVE) hooks.uninstall(change.path) else hooks.install(change.path)
+        val result = if (change.action == HooksAction.REMOVE) hooks.uninstall(UserFile(change.path)) else hooks.install(UserFile(change.path))
         result.onFailure { error = it }
         status = hooks.status(change.path).getOrNull() ?: status
     }

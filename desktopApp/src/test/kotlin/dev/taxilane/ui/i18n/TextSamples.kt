@@ -1,5 +1,7 @@
 package dev.taxilane.ui.i18n
 
+import dev.taxilane.domain.model.AgentFileFailure
+import dev.taxilane.domain.model.AgentFileProblem
 import dev.taxilane.domain.model.AgentState
 import dev.taxilane.domain.model.DesktopTurn
 import dev.taxilane.domain.model.DeviceBlock
@@ -54,6 +56,7 @@ object TextSamples {
         RecordedDevice::class to listOf(recordedDevice),
         HeldDevice::class to listOf(heldDevice),
         DeviceRequest::class to listOf(DeviceRequest(DevicePlatform.ANDROID, name = "a55")),
+        WorktreeError::class to listOf(AgentFileFailure(AgentFileProblem.NotWritable("/home/dev/.claude/settings.json"))),
         WorktreeError.PhysicalDeviceUnavailable::class to listOf(
             WorktreeError.PhysicalDeviceUnavailable(DeviceRequest(DevicePlatform.ANDROID), listOf(DeviceBlock.Disconnected(recordedDevice)), 1),
         ),

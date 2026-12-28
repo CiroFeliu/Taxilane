@@ -282,7 +282,7 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     fun commandLineToolManualSteps(os: HostOs): String
     val claudeHooksNoticeToolMessage: String
     fun claudeHooksDialogTitle(action: HooksAction): String
-    fun claudeHooksChangesIn(path: String): String
+    fun claudeHooksChangesIn(path: String, linkTarget: String?): String
     fun claudeHooksAdded(entry: HookEntry): String
     fun claudeHooksReplaced(replacement: HookReplacement): String
     fun claudeHooksRemoved(entry: HookEntry): String
@@ -405,6 +405,10 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     fun orphanedSimulators(names: List<String>): String
     fun simulatorsDeleted(count: Int): String
     fun avdsDeleted(count: Int): String
+    val alsoDeleteOrphanedAvds: String
+    fun orphanedAvds(names: List<String>): String
+    fun worktreeAvdsKept(path: String, reason: String): String
+    fun orphanedAvdsKept(reason: String): String
     val emulatorSection: String
     val emulatorSectionDescription: String
     val emulatorAvdLabel: String
@@ -659,6 +663,8 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     val openInOrca: String
     fun agentStartedInOrca(name: String): String
     fun focusedInOrca(name: String): String
+    val orcaDevicesNotShown: String
+    fun orcaDevicesNotShownFor(aliases: List<String>): String
     val openInHerdrApp: String
     fun openedInHerdrApp(name: String): String
     fun agentStartedInHerdrApp(name: String): String

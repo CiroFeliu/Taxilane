@@ -2947,6 +2947,154 @@ class TaxilaneCliTest {
         cli(repositoryExecutor(), provisioning = unreadable).run(listOf("clean"))
 
         assertFalse(out.contains("would delete AVD"), out.toString())
+        assertTrue(err.contains("taxilane: couldn't look for the AVDs of $merged: "), err.toString())
+    }
+
+    private val pruned = "$worktreesRoot/TASK-0"
+
+    private fun copyOf(worktree: String): String =
+        runBlocking { androidSdk.cloneAvd("Medium_Phone_API_35", base, worktree) }
+
+    private fun runningEmulator(serial: String, avd: String) {
+        androidSdk.states[serial] = EmulatorState.RUNNING
+        androidSdk.runningAvds[serial] = avd
+    }
+
+    private fun mergedWithRunningCopy(): String {
+        val copy = copyOf(merged)
+        environmentStore.portsByAdminDirectory["$base/.git/worktrees/TASK-1"] = mapOf("emulator" to 5556)
+        runningEmulator("emulator-5556", copy)
+        return copy
+    }
+
+    private val nothingMerged = executorWithAdminDirectories { command, _ ->
+        if (command.take(3) == listOf("git", "worktree", "list")) Executor.ok(command, porcelain.substringBefore("worktree $merged")) else null
+    }
+
+    @Test
+    fun `clean says it stops a removed worktree's emulator to delete its AVD, also without the option`() {
+        val copy = mergedWithRunningCopy()
+
+        cli(executorWithAdminDirectories(), provisioning = emulatorProvisioning).run(listOf("clean"))
+        assertTrue(out.contains("would stop emulator emulator-5556\nwould delete AVD $copy\n"), out.toString())
+        assertTrue(androidSdk.stopped.isEmpty())
+        out.clear()
+
+        assertEquals(0, cli(executorWithAdminDirectories(), provisioning = emulatorProvisioning).run(listOf("clean", "--yes", "--stop-emulators")))
+        assertTrue(out.contains("stopped emulator emulator-5556 to delete its AVD\ndeleted AVD $copy\n"), out.toString())
+        assertEquals(1, Regex("stopped emulator").findAll(out).count(), out.toString())
+        assertEquals(listOf("emulator-5556"), androidSdk.stopped)
+    }
+
+    @Test
+    fun `clean keeps the emulator of a removed worktree without copies running`() {
+        environmentStore.portsByAdminDirectory["$base/.git/worktrees/TASK-1"] = mapOf("emulator" to 5556)
+        runningEmulator("emulator-5556", "Mine")
+
+        cli(executorWithAdminDirectories(), provisioning = emulatorProvisioning).run(listOf("clean"))
+        assertEquals(0, cli(executorWithAdminDirectories(), provisioning = emulatorProvisioning).run(listOf("clean", "--yes")))
+
+        assertFalse(out.contains("stop emulator"), out.toString())
+        assertTrue(androidSdk.stopped.isEmpty())
+    }
+
+    @Test
+    fun `clean json plans the AVDs and emulators and then reports them as done`() {
+        val copy = mergedWithRunningCopy()
+        val orphan = copyOf(pruned)
+
+        cli(executorWithAdminDirectories(), provisioning = emulatorProvisioning).run(listOf("clean", "--prune-avds", "--json"))
+        val plan = jsonOut().getValue("providers").jsonObject
+        assertEquals(listOf(copy), plan.strings("avdsToDelete"))
+        assertEquals(listOf(orphan), plan.strings("orphanedAvdsToDelete"))
+        assertEquals(listOf("emulator-5556"), plan.strings("emulatorsToStop"))
+        assertEquals(emptyList(), plan.strings("avdsDeleted") + plan.strings("emulatorsStopped"))
+        out.clear()
+
+        cli(executorWithAdminDirectories(), provisioning = emulatorProvisioning).run(listOf("clean", "--yes", "--prune-avds", "--json"))
+        val done = jsonOut().getValue("providers").jsonObject
+        assertEquals(listOf(copy, orphan), done.strings("avdsDeleted"))
+        assertEquals(listOf("emulator-5556"), done.strings("emulatorsStopped"))
+        assertEquals(emptyList(), done.strings("avdsToDelete") + done.strings("orphanedAvdsToDelete") + done.strings("emulatorsToStop"))
+    }
+
+    @Test
+    fun `clean lists and deletes orphaned AVDs only when asked, also without worktrees to remove`() {
+        val orphan = copyOf(pruned)
+        runningEmulator("emulator-5560", orphan)
+
+        cli(nothingMerged, provisioning = emulatorProvisioning).run(listOf("clean", "--yes"))
+        assertEquals("Nothing to clean up.\n", out.toString())
+        out.clear()
+
+        cli(nothingMerged, provisioning = emulatorProvisioning).run(listOf("clean", "--prune-avds"))
+        assertEquals(
+            "would stop emulator emulator-5560\nwould delete orphaned AVD $orphan\nRun 'taxilane clean --prune-avds --yes' to remove the orphaned AVDs.\n",
+            out.toString(),
+        )
+        assertTrue(androidSdk.deletedAvds.isEmpty())
+        out.clear()
+
+        assertEquals(0, cli(nothingMerged, provisioning = emulatorProvisioning).run(listOf("clean", "--prune-avds", "--yes")), err.toString())
+        assertEquals("stopped emulator emulator-5560 to delete its AVD\ndeleted AVD $orphan\n", out.toString())
+    }
+
+    @Test
+    fun `clean leaves out of its plan the AVD a moved worktree's emulator still runs`() {
+        environmentStore.portsByAdminDirectory["$base/.git"] = mapOf("emulator" to 5560)
+        runningEmulator("emulator-5560", copyOf(pruned))
+
+        cli(executorWithAdminDirectories(), provisioning = emulatorProvisioning).run(listOf("clean", "--prune-avds"))
+
+        assertFalse(out.contains("orphaned AVD"), out.toString())
+        assertFalse(out.contains("would stop emulator"), out.toString())
+        assertTrue(err.contains("emulator-5560 still runs the AVD"), err.toString())
+    }
+
+    @Test
+    fun `clean keeps orphaned AVDs it can't check and says why`() {
+        copyOf(pruned)
+        androidSdk.states["emulator-5560"] = EmulatorState.RUNNING
+
+        cli(nothingMerged, provisioning = emulatorProvisioning).run(listOf("clean", "--prune-avds"))
+        assertTrue(err.contains("couldn't tell which emulators run the orphaned AVDs: emulator-5560 didn't say which AVD it runs"), err.toString())
+        err.clear()
+
+        assertEquals(0, cli(nothingMerged, provisioning = emulatorProvisioning).run(listOf("clean", "--prune-avds", "--yes")))
+        assertTrue(err.contains("emulator-5560 didn't say which AVD it runs, so the orphaned AVDs were kept"), err.toString())
+        assertTrue(androidSdk.deletedAvds.isEmpty())
+        err.clear()
+
+        cli(nothingMerged, provisioning = FakeRepositoryProvisioningSource(unreadable = setOf(base))).run(listOf("clean", "--prune-avds"))
+        assertTrue(err.contains("taxilane: couldn't look for orphaned AVDs: "), err.toString())
+    }
+
+    @Test
+    fun `a removed worktree's AVD that can't be deleted is reported once and not tried again as orphaned`() {
+        val copy = copyOf(merged)
+        androidSdk.deleteFailure = AvdFailure(AvdProblem.DeleteFailed(copy, "busy"))
+
+        assertEquals(0, cli(executorWithAdminDirectories(), provisioning = emulatorProvisioning).run(listOf("clean", "--prune-avds", "--yes")))
+
+        assertEquals(1, Regex("Couldn't delete the worktree's AVD").findAll(err).count(), err.toString())
+    }
+
+    @Test
+    fun `remove says once that it stopped the emulator to delete its AVD`() {
+        val copy = mergedWithRunningCopy()
+
+        assertEquals(0, cli(executorWithAdminDirectories(), provisioning = emulatorProvisioning).run(listOf("remove", "TASK-1")), err.toString())
+
+        assertEquals("removed $merged\nstopped emulator emulator-5556 to delete its AVD\ndeleted AVD $copy\n", out.toString())
+    }
+
+    @Test
+    fun `remove json lists the emulator it stopped to delete its AVD`() {
+        mergedWithRunningCopy()
+
+        cli(executorWithAdminDirectories(), provisioning = emulatorProvisioning).run(listOf("remove", "TASK-1", "--json"))
+
+        assertEquals(listOf("emulator-5556"), jsonOut().getValue("providers").jsonObject.strings("emulatorsStopped"))
     }
 
     @Test
@@ -4121,14 +4269,52 @@ class TaxilaneCliTest {
 
         assertEquals(0, exitCode, err.toString())
         assertEquals("opened $merged in Orca with Claude (terminal term_1)\n", out.toString())
-        assertTrue(err.contains("taxilane: didn't show $merged's devices in Orca: its emulator and simulator are both running"), err.toString())
+        assertEquals(devicesNotShown(merged), err.toString())
+        assertTrue(orca.attachedEmulators.isEmpty())
+    }
+
+    private fun devicesNotShown(path: String): String =
+        "taxilane: didn't show $path's devices in Orca: its simulator is booted while an emulator runs or a physical device is held, " +
+            "and Orca shows one device per worktree\n"
+
+    @Test
+    fun `open in orca with the simulator booted and a phone held shows neither and doesn't blame the emulator`() {
+        environmentStore.resourcesByAdminDirectory["$base/.git/worktrees/TASK-1"] = mapOf("ios-simulator" to "SIM-MERGED")
+        appleSimulators.addExisting("SIM-MERGED", "Taxilane · main-repo · TASK-1", SimulatorState.BOOTED)
+        holdPixel()
+        val provisioning = FakeRepositoryProvisioningSource(
+            byRepository = mapOf(base to RepositoryProvisioning(providers = RepositoryProviders(iosSimulator = IosSimulatorProvider()))),
+        )
+        val orca = FakeOrcaClient(repos = listOf(OrcaRepo("r1", base)), visibleWorktrees = mapOf("r1" to listOf(OrcaWorktree(merged, false))))
+
+        val exitCode = cli(executorWithAdminDirectories(), provisioning = provisioning, orca = orca).run(listOf("open", "TASK-1", "--orca"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals("opened $merged in Orca with Claude (terminal term_1)\n", out.toString())
+        assertEquals(devicesNotShown(merged), err.toString())
         assertTrue(orca.attachedEmulators.isEmpty())
     }
 
     @Test
-    fun `open in orca shows the held physical device in place of the running emulator`() {
-        environmentStore.portsByAdminDirectory["$base/.git/worktrees/TASK-1"] = mapOf("emulator" to 5556)
-        androidSdk.states["emulator-5556"] = EmulatorState.RUNNING
+    fun `simulator start leaves Orca alone while the worktree holds a phone and says why`() {
+        holdPixel()
+        val provisioning = FakeRepositoryProvisioningSource(
+            byRepository = mapOf(base to RepositoryProvisioning(providers = RepositoryProviders(iosSimulator = IosSimulatorProvider()))),
+        )
+        val orca = FakeOrcaClient(psRows = listOf(OrcaWorktree(merged, false)), terminals = mapOf(merged to listOf(OrcaTerminal("term_1", merged))))
+
+        val exitCode = cli(executorWithAdminDirectories(), provisioning = provisioning, orca = orca).run(listOf("simulator", "start", merged, "--json"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals("skipped", Json.parseToJsonElement(out.toString()).jsonObject["orcaView"]?.jsonPrimitive?.content)
+        assertTrue(
+            err.contains("taxilane: didn't show the simulator in Orca: the worktree's emulator is running too or it holds a physical device, and Orca shows one device per worktree"),
+            err.toString(),
+        )
+        assertTrue(orca.attachedEmulators.isEmpty())
+    }
+
+    private fun holdPixel() {
         val pixel = dev.taxilane.domain.model.PhysicalDevice(
             dev.taxilane.domain.model.DevicePlatform.ANDROID, "3A281FDJH000AB", "3A281FDJH000AB", dev.taxilane.domain.model.DeviceConnection.USB, model = "Pixel 8",
         )
@@ -4137,6 +4323,13 @@ class TaxilaneCliTest {
         deviceLeases.leases = dev.taxilane.domain.model.DeviceLeases(
             listOf(dev.taxilane.domain.model.PhysicalDeviceLease(pixel.id, pixel.platform, "$base/.git/worktrees/TASK-1", merged, 0, now.toEpochMilli())),
         )
+    }
+
+    @Test
+    fun `open in orca shows the held physical device in place of the running emulator`() {
+        environmentStore.portsByAdminDirectory["$base/.git/worktrees/TASK-1"] = mapOf("emulator" to 5556)
+        androidSdk.states["emulator-5556"] = EmulatorState.RUNNING
+        holdPixel()
         val provisioning = FakeRepositoryProvisioningSource(
             byRepository = mapOf(base to RepositoryProvisioning(providers = RepositoryProviders(emulator = EmulatorProvider()))),
         )
@@ -5265,7 +5458,7 @@ class TaxilaneCliTest {
         assertEquals("merged", (candidate.getValue("reason") as JsonPrimitive).content)
         assertEquals(emptyList(), json.strings("removed"))
         assertEquals(
-            setOf("gradleDaemonsStopped", "mavenDaemonsStopped", "emulatorsStopped", "simulatorsDeleted", "avdsDeleted", "derivedDataDeleted"),
+            setOf("gradleDaemonsStopped", "mavenDaemonsStopped", "emulatorsStopped", "simulatorsDeleted", "avdsDeleted", "derivedDataDeleted", "avdsToDelete", "orphanedAvdsToDelete", "emulatorsToStop"),
             json.getValue("providers").jsonObject.keys,
         )
         assertFalse(executor.calls.any { it.first.take(3) == listOf("git", "worktree", "remove") })

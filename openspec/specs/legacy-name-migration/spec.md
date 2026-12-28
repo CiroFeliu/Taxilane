@@ -194,7 +194,7 @@ Replacing the legacy hooks of a settings file during `taxilane migrate` or the d
 - **THEN** the file has only `taxilane hook` commands, `taxilane hooks status --project` reports the hooks installed, and the migration reports that nothing is left
 
 ### Requirement: Name the files to commit
-The migration SHALL name the files to commit: the repository files it wrote (`.taxilane.json`, `.taxilane-multirepo.json` and a repository's `.claude/settings.json`) and the legacy files it removed, and never a file it didn't change. `taxilane migrate --json` SHALL list the written files in `changedFiles` and the removed ones in `removedFiles`, and keep `renamedFiles` listing the renamed legacy files.
+The migration SHALL name the files to commit: the repository files it wrote (`.taxilane.json`, `.taxilane-multirepo.json` and a repository's `.claude/settings.json`, or the file of the repository its links end in) and the legacy files it removed, and never a file it didn't change. `taxilane migrate --json` SHALL list the written files in `changedFiles` and the removed ones in `removedFiles`, and keep `renamedFiles` listing the renamed legacy files.
 
 #### Scenario: Files to commit
 - **WHEN** the user runs `taxilane migrate --yes` in a repository with `.shogunai.json` and ShogunAi hooks in `.claude/settings.json`
@@ -215,6 +215,14 @@ The migration SHALL name the files to commit: the repository files it wrote (`.t
 #### Scenario: Home folder that is a repository
 - **WHEN** the home folder is a Git repository whose `.claude/settings.json`, which is also the user settings, has ShogunAi hooks, and the user runs `taxilane migrate --yes` there
 - **THEN** the report asks to commit `.claude/settings.json`
+
+#### Scenario: Versioned home folder with settings linked outside it
+- **WHEN** the home folder is a Git repository, the user settings are a link to a file outside it with ShogunAi hooks, and the user runs `taxilane migrate --yes` there
+- **THEN** the hooks are migrated and the report doesn't ask to commit that file
+
+#### Scenario: Linked settings
+- **WHEN** a repository's `.claude/settings.json` is a link to its `config/claude.json`, which has ShogunAi hooks, and the user runs `taxilane migrate --yes`
+- **THEN** the report asks to commit `config/claude.json` and not `.claude/settings.json`
 
 ### Requirement: Replacing the launcher keeps a working command
 On macOS and Linux, when a `shogun` link ShogunAi created is in a folder on the shell's `PATH`, the migration SHALL replace the links only if the new `taxilane` command is in a folder on that `PATH` too, and otherwise leave them untouched and report the launcher step as failed, naming the folder where `taxilane` is. Folders only assumed to be on the `PATH` SHALL NOT count.

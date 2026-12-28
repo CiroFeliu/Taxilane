@@ -119,8 +119,7 @@ Taxilane 1.0.0 mantiene los nombres de ShogunAi hasta el 10 de enero de 2027, y 
 
 ### Robustez
 
-- Reconocer una rama mergeada por squash cuyas líneas su destino volvió a cambiar después, o cuyos conflictos se resolvieron de otra forma que en la rama, por ejemplo preguntando a GitHub si su pull request se mergeó.
-  Los merges por squash y rebase cuyos cambios el destino aún contiene ya se detectan, también junto con otras ramas.
+- Reconocer una pull request mergeada en servicios distintos de GitHub, como GitLab, cuando el destino volvió a cambiar sus líneas o sus conflictos se resolvieron de otra forma.
 - Encontrar la causa raíz de los errores que cerraban la ventana de Preferencias, a partir de las entradas que el aislamiento deja ahora en el registro de diagnóstico, y del crash nativo visto en otra máquina que dejó un informe de diagnóstico vacío.
 - Comprobar en un Windows real que borrar y limpiar worktrees con salidas de build de más de 260 caracteres de profundidad funciona ahora (el soporte de rutas largas de Git y el borrado del resto solo están cubiertos con pruebas con dobles).
 - Sacar del hilo de la interfaz los puertos por proyecto de `ProjectWorktrees` que aún se ejecutan en el dispatcher de quien los llama (estados de emuladores y simuladores, puertos, liberar recursos), como ya hacen las vistas de la máquina.
@@ -131,7 +130,7 @@ Taxilane 1.0.0 mantiene los nombres de ShogunAi hasta el 10 de enero de 2027, y 
 - Comprobar el recorrido guiado en Windows y Linux con una app instalada real: la creación del ejemplo con el Git del sistema, y el comando del agente del recorrido, cuyo prompt se entrecomilla para la shell que ejecuta cada terminal.
 - Escribir en la fuente de la interfaz los textos de estado que quedan en las vistas de Máquina: la vista de Compose aún escribe el título de los restos y un worktree eliminado como dueño en la fuente de datos.
 - Reservar el nombre de una sesión de Claude mientras `taxilane open` la arranca, para que dos aperturas del mismo checkout a la vez (dos `--new`, por ejemplo) no puedan elegir ambas el mismo nombre `-2`.
-- Conservar el enlace del `settings.json` de Claude Code y del fichero de instrucciones de los agentes cuando son enlaces simbólicos, como ya se hace con el `config.toml` de Herdr, una vez que cada escritura compruebe que un enlace de un repositorio no la lleva fuera.
+- Avisar en `taxilane doctor` y `taxilane hooks status` de un archivo de ajustes o instrucciones enlazado que está roto o no se puede escribir, algo que hoy solo se dice al cambiarlo.
 - Emparejar las sesiones que informan Orca y la app Herdr con sus procesos de Claude por id de sesión, cuando lo informen, en vez de por orden de urgencia.
 - Mostrar en Limpiar de la app de escritorio los emuladores que no pudo parar, como ya hace eliminar un worktree, y que la liberación de recursos de un borrado siga viva cuando se sustituye el holder de su proyecto a mitad.
 - Encontrar los agentes en marcha en Windows, que no tiene `ps` ni `lsof`: hoy solo se conocen los que informan Herdr, su app y Orca, y `status`, `clean` y `remove` lo dicen en cada ejecución.
@@ -167,11 +166,7 @@ Provisionado y recursos acotados para los stacks en los que un worktree recién 
   - Un aviso de `taxilane doctor` cuando runtimes de simulador sin usar desde hace tiempo ocupan mucho disco.
   - Un elemento de la barra de estado para el almacenamiento de simuladores, para ver su tamaño sin abrir la vista de simuladores de iOS.
 - Seguimiento de las AVD por worktree:
-  - Encontrar y borrar las copias de AVD de worktrees eliminados fuera de Taxilane, como hace `taxilane clean --delete-simulators` con los simuladores huérfanos.
-  - Mostrar en la app de escritorio las copias de AVD que una limpieza o una eliminación no pudo borrar; hoy solo las indica `taxilane`.
   - Renovar bajo demanda la copia de AVD de un worktree a partir de su AVD original.
-  - Incluir las copias de AVD que se borrarían en el plan que imprime `taxilane clean --json` sin `--yes`, como hace el plan en texto.
-  - Decir que una eliminación paró el emulador del worktree para borrar su copia de AVD, también cuando `taxilane clean` se ejecuta sin `--stop-emulators`.
 - Respaldar el pool de emuladores con `android emulator` si el CLI de Android de Google llega a aceptar un puerto de consola; hoy no lo ofrece, así que el pool sigue usando el `emulator` del SDK.
 - Seguimiento de agent-device:
   - Comprobar en uso real, en Android y en iOS, la regla que mantiene a los agentes en el dispositivo de su worktree con [agent-device](https://github.com/callstack/agent-device).
@@ -213,9 +208,10 @@ Por orden:
     Orca 1.4.243 acepta como padre de un worktree existente un espacio Git o de «Abrir como carpeta», pero no un folder workspace.
   - Un worktree con su emulador y su simulador en marcha a la vez mostrado en la vista de emuladores de Orca.
     Orca 1.4.243 muestra un dispositivo por worktree y apaga el simulador al que sustituye, así que por ahora Taxilane no muestra ninguno.
+    Orca 1.4.324 dejó el simulador arrancado cuando un dispositivo Android físico lo sustituyó, así que se podría mostrar uno de los dos (#555).
   - Un iPhone o iPad físico mostrado en la vista de emulador de Orca, cuando Orca pueda emitir uno.
 - Comprobar:
-  - Que Orca emite un dispositivo Android físico conectado por su serial de transporte, por USB y por depuración inalámbrica, y que el emulador del worktree sigue en marcha.
+  - Que Orca emite un dispositivo Android físico conectado por su serial de transporte por depuración inalámbrica (por USB sí lo hace, en la 1.4.324), y que el emulador del worktree sigue en marcha.
   - En Windows y en Linux (`orca-ide`), la ubicación de la CLI y la shell que ejecutan las terminales de Orca, que solo cubren pruebas con dobles.
   - Que Orca detecta un agente envuelto por Headroom.
   - Que los avisos de Orca y su app móvil siguen a los agentes que Taxilane arranca en Orca.

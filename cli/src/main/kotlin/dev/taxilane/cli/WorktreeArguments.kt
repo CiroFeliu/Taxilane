@@ -138,42 +138,27 @@ internal fun parseTrust(rest: List<String>): CliCommand.Trust {
     return CliCommand.Trust(others.firstOrNull(), yes, revoke)
 }
 
+private val CLEAN_OPTIONS = setOf(
+    "--yes", "-y", "--delete-branches", "--stop-gradle-daemons", "--stop-maven-daemons", "--stop-emulators", "--delete-simulators", PRUNE_AVDS,
+    "--delete-derived-data", "--down-compose-projects", "--compose-volumes",
+)
+
 internal fun parseClean(rest: List<String>): CliCommand.Clean {
-    var confirmed = false
-    var deleteBranches = false
-    var stopGradleDaemons = false
-    var stopMavenDaemons = false
-    var stopEmulators = false
-    var deleteSimulators = false
-    var deleteDerivedData = false
-    var downComposeProjects = false
-    var removeComposeVolumes = false
-    rest.forEach { argument ->
-        when (argument) {
-            "--yes", "-y" -> confirmed = true
-            "--delete-branches" -> deleteBranches = true
-            "--stop-gradle-daemons" -> stopGradleDaemons = true
-            "--stop-maven-daemons" -> stopMavenDaemons = true
-            "--stop-emulators" -> stopEmulators = true
-            "--delete-simulators" -> deleteSimulators = true
-            "--delete-derived-data" -> deleteDerivedData = true
-            "--down-compose-projects" -> downComposeProjects = true
-            "--compose-volumes" -> removeComposeVolumes = true
-            else -> throw UsageException("unknown argument '$argument' for 'clean'")
-        }
-    }
-    if (removeComposeVolumes && !downComposeProjects) throw UsageException("--compose-volumes needs --down-compose-projects")
-    return CliCommand.Clean(
-        confirmed = confirmed,
-        deleteBranches = deleteBranches,
-        stopGradleDaemons = stopGradleDaemons,
-        stopMavenDaemons = stopMavenDaemons,
-        stopEmulators = stopEmulators,
-        deleteSimulators = deleteSimulators,
-        deleteDerivedData = deleteDerivedData,
-        downComposeProjects = downComposeProjects,
-        removeComposeVolumes = removeComposeVolumes,
+    rest.firstOrNull { it !in CLEAN_OPTIONS }?.let { throw UsageException("unknown argument '$it' for 'clean'") }
+    val clean = CliCommand.Clean(
+        confirmed = "--yes" in rest || "-y" in rest,
+        deleteBranches = "--delete-branches" in rest,
+        stopGradleDaemons = "--stop-gradle-daemons" in rest,
+        stopMavenDaemons = "--stop-maven-daemons" in rest,
+        stopEmulators = "--stop-emulators" in rest,
+        deleteSimulators = "--delete-simulators" in rest,
+        pruneAvds = PRUNE_AVDS in rest,
+        deleteDerivedData = "--delete-derived-data" in rest,
+        downComposeProjects = "--down-compose-projects" in rest,
+        removeComposeVolumes = "--compose-volumes" in rest,
     )
+    if (clean.removeComposeVolumes && !clean.downComposeProjects) throw UsageException("--compose-volumes needs --down-compose-projects")
+    return clean
 }
 
 internal fun parseEnv(rest: List<String>): CliCommand.Env {

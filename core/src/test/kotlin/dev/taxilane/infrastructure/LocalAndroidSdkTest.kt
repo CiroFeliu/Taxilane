@@ -1,6 +1,7 @@
 package dev.taxilane.infrastructure
 
 import dev.taxilane.domain.FakeAndroidSdk
+import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.executor.CommandTimeouts
 import dev.taxilane.domain.FakeFileManager
 import dev.taxilane.domain.FakeShellCommandExecutor
@@ -12,10 +13,12 @@ import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 class LocalAndroidSdkTest {
 
@@ -203,11 +206,29 @@ class LocalAndroidSdkTest {
         Files.writeString(avdHome.resolve("Pixel.ini"), "path=${avdHome.resolve("Pixel.avd")}\n")
         val android = sdk(osName = "Linux", environment = mapOf("ANDROID_AVD_HOME" to avdHome.toString()))
 
-        val clone = android.cloneAvd("Pixel", "$repository-worktrees/TASK-123")
+        val clone = android.cloneAvd("Pixel", repository, "$repository-worktrees/TASK-123")
 
         assertEquals(listOf(clone), android.worktreeAvds("$repository-worktrees/TASK-123"))
         android.deleteAvd(clone)
         assertEquals(emptyList(), android.worktreeAvds("$repository-worktrees/TASK-123"))
+    }
+
+    @Test
+    fun `asks an emulator which AVD it runs and distrusts any other answer`() = runTest {
+        suspend fun answer(output: String): String? =
+            sdk(executor = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, output) }).runningAvd(location, "emulator-5554")
+        val asked = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, "Pixel_8_API_35\r\nOK\r\n") }
+
+        assertEquals("Pixel_8_API_35", sdk(executor = asked).runningAvd(location, "emulator-5554"))
+
+        assertEquals(listOf(listOf("/sdk/platform-tools/adb", "-s", "emulator-5554", "emu", "avd", "name")), asked.executedCommands)
+        assertNull(answer(""))
+        assertNull(answer("OK\n"))
+        assertNull(answer("KO: unknown command\nPixel\n"))
+        val failing = FakeShellCommandExecutor { FakeShellCommandExecutor.failure(it, stderr = "error: device offline") }
+        assertNull(sdk(executor = failing).runningAvd(location, "emulator-5554"))
+        val hanging = FakeShellCommandExecutor { throw CommandExecutionException.TimedOut(it, 1.seconds) }
+        assertNull(sdk(executor = hanging).runningAvd(location, "emulator-5554"))
     }
 
     @Test

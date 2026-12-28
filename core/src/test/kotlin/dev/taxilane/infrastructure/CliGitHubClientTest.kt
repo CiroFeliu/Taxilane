@@ -2,7 +2,9 @@ package dev.taxilane.infrastructure
 
 import dev.taxilane.domain.FakeShellCommandExecutor
 import dev.taxilane.domain.executor.CommandExecutionException
+import dev.taxilane.domain.executor.CommandResult
 import dev.taxilane.domain.executor.CommandTimeouts
+import dev.taxilane.domain.model.MergedPullRequest
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -65,6 +67,47 @@ class CliGitHubClientTest {
         assertNull(client(executor, installed = false).pullRequestFor(worktree, "feature/TASK-1"))
         assertFalse(client(executor, installed = false).issueExists(worktree, 7))
         assertTrue(executor.executedCommands.isEmpty())
+    }
+
+    @Test
+    fun `merged pull requests come with their commits and the commit they became`() = runTest {
+        val (first, head, merge) = listOf("a", "b", "c").map { it.repeat(40) }
+        val executor = FakeShellCommandExecutor {
+            FakeShellCommandExecutor.success(it, """[{"headRefOid":"$head","commits":[{"oid":"$first"},{"oid":"$head"}],"mergeCommit":{"oid":"$merge"}}]""")
+        }
+
+        assertEquals(listOf(MergedPullRequest(setOf(first, head), merge)), client(executor).mergedPullRequests(worktree, "feature/TASK-1"))
+        val command = listOf(
+            gh, "pr", "list", "--head", "feature/TASK-1", "--state", "merged", "--limit", "10", "--json", "headRefOid,commits,mergeCommit",
+        )
+        assertEquals(listOf(command), executor.executedCommands)
+        assertEquals(listOf<String?>(worktree), executor.workingDirectories)
+        assertEquals(CommandTimeouts.LISTING, executor.timeouts[command])
+    }
+
+    @Test
+    fun `having no merged pull request differs from not being able to ask`() = runTest {
+        suspend fun answer(installed: Boolean = true, responder: (List<String>) -> CommandResult) =
+            client(FakeShellCommandExecutor(responder), installed).mergedPullRequests(worktree, "b")
+
+        assertEquals(emptyList(), answer { FakeShellCommandExecutor.success(it, "[]") })
+        assertNull(answer { FakeShellCommandExecutor.failure(it, exitCode = 4) })
+        assertNull(answer { throw CommandExecutionException.TimedOut(it, 10.seconds) })
+        assertNull(answer { FakeShellCommandExecutor.success(it, "{}") })
+        assertNull(answer(installed = false) { FakeShellCommandExecutor.success(it, "[]") })
+    }
+
+    @Test
+    fun `ids that aren't commits are dropped`() = runTest {
+        val merge = "c".repeat(64)
+        suspend fun parsed(pullRequest: String) =
+            client(FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, "[$pullRequest]") }).mergedPullRequests(worktree, "b")
+
+        listOf("1", "{}", """{"mergeCommit":null}""", """{"mergeCommit":{"oid":"--all"}}""", """{"mergeCommit":{"oid":null}}""", """{"mergeCommit":{"oid":[]}}""")
+            .forEach { assertEquals(emptyList(), parsed(it), it) }
+        val withoutCommits = listOf(MergedPullRequest(emptySet(), merge))
+        assertEquals(withoutCommits, parsed("""{"mergeCommit":{"oid":"$merge"}}"""))
+        assertEquals(withoutCommits, parsed("""{"headRefOid":"x","commits":[1,{"oid":"y"}],"mergeCommit":{"oid":"$merge"}}"""))
     }
 
     @Test

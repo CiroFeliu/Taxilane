@@ -71,12 +71,14 @@ internal object CliHelp {
 """.trimIndent(),
         "clean" to """
   clean [--yes] [--delete-branches] [--stop-gradle-daemons] [--stop-maven-daemons] [--stop-emulators]
-        [--delete-simulators] [--delete-derived-data] [--down-compose-projects [--compose-volumes]] [--json]
+        [--delete-simulators] [--prune-avds] [--delete-derived-data]
+        [--down-compose-projects [--compose-volumes]] [--json]
                               List merged or missing worktrees; remove them with --yes
                               (--stop-gradle-daemons / --stop-maven-daemons / --stop-emulators: also
                               stop their idle Gradle daemons / their idle Maven daemons / their
                               emulators; --delete-simulators: also delete
                               their iOS simulators and orphaned Taxilane simulators;
+                              --prune-avds: also delete the emulator AVD copies whose worktree is gone;
                               --delete-derived-data: also delete orphaned Xcode DerivedData;
                               --down-compose-projects: also take down the Docker Compose projects of
                               the removed worktrees and remove their networks and built images,

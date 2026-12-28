@@ -47,7 +47,8 @@ private suspend fun isContained(executor: ShellCommandExecutor, config: ProjectC
             command = listOf("git", "merge-base", "--is-ancestor", branch, target.ref),
             timeout = CommandTimeouts.GIT_READ,
             workingDirectory = config.baseRepositoryPath,
-        ).isSuccess || holdsChangesOf(executor, config.baseRepositoryPath, branch, target.ref)
+        ).isSuccess || holdsChangesOf(executor, config.baseRepositoryPath, branch, target.ref) ||
+            isMergedByPullRequest(executor, config.baseRepositoryPath, branch, target.ref, tip = "refs/heads/$branch")
     )
 
 internal suspend fun forceDeleteBranch(

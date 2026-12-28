@@ -92,6 +92,7 @@ import dev.taxilane.domain.model.RecentWorktree
 import dev.taxilane.domain.usecase.Activity
 import dev.taxilane.domain.usecase.OrcaSyncItem
 import dev.taxilane.ui.i18n.EnglishStrings
+import dev.taxilane.ui.i18n.SpanishStrings
 import dev.taxilane.ui.i18n.describe
 import dev.taxilane.ui.tray.trayWorktreeLabel
 import java.time.Instant
@@ -1491,7 +1492,7 @@ class WorktreeBoardTest {
 
         assertEquals(listOf("api", "main-repo"), board.cleanupProjects.map { it.project.id })
         assertEquals(listOf(1, 2), board.cleanupProjects.map { it.worktrees.size })
-        assertFalse(board.cleanupDeleteBranches)
+        assertFalse(board.cleanupChoices.deleteBranches)
 
         board.dismissCleanup()
         assertFalse(board.isCleanupDialogOpen)
@@ -2362,6 +2363,24 @@ class WorktreeBoardTest {
     }
 
     @Test
+    fun `open all in Orca names only the repositories whose devices weren't shown`() = runTest(dispatcher) {
+        val board = productBoard(
+            orcaActions(openGroupInOrca = { group ->
+                orcaOpened(group) { alias -> Result.success(OrcaOpening(OrcaOutcome.STARTED_AGENT, "term_$alias", "claude", devicesSkipped = alias == "app")) }
+            }),
+        )
+
+        board.openAllInOrca(board.changeView.groups.single { it.title == "TASK-1" })
+        advanceUntilIdle()
+
+        val notice = board.multirepoNotice as MultirepoNotice.GroupOpened
+        val english = EnglishStrings.multirepoNoticeMessage(notice).substringAfter(" · ", "")
+        val spanish = SpanishStrings.multirepoNoticeMessage(notice).substringAfter(" · ", "")
+        assertTrue(english.startsWith("devices not shown for app:") && "api" !in english, english)
+        assertTrue(spanish.startsWith("no se han mostrado los dispositivos de app:") && "api" !in spanish, spanish)
+    }
+
+    @Test
     fun `open all in Orca with a failure still opens the others and shows the failure on its worktree`() = runTest(dispatcher) {
         val failure = WorktreeError.OrcaAgentNotStarted("term_api", "claude -n api-task-1")
         val board = productBoard(
@@ -2373,7 +2392,7 @@ class WorktreeBoardTest {
         board.openAllInOrca(board.changeView.groups.single { it.title == "TASK-1" })
         advanceUntilIdle()
 
-        assertEquals(MultirepoNotice.GroupOpened("TASK-1", listOf("app" to RunnerOutcome.STARTED_AGENT)), board.multirepoNotice)
+        assertEquals(MultirepoNotice.GroupOpened("TASK-1", listOf("app" to RunnerOutcome.STARTED_AGENT), withoutDevices = emptyList()), board.multirepoNotice)
         assertEquals(failure, board.holder("api")!!.actionErrors["/home/dev/projects/api-TASK-1"])
         assertNull(board.holder("app")!!.actionErrors["/home/dev/projects/app-TASK-1"])
         val details = EnglishStrings.describe(failure).details?.output.orEmpty()
@@ -2407,7 +2426,7 @@ class WorktreeBoardTest {
         board.openAllInHerdrApp(group)
         advanceUntilIdle()
 
-        assertEquals(MultirepoNotice.GroupOpened("TASK-1", listOf("app" to RunnerOutcome.OPENED), RunnerId.HERDR_APP), board.multirepoNotice)
+        assertEquals(MultirepoNotice.GroupOpened("TASK-1", listOf("app" to RunnerOutcome.OPENED), withoutDevices = emptyList(), RunnerId.HERDR_APP), board.multirepoNotice)
         assertTrue(board.openingGroupsInHerdrApp.isEmpty())
     }
 

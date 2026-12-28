@@ -42,6 +42,7 @@ fun CleanupDialog(board: WorktreeBoard) {
     val showHeadings = groups.size > 1 || !board.isFiltered
     val enabled = !board.isCleaningUp
     val orphanedSimulators = holders.filter { it.isSimulatorRepository && !isGroupCleanup }.flatMap { it.orphanedSimulators }
+    val orphanedAvds = if (isGroupCleanup) emptyList() else holders.flatMap { it.orphanedAvds.found }
     val derivedDataOrphans = holders.filter { it.isXcodeRepository && !isGroupCleanup }.flatMap { it.derivedDataOrphans }
     val runnerNotices = listOfNotNull(
         strings.herdrCleanupNotice.takeIf { groups.any { group -> group.worktrees.any { it.path in group.holder.openInHerdrPaths } } },
@@ -104,35 +105,45 @@ fun CleanupDialog(board: WorktreeBoard) {
                     )
                 }
             }
-            CleanupOption(strings.alsoDeleteLocalBranches, board.cleanupDeleteBranches, enabled, Modifier.padding(top = Spacing.sm)) {
-                board.cleanupDeleteBranches = it
+            CleanupOption(strings.alsoDeleteLocalBranches, board.cleanupChoices.deleteBranches, enabled, Modifier.padding(top = Spacing.sm)) {
+                board.cleanupChoices.deleteBranches = it
             }
             if (holders.any { it.isGradleRepository }) {
-                CleanupOption(strings.alsoStopIdleGradleDaemons, board.cleanupStopGradleDaemons, enabled) {
-                    board.cleanupStopGradleDaemons = it
+                CleanupOption(strings.alsoStopIdleGradleDaemons, board.cleanupChoices.stopGradleDaemons, enabled) {
+                    board.cleanupChoices.stopGradleDaemons = it
                 }
             }
             if (holders.any { it.isMavenRepository }) {
-                CleanupOption(strings.alsoStopIdleMavenDaemons, board.cleanupStopMavenDaemons, enabled) {
-                    board.cleanupStopMavenDaemons = it
+                CleanupOption(strings.alsoStopIdleMavenDaemons, board.cleanupChoices.stopMavenDaemons, enabled) {
+                    board.cleanupChoices.stopMavenDaemons = it
                 }
             }
             if (holders.any { it.isComposeRepository }) {
-                CleanupOption(strings.alsoTakeDownComposeProjects, board.cleanupDownComposeProjects, enabled) {
-                    board.cleanupDownComposeProjects = it
+                CleanupOption(strings.alsoTakeDownComposeProjects, board.cleanupChoices.downComposeProjects, enabled) {
+                    board.cleanupChoices.downComposeProjects = it
                 }
-                CleanupOption(strings.alsoRemoveComposeVolumes, board.cleanupRemoveComposeVolumes, enabled && board.cleanupDownComposeProjects) {
-                    board.cleanupRemoveComposeVolumes = it
+                CleanupOption(strings.alsoRemoveComposeVolumes, board.cleanupChoices.removeComposeVolumes, enabled && board.cleanupChoices.downComposeProjects) {
+                    board.cleanupChoices.removeComposeVolumes = it
                 }
             }
             if (holders.any { it.isEmulatorRepository }) {
-                CleanupOption(strings.alsoStopEmulators, board.cleanupStopEmulators, enabled) {
-                    board.cleanupStopEmulators = it
+                CleanupOption(strings.alsoStopEmulators, board.cleanupChoices.stopEmulators, enabled) {
+                    board.cleanupChoices.stopEmulators = it
                 }
             }
+            if (orphanedAvds.isNotEmpty()) {
+                CleanupOption(strings.alsoDeleteOrphanedAvds, board.cleanupChoices.deleteOrphanedAvds, enabled) {
+                    board.cleanupChoices.deleteOrphanedAvds = it
+                }
+                Text(
+                    strings.orphanedAvds(orphanedAvds.map { it.name }),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (holders.any { it.isSimulatorRepository }) {
-                CleanupOption(strings.alsoDeleteSimulators, board.cleanupDeleteSimulators, enabled) {
-                    board.cleanupDeleteSimulators = it
+                CleanupOption(strings.alsoDeleteSimulators, board.cleanupChoices.deleteSimulators, enabled) {
+                    board.cleanupChoices.deleteSimulators = it
                 }
                 if (orphanedSimulators.isNotEmpty()) {
                     Text(
@@ -143,8 +154,8 @@ fun CleanupDialog(board: WorktreeBoard) {
                 }
             }
             if (holders.any { it.isXcodeRepository } && !isGroupCleanup) {
-                CleanupOption(strings.alsoDeleteDerivedData, board.cleanupDeleteDerivedData, enabled) {
-                    board.cleanupDeleteDerivedData = it
+                CleanupOption(strings.alsoDeleteDerivedData, board.cleanupChoices.deleteDerivedData, enabled) {
+                    board.cleanupChoices.deleteDerivedData = it
                 }
                 if (derivedDataOrphans.isNotEmpty()) {
                     Text(
@@ -187,8 +198,11 @@ fun CleanupIssues(report: CleanupReport, onDismiss: () -> Unit) {
         val description = strings.describe(it.error)
         RecordShownError(it.error, description.summary, description.details?.asPlainText())
     }
+    val keptAvds = report.keptAvds()
+    keptAvds.forEach { RecordShownError(it.error, strings.describe(it.error).summary, strings.describe(it.error).details?.asPlainText()) }
     val lines = report.failures.map { strings.cleanupFailed(it.path, it.reason(strings)) } +
         report.keptBranches.map { it.describe(strings) } +
+        keptAvds.map { it.describeKeptAvds(strings) } +
         report.composeDown?.failures.orEmpty().map { strings.composeProjectDownFailed(it.name, it.detail) } +
         report.composeResources?.failures.orEmpty().map { strings.composeResourceRemoveFailed(it.resource.name, it.detail) } +
         listOfNotNull(report.composeUnavailable?.let { strings.cleanupComposeKept(it) })

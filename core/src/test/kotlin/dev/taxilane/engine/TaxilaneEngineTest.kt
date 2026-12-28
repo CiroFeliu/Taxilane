@@ -1,6 +1,12 @@
 package dev.taxilane.engine
 
 import java.io.IOException
+import dev.taxilane.domain.FakeAndroidSdk
+import dev.taxilane.domain.FakeEnvironmentStateStore
+import dev.taxilane.domain.model.EmulatorProvider
+import dev.taxilane.domain.model.EmulatorState
+import dev.taxilane.domain.model.OwnedAvd
+import dev.taxilane.domain.usecase.RunningOrphans
 import dev.taxilane.domain.model.ProvisioningState
 import dev.taxilane.domain.model.ProcessIdentity
 import dev.taxilane.domain.model.DiagnosticKind
@@ -21,6 +27,7 @@ import dev.taxilane.domain.FakeBuildTurnStore
 import dev.taxilane.domain.FakeDerivedDataSource
 import dev.taxilane.domain.FakeFileManager
 import dev.taxilane.domain.FakeForegroundCommandRunner
+import dev.taxilane.domain.FakeGitHubClient
 import dev.taxilane.domain.FakeRepositoryApproval
 import dev.taxilane.domain.FakeRepositoryProvisioningSource
 import dev.taxilane.domain.FakeRepositoryTrust
@@ -30,11 +37,16 @@ import dev.taxilane.domain.io.ApprovalDecision
 import dev.taxilane.domain.io.RepositoryApproval
 import dev.taxilane.domain.model.CustomPoolFailure
 import dev.taxilane.domain.model.DesktopAppProvider
+import dev.taxilane.domain.model.Divergence
 import dev.taxilane.domain.model.GradleProvider
+import dev.taxilane.domain.model.MainBranch
 import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.RepositoryProviders
 import dev.taxilane.domain.model.RepositoryProvisioning
+import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.model.WorktreeError
+import dev.taxilane.domain.model.WorktreeStatus
+import dev.taxilane.domain.usecase.MergeLookup
 import dev.taxilane.domain.usecase.WorktreeEnvironmentCache
 import java.time.Duration
 import java.time.Instant
@@ -68,6 +80,36 @@ class TaxilaneEngineTest {
     private fun provisioning(providers: RepositoryProviders) = FakeRepositoryProvisioningSource(
         mapOf(repository to RepositoryProvisioning(providers = providers), task to RepositoryProvisioning(providers = providers)),
     )
+
+    @Test
+    fun `an orphaned AVD is told from the one a listed worktree's emulator still runs`() = runTest {
+        val gone = "/home/dev/projects/worktrees/TASK-1"
+        val sdk = FakeAndroidSdk(states = mutableMapOf("emulator-5556" to EmulatorState.RUNNING))
+        val copy = sdk.cloneAvd("Pixel", repository, gone)
+        sdk.runningAvds["emulator-5556"] = copy
+        val store = FakeEnvironmentStateStore()
+        val git = object : ScriptedShellCommandExecutor() {
+            override suspend fun respond(command: List<String>, workingDirectory: String?) =
+                FakeShellCommandExecutor.success(command, if ("list" in command) "worktree $repository\nbranch refs/heads/main\n\nworktree $task\nbranch refs/heads/x\n" else "$admin\n$common\n")
+        }
+        val engine = fakeEngine(
+            fakeEnginePorts(
+                executor = git,
+                fileManager = InMemoryFileManager().apply { writeText("$repository/README.md", "") },
+                projectRepository = FakeProjectRepository(listOf(Project("p", "Main repo", config))),
+                provisioningSource = provisioning(RepositoryProviders(emulator = EmulatorProvider())),
+                environmentStateStore = store,
+                androidSdk = sdk,
+            ),
+        )
+        val orphans = engine.deleteOrphanedAvds.orphans(config).getOrThrow()
+        assertEquals(listOf(OwnedAvd(copy, gone)), orphans)
+        assertEquals(RunningOrphans(abandoned = mapOf("emulator-5556" to copy)), engine.deleteOrphanedAvds.running(config, orphans).getOrThrow())
+
+        store.portsByAdminDirectory[admin] = mapOf("emulator" to 5556)
+
+        assertEquals(RunningOrphans(inUse = mapOf("emulator-5556" to copy)), engine.deleteOrphanedAvds.running(config, orphans).getOrThrow())
+    }
 
     @Test
     fun `the engine tells a Mac host from the DerivedData source`() {
@@ -115,6 +157,18 @@ class TaxilaneEngineTest {
 
         assertTrue(engine.readHeadlessApp(task).isSuccess)
         assertTrue(gitExecutor.commands.isNotEmpty())
+    }
+
+    @Test
+    fun `every engine of a project shares what GitHub was asked`() = runTest {
+        val gitHub = FakeGitHubClient(merged = { null })
+        val executor = FakeShellCommandExecutor { FakeShellCommandExecutor.success(it, if (it[1] == "rev-parse") "a\nb\n" else "origin\n") }
+        val engine = fakeEngine(fakeEnginePorts(executor = executor, gitHub = gitHub))
+        val lookup = MergeLookup(Worktree(task, "feature/TASK-123"), WorktreeStatus(0, null, Divergence(1, 1), null), MainBranch("develop", "develop"), null)
+
+        repeat(2) { assertFalse(engine.project(config).recordMergedPullRequest(lookup).getOrThrow()) }
+
+        assertEquals(1, gitHub.mergedLookups.size)
     }
 
     @Test
