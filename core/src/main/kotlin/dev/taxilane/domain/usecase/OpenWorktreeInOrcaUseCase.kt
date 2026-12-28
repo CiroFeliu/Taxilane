@@ -46,13 +46,16 @@ class OpenWorktreeInOrcaUseCase(
         val udid = runSuspendCatching { devices.runningSimulator(config, worktreePath) }.getOrNull()
         val physical = runSuspendCatching { devices.heldPhysicalDevice(worktreePath) }.getOrNull()
         return when {
-            udid != null && (serial != null || physical != null) -> ShownDevices(skipped = true)
+            udid != null && (serial != null || physical != null) && !keepsReplacedSimulator() -> ShownDevices(skipped = true)
             physical != null -> ShownDevices(physicalDevice = attached(workspace, physical))
             serial != null -> ShownDevices(emulator = attached(workspace, serial))
             udid != null -> ShownDevices(simulator = attached(workspace, udid))
             else -> ShownDevices()
         }
     }
+
+    private suspend fun keepsReplacedSimulator(): Boolean =
+        runSuspendCatching { orca.status().keepsReplacedSimulator }.getOrDefault(false)
 
     private suspend fun attached(workspace: OrcaWorkspace, device: String): String? =
         runSuspendCatching { orca.attachEmulator(workspace, device, focus = false) }.map { device }.getOrNull()

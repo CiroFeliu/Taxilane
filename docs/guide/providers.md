@@ -223,7 +223,7 @@ tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimu
 If you'd rather not touch the repository, `taxilane simulator gradle-init install` (or the button in the project configuration) installs a Gradle init script that does the same for every project on this machine, after asking. Once installed, the project configuration offers to uninstall it, like `taxilane simulator gradle-init uninstall`.
 
 - The project configuration also chooses the device type and runtime per machine.
-- When the worktree is open in Orca, starting its simulator also shows it in Orca's emulator view, unless the worktree's emulator is running too; see [Orca](../agents.md#orca).
+- When the worktree is open in Orca, starting its simulator also shows it in Orca's emulator view, unless the worktree's emulator is running too and Orca is older than 1.4.305; see [Orca](../agents.md#orca).
 - "Clean up" (or `taxilane clean --delete-simulators`) deletes the simulators of removed worktrees and Taxilane simulators whose worktree is gone.
 
 ### Simulator storage
@@ -245,7 +245,7 @@ Some bugs only show on real hardware: a manufacturer's skin, the camera, Bluetoo
 - **One worktree at a time.** A worktree holds at most one Android and one iOS device, with the same lease as emulators and simulators: renewed while its agent works, and taken over by another worktree only after it expires. Agents wait for a busy or unplugged device with `--wait`, in line per platform across every repository. A held device that gets unplugged stays with its holder; plugging it back in, by USB or Wi-Fi, resumes its work.
 - **Explicit.** The agent gets the device in `TAXILANE_ANDROID_DEVICE_SERIAL` or `TAXILANE_IOS_DEVICE_UDID` and passes it explicitly (`adb -s "$TAXILANE_ANDROID_DEVICE_SERIAL"`, `xcodebuild -destination "id=$TAXILANE_IOS_DEVICE_UDID"`). `ANDROID_SERIAL` and `IOS_SIMULATOR_UDID` keep pointing to the worktree's emulator and simulator, so nothing reaches a phone by accident. A Wi-Fi serial changes when the device reconnects: `taxilane device status` prints the current one.
 - **Releasing changes nothing on the device**: the app stays installed and its data stays. Removing a worktree releases its devices.
-- **Orca.** Acquiring an Android device in a worktree open in Orca shows it in the worktree's emulator view, and opening a worktree that holds one shows it instead of its emulator, unless the worktree's simulator is booted. Orca can't show a physical iPhone yet.
+- **Orca.** Acquiring an Android device in a worktree open in Orca shows it in the worktree's emulator view, and opening a worktree that holds one shows it instead of its emulator and of its simulator, unless the worktree's simulator is booted and Orca is older than 1.4.305. Orca can't show a physical iPhone yet.
 - **Cost.** `adb devices` runs only when something needs the devices, once every 2 seconds at most, shared with the emulator states, and `getprop` once per connection. The desktop app doesn't look for devices on machines with no recorded device and no project declaring the emulator or iOS simulator provider.
 
 ## Driving devices with agent-device

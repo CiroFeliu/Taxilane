@@ -4,7 +4,21 @@ const val ORCA_START_SECONDS = 30
 
 const val ORCA_MINIMUM_VERSION = "1.4.243"
 
-data class OrcaStatus(val running: Boolean, val version: String? = null)
+const val ORCA_KEEPS_SIMULATOR_VERSION = "1.4.305"
+
+data class OrcaStatus(val running: Boolean, val version: String? = null) {
+    val keepsReplacedSimulator: Boolean get() = version != null && !isOlderOrcaVersion(version, ORCA_KEEPS_SIMULATOR_VERSION)
+}
+
+fun isOlderOrcaVersion(version: String, minimum: String): Boolean {
+    val parts = version.split('.', '-').map { it.toIntOrNull() ?: 0 }
+    val required = minimum.split('.').map { it.toInt() }
+    for (index in required.indices) {
+        val part = parts.getOrNull(index) ?: 0
+        if (part != required[index]) return part < required[index]
+    }
+    return false
+}
 
 data class OrcaRepo(val id: String, val path: String, val externalWorktreeVisibility: String? = null)
 

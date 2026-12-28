@@ -368,7 +368,7 @@ When none of a workspace's Orca terminals reports an agent, opening it in Orca S
 - **THEN** that terminal is focused and no other agent is started
 
 ### Requirement: Show a started emulator in Orca's emulator view
-When Taxilane starts a worktree's emulator, from the command line or the desktop app, and that worktree is open in a running Orca with at least one terminal, Taxilane SHALL show the emulator in the worktree's emulator view in Orca, with that emulator selected, unless the worktree's iOS simulator is running too. It SHALL do so whether the start launched the emulator or found it already running.
+When Taxilane starts a worktree's emulator, from the command line or the desktop app, and that worktree is open in a running Orca with at least one terminal, Taxilane SHALL show the emulator in the worktree's emulator view in Orca, with that emulator selected, unless the worktree's iOS simulator is running too and the running Orca is older than 1.4.305. It SHALL do so whether the start launched the emulator or found it already running.
 
 #### Scenario: Worktree open in Orca
 - **WHEN** the user runs `taxilane emulator start` in a worktree that Orca lists with a terminal, and its emulator `emulator-5556` boots
@@ -381,6 +381,10 @@ When Taxilane starts a worktree's emulator, from the command line or the desktop
 #### Scenario: Started from the desktop app
 - **WHEN** the user starts a worktree's emulator from its detail or from the machine view's Android emulators, and Orca lists that worktree
 - **THEN** the emulator is shown in that worktree's emulator view in Orca
+
+#### Scenario: Started from the desktop app while the simulator runs
+- **WHEN** the user starts from the desktop app the emulator of a worktree that Orca 1.4.305 lists with a terminal and whose simulator is booted
+- **THEN** the emulator is shown in Orca and the simulator stays booted
 
 #### Scenario: Another worktree is active in Orca
 - **WHEN** the emulator starts while Orca shows a different worktree
@@ -417,7 +421,7 @@ Showing an emulator in Orca SHALL be best effort: Taxilane SHALL NOT start Orca 
 - **THEN** the JSON has `"orcaView": "not-open"`
 
 ### Requirement: Show the running emulator when opening a worktree in Orca
-Opening a worktree in Orca, from the command line, the desktop app or a group, SHALL show the worktree's running emulator or booted simulator in its emulator view, when its repository declares that device's provider, after the agent's terminal is started or focused and without taking the focus from it. When both run it SHALL show neither. It SHALL NOT start a stopped device, and failing to show one SHALL NOT fail the open.
+Opening a worktree in Orca, from the command line, the desktop app or a group, SHALL show the worktree's running emulator or booted simulator in its emulator view, when its repository declares that device's provider, after the agent's terminal is started or focused and without taking the focus from it. When both run it SHALL show the emulator, or neither when the running Orca is older than 1.4.305. It SHALL NOT start a stopped device, and failing to show one SHALL NOT fail the open.
 
 #### Scenario: Emulator running
 - **WHEN** the user opens in Orca a worktree whose emulator `emulator-5556` is running
@@ -478,10 +482,10 @@ When Taxilane starts a worktree's iOS simulator, from the command line or the de
 - **THEN** the start still succeeds and the simulator stays booted
 
 ### Requirement: Leave a held physical device in Orca's view when the simulator starts
-When Taxilane starts the simulator of a worktree that holds a connected Android physical device, from the command line or the desktop app, it SHALL NOT show the simulator in Orca, as when the worktree's emulator is running.
+When the running Orca is older than 1.4.305 and Taxilane starts the simulator of a worktree that holds a connected Android physical device, from the command line or the desktop app, it SHALL NOT show the simulator in Orca, as when the worktree's emulator is running.
 
 #### Scenario: Phone held
-- **WHEN** the user starts, from the command line or the desktop app, the simulator of a worktree that Orca lists and that holds the connected Pixel 8
+- **WHEN** the user starts, from the command line or the desktop app, the simulator of a worktree that Orca 1.4.304 lists and that holds the connected Pixel 8
 - **THEN** the simulator boots and Orca's emulator view is left as it was
 
 ### Requirement: Report whether the simulator was shown in Orca
@@ -499,28 +503,56 @@ When Taxilane starts the simulator of a worktree that holds a connected Android 
 - **WHEN** the user runs `taxilane simulator start --json` and the worktree isn't open in Orca
 - **THEN** the JSON has `"orcaView": "not-open"`
 
-#### Scenario: Phone held
-- **WHEN** the user runs `taxilane simulator start --json` in a worktree that Orca lists and that holds the connected Pixel 8
-- **THEN** standard error says the simulator wasn't shown because the worktree's emulator is running too or it holds a physical device, and the JSON has `"orcaView": "skipped"`
+#### Scenario: Phone held on an older Orca
+- **WHEN** the user runs `taxilane simulator start --json` in a worktree that Orca 1.4.304 lists and that holds the connected Pixel 8
+- **THEN** standard error says the simulator wasn't shown because the worktree's emulator is running too or it holds a physical device, and that Orca 1.4.305 or newer shows it, and the JSON has `"orcaView": "skipped"`
 
-### Requirement: Show neither device when both run
-Orca's emulator view shows one device per worktree, and some versions shut down the iOS simulator it was showing when another device is shown there. So, when a worktree's emulator and its simulator are both running, Taxilane SHALL NOT show either of them in Orca: not after starting one of them, and not when opening the worktree in Orca. The start and the open SHALL still succeed, and the command line SHALL say why nothing was shown.
+#### Scenario: Phone held
+- **WHEN** the user runs `taxilane simulator start --json` in a worktree that Orca 1.4.305 lists with a terminal and that holds the connected Pixel 8
+- **THEN** standard error says the simulator is shown in Orca's emulator view, and the JSON has `"orcaView": "shown"`
+
+### Requirement: Show one device when a worktree has its simulator and another device
+Orca shows one device per worktree, and versions older than 1.4.305 shut down the simulator it replaces. When a worktree's simulator is booted beside a running emulator or a held Android physical device, Taxilane SHALL show one of them on Orca 1.4.305 or newer: the one just started or acquired, or, when opening, the physical device, else the emulator. On an older Orca, or when its version can't be read, it SHALL show neither, and the command line SHALL say why.
 
 #### Scenario: Emulator started while the simulator runs
-- **WHEN** the user runs `taxilane emulator start` in a worktree that Orca lists and whose simulator is booted
-- **THEN** the emulator starts, nothing is shown in Orca, the simulator stays booted, standard error says the emulator wasn't shown because the worktree's simulator is running too, and `--json` reports `"orcaView": "skipped"`
+- **WHEN** the user runs `taxilane emulator start` in a worktree that Orca 1.4.305 lists with a terminal and whose simulator is booted
+- **THEN** the emulator starts and is shown in Orca, the simulator stays booted, standard error says the emulator is shown, and `--json` reports `"orcaView": "shown"`
 
 #### Scenario: Simulator started while the emulator runs
-- **WHEN** the user runs `taxilane simulator start` in a worktree that Orca lists and whose emulator is running
-- **THEN** the simulator boots, nothing is shown in Orca, standard error says the simulator wasn't shown because the worktree's emulator is running too, and `--json` reports `"orcaView": "skipped"`
+- **WHEN** the user runs `taxilane simulator start` in a worktree that Orca 1.4.305 lists with a terminal and whose emulator is running
+- **THEN** the simulator boots and is shown in Orca, the emulator keeps running, and `--json` reports `"orcaView": "shown"`
+
+#### Scenario: Simulator started while a phone is held
+- **WHEN** the user starts, from the command line or the desktop app, the simulator of a worktree that Orca 1.4.305 lists with a terminal and that holds the connected Pixel 8
+- **THEN** the simulator boots and is shown in Orca, and the Pixel 8 stays connected and held
 
 #### Scenario: Opened with both running
-- **WHEN** the user opens in Orca a worktree whose emulator and simulator are both running
+- **WHEN** the user opens in Orca 1.4.305 a worktree whose emulator `emulator-5556` and simulator are both running
+- **THEN** the worktree opens, its emulator view shows `emulator-5556`, the simulator stays booted, nothing is said about devices that weren't shown, and `taxilane open TASK-123 --orca --json` has `"emulator": "emulator-5556"`, `"simulator": null` and `"devicesSkipped": false`
+
+#### Scenario: Opened with the simulator, the emulator and a phone
+- **WHEN** the user opens in Orca 1.4.305 a worktree whose emulator and simulator are running and which holds the connected Pixel 8
+- **THEN** its emulator view shows the Pixel 8, and the emulator and the simulator keep running
+
+#### Scenario: Emulator started on an older Orca
+- **WHEN** the user runs `taxilane emulator start` in a worktree that Orca 1.4.304 lists and whose simulator is booted
+- **THEN** the emulator starts, nothing is shown in Orca, the simulator stays booted, standard error says the emulator wasn't shown because the worktree's simulator is running too and this Orca would shut it down, and that Orca 1.4.305 or newer shows it, and `--json` reports `"orcaView": "skipped"`
+
+#### Scenario: Simulator started on an older Orca
+- **WHEN** the user runs `taxilane simulator start` in a worktree that Orca 1.4.304 lists and whose emulator is running
+- **THEN** the simulator boots, nothing is shown in Orca, standard error says the simulator wasn't shown and why, and `--json` reports `"orcaView": "skipped"`
+
+#### Scenario: Opened on an older Orca
+- **WHEN** the user opens in Orca 1.4.304 a worktree whose emulator and simulator are both running
 - **THEN** the worktree opens, no device is shown in its emulator view, the command line says why, and `taxilane open TASK-123 --orca --json` has `"emulator": null`, `"simulator": null` and `"devicesSkipped": true`
+
+#### Scenario: Version unknown
+- **WHEN** Orca's status gives no version, or can't be read when the worktree opens, and the worktree's emulator and simulator are both running
+- **THEN** neither device is shown, as on an older Orca
 
 #### Scenario: Only one device running
 - **WHEN** a worktree whose repository declares both providers has only its simulator booted
-- **THEN** the simulator is shown in Orca as if the repository declared only the simulator provider
+- **THEN** the simulator is shown in Orca as if the repository declared only the simulator provider, on any Orca version
 
 ### Requirement: Stopping the simulator needs nothing from Orca
 Stopping or releasing a worktree's simulator SHALL NOT run any Orca command. Orca's stream of that simulator ends when the simulator shuts down, and starting the simulator again SHALL show it live in the same view.
@@ -534,15 +566,19 @@ Stopping or releasing a worktree's simulator SHALL NOT run any Orca command. Orc
 - **THEN** Orca's emulator view shows it live again
 
 ### Requirement: Show an acquired Android physical device in Orca's emulator view
-When a worktree acquires an Android physical device that is connected, and the worktree is open in a running Orca with at least one terminal, Taxilane SHALL show that device in the worktree's emulator view in Orca, with it selected, unless the worktree's iOS simulator is booted. It SHALL be best effort, as for the emulator: it never starts Orca, and a failure never fails the acquisition nor changes the device.
+When a worktree acquires an Android physical device that is connected, and the worktree is open in a running Orca with at least one terminal, Taxilane SHALL show that device in the worktree's emulator view in Orca, with it selected, unless the worktree's iOS simulator is booted and the running Orca is older than 1.4.305. It SHALL be best effort, as for the emulator: it never starts Orca, and a failure never fails the acquisition nor changes the device.
 
 #### Scenario: Worktree open in Orca
 - **WHEN** an agent runs `taxilane device acquire --android` in a worktree that Orca lists with a terminal, and gets the Pixel 8
 - **THEN** the worktree's emulator view in Orca shows the Pixel 8 with live video
 
 #### Scenario: Simulator booted
-- **WHEN** the worktree's simulator is booted and it acquires the Pixel 8
-- **THEN** nothing is shown in Orca and the simulator stays booted
+- **WHEN** the worktree's simulator is booted, Orca 1.4.305 lists the worktree with a terminal and it acquires the Pixel 8
+- **THEN** the Pixel 8 is shown in Orca, the simulator stays booted, and `--json` reports `"orcaView": "shown"`
+
+#### Scenario: Simulator booted on an older Orca
+- **WHEN** the worktree's simulator is booted, Orca 1.4.304 lists the worktree and it acquires the Pixel 8
+- **THEN** nothing is shown in Orca, the simulator stays booted, standard error says the Pixel 8 wasn't shown because the worktree's simulator is booted and this Orca would shut it down, and that Orca 1.4.305 or newer shows it, and `--json` reports `"orcaView": "skipped"`
 
 #### Scenario: Orca closed
 - **WHEN** the worktree acquires the Pixel 8 while Orca isn't running
@@ -560,7 +596,7 @@ When a worktree acquires an Android physical device that is connected, and the w
 - **THEN** standard error says the device couldn't be shown in Orca, with that message, and the command exits with code 0
 
 ### Requirement: Show the held physical device when opening a worktree in Orca
-Opening a worktree in Orca SHALL show the connected Android physical device the worktree holds in its emulator view, in place of its running emulator, unless its simulator is booted. It SHALL NOT acquire a device, and failing to show it SHALL NOT fail the open. `taxilane open --orca --json` SHALL report it as `physicalDevice`, `null` when none was shown.
+Opening a worktree in Orca SHALL show the connected Android physical device the worktree holds in its emulator view, in place of its running emulator and of its booted simulator, unless its simulator is booted and the running Orca is older than 1.4.305. It SHALL NOT acquire a device, and failing to show it SHALL NOT fail the open. `taxilane open --orca --json` SHALL report it as `physicalDevice`, `null` when none was shown.
 
 #### Scenario: Holds the Pixel 8
 - **WHEN** the user opens in Orca a worktree that holds the connected Pixel 8 and whose emulator is stopped
@@ -575,7 +611,11 @@ Opening a worktree in Orca SHALL show the connected Android physical device the 
 - **THEN** Orca's emulator view shows the Pixel 8, as when the worktree is opened from the command line
 
 #### Scenario: Opened from the desktop app with the simulator booted
-- **WHEN** the user picks "Open in Orca" in the desktop app on a worktree that holds the connected Pixel 8 and whose simulator is booted
+- **WHEN** the user opens in Orca 1.4.305, from the desktop app or the command line, a worktree that holds the connected Pixel 8 and whose simulator is booted
+- **THEN** Orca's emulator view shows the Pixel 8, the simulator stays booted, and `--json` has `"physicalDevice"` with its serial, `"simulator": null` and `"devicesSkipped": false`
+
+#### Scenario: Simulator booted on an older Orca
+- **WHEN** the user picks "Open in Orca" in the desktop app, with Orca 1.4.304, on a worktree that holds the connected Pixel 8 and whose simulator is booted
 - **THEN** the worktree opens, neither device is shown in Orca's emulator view and the simulator stays booted, as when the worktree is opened from the command line
 
 ### Requirement: Show each member's held physical device when opening a group in Orca
@@ -594,7 +634,11 @@ Opening a multirepo group in Orca, from the command line or the desktop app, SHA
 - **THEN** the Pixel 8 is shown, the emulator keeps running, and `app`'s entry has `"emulator": null`
 
 #### Scenario: Phone and booted simulator
-- **WHEN** `app`'s worktree holds the connected Pixel 8 and its simulator is booted
+- **WHEN** `app`'s worktree holds the connected Pixel 8, its simulator is booted and the running Orca is 1.4.305
+- **THEN** the Pixel 8 is shown in `app`'s worktree, the simulator stays booted, and its entry has `"physicalDevice"` with the Pixel 8's serial and `"devicesSkipped": false`
+
+#### Scenario: Phone and booted simulator on an older Orca
+- **WHEN** `app`'s worktree holds the connected Pixel 8, its simulator is booted and the running Orca is 1.4.304
 - **THEN** `app`'s worktree opens with neither device shown, the simulator stays booted, and its entry has `"devicesSkipped": true`
 
 #### Scenario: Opened from the desktop app
@@ -738,14 +782,14 @@ Orca only adds the emulator's tab to a worktree that already has a tab. So, when
 - **THEN** the device is shown in the worktree's emulator view and reported as `shown`
 
 ### Requirement: Say why opening in Orca showed no device
-When opening a worktree in Orca shows none of its devices, because its simulator is booted and it also has a running emulator or holds a connected Android physical device, the command line and the desktop app SHALL say that its devices weren't shown and why. The text SHALL be true for either device, SHALL NOT claim that Orca's view is empty, since it may still show a device from before, and the app's SHALL be in the app's language.
+When opening a worktree in Orca shows none of its devices, because the running Orca is older than 1.4.305 and its simulator is booted beside a running emulator or a held Android physical device, the command line and the desktop app SHALL say that its devices weren't shown, why, and that Orca 1.4.305 or newer shows one of them. The text SHALL be true for either device, SHALL NOT claim that Orca's view is empty, and the app's SHALL be in the app's language.
 
 #### Scenario: Opened with the simulator booted and a phone held
-- **WHEN** the user runs `taxilane open TASK-123 --orca` for a worktree whose simulator is booted, whose emulator is stopped and which holds the connected Pixel 8
-- **THEN** the worktree opens, no device is shown, and standard error says its devices weren't shown because its simulator is booted alongside a running emulator or a held physical device, and Orca shows one device per worktree
+- **WHEN** the user runs `taxilane open TASK-123 --orca`, with Orca 1.4.304, for a worktree whose simulator is booted, whose emulator is stopped and which holds the connected Pixel 8
+- **THEN** the worktree opens, no device is shown, and standard error says its devices weren't shown because its simulator is booted alongside a running emulator or a held physical device, that an Orca older than 1.4.305 would shut the simulator down to show another device, and that Orca 1.4.305 or newer shows one of them
 
 #### Scenario: Opened from the desktop app
-- **WHEN** the user picks "Open in Orca" in the desktop app on a worktree whose simulator is booted and whose emulator runs, or which holds the connected Pixel 8
+- **WHEN** the user picks "Open in Orca" in the desktop app, with Orca 1.4.304, on a worktree whose simulator is booted and whose emulator runs, or which holds the connected Pixel 8
 - **THEN** the message that says the worktree opened also says, in the app's language, that its devices weren't shown and why
 
 #### Scenario: Group opened from the desktop app
@@ -757,5 +801,5 @@ When opening a worktree in Orca shows none of its devices, because its simulator
 - **THEN** the dialog says so next to `app`
 
 #### Scenario: Opened without skipped devices
-- **WHEN** the user opens in Orca a worktree with at most its simulator booted, or with no simulator booted
+- **WHEN** the user opens in Orca a worktree with at most its simulator booted, or with no simulator booted, or with two devices on Orca 1.4.305 or newer
 - **THEN** neither the command line nor the app mentions devices that weren't shown
