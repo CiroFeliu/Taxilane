@@ -14,12 +14,8 @@ import dev.taxilane.ui.i18n.Strings
 internal suspend fun List<ProjectWorktrees>.cleanUp(options: CleanupOptions, only: Set<String>?): WorktreeSuccess.CleanedUp? {
     forEach { it.cleanupAgents.dismissKeptGroup() }
     if (only != null) forEach { it.rereadStatuses(only) }
-    val detections = map { it to it.detectForCleanup() }
+    val detections = map { holder -> holder to holder.detectForCleanup().also(holder::recordChecked) }
     if (detections.any { (_, detection) -> detection.scanTimedOut }) return null
-    detections.forEach { (holder, detection) ->
-        holder.cleanupAgents.record(detection)
-        detection.reported?.let(holder::applyAgents)
-    }
     val kept = if (only == null) null else firstNotNullOfOrNull { it.keptOf(only) }
     if (kept != null) {
         detections.forEach { (holder, detection) -> holder.cleanupAgents.showNoticeWhenFailed(detection) }
@@ -31,6 +27,12 @@ internal suspend fun List<ProjectWorktrees>.cleanUp(options: CleanupOptions, onl
         keptLate?.let { holder.cleanupAgents.showKeptGroup(it.copy(othersRemoved = true)) }
         holder.cleanUp(options, only, detection)
     }.reduceOrNull { total, next -> total + next }
+}
+
+private fun ProjectWorktrees.recordChecked(detection: AgentDetection) {
+    if (detection.scanTimedOut) return
+    cleanupAgents.record(detection)
+    detection.reported?.let(::applyAgents)
 }
 
 private fun ProjectWorktrees.keptOf(group: Set<String>): KeptGroup? {
