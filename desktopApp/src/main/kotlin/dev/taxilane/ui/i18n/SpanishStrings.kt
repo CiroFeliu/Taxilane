@@ -32,6 +32,7 @@ import dev.taxilane.domain.usecase.GitFailureCause
 import dev.taxilane.domain.model.PodsInstallReason
 
 object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigrationStrings by SpanishLegacyMigrationStrings, UninstallStrings by SpanishUninstallStrings {
+    override val overlapTexts = SpanishOverlapStrings
     override val language = AppLanguage.SPANISH
     override val languageName = "Español"
 
@@ -486,6 +487,10 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
         "Simuladores cuyo worktree ya no existe, que también se borran: ${names.joinToString()}"
     override fun simulatorsDeleted(count: Int) = if (count == 1) "1 simulador borrado" else "$count simuladores borrados"
     override fun avdsDeleted(count: Int) = if (count == 1) "1 AVD de emulador borrado" else "$count AVD de emulador borrados"
+    override val alsoDeleteOrphanedAvds = "Borrar también las copias de AVD del emulador cuyo worktree ya no existe"
+    override fun orphanedAvds(names: List<String>) = "Parando antes el emulador que ejecute alguna: ${names.joinToString()}"
+    override fun worktreeAvdsKept(path: String, reason: String) = "Eliminado, pero se conservaron copias de AVD de «$path»: $reason"
+    override fun orphanedAvdsKept(reason: String) = "Se conservaron copias de AVD cuyo worktree ya no existe: $reason"
     override val emulatorSection = "Emulador de Android"
     override val emulatorSectionDescription =
         "Este repositorio da a cada worktree su propio emulador (ANDROID_SERIAL). Estos ajustes solo se aplican en esta máquina."

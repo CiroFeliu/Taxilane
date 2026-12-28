@@ -105,8 +105,8 @@ import dev.taxilane.ui.shell.HerdrAppPreferences
 import dev.taxilane.ui.shell.ToolsPreferences
 import dev.taxilane.domain.model.HerdrOpening
 import dev.taxilane.domain.model.ProjectConfig
-import dev.taxilane.domain.model.ProvisionDrift
 import dev.taxilane.domain.model.WorktreeEnvironment
+import dev.taxilane.domain.model.WorktreeOverlap
 import dev.taxilane.domain.model.SimulatorDevice
 import dev.taxilane.domain.model.SimulatorRuntime
 import dev.taxilane.domain.model.Worktree
@@ -137,7 +137,6 @@ import dev.taxilane.domain.usecase.MergeLookup
 import dev.taxilane.domain.usecase.MeasureWorktreeSizeUseCase
 import dev.taxilane.domain.usecase.ReadGitMetadataFingerprintUseCase
 import dev.taxilane.domain.usecase.ReadWorktreeStatusUseCase
-import dev.taxilane.domain.usecase.ProvisionResult
 import dev.taxilane.domain.usecase.ReleasedResources
 import dev.taxilane.domain.usecase.DeleteBranchUseCase
 import dev.taxilane.domain.usecase.RemoveWorktreeUseCase
@@ -191,6 +190,7 @@ class AppContainer(
     val files = TaxilaneFiles(hostEnvironment.home)
     private val settingsFile = JsonSettingsFile(files.settings)
     private val environmentCache = WorktreeEnvironmentCache()
+    private val endedOnExit = WorkEndedOnExit()
     private val hostPorts = system.enginePorts(hostEnvironment, files, settingsFile)
     val projectRepository = ReportingProjectRepository(hostPorts.projectRepository)
 
@@ -668,6 +668,7 @@ class AppContainer(
         resolveMainBranch = project.resolveMainBranch,
         resolveRecordedBases = { project.resolveRecordedBases() },
         readStatus = engine.readWorktreeStatus,
+        readOverlap = { worktrees -> endedOnExit.run { project.readOverlap(worktrees) } },
         recordMergedPullRequest = project.recordMergedPullRequest,
         cleanUp = project.cleanUp,
         detectAgents = { worktrees -> detectSessions(listOf(AgentSearch(config.agents.map { it.agentCommand }, worktrees))) },
@@ -688,6 +689,8 @@ class AppContainer(
             start = { worktreePath -> startEmulatorShownInOrca(config, worktreePath) },
             stop = { worktreePath -> stopEmulator(config, worktreePath) },
             stopSerials = { serials -> runCatching { stopEmulator.stopSerials(config, serials) } },
+            orphans = { withContext(Dispatchers.IO) { engine.deleteOrphanedAvds.orphans(config) } },
+            deleteOrphans = { chosen -> withContext(Dispatchers.IO) { engine.deleteOrphanedAvds(config, chosen) } },
             readRelease = { worktreePath -> readReleaseRecord(worktreePath, ResourceKind.EMULATOR) },
         ),
         headlessApp = HeadlessAppUseCases(
@@ -825,6 +828,7 @@ data class WorktreeUseCases(
     val resolveMainBranch: ResolveMainBranchUseCase,
     val resolveRecordedBases: suspend () -> Result<Map<String, MainBranch>> = { Result.success(emptyMap()) },
     val readStatus: ReadWorktreeStatusUseCase,
+    val readOverlap: suspend (List<Worktree>) -> Result<WorktreeOverlap> = { Result.success(WorktreeOverlap(emptyList(), emptyList())) },
     val recordMergedPullRequest: suspend (MergeLookup) -> Result<Boolean> = { Result.success(false) },
     val cleanUp: CleanUpWorktreesUseCase,
     val detectAgents: suspend (List<Worktree>) -> AgentDetection,
@@ -849,18 +853,6 @@ data class WorktreeUseCases(
     val headlessApp: HeadlessAppUseCases = HeadlessAppUseCases.NONE,
     val home: String = "",
 )
-
-class ProvisioningUseCases(
-    val check: suspend (String) -> Result<List<ProvisionDrift>>,
-    val provision: suspend (String) -> Result<ProvisionResult>,
-) {
-    companion object {
-        val NONE = ProvisioningUseCases(
-            check = { Result.success(emptyList()) },
-            provision = { Result.success(ProvisionResult(emptyList())) },
-        )
-    }
-}
 
 class ReleaseResourcesUseCases(
     val plan: suspend (Worktree, List<Worktree>) -> WorktreeResourcePlan,
@@ -936,24 +928,5 @@ data class HerdrAppUseCases(
 ) {
     companion object {
         val NONE = HerdrAppUseCases(open = { _, _, _ -> Result.failure(HerdrAppError.NotInstalled) })
-    }
-}
-
-data class EmulatorUseCases(
-    val declared: suspend () -> Boolean,
-    val readStates: suspend (List<Worktree>) -> Result<Map<String, WorktreeEmulator>>,
-    val start: suspend (String) -> Result<DeviceStart<WorktreeEmulator>>,
-    val stop: suspend (String) -> Result<WorktreeEmulator?>,
-    val stopSerials: suspend (List<String>) -> Result<List<WorktreeEmulator>>,
-    val readRelease: suspend (String) -> ReleaseRecord? = { null },
-) {
-    companion object {
-        val NONE = EmulatorUseCases(
-            declared = { false },
-            readStates = { Result.success(emptyMap()) },
-            start = { Result.failure(WorktreeError.EmulatorProviderNotDeclared) },
-            stop = { Result.success(null) },
-            stopSerials = { Result.success(emptyList()) },
-        )
     }
 }

@@ -83,7 +83,6 @@
     <ID>LongParameterList:TrimDerivedDataUseCase.kt:TrimDerivedDataUseCase$suspend operator fun invoke: Result&lt;DerivedDataTrim&gt;</ID>
     <ID>LongParameterList:VersionedJsonFile.kt:VersionedJsonFile</ID>
     <ID>LongParameterList:WaitInLine.kt:WaitInLine$suspend fun &lt;T, B : Any&gt; await: Waited&lt;T&gt;</ID>
-    <ID>LongParameterList:WorktreeAvdRemoval.kt:WorktreeAvdRemoval</ID>
     <ID>LongParameterList:WorktreeCreation.kt:internal suspend fun addWorktreeAndCopySecrets: Worktree</ID>
     <ID>LongParameterList:WorktreeCreation.kt:private suspend fun copySecretsOrRollback</ID>
     <ID>LongParameterList:WorktreeCreation.kt:private suspend fun recordBaseBranchOrRollback</ID>
@@ -269,8 +268,6 @@
     <ID>ReturnCount:WorktreeOverview.kt:fun activityDate: ActivityDate?</ID>
     <ID>ReturnCount:WorktreeOverview.kt:fun isInactive: Boolean</ID>
     <ID>ReturnCount:WorktreeOverview.kt:fun worktreeActivity: Activity</ID>
-    <ID>SpreadOperator:ReadWorktreeOverlapUseCase.kt:ReadWorktreeOverlapUseCase$(worktree, "diff", "--name-only", "--no-renames", "-z", mergeBase.stdout.trim(), *pathspecs.toTypedArray())</ID>
-    <ID>SpreadOperator:ReadWorktreeOverlapUseCase.kt:ReadWorktreeOverlapUseCase$(worktree, "ls-files", "--others", "--exclude-standard", "-z", *pathspecs.toTypedArray())</ID>
     <ID>SwallowedException:AdbPhysicalDevices.kt:AdbPhysicalDevices$error: CommandExecutionException.TimedOut</ID>
     <ID>SwallowedException:AvdFolders.kt:AvdFolders$error: CommandExecutionException</ID>
     <ID>SwallowedException:AvdFolders.kt:AvdFolders$error: IOException</ID>

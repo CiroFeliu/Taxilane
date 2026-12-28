@@ -62,11 +62,12 @@ private fun baseProperty(status: WorktreeStatus, mainBranchName: String?, string
     }
 }
 
-fun statusSummary(status: WorktreeStatus, strings: Strings): String? =
+fun statusSummary(status: WorktreeStatus, strings: Strings, sharedFiles: Int = 0): String? =
     listOfNotNull(
         status.uncommittedChanges.takeIf { it > 0 }?.let(strings::uncommittedChanges),
         status.upstream?.ahead?.takeIf { it > 0 }?.let { "↑$it" },
         strings.notPushedLabel.takeIf { status.isUnpushedBranch },
+        sharedFiles.takeIf { it > 0 }?.let(strings.overlapTexts::fileCount),
     ).joinToString(" · ").ifEmpty { null }
 
 fun statusSectionState(state: WorktreeStatusState?, strings: Strings): SectionState = when (state) {

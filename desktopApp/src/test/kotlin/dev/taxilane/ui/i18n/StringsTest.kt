@@ -1,5 +1,7 @@
 package dev.taxilane.ui.i18n
 
+import dev.taxilane.domain.model.AvdProblem
+import dev.taxilane.domain.model.AvdFailure
 import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.model.AppLanguage
 import dev.taxilane.domain.model.AgentStateSource
@@ -243,6 +245,13 @@ class StringsTest {
         WorktreeError.EmulatorExitedEarly("emulator-5556", "PANIC: Broken AVD system path"),
         WorktreeError.EmulatorUnresponsive("emulator-5556", 180),
         WorktreeError.EmulatorDidNotExit("emulator-5556", 5556),
+        AvdFailure(AvdProblem.CloneFailed("Pixel", "full")),
+        AvdFailure(AvdProblem.FolderMissing("Pixel", "/avd/Pixel.avd")),
+        AvdFailure(AvdProblem.DeleteFailed("Pixel", "busy")),
+        AvdFailure(AvdProblem.ListFailed("/repo", "denied")),
+        AvdFailure(AvdProblem.EmulatorNotStopped("emulator-5554", "gone")),
+        AvdFailure(AvdProblem.EmulatorUnidentified("emulator-5554")),
+        AvdFailure(AvdProblem.StillInUse("Pixel", "emulator-5554")),
         WorktreeError.AndroidToolFailed(listOf("adb", "devices"), 1, "adb: device offline"),
         WorktreeError.NoIosRuntime,
         WorktreeError.SimulatorBootTimeout("Taxilane · main-repo · TASK-123", 120),

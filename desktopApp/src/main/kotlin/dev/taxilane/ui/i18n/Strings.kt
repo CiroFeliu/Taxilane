@@ -31,6 +31,7 @@ import dev.taxilane.domain.usecase.GitFailureCause
 import dev.taxilane.domain.model.PodsInstallReason
 
 interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
+    val overlapTexts: OverlapStrings
     val language: AppLanguage
     val languageName: String
 
@@ -404,6 +405,10 @@ interface Strings : XcodeStrings, LegacyMigrationStrings, UninstallStrings {
     fun orphanedSimulators(names: List<String>): String
     fun simulatorsDeleted(count: Int): String
     fun avdsDeleted(count: Int): String
+    val alsoDeleteOrphanedAvds: String
+    fun orphanedAvds(names: List<String>): String
+    fun worktreeAvdsKept(path: String, reason: String): String
+    fun orphanedAvdsKept(reason: String): String
     val emulatorSection: String
     val emulatorSectionDescription: String
     val emulatorAvdLabel: String

@@ -527,6 +527,7 @@ private fun WorktreeRowFor(
             desktopTurn = board.desktopTurn.rowTurn(worktree.path),
             headlessApp = holder.headlessApps[worktree.path],
             agentsReadAt = holder.agentsReadAt,
+            overlap = overlapMark(holder.overlaps.sharedOf(worktree.path), strings),
         ),
         selected = board.selected == ref,
         isCopied = holder.copiedWorktreePath == worktree.path,

@@ -45,7 +45,7 @@ class StartWorktreeEmulatorUseCase(
         val process = if (current == null) {
             val chosen = chooseAvd(avd, config.emulator, provider.preferredAvd, sdk.listAvds(location))
                 ?: throw WorktreeError.NoAvdAvailable
-            val clone = sdk.cloneAvd(chosen, worktreePath)
+            val clone = sdk.cloneAvd(chosen, config.baseRepositoryPath, worktreePath)
             sdk.startEmulator(location, clone, port, noWindow ?: config.emulator.noWindow, audio ?: provider.audio)
         } else {
             null

@@ -2010,6 +2010,16 @@ class MultirepoCommandsTest {
     }
 
     @Test
+    fun `clean in the multirepo folder says that pruning AVDs works inside a repository`() {
+        groupTask1(merged = true)
+
+        assertEquals(0, cli().run(listOf("clean", "--yes", "--prune-avds")), err.toString())
+
+        assertTrue(err.contains("--prune-avds only works inside a repository"), err.toString())
+        assertTrue(out.contains("removed $worktreesRoot"), out.toString())
+    }
+
+    @Test
     fun `session start in a worktree outside any group adds no group context`() {
         with(git) { docs.worktree("$worktreesRoot/docs/notes", "feature/NOTES") }
 

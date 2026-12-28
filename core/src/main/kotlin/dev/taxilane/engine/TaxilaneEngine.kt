@@ -26,11 +26,13 @@ import dev.taxilane.domain.usecase.CheckGradleBuildCacheUseCase
 import dev.taxilane.domain.usecase.CloseOrcaTerminalsUseCase
 import dev.taxilane.domain.usecase.ConfigureMultirepoUseCase
 import dev.taxilane.domain.usecase.CreateGroupUseCase
+import dev.taxilane.domain.usecase.DeleteOrphanedAvdsUseCase
 import dev.taxilane.domain.usecase.DeleteOrphanedDerivedDataUseCase
 import dev.taxilane.domain.usecase.DeleteUnusedSwiftBuildsUseCase
 import dev.taxilane.domain.usecase.DeleteSimulatorRuntimeUseCase
 import dev.taxilane.domain.usecase.DeleteSimulatorsUseCase
 import dev.taxilane.domain.usecase.DeleteUnavailableDevicesUseCase
+import dev.taxilane.domain.usecase.EmulatorShutdown
 import dev.taxilane.domain.usecase.DesktopTurnLedger
 import dev.taxilane.domain.usecase.DetectMobileSecretsUseCase
 import dev.taxilane.domain.usecase.DetectGroupsUseCase
@@ -96,6 +98,7 @@ import dev.taxilane.domain.usecase.StopWorktreeSimulatorUseCase
 import dev.taxilane.domain.usecase.TakeDownComposeProjectsUseCase
 import dev.taxilane.domain.usecase.TrimDerivedDataUseCase
 import dev.taxilane.domain.usecase.TrimGradleDaemonsUseCase
+import dev.taxilane.domain.usecase.WorktreeLookup
 import dev.taxilane.domain.usecase.WriteEnvironmentFileUseCase
 import dev.taxilane.domain.usecase.effectiveGradleJvmArgs
 import dev.taxilane.domain.model.sameDirectory
@@ -211,7 +214,19 @@ class TaxilaneEngine(
     val startEmulator = StartWorktreeEmulatorUseCase(provisioningSource, resolveEnvironment, acquireResource, ports.androidSdk)
     val stopEmulator = StopWorktreeEmulatorUseCase(provisioningSource, resolveEnvironment, ports.androidSdk)
     val readEmulatorStates = ReadEmulatorStatesUseCase(provisioningSource, resolveEnvironment, ports.androidSdk)
-    val removeWorktreeAvds = WorktreeAvdRemoval(provisioningSource, ports.androidSdk, resolveEnvironment, stopEmulator)
+    private val shutDownEmulator = EmulatorShutdown(ports.androidSdk)
+    val removeWorktreeAvds = WorktreeAvdRemoval(provisioningSource, ports.androidSdk, resolveEnvironment, shutDownEmulator)
+    val deleteOrphanedAvds = DeleteOrphanedAvdsUseCase(
+        provisioningSource,
+        ports.androidSdk,
+        fileManager,
+        shutDownEmulator,
+        WorktreeLookup(
+            worktrees = { project(it).listWorktrees() },
+            environment = { config, worktree -> resolveEnvironment(config.baseRepositoryPath, worktree.path, reserve = false) },
+            projects = { ports.projectRepository.list().map { it.config } },
+        ),
+    )
     val showEmulatorInOrca = ShowEmulatorInOrcaUseCase(ports.orca)
 
     val releaseResources = ReleaseWorktreeResourcesUseCase(

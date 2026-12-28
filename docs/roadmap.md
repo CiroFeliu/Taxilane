@@ -166,11 +166,7 @@ Provisioning and bounded resources for the stacks where a fresh worktree is furt
   - A `taxilane doctor` warning when simulator runtimes unused for a long time take a lot of disk.
   - A status bar item for the simulator storage, so its size is seen without opening the iOS simulators view.
 - Worktree AVD follow-ups:
-  - Finding and deleting the AVD copies of worktrees removed outside Taxilane, as `taxilane clean --delete-simulators` does with orphaned simulators.
-  - Showing in the desktop app the AVD copies a cleanup or a removal couldn't delete; today only `taxilane` reports them.
   - Refreshing a worktree's AVD copy from its original AVD on demand.
-  - Listing the AVD copies it would delete in the plan `taxilane clean --json` prints without `--yes`, as the text plan does.
-  - Saying that a removal stopped the worktree's emulator to delete its AVD copy, also when `taxilane clean` runs without `--stop-emulators`.
 - Backing the emulator pool with `android emulator` if Google's Android CLI gains a console port; today it doesn't offer one, so the pool keeps the SDK's `emulator`.
 - agent-device follow-ups:
   - Checking the rule that keeps agents on their worktree's device with [agent-device](https://github.com/callstack/agent-device) in real use, on Android and iOS.
@@ -271,14 +267,6 @@ Left out:
   It needs a design of its own: groups have no state today, and the association would reach group detection, the ports shared variables resolve against, cleanup and every group view.
 - A single session for the whole group, with a combined environment, as an option next to one agent per repository.
 - The pull request state of each repository of a group, which depends on the GitHub integration under exploration.
-
-### Parallel changes that don't collide
-
-`taxilane overlap` lists the files that several worktrees of a repository change at once, and the guide tells agents to check it before their pull request.
-It also says which of those files would conflict when merged.
-What's left:
-
-- A mark in the control tower on each worktree whose files another worktree changes, with the shared files and worktrees in its inspector.
 
 ### Custom pools
 

@@ -75,7 +75,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import java.time.Instant
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
 
@@ -101,8 +100,9 @@ class WorktreeBoard(
     private var notificationCheck: Job? = null
     private val listPermits = Semaphore(MAX_PARALLEL_LISTS)
     private val sizeQueue = SizeQueue(viewModelScope)
+    private val overlapReads = OverlapReads(viewModelScope)
     private var entries by mutableStateOf<Map<String, Entry>>(emptyMap())
-    private val checkLoop = BoardCheckLoop(viewModelScope, cadence, { notifications.isWatching }, { checkProjects(it.devices) }, ::checkAgents)
+    private val checkLoop = BoardCheckLoop(viewModelScope, cadence, { notifications.isWatching }, ::checkProjects, ::checkAgents)
 
     val projects: List<Project>
         get() = entries.values.map { it.project }
@@ -164,20 +164,8 @@ class WorktreeBoard(
 
     var cleanupScope by mutableStateOf<List<String>?>(null)
         private set
-    var cleanupDeleteBranches by mutableStateOf(false)
-    var cleanupStopGradleDaemons by mutableStateOf(true)
-    var cleanupStopMavenDaemons by mutableStateOf(true)
-    var cleanupStopEmulators by mutableStateOf(true)
-    var cleanupDeleteSimulators by mutableStateOf(true)
-    var cleanupDeleteDerivedData by mutableStateOf(true)
-    private var downComposeProjects by mutableStateOf(true)
-    var cleanupDownComposeProjects: Boolean
-        get() = downComposeProjects
-        set(value) {
-            downComposeProjects = value
-            if (!value) cleanupRemoveComposeVolumes = false
-        }
-    var cleanupRemoveComposeVolumes by mutableStateOf(false)
+    var cleanupChoices by mutableStateOf(CleanupChoices())
+        private set
     var isCleaningUp by mutableStateOf(false)
         private set
     var cleanupSuccess by mutableStateOf<WorktreeSuccess.CleanedUp?>(null)
@@ -751,7 +739,7 @@ class WorktreeBoard(
 
     fun openGroupCleanup(group: ChangeGroup) {
         if (!canCleanUpGroup(group)) return
-        resetCleanupOptions()
+        cleanupChoices = CleanupChoices()
         cleanupOnly = group.members.mapTo(mutableSetOf()) { it.entry.worktree.path }
         group.members.map { it.entry.holder }.distinct().forEach { it.lookUpCleanupCandidatesInHerdr() }
         cleanupScope = group.members.map { it.entry.project.id }.distinct()
@@ -917,7 +905,8 @@ class WorktreeBoard(
 
     fun stopWatching() = checkLoop.stop()
 
-    private suspend fun checkProjects(deviceRefreshInterval: Duration) {
+    private suspend fun checkProjects(cadence: RefreshCadence) {
+        overlapReads.readNextDue(shownEntries().map { it.holder }.filterNot { it.isBusy }.map { it.overlaps }, cadence.summaries)
         desktopTurn.refresh()
         physicalDevices.refresh()
         val unchanged = shownEntries()
@@ -933,7 +922,7 @@ class WorktreeBoard(
         applyMultirepoAgents(detected.reported)
         observeAgents(loaded, detected.reported)
         syncOrca(loaded.flatMap { orcaSyncItems(it.holder) })
-        unchanged.forEach { entry -> if (deviceRefreshes.isDue(entry.project.id, deviceRefreshInterval)) entry.holder.refreshDevices() }
+        unchanged.forEach { entry -> if (deviceRefreshes.isDue(entry.project.id, cadence.devices)) entry.holder.refreshDevices() }
     }
 
     private suspend fun checkAgents() {
@@ -1129,22 +1118,11 @@ class WorktreeBoard(
 
     fun openCleanup(projectId: String? = null) {
         if (!canCleanUp(projectId)) return
-        resetCleanupOptions()
+        cleanupChoices = CleanupChoices()
         cleanupOnly = null
         val targets = cleanupTargets(projectId)
         targets.forEach { it.holder.lookUpCleanupCandidatesInHerdr() }
         cleanupScope = targets.map { it.project.id }
-    }
-
-    private fun resetCleanupOptions() {
-        cleanupDeleteBranches = false
-        cleanupStopGradleDaemons = true
-        cleanupStopMavenDaemons = true
-        cleanupStopEmulators = true
-        cleanupDeleteSimulators = true
-        cleanupDeleteDerivedData = true
-        cleanupDownComposeProjects = true
-        cleanupRemoveComposeVolumes = false
     }
 
     fun dismissCleanup() {
@@ -1156,16 +1134,7 @@ class WorktreeBoard(
     fun confirmCleanup() {
         val holders = cleanupProjects.map { it.holder }
         if (holders.isEmpty() || isCleaningUp) return
-        val options = CleanupOptions(
-            deleteBranches = cleanupDeleteBranches,
-            stopGradleDaemons = cleanupStopGradleDaemons,
-            stopMavenDaemons = cleanupStopMavenDaemons,
-            stopEmulators = cleanupStopEmulators,
-            deleteSimulators = cleanupDeleteSimulators,
-            deleteDerivedData = cleanupDeleteDerivedData,
-            downComposeProjects = cleanupDownComposeProjects,
-            removeComposeVolumes = cleanupDownComposeProjects && cleanupRemoveComposeVolumes,
-        )
+        val options = cleanupChoices.toOptions()
         val only = cleanupOnly
         isCleaningUp = true
         viewModelScope.launch {
@@ -1219,10 +1188,6 @@ class WorktreeBoard(
 }
 
 data class WorktreeRef(val projectId: String, val path: String)
-
-private fun folderName(path: String): String = path.replace('\\', '/').trimEnd('/').substringAfterLast('/')
-
-private fun Worktree.displayName(): String = branch ?: folderName(path)
 
 data class WorktreeGroup(
     val project: Project,

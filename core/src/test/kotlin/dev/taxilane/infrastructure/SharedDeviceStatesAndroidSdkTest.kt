@@ -2,6 +2,7 @@ package dev.taxilane.infrastructure
 
 import dev.taxilane.domain.io.AndroidSdk
 import dev.taxilane.domain.model.EmulatorState
+import dev.taxilane.domain.model.OwnedAvd
 import dev.taxilane.domain.model.SdkLocation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -48,9 +49,13 @@ class SharedDeviceStatesAndroidSdkTest {
         override fun startEmulator(sdk: SdkLocation, avd: String, consolePort: Int, noWindow: Boolean, audio: Boolean) =
             dev.taxilane.domain.FakeAndroidSdk.FakeEmulatorProcess()
 
-        override suspend fun cloneAvd(base: String, worktreePath: String) = "${base}__taxilane_task"
+        override suspend fun runningAvd(sdk: SdkLocation, serial: String): String? = "Pixel__taxilane_task"
+
+        override suspend fun cloneAvd(base: String, repositoryPath: String, worktreePath: String) = "${base}__taxilane_task"
 
         override fun worktreeAvds(worktreePath: String) = listOf("Pixel__taxilane_task")
+
+        override fun ownedAvds(repositoryPath: String, worktreeFolders: List<String>) = listOf(OwnedAvd("Pixel__taxilane_task", "/repo/task"))
 
         override fun deleteAvd(name: String) {
             stopped += name
@@ -129,7 +134,9 @@ class SharedDeviceStatesAndroidSdkTest {
         assertEquals(mapOf("ro.serialno" to "R5CT10ABCDE"), shared.deviceProperties(location, "R5CT10ABCDE"))
         assertEquals(listOf("Pixel"), shared.listAvds(location))
         assertEquals("/sdk", shared.locate("/repo").root)
-        assertEquals("Pixel__taxilane_task", shared.cloneAvd("Pixel", "/repo/task"))
+        assertEquals("Pixel__taxilane_task", shared.cloneAvd("Pixel", "/repo", "/repo/task"))
+        assertEquals("Pixel__taxilane_task", shared.runningAvd(location, "emulator-5554"))
+        assertEquals(listOf(OwnedAvd("Pixel__taxilane_task", "/repo/task")), shared.ownedAvds("/repo", emptyList()))
         assertEquals(listOf("Pixel__taxilane_task"), shared.worktreeAvds("/repo/task"))
         shared.deleteAvd("Pixel__taxilane_task")
         assertEquals(listOf("Pixel__taxilane_task"), delegate.stopped)

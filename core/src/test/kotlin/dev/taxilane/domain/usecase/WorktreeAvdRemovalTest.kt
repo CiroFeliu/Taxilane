@@ -78,10 +78,7 @@ class WorktreeAvdRemovalTest {
             source,
             android,
             harness.resolve,
-            StopWorktreeEmulatorUseCase(source, harness.resolve, android),
-            pause = { pauses += it },
-            pollIntervalMs = 1_000,
-            exitTimeoutMs = 3_000,
+            EmulatorShutdown(android, pause = { pauses += it }, pollIntervalMs = 1_000, exitTimeoutMs = 3_000),
         )
     }
 
@@ -112,7 +109,7 @@ class WorktreeAvdRemovalTest {
 
         assertEquals(PendingAvdDeletion(listOf(taskClone), "emulator-5554"), pending)
         assertTrue(sdk.stopped.isEmpty())
-        assertEquals(AvdDeletion(deleted = listOf(taskClone)), avds.delete(config, pending))
+        assertEquals(AvdDeletion(deleted = listOf(taskClone), stoppedEmulators = listOf("emulator-5554")), avds.delete(config, pending))
         assertEquals(listOf("emulator-5554"), sdk.stopped)
         assertEquals(listOf(otherClone), sdk.worktreeAvds(other))
         assertEquals(EmulatorState.RUNNING, sdk.states["emulator-5556"])
@@ -149,7 +146,7 @@ class WorktreeAvdRemovalTest {
         }
         val source = provisioning()
         val harness = harness(source)
-        val avds = WorktreeAvdRemoval(source, slowExit, harness.resolve, StopWorktreeEmulatorUseCase(source, harness.resolve, slowExit))
+        val avds = WorktreeAvdRemoval(source, slowExit, harness.resolve, EmulatorShutdown(slowExit))
 
         assertEquals(listOf(taskClone), avds.delete(config, PendingAvdDeletion(listOf(taskClone), "emulator-5554")).deleted)
     }
@@ -192,6 +189,15 @@ class WorktreeAvdRemovalTest {
     }
 
     @Test
+    fun `an emulator that wasn't running isn't reported as stopped`() = runTest {
+        startEmulator(task)
+        sdk.states.clear()
+
+        assertEquals(AvdDeletion(deleted = listOf(taskClone)), removal().delete(config, PendingAvdDeletion(listOf(taskClone), "emulator-5554")))
+        assertTrue(sdk.stopped.isEmpty())
+    }
+
+    @Test
     fun `AVDs that can't be listed or deleted are reported`() = runTest {
         val unreadable = FakeRepositoryProvisioningSource(unreadable = setOf(repository))
         val unreadableFailure = removal(unreadable).beforeRemoving(config, task).failure
@@ -219,12 +225,12 @@ class WorktreeAvdRemovalTest {
             deleteBranches = false,
         ).getOrThrow()
 
-        assertEquals(listOf("Medium_Phone_API_35__taxilane_TASK-789"), report.deletedAvds)
+        assertEquals(listOf("Medium_Phone_API_35__taxilane_TASK-789"), report.avds.values.total().deleted)
         assertTrue(CleanUpWorktreesUseCase(config, git)(
             listOf(Worktree("/home/dev/projects/worktrees/TASK-789", "feature/TASK-789", isPrunable = true)),
             mainBranch = null,
             deleteBranches = false,
-        ).getOrThrow().deletedAvds.isEmpty())
+        ).getOrThrow().avds.values.total().deleted.isEmpty())
     }
 
     @Test
@@ -239,7 +245,7 @@ class WorktreeAvdRemovalTest {
         ).getOrThrow()
 
         assertEquals(listOf(task), report.removed)
-        assertEquals(listOf(taskClone), report.deletedAvds)
+        assertEquals(listOf(taskClone), report.avds.values.total().deleted)
         assertEquals(listOf(otherClone), sdk.worktreeAvds(other))
     }
 
@@ -254,7 +260,7 @@ class WorktreeAvdRemovalTest {
             deleteBranches = false,
         ).getOrThrow()
 
-        assertEquals(task, report.avdFailures.single().path)
+        assertEquals(listOf(sdk.deleteFailure), report.avds.getValue(task).failures)
     }
 
     @Test

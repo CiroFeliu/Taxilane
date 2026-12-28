@@ -166,11 +166,7 @@ Provisionado y recursos acotados para los stacks en los que un worktree recién 
   - Un aviso de `taxilane doctor` cuando runtimes de simulador sin usar desde hace tiempo ocupan mucho disco.
   - Un elemento de la barra de estado para el almacenamiento de simuladores, para ver su tamaño sin abrir la vista de simuladores de iOS.
 - Seguimiento de las AVD por worktree:
-  - Encontrar y borrar las copias de AVD de worktrees eliminados fuera de Taxilane, como hace `taxilane clean --delete-simulators` con los simuladores huérfanos.
-  - Mostrar en la app de escritorio las copias de AVD que una limpieza o una eliminación no pudo borrar; hoy solo las indica `taxilane`.
   - Renovar bajo demanda la copia de AVD de un worktree a partir de su AVD original.
-  - Incluir las copias de AVD que se borrarían en el plan que imprime `taxilane clean --json` sin `--yes`, como hace el plan en texto.
-  - Decir que una eliminación paró el emulador del worktree para borrar su copia de AVD, también cuando `taxilane clean` se ejecuta sin `--stop-emulators`.
 - Respaldar el pool de emuladores con `android emulator` si el CLI de Android de Google llega a aceptar un puerto de consola; hoy no lo ofrece, así que el pool sigue usando el `emulator` del SDK.
 - Seguimiento de agent-device:
   - Comprobar en uso real, en Android y en iOS, la regla que mantiene a los agentes en el dispositivo de su worktree con [agent-device](https://github.com/callstack/agent-device).
@@ -271,14 +267,6 @@ Quedaron fuera:
   Necesita un diseño propio: hoy los grupos no tienen estado, y la asociación llegaría a la detección de grupos, a los puertos contra los que se resuelven las variables compartidas, a la limpieza y a todas las vistas de grupo.
 - Una única sesión para todo el grupo, con un entorno combinado, como opción junto a un agente por repositorio.
 - El estado del pull request de cada repositorio de un grupo, que depende de la integración con GitHub en estudio.
-
-### Cambios en paralelo que no chocan
-
-`taxilane overlap` lista los archivos que varios worktrees de un repositorio cambian a la vez, y la guía pide a los agentes consultarlo antes de su pull request.
-También dice cuáles de esos archivos darían conflicto al fusionar.
-Lo que queda:
-
-- Una marca en la torre de control en cada worktree cuyos archivos cambia otro worktree, con los archivos y worktrees compartidos en su inspector.
 
 ### Pools propios
 

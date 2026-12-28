@@ -1,6 +1,7 @@
 package dev.taxilane.domain.io
 
 import dev.taxilane.domain.model.EmulatorState
+import dev.taxilane.domain.model.OwnedAvd
 import dev.taxilane.domain.model.SdkLocation
 
 interface AndroidSdk {
@@ -22,9 +23,13 @@ interface AndroidSdk {
 
     fun startEmulator(sdk: SdkLocation, avd: String, consolePort: Int, noWindow: Boolean, audio: Boolean): EmulatorProcess
 
-    suspend fun cloneAvd(base: String, worktreePath: String): String
+    suspend fun runningAvd(sdk: SdkLocation, serial: String): String?
+
+    suspend fun cloneAvd(base: String, repositoryPath: String, worktreePath: String): String
 
     fun worktreeAvds(worktreePath: String): List<String>
+
+    fun ownedAvds(repositoryPath: String, worktreeFolders: List<String>): List<OwnedAvd>
 
     fun deleteAvd(name: String)
 

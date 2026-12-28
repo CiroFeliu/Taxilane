@@ -10,13 +10,17 @@ import dev.taxilane.domain.model.ProjectConfig
 import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.usecase.ReadWorktreeOverlapUseCase
 import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeFalse
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.FileTime
+import java.time.Instant
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.deleteExisting
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.moveTo
 import kotlin.io.path.readBytes
+import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -362,5 +366,52 @@ class OverlapMergesRealGitTest {
         assertEquals(before, contentOf(repository, first, second))
         assertFalse(Files.exists(folder.resolve("hook-ran")))
         assertEquals(1, temporaryFolders.size)
+    }
+
+    @Test
+    fun `a file touched in both worktrees without changing it isn't shared and leaves the index as it was`() {
+        val first = worktree("first")
+        val second = worktree("second")
+        write(first, "new.txt", "first")
+        write(second, "new.txt", "second")
+        val index = Path.of(git(first, "rev-parse", "--path-format=absolute", "--git-path", "index").trim())
+        val old = FileTime.from(Instant.parse("2026-01-01T00:00:00Z"))
+        listOf(first, second).forEach { Files.setLastModifiedTime(it.resolve("app.txt"), old) }
+        Files.setLastModifiedTime(index, old)
+        val before = index.readBytes().toList()
+
+        assertEquals(setOf("new.txt"), forecasts(first, second).keys)
+
+        assertEquals(old, Files.getLastModifiedTime(index))
+        assertEquals(before, index.readBytes().toList())
+    }
+
+    @Test
+    fun `binary files and mode changes count as changed`() {
+        val worktrees = listOf(worktree("first"), worktree("second"))
+        repository.resolve("image.bin").writeBytes(byteArrayOf(0, 1))
+        commit(repository, "more files")
+        worktrees.forEach { worktree ->
+            git(worktree, "merge", "--quiet", "develop")
+            worktree.resolve("image.bin").writeBytes(byteArrayOf(0, 2))
+            git(worktree, "update-index", "--chmod=+x", "app.txt")
+            worktree.resolve("app.txt").toFile().setExecutable(true)
+        }
+
+        assertEquals(setOf("app.txt", "image.bin"), forecasts(*worktrees.toTypedArray()).keys)
+    }
+
+    @Test
+    fun `names with tabs count as changed`() {
+        assumeFalse("Windows doesn't allow tabs in file names", isWindowsHost)
+        val worktrees = listOf(worktree("first"), worktree("second"))
+        write(repository, "tab\tname.txt", "base")
+        commit(repository, "more files")
+        worktrees.forEach { worktree ->
+            git(worktree, "merge", "--quiet", "develop")
+            write(worktree, "tab\tname.txt", "changed")
+        }
+
+        assertEquals(setOf("tab\tname.txt"), forecasts(*worktrees.toTypedArray()).keys)
     }
 }

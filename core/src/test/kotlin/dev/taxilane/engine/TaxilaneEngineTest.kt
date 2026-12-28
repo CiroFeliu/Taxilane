@@ -1,6 +1,12 @@
 package dev.taxilane.engine
 
 import java.io.IOException
+import dev.taxilane.domain.FakeAndroidSdk
+import dev.taxilane.domain.FakeEnvironmentStateStore
+import dev.taxilane.domain.model.EmulatorProvider
+import dev.taxilane.domain.model.EmulatorState
+import dev.taxilane.domain.model.OwnedAvd
+import dev.taxilane.domain.usecase.RunningOrphans
 import dev.taxilane.domain.model.ProvisioningState
 import dev.taxilane.domain.model.ProcessIdentity
 import dev.taxilane.domain.model.DiagnosticKind
@@ -74,6 +80,36 @@ class TaxilaneEngineTest {
     private fun provisioning(providers: RepositoryProviders) = FakeRepositoryProvisioningSource(
         mapOf(repository to RepositoryProvisioning(providers = providers), task to RepositoryProvisioning(providers = providers)),
     )
+
+    @Test
+    fun `an orphaned AVD is told from the one a listed worktree's emulator still runs`() = runTest {
+        val gone = "/home/dev/projects/worktrees/TASK-1"
+        val sdk = FakeAndroidSdk(states = mutableMapOf("emulator-5556" to EmulatorState.RUNNING))
+        val copy = sdk.cloneAvd("Pixel", repository, gone)
+        sdk.runningAvds["emulator-5556"] = copy
+        val store = FakeEnvironmentStateStore()
+        val git = object : ScriptedShellCommandExecutor() {
+            override suspend fun respond(command: List<String>, workingDirectory: String?) =
+                FakeShellCommandExecutor.success(command, if ("list" in command) "worktree $repository\nbranch refs/heads/main\n\nworktree $task\nbranch refs/heads/x\n" else "$admin\n$common\n")
+        }
+        val engine = fakeEngine(
+            fakeEnginePorts(
+                executor = git,
+                fileManager = InMemoryFileManager().apply { writeText("$repository/README.md", "") },
+                projectRepository = FakeProjectRepository(listOf(Project("p", "Main repo", config))),
+                provisioningSource = provisioning(RepositoryProviders(emulator = EmulatorProvider())),
+                environmentStateStore = store,
+                androidSdk = sdk,
+            ),
+        )
+        val orphans = engine.deleteOrphanedAvds.orphans(config).getOrThrow()
+        assertEquals(listOf(OwnedAvd(copy, gone)), orphans)
+        assertEquals(RunningOrphans(abandoned = mapOf("emulator-5556" to copy)), engine.deleteOrphanedAvds.running(config, orphans).getOrThrow())
+
+        store.portsByAdminDirectory[admin] = mapOf("emulator" to 5556)
+
+        assertEquals(RunningOrphans(inUse = mapOf("emulator-5556" to copy)), engine.deleteOrphanedAvds.running(config, orphans).getOrThrow())
+    }
 
     @Test
     fun `the engine tells a Mac host from the DerivedData source`() {
