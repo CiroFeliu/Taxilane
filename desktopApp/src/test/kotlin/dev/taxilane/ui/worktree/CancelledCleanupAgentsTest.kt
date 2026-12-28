@@ -85,4 +85,68 @@ class CancelledCleanupAgentsTest {
 
         assertEquals(listOf(withClaude), first.cleanupKeptForRunningAgent.keys.map { it.path })
     }
+
+    @Test
+    fun `an older check that ends while another project is scanned does not free the worktree the cleanup found in use`() = runTest {
+        val found = AgentDetection.of(mapOf(withClaude to listOf(RunningAgent("claude"))))
+        val first = holder(repository.useCases().copy(detectAgents = { found }))
+        val second = holder(
+            otherRepository.useCases().copy(
+                detectAgents = {
+                    first.applyDetection(AgentDetection.NONE)
+                    AgentDetection.NONE
+                },
+            ),
+        )
+
+        listOf(first, second).cleanUp(CleanupOptions(), only = null)
+
+        assertEquals(setOf(free, elsewhere), removed.toSet())
+        first.applyDetection(AgentDetection.NONE)
+        assertEquals(emptyList(), first.cleanupKeptForRunningAgent.keys.map { it.path })
+    }
+
+    @Test
+    fun `a failed check that ends while another project is scanned does not free the worktree Herdr reported in use`() = runTest {
+        val failure = CommandExecutionException(listOf("ps"), IOException("No such file"))
+        val reportedByHerdr = AgentDetection.of(mapOf(withClaude to listOf(RunningAgent("claude"))), failure)
+        val first = holder(repository.useCases().copy(detectAgents = { reportedByHerdr }))
+        val second = holder(
+            otherRepository.useCases().copy(
+                detectAgents = {
+                    first.applyDetection(AgentDetection.of(emptyMap(), failure))
+                    AgentDetection.NONE
+                },
+            ),
+        )
+
+        listOf(first, second).cleanUp(CleanupOptions(), only = null)
+
+        assertEquals(setOf(free, elsewhere), removed.toSet())
+    }
+
+    @Test
+    fun `an older check that ends during a cancelled cleanup does not free the worktree in the next one`() = runTest {
+        val failure = CommandExecutionException(listOf("ps"), IOException("No such file"))
+        var firstScan = AgentDetection.of(mapOf(withClaude to listOf(RunningAgent("claude"))))
+        val first = holder(repository.useCases().copy(detectAgents = { firstScan }))
+        var secondScan = AgentDetection.of(emptyMap(), CommandExecutionException.TimedOut(listOf("ps"), 10.seconds))
+        val second = holder(
+            otherRepository.useCases().copy(
+                detectAgents = {
+                    if (secondScan.scanTimedOut) first.applyDetection(AgentDetection.NONE)
+                    secondScan
+                },
+            ),
+        )
+
+        assertNull(listOf(first, second).cleanUp(CleanupOptions(), only = null))
+        assertEquals(listOf(withClaude), first.cleanupKeptForRunningAgent.keys.map { it.path })
+
+        firstScan = AgentDetection.of(emptyMap(), failure)
+        secondScan = AgentDetection.NONE
+        listOf(first, second).cleanUp(CleanupOptions(), only = null)
+
+        assertEquals(setOf(free, elsewhere), removed.toSet())
+    }
 }

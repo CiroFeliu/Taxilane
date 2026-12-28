@@ -13,6 +13,19 @@ import dev.taxilane.ui.i18n.Strings
 
 internal suspend fun List<ProjectWorktrees>.cleanUp(options: CleanupOptions, only: Set<String>?): WorktreeSuccess.CleanedUp? {
     forEach { it.cleanupAgents.dismissKeptGroup() }
+    return try {
+        cleanUpChecked(options, only)
+    } finally {
+        forEach { it.settleHeldAgents() }
+    }
+}
+
+private fun ProjectWorktrees.settleHeldAgents() {
+    val held = cleanupAgents.release()
+    if (held.isNotEmpty()) applyAgents(held + agents.orEmpty().filterValues { it.isNotEmpty() })
+}
+
+private suspend fun List<ProjectWorktrees>.cleanUpChecked(options: CleanupOptions, only: Set<String>?): WorktreeSuccess.CleanedUp? {
     if (only != null) forEach { it.rereadStatuses(only) }
     val detections = map { holder -> holder to holder.detectForCleanup().also(holder::recordChecked) }
     if (detections.any { (_, detection) -> detection.scanTimedOut }) return null
@@ -32,6 +45,7 @@ internal suspend fun List<ProjectWorktrees>.cleanUp(options: CleanupOptions, onl
 private fun ProjectWorktrees.recordChecked(detection: AgentDetection) {
     if (detection.scanTimedOut) return
     cleanupAgents.record(detection)
+    cleanupAgents.hold(detection.agents)
     detection.reported?.let(::applyAgents)
 }
 
@@ -65,6 +79,7 @@ class CleanupAgents {
 
     private var lastScanned by mutableStateOf<Map<String, List<RunningAgent>>>(emptyMap())
     private var scanFailed by mutableStateOf(false)
+    private var held by mutableStateOf<Map<String, List<RunningAgent>>>(emptyMap())
     var isUncheckedNoticeShown by mutableStateOf(false)
         private set
     var keptGroup by mutableStateOf<KeptGroup?>(null)
@@ -79,7 +94,19 @@ class CleanupAgents {
 
     fun known(reported: Map<String, List<RunningAgent>>?): Map<String, List<RunningAgent>> {
         val running = reported.orEmpty().filterValues { it.isNotEmpty() }
-        return if (scanFailed) lastScanned + running else running
+        val current = if (scanFailed) lastScanned + running else running
+        return held + current.filterValues { it.isNotEmpty() }
+    }
+
+    fun hold(found: Map<String, List<RunningAgent>>) {
+        held = found.filterValues { it.isNotEmpty() }
+    }
+
+    fun release(): Map<String, List<RunningAgent>> {
+        val released = held
+        lastScanned = released + lastScanned.filterValues { it.isNotEmpty() }
+        held = emptyMap()
+        return released
     }
 
     fun showNoticeWhenFailed(detection: AgentDetection) {
