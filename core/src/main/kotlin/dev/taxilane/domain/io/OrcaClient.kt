@@ -1,5 +1,6 @@
 package dev.taxilane.domain.io
 
+import dev.taxilane.domain.model.AgentLaunchLine
 import dev.taxilane.domain.model.OrcaPort
 import dev.taxilane.domain.model.OrcaRepo
 import dev.taxilane.domain.model.OrcaStatus
@@ -38,7 +39,7 @@ interface OrcaClient {
 
     suspend fun terminalAgent(handle: String): String?
 
-    suspend fun createTerminal(workspace: OrcaWorkspace, title: String, command: String, focus: Boolean): OrcaTerminal
+    suspend fun createTerminal(workspace: OrcaWorkspace, title: String, command: AgentLaunchLine, focus: Boolean): OrcaTerminal
 
     suspend fun switchTo(handle: String)
 

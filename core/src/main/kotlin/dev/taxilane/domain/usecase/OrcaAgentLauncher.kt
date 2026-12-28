@@ -1,6 +1,7 @@
 package dev.taxilane.domain.usecase
 
 import dev.taxilane.domain.io.OrcaClient
+import dev.taxilane.domain.model.AgentLaunchLine
 import dev.taxilane.domain.model.ClaudeSession
 import dev.taxilane.domain.model.OrcaOpening
 import dev.taxilane.domain.model.OrcaOutcome
@@ -81,14 +82,14 @@ class OrcaAgentLauncher(
         command: String,
         agentName: String,
         sessionName: String,
-        line: (String) -> String = { it },
+        line: (String) -> AgentLaunchLine = AgentLaunchLine::plain,
     ): OrcaOpening {
         val name = naming.freeName(command, sessionName)
         val commandLine = line(naming.named(command, name))
         val terminal = orca.createTerminal(workspace, name ?: agentName, commandLine, takesFocus)
         withTimeoutOrNull(timeout) {
             while (!started(terminal.handle, folder, name)) delay(pollInterval)
-        } ?: throw WorktreeError.OrcaAgentNotStarted(terminal.handle, commandLine)
+        } ?: throw WorktreeError.OrcaAgentNotStarted(terminal.handle, commandLine.shown)
         if (takesFocus) orca.raiseWindow()
         val confirmed = name?.let { naming.awaitSession(it, folder) }
         return OrcaOpening(OrcaOutcome.STARTED_AGENT, terminal.handle, agentName, confirmed)

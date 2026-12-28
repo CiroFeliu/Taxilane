@@ -1,6 +1,7 @@
 package dev.taxilane.domain
 
 import dev.taxilane.domain.io.HerdrAppClient
+import dev.taxilane.domain.model.AgentLaunchLine
 import dev.taxilane.domain.model.AgentState
 import dev.taxilane.domain.model.HerdrAppLaunch
 import dev.taxilane.domain.model.HerdrAppSpace
@@ -90,7 +91,7 @@ class FakeHerdrAppClient(
         return liveSpaces.toList()
     }
 
-    override suspend fun newSpace(name: String, folder: String, argv: List<String>, focus: Boolean): HerdrAppLaunch {
+    override suspend fun newSpace(name: String, folder: String, shell: List<String>, line: AgentLaunchLine, focus: Boolean): HerdrAppLaunch {
         focusRequests += focus
         events += "newSpace $name"
         failure?.let { throw it }
@@ -98,11 +99,11 @@ class FakeHerdrAppClient(
         nextId++
         liveSpaces += HerdrAppSpace(launch.space, name, folder, listOf(launch.terminal))
         addTerminal(launch, folder, "$name / 1")
-        launched += Launched("space", name, folder, argv)
+        launched += Launched("space", name, folder, shell + line.text)
         return launch
     }
 
-    override suspend fun newTab(space: String, folder: String, argv: List<String>, focus: Boolean): HerdrAppLaunch {
+    override suspend fun newTab(space: String, folder: String, shell: List<String>, line: AgentLaunchLine, focus: Boolean): HerdrAppLaunch {
         focusRequests += focus
         events += "newTab $space"
         failure?.let { throw it }
@@ -111,7 +112,7 @@ class FakeHerdrAppClient(
         val index = liveSpaces.indexOfFirst { it.id == space }
         if (index >= 0) liveSpaces[index] = liveSpaces[index].let { it.copy(terminals = it.terminals + launch.terminal) }
         addTerminal(launch, folder, "$space / tab")
-        launched += Launched("tab", space, folder, argv)
+        launched += Launched("tab", space, folder, shell + line.text)
         return launch
     }
 

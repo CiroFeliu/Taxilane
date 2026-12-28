@@ -1,5 +1,6 @@
 package dev.taxilane.domain.io
 
+import dev.taxilane.domain.model.AgentLaunchLine
 import dev.taxilane.domain.model.HerdrAppError
 import dev.taxilane.domain.model.HerdrAppLaunch
 import dev.taxilane.domain.model.HerdrAppSpace
@@ -21,9 +22,9 @@ interface HerdrAppClient {
 
     suspend fun spaces(): List<HerdrAppSpace>
 
-    suspend fun newSpace(name: String, folder: String, argv: List<String>, focus: Boolean): HerdrAppLaunch
+    suspend fun newSpace(name: String, folder: String, shell: List<String>, line: AgentLaunchLine, focus: Boolean): HerdrAppLaunch
 
-    suspend fun newTab(space: String, folder: String, argv: List<String>, focus: Boolean): HerdrAppLaunch
+    suspend fun newTab(space: String, folder: String, shell: List<String>, line: AgentLaunchLine, focus: Boolean): HerdrAppLaunch
 
     suspend fun focusAgent(terminal: String)
 
@@ -39,8 +40,8 @@ interface HerdrAppClient {
             override suspend fun startWindow(): Unit = throw HerdrAppError.NotInstalled
             override suspend fun terminals(): List<HerdrAppTerminal> = emptyList()
             override suspend fun spaces(): List<HerdrAppSpace> = emptyList()
-            override suspend fun newSpace(name: String, folder: String, argv: List<String>, focus: Boolean): HerdrAppLaunch = throw HerdrAppError.NotInstalled
-            override suspend fun newTab(space: String, folder: String, argv: List<String>, focus: Boolean): HerdrAppLaunch = throw HerdrAppError.NotInstalled
+            override suspend fun newSpace(name: String, folder: String, shell: List<String>, line: AgentLaunchLine, focus: Boolean): HerdrAppLaunch = throw HerdrAppError.NotInstalled
+            override suspend fun newTab(space: String, folder: String, shell: List<String>, line: AgentLaunchLine, focus: Boolean): HerdrAppLaunch = throw HerdrAppError.NotInstalled
             override suspend fun focusAgent(terminal: String): Unit = throw HerdrAppError.NotInstalled
             override suspend fun closeSpace(space: String): Unit = throw HerdrAppError.NotInstalled
             override suspend fun killTerminal(terminal: String): Unit = throw HerdrAppError.NotInstalled

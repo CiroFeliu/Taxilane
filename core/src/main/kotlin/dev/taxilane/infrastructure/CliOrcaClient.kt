@@ -6,6 +6,7 @@ import dev.taxilane.domain.executor.CommandTimeouts
 import dev.taxilane.domain.executor.ShellCommandExecutor
 import dev.taxilane.domain.io.OrcaClient
 import dev.taxilane.domain.model.AgentActivity
+import dev.taxilane.domain.model.AgentLaunchLine
 import dev.taxilane.domain.model.AgentState
 import dev.taxilane.domain.model.AgentTool
 import dev.taxilane.domain.model.ORCA_MINIMUM_VERSION
@@ -131,11 +132,13 @@ class CliOrcaClient(
         return terminal.string("agentIdentity")
     }
 
-    override suspend fun createTerminal(workspace: OrcaWorkspace, title: String, command: String, focus: Boolean): OrcaTerminal {
-        val arguments = listOf("terminal", "create", "--worktree", workspace.selector, "--title", title, "--command", command) +
-            listOfNotNull("--focus".takeIf { focus })
-        val terminal = run(arguments).field("terminal") as? JsonObject
-        return terminal?.let { terminal(it, workspace) } ?: throw unexpectedResponse(arguments)
+    override suspend fun createTerminal(workspace: OrcaWorkspace, title: String, command: AgentLaunchLine, focus: Boolean): OrcaTerminal {
+        val arguments = { line: String ->
+            listOf("terminal", "create", "--worktree", workspace.selector, "--title", title, "--command", line) + listOfNotNull("--focus".takeIf { focus })
+        }
+        val shown = arguments(command.shown)
+        val terminal = run(arguments(command.text), shown, HiddenValues.of(command)).field("terminal") as? JsonObject
+        return terminal?.let { terminal(it, workspace) } ?: throw unexpectedResponse(shown)
     }
 
     override suspend fun switchTo(handle: String) {
@@ -240,25 +243,26 @@ class CliOrcaClient(
     private fun unexpectedResponse(arguments: List<String>) =
         WorktreeError.OrcaCommandFailed(command(arguments), "unexpected response from Orca")
 
-    private suspend fun run(arguments: List<String>): JsonObject? {
+    private suspend fun run(arguments: List<String>, shown: List<String> = arguments, values: HiddenValues = HiddenValues.NONE): JsonObject? {
         val executable = executableOrNull() ?: throw WorktreeError.OrcaNotInstalled
-        val command = listOf(executable) + arguments + "--json"
+        val shownCommand = listOf(executable) + shown + "--json"
         val result = try {
-            executor.executeWithin(command, CommandTimeouts.LOCAL_TOOL)
+            executor.executeWithin(listOf(executable) + arguments + "--json", CommandTimeouts.LOCAL_TOOL)
         } catch (error: CommandExecutionException.TimedOut) {
-            throw WorktreeError.OrcaCommandFailed(command, error.message)
+            throw WorktreeError.OrcaCommandFailed(shownCommand, CommandExecutionException.TimedOut(shownCommand, error.limit).message)
         } catch (error: CommandExecutionException) {
             throw WorktreeError.OrcaNotInstalled
         }
-        return response(command, result)
+        return response(shownCommand, result, values)
     }
 
-    private fun response(command: List<String>, result: CommandResult): JsonObject? {
+    private fun response(command: List<String>, result: CommandResult, values: HiddenValues): JsonObject? {
         val response = parse(result.stdout)
         val ok = (response?.get("ok") as? JsonPrimitive)?.booleanOrNull
         if (!result.isSuccess || ok == false || response?.get("error").let { it != null && it !is JsonNull }) {
             val message = errorMessage(response) ?: errorMessage(parse(result.stderr))
-            throw WorktreeError.OrcaCommandFailed(command, message ?: result.stderr.trim().ifBlank { "exit code ${result.exitCode}" })
+            val explanation = message ?: result.stderr.trim().ifBlank { null }
+            throw WorktreeError.OrcaCommandFailed(command, if (explanation == null) "exit code ${result.exitCode}" else values.hide(explanation))
         }
         return response?.get("result") as? JsonObject
     }

@@ -1,6 +1,7 @@
 package dev.taxilane.domain.usecase
 
 import dev.taxilane.domain.FakeOrcaClient
+import dev.taxilane.domain.model.AgentLaunchLine
 import dev.taxilane.domain.model.OrcaEmulatorView
 import dev.taxilane.domain.model.OrcaTerminal
 import dev.taxilane.domain.model.OrcaWorktree
@@ -60,7 +61,7 @@ class ShowEmulatorInOrcaUseCaseTest {
         val orca = object : OrcaClient by fake {
             override suspend fun attachEmulator(workspace: OrcaWorkspace, device: String, focus: Boolean) {
                 fake.attachEmulator(workspace, device, focus)
-                fake.createTerminal(workspace, "zsh", "zsh", focus = false)
+                fake.createTerminal(workspace, "zsh", AgentLaunchLine.plain("zsh"), focus = false)
             }
         }
 

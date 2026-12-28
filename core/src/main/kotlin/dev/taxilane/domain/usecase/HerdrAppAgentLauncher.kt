@@ -76,12 +76,12 @@ class HerdrAppAgentLauncher(
         val name = naming.freeName(command, sessionName)
         val named = naming.named(command, name)
         val earlier = naming.liveSessionsIn(folder).map { it.pid }.toSet()
-        val line = if (usesPowerShell) EnvironmentCommand.powershell(variables, named) else EnvironmentCommand.posix(variables, named)
-        val argv = if (usesPowerShell) listOf("powershell.exe", "-NoExit", "-Command", line) else listOf("/bin/sh", "-c", line)
-        val launch = if (space == null) app.newSpace(spaceName, folder, argv, takesFocus) else app.newTab(space, folder, argv, takesFocus)
+        val line = EnvironmentCommand.launchLine(variables, named, usesPowerShell)
+        val shell = if (usesPowerShell) listOf("powershell.exe", "-NoExit", "-Command") else listOf("/bin/sh", "-c")
+        val launch = if (space == null) app.newSpace(spaceName, folder, shell, line, takesFocus) else app.newTab(space, folder, shell, line, takesFocus)
         withTimeoutOrNull(timeout) {
             while (!started(launch.terminal, folder, name, earlier)) delay(pollInterval)
-        } ?: throw HerdrAppError.AgentNotStarted(launch.terminal, line)
+        } ?: throw HerdrAppError.AgentNotStarted(launch.terminal, line.shown)
         val confirmed = name?.let { naming.awaitSession(it, folder) }
         val outcome = if (space == null) RunnerOutcome.OPENED else RunnerOutcome.STARTED_AGENT
         return RunnerOpening(RunnerId.HERDR_APP, outcome, launch.terminal, agentName, confirmed)

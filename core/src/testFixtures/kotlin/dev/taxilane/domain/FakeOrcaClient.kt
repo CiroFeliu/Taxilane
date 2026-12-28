@@ -1,6 +1,7 @@
 package dev.taxilane.domain
 
 import dev.taxilane.domain.io.OrcaClient
+import dev.taxilane.domain.model.AgentLaunchLine
 import dev.taxilane.domain.model.ClaudeSession
 import dev.taxilane.domain.model.OrcaPort
 import dev.taxilane.domain.model.OrcaRepo
@@ -154,15 +155,15 @@ class FakeOrcaClient(
         return agentsByHandle[handle]
     }
 
-    override suspend fun createTerminal(workspace: OrcaWorkspace, title: String, command: String, focus: Boolean): OrcaTerminal {
+    override suspend fun createTerminal(workspace: OrcaWorkspace, title: String, command: AgentLaunchLine, focus: Boolean): OrcaTerminal {
         requireReady()
         val worktreePath = keyOf(workspace)
-        created += Created(worktreePath, title, command, focus)
+        created += Created(worktreePath, title, command.text, focus)
         events += "create:$worktreePath"
         val terminal = OrcaTerminal("term_${created.size}", worktreePath, title)
         terminalsByPath.getOrPut(worktreePath) { mutableListOf() } += terminal
         if (startsAgents) {
-            val agent = agentName(command)
+            val agent = agentName(command.text)
             if (agentDetectedAfterChecks > 0) startingAgents[terminal.handle] = agent to agentDetectedAfterChecks else agentsByHandle[terminal.handle] = agent
         }
         return terminal

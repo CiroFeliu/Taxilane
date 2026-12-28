@@ -5,6 +5,7 @@ import dev.taxilane.domain.executor.CommandResult
 import dev.taxilane.domain.executor.CommandTimeouts
 import dev.taxilane.domain.executor.ShellCommandExecutor
 import dev.taxilane.domain.io.HerdrAppClient
+import dev.taxilane.domain.model.AgentLaunchLine
 import dev.taxilane.domain.model.AgentState
 import dev.taxilane.domain.model.HerdrAppError
 import dev.taxilane.domain.model.HerdrAppLaunch
@@ -68,11 +69,11 @@ class CliHerdrAppClient(
         return spaces.filterIsInstance<JsonObject>().mapNotNull(::space)
     }
 
-    override suspend fun newSpace(name: String, folder: String, argv: List<String>, focus: Boolean): HerdrAppLaunch =
-        launched(appCommand("space.new", "--name", name, "--folder", folder, "--argv", argvJson(argv), "--focus", focus.toString()))
+    override suspend fun newSpace(name: String, folder: String, shell: List<String>, line: AgentLaunchLine, focus: Boolean): HerdrAppLaunch =
+        launched(line) { appCommand("space.new", "--name", name, "--folder", folder, "--argv", argvJson(shell + it), "--focus", focus.toString()) }
 
-    override suspend fun newTab(space: String, folder: String, argv: List<String>, focus: Boolean): HerdrAppLaunch =
-        launched(appCommand("tab.new", "--space", space, "--folder", folder, "--argv", argvJson(argv), "--focus", focus.toString()))
+    override suspend fun newTab(space: String, folder: String, shell: List<String>, line: AgentLaunchLine, focus: Boolean): HerdrAppLaunch =
+        launched(line) { appCommand("tab.new", "--space", space, "--folder", folder, "--argv", argvJson(shell + it), "--focus", focus.toString()) }
 
     override suspend fun focusAgent(terminal: String) {
         run(appCommand("agent.focus", "--terminal", terminal))
@@ -97,8 +98,9 @@ class CliHerdrAppClient(
 
     private fun argvJson(argv: List<String>): String = buildJsonArray { argv.forEach { add(it) } }.toString()
 
-    private suspend fun launched(command: List<String>): HerdrAppLaunch {
-        val response = run(command)
+    private suspend fun launched(line: AgentLaunchLine, commandFor: (String) -> List<String>): HerdrAppLaunch {
+        val command = commandFor(line.shown)
+        val response = run(commandFor(line.text), command, HiddenValues.of(line))
         val space = response.string("space")
         val tab = response.string("tab")
         val terminal = response.string("terminal")
@@ -131,20 +133,21 @@ class CliHerdrAppClient(
         else -> null
     }
 
-    private suspend fun run(command: List<String>): JsonObject {
-        val result = execute(command)
+    private suspend fun run(command: List<String>, shown: List<String> = command, values: HiddenValues = HiddenValues.NONE): JsonObject {
+        val result = execute(command, shown)
         val response = parse(result.stdout)
         val error = errorMessage(response) ?: errorMessage(parse(result.stderr))
         if (!result.isSuccess || error != null) {
-            throw HerdrAppError.CommandFailed(command, error ?: result.stderr.trim().ifBlank { "exit code ${result.exitCode}" })
+            val explanation = error ?: result.stderr.trim().ifBlank { null }
+            throw HerdrAppError.CommandFailed(shown, if (explanation == null) "exit code ${result.exitCode}" else values.hide(explanation))
         }
-        return response ?: throw unexpectedResponse(command)
+        return response ?: throw unexpectedResponse(shown)
     }
 
-    private suspend fun execute(command: List<String>): CommandResult = try {
+    private suspend fun execute(command: List<String>, shown: List<String> = command): CommandResult = try {
         executor.executeWithin(command, CommandTimeouts.LOCAL_TOOL)
     } catch (error: CommandExecutionException.TimedOut) {
-        throw HerdrAppError.CommandFailed(command, error.message)
+        throw HerdrAppError.CommandFailed(shown, CommandExecutionException.TimedOut(shown, error.limit).message)
     } catch (error: CommandExecutionException) {
         throw HerdrAppError.NotInstalled
     }
