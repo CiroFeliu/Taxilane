@@ -24,8 +24,9 @@ class FakeOrcaClient(
     private val startsAgents: Boolean = true,
     private val agentDetectedAfterChecks: Int = 0,
     private val failure: Throwable? = null,
-    private val statusFailure: Throwable? = null,
+    var statusFailure: Throwable? = null,
     private val psFailure: Throwable? = null,
+    var version: String? = "1.4.243",
     var listeningPorts: List<OrcaPort> = emptyList(),
     var portsFailure: Throwable? = null,
     var terminalsFailure: Throwable? = null,
@@ -75,7 +76,7 @@ class FakeOrcaClient(
         requireInstalled()
         statusChecks++
         statusFailure?.let { throw it }
-        return OrcaStatus(running, "1.4.243")
+        return OrcaStatus(running, version)
     }
 
     override suspend fun start() {

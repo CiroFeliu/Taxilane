@@ -3,6 +3,7 @@ package dev.taxilane.ui.i18n
 import dev.taxilane.domain.model.CheckState
 import dev.taxilane.domain.model.InstallationCheck
 import dev.taxilane.domain.model.InstallationReport
+import dev.taxilane.domain.model.ORCA_KEEPS_SIMULATOR_VERSION
 import dev.taxilane.domain.model.AgentStateSource
 import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.SlotAmount
@@ -1219,4 +1220,5 @@ object EnglishStrings : Strings, XcodeStrings by EnglishXcodeStrings, LegacyMigr
 internal fun String?.asSuffix(): String = if (isNullOrBlank()) "" else ": $this"
 
 private const val ORCA_DEVICES_NOT_SHOWN_REASON =
-    "the simulator is booted while an emulator runs or a physical device is held, and Orca shows one device per worktree"
+    "the simulator is booted while an emulator runs or a physical device is held, and an Orca older than $ORCA_KEEPS_SIMULATOR_VERSION " +
+        "would shut it down to show another device; Orca $ORCA_KEEPS_SIMULATOR_VERSION or newer shows one of them"

@@ -6,6 +6,7 @@ import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.executor.CommandResult
 import dev.taxilane.domain.executor.CommandTimeouts
 import dev.taxilane.domain.executor.ShellCommandExecutor
+import dev.taxilane.domain.model.isOlderOrcaVersion
 import dev.taxilane.domain.model.AgentActivity
 import dev.taxilane.domain.model.AgentState
 import dev.taxilane.domain.model.AgentTool
@@ -74,11 +75,11 @@ class CliOrcaClientTest {
 
     @Test
     fun `versions are compared part by part`() {
-        assertTrue(CliOrcaClient.isOlder("1.4.99", "1.4.243"))
-        assertTrue(CliOrcaClient.isOlder("1.3.900", "1.4.243"))
-        assertFalse(CliOrcaClient.isOlder("1.4.243", "1.4.243"))
-        assertFalse(CliOrcaClient.isOlder("1.10.0", "1.4.243"))
-        assertFalse(CliOrcaClient.isOlder("2.0.0-beta", "1.4.243"))
+        assertTrue(isOlderOrcaVersion("1.4.99", "1.4.243"))
+        assertTrue(isOlderOrcaVersion("1.3.900", "1.4.243"))
+        assertFalse(isOlderOrcaVersion("1.4.243", "1.4.243"))
+        assertFalse(isOlderOrcaVersion("1.10.0", "1.4.243"))
+        assertFalse(isOlderOrcaVersion("2.0.0-beta", "1.4.243"))
     }
 
     @Test
@@ -691,8 +692,8 @@ class CliOrcaClientTest {
     fun `the executable falls back to the bare name and short versions compare as zeros`() {
         assertEquals("orca-ide", client(FakeShellCommandExecutor(), osName = "Linux", onPath = emptyMap()).executable())
         assertFalse(CliOrcaClient(FakeShellCommandExecutor(), findExecutable = { null }, isFile = { false }).isInstalled())
-        assertTrue(CliOrcaClient.isOlder("1", "1.4.243"))
-        assertTrue(CliOrcaClient.isOlder("1.x.300", "1.4.243"))
+        assertTrue(isOlderOrcaVersion("1", "1.4.243"))
+        assertTrue(isOlderOrcaVersion("1.x.300", "1.4.243"))
     }
 
     @Test
@@ -713,7 +714,7 @@ class CliOrcaClientTest {
     @Test
     fun `a CLI on the path is installed and a version shorter than the minimum is older`() {
         assertTrue(client(FakeShellCommandExecutor()).isInstalled())
-        assertTrue(CliOrcaClient.isOlder("1.4", "1.4.243"))
+        assertTrue(isOlderOrcaVersion("1.4", "1.4.243"))
     }
 }
 
