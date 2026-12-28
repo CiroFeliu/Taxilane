@@ -1,5 +1,9 @@
 package dev.taxilane.cli
 
+import dev.taxilane.domain.FakeShellCommandExecutor
+import dev.taxilane.domain.executor.CommandExecutionException
+import dev.taxilane.domain.executor.CommandTimeouts
+import dev.taxilane.domain.io.HerdrClient
 import dev.taxilane.engine.fakeEngineOptions
 import dev.taxilane.domain.cloneName
 import dev.taxilane.engine.TaxilaneEngine
@@ -47,6 +51,8 @@ import dev.taxilane.domain.model.ResourceKind
 import dev.taxilane.domain.model.WaitTicket
 import dev.taxilane.domain.model.parseEnvironmentVariable
 import dev.taxilane.domain.model.toLocalClockTime
+import dev.taxilane.infrastructure.CliHerdrClient
+import dev.taxilane.infrastructure.ExecutableLocator
 import java.nio.file.Files
 import kotlin.io.path.readText
 import kotlin.test.AfterTest
@@ -126,6 +132,7 @@ class EnvironmentCommandsTest {
         registered: Boolean = true,
         trust: RepositoryTrust = FakeRepositoryTrust(approvesEverything = true),
         orca: FakeOrcaClient = FakeOrcaClient(installed = false),
+        herdr: HerdrClient = CliHerdrClient(executor, ExecutableLocator(hostEnvironment(variables = environment))::find),
     ) = TaxilaneCli(
         engine = TaxilaneEngine(
             cliEnginePorts(
@@ -145,6 +152,7 @@ class EnvironmentCommandsTest {
                 derivedData = FakeDerivedDataSource(),
                 herdrConfig = FakeHerdrConfigSource(),
                 orca = orca,
+                herdr = herdr,
                 workingDirectory = workingDirectory,
                 environment = hostEnvironment(variables = environment),
                 trust = trust,
@@ -185,6 +193,23 @@ class EnvironmentCommandsTest {
 
     private fun openInOrca(terminals: List<OrcaTerminal> = listOf(OrcaTerminal("term_1", linked))) =
         FakeOrcaClient(psRows = listOf(OrcaWorktree(linked, createdByOrca = false)), terminals = mapOf(linked to terminals))
+
+    @Test
+    fun `open in Herdr that times out names the variables without their values`() {
+        val opened = """{"result":{"workspace":{"workspace_id":"w1"},"root_pane":{"pane_id":"w1:p1"},"already_open":false}}"""
+        val herdrExecutor = FakeShellCommandExecutor { command ->
+            if ("split" in command) throw CommandExecutionException.TimedOut(command, CommandTimeouts.LOCAL_TOOL)
+            FakeShellCommandExecutor.success(command, opened)
+        }
+        val herdr = CliHerdrClient(herdrExecutor, findExecutable = { "/usr/local/bin/herdr" }, osName = "Mac OS X")
+
+        val exitCode = cli(declaring("API_TOKEN" to "made-up-token-value-1234"), herdr = herdr).run(listOf("open", "TASK-123", "--herdr"))
+
+        assertEquals(1, exitCode, err.toString())
+        assertTrue(herdrExecutor.executedCommands.any { "API_TOKEN=made-up-token-value-1234" in it }, herdrExecutor.executedCommands.toString())
+        assertTrue(err.contains("--env API_TOKEN=<hidden>"), err.toString())
+        assertFalse((out.toString() + err).contains("made-up-token-value"), out.toString() + err)
+    }
 
     @Test
     fun `simulator start creates and boots the worktree's simulator`() {

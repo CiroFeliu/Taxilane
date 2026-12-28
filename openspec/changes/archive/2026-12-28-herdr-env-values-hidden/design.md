@@ -9,7 +9,7 @@ The values travel two ways:
 - `HerdrCommandFailed.command`, which the desktop app shows as technical details and `ShownErrorLog` writes to the diagnostics log.
 - `HerdrCommandFailed.detail`, which is also the error's message. On a timeout it is `CommandExecutionException.TimedOut.message`, which ends with the whole command joined by spaces. The command line prints it (`taxilane: Herdr couldn't open the worktree: …`) and the desktop app logs it.
 
-`CliOrcaClient` and `CliHerdrAppClient` pass no variable values, and `readPane` never throws.
+`readPane` never throws. `CliOrcaClient` and `CliHerdrAppClient` have no `--env` argument, but the openings that use them put the environment inside the agent's command line (`EnvironmentCommand`), which their own errors keep; see Non-Goals.
 
 ## Goals / Non-Goals
 
@@ -22,6 +22,7 @@ The values travel two ways:
 
 - Hiding values in the diagnostics redactor. It knows paths, the user, projects and branches, not the environment.
 - `HerdrAgentNotStarted.command`, the agent's launch command the user configured: it isn't the environment Taxilane resolves and it is shown on purpose.
+- The errors of the Orca and Herdr app integrations (`OrcaCommandFailed`, `OrcaAgentNotStarted`, `HerdrAppError.CommandFailed`, `HerdrAppError.AgentNotStarted`), which keep a command line that starts with the environment's assignments. It is the same kind of leak through a different shape (a shell line, quoted for POSIX or PowerShell, in four errors raised from two layers), found while reviewing this change, and it is left for a change of its own.
 - The process list of the machine while Herdr's command runs: the values are arguments of a local process by Herdr's own interface.
 
 ## Decisions
@@ -38,11 +39,15 @@ Alternative discarded: dropping the `--env` arguments from the shown command. Th
 
 ### The explanation is cleaned too
 
-The texts that come from outside `CliHerdrClient` go through the same class before they become the detail: the timeout's message (which repeats the command), the system's reason when the command can't start, and Herdr's message or standard error. All the non-empty values are replaced by `<hidden>` in one pass, longest first, so a value that contains another is hidden whole and the placeholder itself is never rewritten. Since the shown `NAME=value` then reads `NAME=<hidden>`, the timeout's message keeps its shape.
+The texts that come from outside Taxilane go through the same class before they become the detail: the system's reason when the command can't start, and Herdr's message or standard error. Every occurrence of every value is marked in the text and each marked stretch becomes one `<hidden>`, so a value that contains, overlaps or touches another is hidden whole and the placeholder is never rewritten.
 
-Taxilane's own texts (`exit code 2`, `unexpected response from Herdr`) hold no value and aren't passed through it, so a short value such as `2` can't distort them.
+Besides the value as it was passed, the class looks for the forms a tool is likely to repeat it in: without its leading and trailing whitespace (the executor and the client trim standard error), and escaped as a JSON string (quotes, backslashes and control characters, which is also how Rust's debug format prints them).
+
+Taxilane's own texts hold no value and aren't cleaned, so a short value such as `1` can't distort them: `exit code 2`, `unexpected response from Herdr`, `couldn't start it`, and the timeout's message, which is built again from the time limit and the shown command instead of cleaning the one that repeats the real command.
 
 Alternative discarded: replacing only whole `NAME=value` pairs, or only values above some length. A tool that quotes a value alone, or a short secret, would get through, and the issue asks that values never reach the error.
+
+Alternative discarded: more escaped forms (shell quoting, URL encoding). Herdr answers JSON or plain text; forms it has no reason to produce would only make short values distort more of its answer.
 
 ### Tests are the barrier
 
@@ -53,6 +58,7 @@ No architecture test is added: the rule "no value in a Herdr error" is about dat
 
 ## Risks / Trade-offs
 
-- [A short value (`1`, `true`) that also appears in Herdr's explanation is replaced there, which can make that text harder to read] → The command and Taxilane's own texts stay intact, and the names say which variables were involved. Privacy wins over a rare loss of detail.
+- [A short value (`1`, `true`) that also appears in Herdr's explanation or in the system's reason is replaced there, which can make that text harder to read] → The command and Taxilane's own texts stay intact, and the names say which variables were involved. Privacy wins over a rare loss of detail.
+- [Herdr repeats a value in a form the class doesn't look for] → It would get through; the forms cover what Herdr's JSON and plain answers produce.
 - [A future throw site in `CliHerdrClient` builds the error directly] → Every throw goes through one private function; the tests cover each existing site with an environment.
 - [A value passed to Herdr in a future argument other than `--env`] → Out of reach of this class; the desktop test would still catch it for the commands it runs.

@@ -26,4 +26,5 @@ None.
 
 - `core`: `CliHerdrClient` (how it builds `HerdrCommandFailed`) and a new file next to it that hides the values.
 - Tests: `core` unit tests for every kind of failure, and a `desktopApp` test that runs the real client, log, redactor and report on made-up values.
-- No change to what Herdr is asked to run, to the configuration or to the other terminal integrations: the Orca and Herdr app clients pass no variable values.
+- No change to what Herdr is asked to run or to the configuration.
+- The Orca and Herdr app integrations are left as they are: their errors keep the agent's command line, which starts with the environment's assignments, and hiding those is a change of its own (see design.md).
