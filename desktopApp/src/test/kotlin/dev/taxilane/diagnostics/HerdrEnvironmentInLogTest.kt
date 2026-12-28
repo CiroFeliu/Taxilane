@@ -17,12 +17,14 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.IOException
 import java.nio.file.Files
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class HerdrEnvironmentInLogTest {
 
+    private val logs = Files.createTempDirectory("herdr-environment-log")
     private val worktree = "/home/dev/projects/worktrees/TASK-9"
     private val project = Project(
         id = "p",
@@ -52,14 +54,19 @@ class HerdrEnvironmentInLogTest {
         "tab create" to { herdr, cwd, variable -> herdr.createTab("w1", cwd, listOf(variable), focus = true) },
     )
 
+    @AfterTest
+    fun deleteLogs() {
+        logs.toFile().deleteRecursively()
+    }
+
     private fun quoted(text: String): String = JsonPrimitive(text).toString()
 
-    private suspend fun loggedFor(variable: Pair<String, String>, cwd: String, failure: String, command: String): String {
+    private suspend fun loggedFor(variable: Pair<String, String>, cwd: String, failure: (List<String>) -> CommandResult, command: String): String {
         val executor = object : ScriptedShellCommandExecutor() {
-            override suspend fun respond(command: List<String>, workingDirectory: String?): CommandResult = failures.getValue(failure)(command)
+            override suspend fun respond(command: List<String>, workingDirectory: String?): CommandResult = failure(command)
         }
         val herdr = CliHerdrClient(executor, findExecutable = { "/usr/local/bin/herdr" }, osName = "Mac OS X")
-        val directory = Files.createTempDirectory("herdr-environment-log")
+        val directory = Files.createTempDirectory(logs, "log")
         val redactor = diagnosticsRedactor("/home/dev", { listOf(project) }, { listOf("feature/TASK-9") })
         val log = RotatingFileDiagnosticsLog(directory, redact = redactor::redact)
         val error = assertFailsWith<WorktreeError.HerdrCommandFailed> { commands.getValue(command)(herdr, cwd, variable) }
@@ -74,11 +81,29 @@ class HerdrEnvironmentInLogTest {
             commands.keys.flatMap { command ->
                 listOf(worktree, "/srv/group").flatMap { cwd ->
                     values.mapNotNull { variable ->
-                        val logged = loggedFor(variable, cwd, failure, command)
+                        val logged = loggedFor(variable, cwd, failures.getValue(failure), command)
                         val pieces = Regex("made-up[\\w-]*").findAll(variable.second).map { it.value }.filter { it in logged }.toList()
                         "${variable.first} in $cwd, $command, $failure: $logged".takeIf { pieces.isNotEmpty() }
                     }
                 }
+            }
+        }
+
+        assertTrue(leaked.isEmpty(), leaked.joinToString("\n\n"))
+    }
+
+    @Test
+    fun `a short value doesn't uncover the folders and names Herdr mentions`() = runTest {
+        val answers = listOf(
+            "Couldn't read '/srv/private/customer/config' for main-repo on feature/TASK-9 in $worktree",
+            "Couldn't open file:///srv/private/customer/config",
+            "at start of open($worktree) for main-repo on feature/TASK-9",
+        )
+        val pieces = listOf("srv", "private", "customer", "config", "main", "repo", "feature", "TASK", "projects", "worktrees")
+        val leaked = listOf("made-up-absent", "/", " ", "'", "-", "=", "/srv", "/home/dev", "TASK", "repo", "e", "read ", "le", " of ").flatMap { value ->
+            answers.mapNotNull { answer ->
+                val logged = loggedFor("SHORT" to value, worktree, { CommandResult(it, 2, "", answer) }, "pane split")
+                "'$value': $logged".takeIf { pieces.any { piece -> piece in logged } }
             }
         }
 

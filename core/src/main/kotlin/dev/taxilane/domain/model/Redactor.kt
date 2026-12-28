@@ -10,7 +10,7 @@ class Redactor(
     fun redact(text: String, knownPaths: Collection<String> = emptyList()): String {
         val paths = PathFinder(withShownForms(knownPaths), withShownForms(folders() + home))
         return text.lineSequence().joinToString("\n") { line ->
-            if (STACK_FRAME.containsMatchIn(line)) line else paths.replace(line, PATH_PLACEHOLDER, ::redactNames)
+            if (STACK_FRAME.containsMatchIn(line) && HIDDEN_PLACEHOLDER !in line) line else paths.replace(line, PATH_PLACEHOLDER, ::redactNames)
         }
     }
 
@@ -36,6 +36,7 @@ class Redactor(
 
     companion object {
         const val PATH_PLACEHOLDER = "<path>"
+        const val HIDDEN_PLACEHOLDER = "<hidden>"
         private const val BRANCH = "<branch>"
         private const val PROJECT = "<project>"
         private const val USER = "<user>"
