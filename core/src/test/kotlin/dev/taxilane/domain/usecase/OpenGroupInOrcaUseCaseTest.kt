@@ -140,6 +140,21 @@ class OpenGroupInOrcaUseCaseTest {
     }
 
     @Test
+    fun `on an Orca that leaves the simulator booted that member gets its physical device shown`() = runTest {
+        val orca = FakeOrcaClient(version = "1.4.305")
+
+        val openings = openGroup(
+            orca,
+            runningSimulator = { config, _ -> SIMULATOR_UDID.takeIf { config.baseRepositoryPath == world.appBase } },
+            heldPhysicalDevice = { path -> "R5CT10ABCDE".takeIf { path == appTask } },
+        ).getOrThrow().map { it.result.getOrThrow() }
+
+        assertEquals(listOf(appTask to "R5CT10ABCDE"), orca.attachedEmulators)
+        assertEquals(listOf("R5CT10ABCDE", null), openings.map { it.physicalDevice })
+        assertEquals(listOf(false, false), openings.map { it.devicesSkipped })
+    }
+
+    @Test
     fun `a worktree with a live agent is focused and the other gets its agent started`() = runTest {
         val orca = FakeOrcaClient(terminals = mapOf(appTask to listOf(OrcaTerminal("term_app", appTask))), agents = mapOf("term_app" to "claude"))
 

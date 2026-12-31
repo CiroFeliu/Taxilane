@@ -35,10 +35,11 @@ class ShowEmulatorInOrcaUseCase(
     }
 
     private suspend fun show(worktreePath: String, device: String?, otherDeviceRunning: suspend () -> Boolean): OrcaEmulatorView {
-        if (!orca.status().running) return OrcaEmulatorView.NotOpen
+        val status = orca.status()
+        if (!status.running) return OrcaEmulatorView.NotOpen
         if (orca.agentsByWorktree().none { samePath(it.path, worktreePath) }) return OrcaEmulatorView.NotOpen
         if (device == null) return OrcaEmulatorView.Unsupported
-        if (isRunning(otherDeviceRunning)) return OrcaEmulatorView.Skipped
+        if (!status.keepsReplacedSimulator && isRunning(otherDeviceRunning)) return OrcaEmulatorView.Skipped
         val workspace = OrcaWorkspace.Worktree(worktreePath)
         val terminals = runSuspendCatching { orca.terminals(workspace) }
         orca.attachEmulator(workspace, device, focus = true)
