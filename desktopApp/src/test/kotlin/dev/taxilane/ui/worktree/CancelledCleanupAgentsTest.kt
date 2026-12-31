@@ -149,4 +149,17 @@ class CancelledCleanupAgentsTest {
 
         assertEquals(setOf(free, elsewhere), removed.toSet())
     }
+
+    @Test
+    fun `an agent only Herdr reported during a cleanup is forgotten when Herdr stops reporting it`() = runTest {
+        val failure = CommandExecutionException(listOf("ps"), IOException("No such file"))
+        val claude = listOf(RunningAgent("claude"))
+        val first = holder(repository.useCases().copy(detectAgents = { AgentDetection.of(mapOf(withClaude to claude), failure) }))
+        val second = holder(otherRepository.useCases().copy(detectAgents = { AgentDetection.NONE }))
+
+        listOf(first, second).cleanUp(CleanupOptions(), only = null)
+        first.applyDetection(AgentDetection.of(mapOf(free to claude), failure))
+
+        assertEquals(listOf(free), first.cleanupKeptForRunningAgent.keys.map { it.path })
+    }
 }

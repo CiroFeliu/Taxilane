@@ -45,7 +45,7 @@ private suspend fun List<ProjectWorktrees>.cleanUpChecked(options: CleanupOption
 private fun ProjectWorktrees.recordChecked(detection: AgentDetection) {
     if (detection.scanTimedOut) return
     cleanupAgents.record(detection)
-    cleanupAgents.hold(detection.agents)
+    cleanupAgents.hold(detection)
     detection.reported?.let(::applyAgents)
 }
 
@@ -80,6 +80,7 @@ class CleanupAgents {
     private var lastScanned by mutableStateOf<Map<String, List<RunningAgent>>>(emptyMap())
     private var scanFailed by mutableStateOf(false)
     private var held by mutableStateOf<Map<String, List<RunningAgent>>>(emptyMap())
+    private var heldWasScanned = false
     var isUncheckedNoticeShown by mutableStateOf(false)
         private set
     var keptGroup by mutableStateOf<KeptGroup?>(null)
@@ -98,13 +99,14 @@ class CleanupAgents {
         return held + current.filterValues { it.isNotEmpty() }
     }
 
-    fun hold(found: Map<String, List<RunningAgent>>) {
-        held = found.filterValues { it.isNotEmpty() }
+    fun hold(detection: AgentDetection) {
+        held = detection.agents.filterValues { it.isNotEmpty() }
+        heldWasScanned = detection.scanFailure == null
     }
 
     fun release(): Map<String, List<RunningAgent>> {
         val released = held
-        lastScanned = released + lastScanned.filterValues { it.isNotEmpty() }
+        if (heldWasScanned) lastScanned = released + lastScanned.filterValues { it.isNotEmpty() }
         held = emptyMap()
         return released
     }
