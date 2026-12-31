@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: A failed Herdr command hides the environment's values
-When a Herdr command that passes a worktree's environment fails, Taxilane SHALL report it with every variable shown as its name followed by `=<hidden>` and SHALL remove the variables' values from the explanation of the failure, whatever the values look like and whatever the kind of failure. A path or a name in the explanation that holds a value SHALL be hidden whole. The values SHALL NOT reach the error's message, its technical details, the diagnostics log, the diagnostic report or the command line's output.
+When a Herdr command that passes a worktree's environment fails, Taxilane SHALL report it with every variable shown as its name followed by `=<hidden>` and SHALL remove the variables' values from the explanation of the failure, whatever the values look like and whatever the kind of failure. The values SHALL NOT reach the error's message, its technical details, the diagnostics log, the diagnostic report or the command line's output.
 
 #### Scenario: The command can't start
 - **WHEN** the system refuses to start the command that splits a pane with `DATABASE_URL=postgres://app:made-up-password@db.example.test:5432/app`
