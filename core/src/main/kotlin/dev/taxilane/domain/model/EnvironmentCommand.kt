@@ -12,7 +12,7 @@ object EnvironmentCommand {
         val line = { assigned: List<Pair<String, String>> -> if (usesPowerShell) powershell(assigned, command) else posix(assigned, command) }
         val values = variables.map { it.second }
         val written = values.map { (if (usesPowerShell) ShellQuoting.powershell(it) else ShellQuoting.posix(it)).removeSurrounding("'") }
-        return AgentLaunchLine(line(variables), line(variables.map { (name, _) -> name to HIDDEN_VALUE }), (values + written).distinct())
+        return AgentLaunchLine(line(variables), line(variables.map { (name, _) -> name to Redactor.HIDDEN_PLACEHOLDER }), (values + written).distinct())
     }
 
     fun powershellAssignments(variables: List<Pair<String, String>>): List<String> =

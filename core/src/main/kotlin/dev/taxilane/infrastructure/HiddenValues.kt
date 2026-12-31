@@ -1,7 +1,7 @@
 package dev.taxilane.infrastructure
 
 import dev.taxilane.domain.model.AgentLaunchLine
-import dev.taxilane.domain.model.HIDDEN_VALUE
+import dev.taxilane.domain.model.Redactor
 import kotlinx.serialization.json.JsonPrimitive
 
 internal class HiddenValues(values: List<String>, jsonDepth: Int, minimumLength: Int = 1) {
@@ -22,7 +22,7 @@ internal class HiddenValues(values: List<String>, jsonDepth: Int, minimumLength:
         return text.indices.joinToString("") { index ->
             when {
                 !hidden[index] -> text[index].toString()
-                index == 0 || !hidden[index - 1] -> HIDDEN_VALUE
+                index == 0 || !hidden[index - 1] -> Redactor.HIDDEN_PLACEHOLDER
                 else -> ""
             }
         }

@@ -27,7 +27,7 @@ None.
 ## Impact
 
 - `core`, domain: a new model for the agent's launch line (the text to run, the text to show and the values it carries), built by `EnvironmentCommand`; the `OrcaClient.createTerminal`, `HerdrAppClient.newSpace` and `HerdrAppClient.newTab` ports take it; `OrcaAgentLauncher`, `HerdrAppAgentLauncher` and `OpenWorktreeInOrcaUseCase` build it and raise their errors with the text to show.
-- `core`, infrastructure: `CliOrcaClient` and `CliHerdrAppClient` build their errors with the shown command and a cleaned explanation; the part of `HerdrEnvironmentValues` that removes values from a text moves to a file of its own, shared by the three clients.
+- `core`, infrastructure: `CliOrcaClient` and `CliHerdrAppClient` build their errors with the shown command and a cleaned explanation; the values are removed from a text by a remover of their own (`HiddenValues`), shared by both.
 - Test fixtures: `FakeOrcaClient` and `FakeHerdrAppClient` follow the ports.
 - Tests: `core` unit tests for every kind of failure and both shells, a `desktopApp` test that runs the real clients and launchers, log, redactor and report on made-up values, and command line tests.
 - Docs: `docs/architecture/infrastructure.md` and its Spanish translation; the roadmap bullet this change completes is removed.

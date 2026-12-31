@@ -6,13 +6,21 @@ internal class PathFinder(exactPaths: Collection<String>, folders: Collection<St
 
     fun replace(line: String, placeholder: String, transformRest: (String) -> String): String = buildString {
         var from = 0
-        while (true) {
-            val start = PATH_START.find(line, from) ?: break
-            append(transformRest(line.substring(from, start.range.first)))
+        ranges(line).forEach { path ->
+            append(transformRest(line.substring(from, path.first)))
             append(placeholder)
-            from = endOfPath(line, start.range)
+            from = path.last + 1
         }
         append(transformRest(line.substring(from)))
+    }
+
+    fun ranges(line: String): List<IntRange> = buildList {
+        var from = 0
+        while (true) {
+            val start = PATH_START.find(line, from) ?: break
+            from = endOfPath(line, start.range)
+            add(start.range.first until from)
+        }
     }
 
     private fun endOfPath(line: String, start: IntRange): Int {

@@ -7,8 +7,8 @@
 
 ## 2. The launch line
 
-- [x] 2.1 Add `AgentLaunchLine`, `HIDDEN_VALUE` and `EnvironmentCommand.launchLine` with unit tests (both shells, quotes, empty value, no variables, `toString`) and verify they pass
-- [x] 2.2 Move the value remover out of `HerdrEnvironmentValues` to `HiddenValues.kt`, with the forms for a launch line, unit tests, and verify `HerdrEnvironmentValuesTest` still passes
+- [x] 2.1 Add `AgentLaunchLine` and `EnvironmentCommand.launchLine` with unit tests (both shells, quotes, empty value, no variables, `toString`) and verify they pass
+- [x] 2.2 Add the value remover `HiddenValues.kt`, with the forms for a launch line and unit tests
 
 ## 3. Hide the values at the source
 
