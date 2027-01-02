@@ -300,7 +300,7 @@ When the worktree has a live agent in the Herdr app, `taxilane open --herdr-app 
 - **THEN** the output has `"herdr_app": "already-open"` and `"terminal": "t7"`, and the app shows what it showed
 
 ### Requirement: Errors of the Herdr app integration hide the environment's values
-When opening a worktree in the Herdr app fails because the app's command fails or the agent doesn't start in time, Taxilane SHALL report the agent's command line with `<hidden>` in place of every variable's value, in its POSIX and PowerShell forms, and SHALL remove the values of four characters or more from the explanation of the failure. The values SHALL NOT reach the error's message, its technical details, the diagnostics log, the diagnostic report or the command line's output.
+When opening a worktree in the Herdr app fails because the app's command fails or the agent doesn't start in time, Taxilane SHALL report the agent's command line with `<hidden>` in place of every variable's value, in its POSIX and PowerShell forms, and SHALL remove the values from its explanation, with the whole path or name that holds one. The values SHALL NOT reach the error's message, its technical details, the diagnostics log, the diagnostic report or the command line's output.
 
 #### Scenario: The command times out
 - **WHEN** the command that opens a space with `API_TOKEN=made-up-token-value-1234` doesn't answer in time
@@ -327,8 +327,8 @@ When opening a worktree in the Herdr app fails because the app's command fails o
 - **THEN** the message on standard error names the variables but none of their values
 
 #### Scenario: Very short value
-- **WHEN** a variable's value has fewer than four characters, such as `/` or `80`, and the Herdr app's explanation of the failure contains those characters
-- **THEN** the explanation is kept as the app wrote it, and the command still shows the variable with `<hidden>`
+- **WHEN** a variable's value is `/` or `80` and the Herdr app's explanation of the failure names `/srv/app` and port `8080`
+- **THEN** the explanation shows `<hidden>` in place of the whole path and the whole number
 
 #### Scenario: Worktree without environment
 - **WHEN** opening a worktree that declares no environment fails

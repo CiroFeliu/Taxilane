@@ -37,7 +37,7 @@ class HiddenValuesTest {
         val once = json(value)
         val twice = json(once)
 
-        assertEquals("<hidden> \"<hidden>\" \"\\\"<hidden>\\\"\"", HiddenValues(listOf(value), jsonDepth = 2).hide("$value $once $twice"))
+        assertEquals("<hidden> \"<hidden>\" \"\\\"<hidden>\"\"", HiddenValues(listOf(value), jsonDepth = 2).hide("$value $once $twice"))
         assertFalse("<hidden>" == HiddenValues(listOf(value), jsonDepth = 0).hide(once.removeSurrounding("\"")))
     }
 
@@ -52,11 +52,18 @@ class HiddenValuesTest {
     }
 
     @Test
-    fun `a launch line's values shorter than four characters stay in a text, so its paths and numbers do`() {
+    fun `a very short value hides the whole path, name or number it is part of`() {
         val line = EnvironmentCommand.launchLine(listOf("ROOT" to "/", "PORT" to "80", "TRIMMED" to "  ab  ", "LONG" to "made"), "claude", usesPowerShell = false)
 
-        assertEquals("can't open /srv/app on port 8080 for ab: <hidden>", HiddenValues.of(line).hide("can't open /srv/app on port 8080 for ab: made"))
-        assertEquals("<hidden>srv<hidden>app", HiddenValues(listOf("/"), jsonDepth = 0).hide("/srv/app"))
+        assertEquals("can't open <hidden>: <hidden>, port <hidden>", HiddenValues.of(line).hide("can't open /srv/app for ab: made-up, port 8080"))
+        assertEquals("see file:<hidden> and <hidden>", HiddenValues(listOf("app"), jsonDepth = 0).hide("see file:///srv/app/notes and C:\\Users\\jane\\app"))
+    }
+
+    @Test
+    fun `a value is hidden in the extra form its tool writes`() {
+        val values = HiddenValues(listOf(" made-up "), jsonDepth = 0) { it.trim().reversed() }
+
+        assertEquals("<hidden> and <hidden>", values.hide("made-up and pu-edam"))
     }
 
     @Test
