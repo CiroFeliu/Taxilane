@@ -163,7 +163,6 @@ class EnvironmentCommandsTest {
                 orca = orca,
                 herdr = herdr,
                 herdrApp = herdrApp,
-                workingDirectory = workingDirectory,
                 environment = hostEnvironment(variables = environment),
                 trust = trust,
                 deviceWaitQueue = waitQueue,

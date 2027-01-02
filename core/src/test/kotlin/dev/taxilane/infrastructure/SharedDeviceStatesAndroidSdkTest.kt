@@ -25,7 +25,7 @@ class SharedDeviceStatesAndroidSdkTest {
         var gate: CompletableDeferred<Unit>? = null
         val stopped = mutableListOf<String>()
 
-        override fun locate(repositoryPath: String) = SdkLocation("/sdk", "/sdk/emulator/emulator", "/sdk/platform-tools/adb")
+        override fun locateAmong(folders: List<String>, lastResort: List<String>) = SdkLocation("/sdk", "/sdk/emulator/emulator", "/sdk/platform-tools/adb")
 
         override suspend fun listAvds(sdk: SdkLocation) = listOf("Pixel")
 

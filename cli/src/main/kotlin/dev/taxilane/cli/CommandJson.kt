@@ -679,11 +679,7 @@ fun removeJson(
             put("simulatorsStopped", strings(simulatorsStopped))
             put("gradleDaemonsStopped", numbers(gradleDaemonsStopped))
             put("avdsDeleted", strings(avdsDeleted))
-            val down = compose?.down
-            val resources = compose?.resources
-            put("composeProjectsDown", if (down == null) JsonNull else strings(down.takenDown))
-            put("composeResources", if (resources == null) JsonNull else composeLeftoversJson(resources))
-            put("composeUnavailable", compose?.unavailable)
+            putComposeTeardown(compose)
         },
     )
     put("failures", strings(failures))

@@ -4,7 +4,9 @@ import dev.taxilane.engine.fakeEngine
 import dev.taxilane.domain.usecase.worktreeComposeProjectName
 import dev.taxilane.domain.model.DockerComposeProvider
 import dev.taxilane.domain.model.ComposeProject
+import dev.taxilane.domain.FakeComposeProjectRegistry
 import dev.taxilane.domain.FakeComposeProjectSource
+import dev.taxilane.domain.io.ComposeRegistryEntry
 import dev.taxilane.domain.model.EmulatorProvider
 import dev.taxilane.domain.model.AvdProblem
 import dev.taxilane.domain.model.AvdFailure
@@ -144,6 +146,7 @@ class HookCommandsTest {
         claudeAlive: (Long) -> Boolean = { false },
         composeProjects: FakeComposeProjectSource = FakeComposeProjectSource(),
         herdrApp: FakeHerdrAppClient = FakeHerdrAppClient(installed = false),
+        composeRegistry: FakeComposeProjectRegistry = FakeComposeProjectRegistry(),
     ) = TaxilaneCli(
         engine = fakeEngine(
             cliEnginePorts(
@@ -166,13 +169,13 @@ class HookCommandsTest {
                 herdrConfig = FakeHerdrConfigSource(),
                 orca = orca,
                 gitHub = gitHub,
-                workingDirectory = "/",
                 environment = hostEnvironment("/home/dev", environment),
                 herdr = herdr,
                 trust = trust,
                 agentSessions = sessionStore,
                 desktopTurns = desktopTurnStore,
                 composeProjects = composeProjects,
+                composeRegistry = composeRegistry,
                 herdrApp = herdrApp,
             ),
         ),
@@ -393,6 +396,28 @@ class HookCommandsTest {
         assertEquals(listOf(name to false), running.downs)
         assertEquals(0, withoutDocker)
         assertTrue(err.contains("Docker isn't available (daemon stopped), so the Compose project was kept"), err.toString())
+    }
+
+    @Test
+    fun `worktree-remove keeps the Compose project another worktree or repository uses`() {
+        val path = "$worktreesRoot/TASK-123"
+        val other = "$worktreesRoot/TASK-124"
+        val name = worktreeComposeProjectName(base, path)
+        val declared = RepositoryProvisioning(providers = RepositoryProviders(dockerCompose = DockerComposeProvider()))
+        val fixed = FakeComposeProjectSource(listOf(ComposeProject("shared-stack", "running(2)", emptyList())))
+        val sameName = FakeComposeProjectSource(listOf(ComposeProject(name, "running(2)", emptyList())))
+        val worktrees = FakeComposeProjectRegistry(mapOf(base to listOf(ComposeRegistryEntry("shared-stack", other), ComposeRegistryEntry("shared-stack", path))))
+        val repositories = FakeComposeProjectRegistry(mapOf("/home/dev/other/main-repo" to listOf(ComposeRegistryEntry(name, "/home/dev/other/worktrees/TASK-123"))))
+        val executor = { Executor(porcelain(path to "feature/TASK-123", other to "feature/TASK-124")) }
+
+        val forWorktree = cli(executor(), """{"worktree_path":"$path"}""", existing = listOf(base, path), provisioning = declared, composeProjects = fixed, composeRegistry = worktrees)
+            .run(listOf("hook", "worktree-remove"))
+        val forRepository = cli(executor(), """{"worktree_path":"$path"}""", existing = listOf(base, path), provisioning = declared, composeProjects = sameName, composeRegistry = repositories)
+            .run(listOf("hook", "worktree-remove"))
+
+        assertEquals(listOf(0, 0), listOf(forWorktree, forRepository))
+        assertTrue(fixed.downs.isEmpty() && sameName.downs.isEmpty())
+        assertEquals("", err.toString())
     }
 
     @Test

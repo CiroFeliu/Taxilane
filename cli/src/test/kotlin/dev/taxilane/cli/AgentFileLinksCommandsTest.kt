@@ -66,7 +66,6 @@ class AgentFileLinksCommandsTest {
                     machineCapacity = FakeMachineCapacity(),
                     derivedData = FakeDerivedDataSource(),
                     herdrConfig = FakeHerdrConfigSource(),
-                    workingDirectory = workingDirectory,
                     environment = hostEnvironment(home, emptyMap()),
                 ),
             ),

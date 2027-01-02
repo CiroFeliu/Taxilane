@@ -171,12 +171,56 @@ class TaxilaneEngineTest {
         assertEquals(1, gitHub.mergedLookups.size)
     }
 
+    private fun holdingAPhone(devices: dev.taxilane.domain.FakePhysicalDevices, executor: ScriptedShellCommandExecutor, projects: dev.taxilane.domain.io.ProjectRepository) =
+        fakeEngine(
+            fakeEnginePorts(
+                executor = executor,
+                projectRepository = projects,
+                physicalDevices = listOf(devices),
+                deviceLeases = dev.taxilane.domain.FakePhysicalDeviceLeaseStore(
+                    dev.taxilane.domain.model.DeviceLeases(
+                        listOf(dev.taxilane.domain.model.PhysicalDeviceLease("android:R5CT10ABCDE", dev.taxilane.domain.model.DevicePlatform.ANDROID, admin, task, 0, 0)),
+                    ),
+                ),
+            ),
+        )
+
+    @Test
+    fun `physical devices are looked for in the worktree, its repository and, as a last resort, the registered projects`() = runTest {
+        val devices = dev.taxilane.domain.FakePhysicalDevices()
+        val other = "/home/dev/projects/other-repo"
+        val projects = FakeProjectRepository(listOf(Project("other", "other", config.copy(baseRepositoryPath = other))))
+        val engine = holdingAPhone(devices, gitExecutor, projects)
+
+        engine.physicalDeviceLedger.connectedAndroidSerial(task)
+
+        assertEquals(listOf(listOf(task, engine.resolveRepository(task).getOrThrow())), devices.asked)
+        assertEquals(listOf(listOf(task, other)), devices.lastResorts)
+    }
+
+    @Test
+    fun `physical devices are still read when the catalog can't be read and the worktree's repository can't be resolved`() = runTest {
+        val devices = dev.taxilane.domain.FakePhysicalDevices()
+        val unresolved = object : ScriptedShellCommandExecutor() {
+            override suspend fun respond(command: List<String>, workingDirectory: String?) =
+                if ("--is-bare-repository" in command) FakeShellCommandExecutor.failure(command) else FakeShellCommandExecutor.success(command, "$admin\n$common\n")
+        }
+        val unreadable = object : dev.taxilane.domain.io.ProjectRepository by FakeProjectRepository() {
+            override fun list(): List<Project> = error("unreadable catalog")
+        }
+
+        holdingAPhone(devices, unresolved, unreadable).physicalDeviceLedger.connectedAndroidSerial(task)
+
+        assertEquals(listOf(listOf(task)), devices.asked)
+        assertEquals(listOf(listOf(task)), devices.lastResorts)
+    }
+
     @Test
     fun `the desktop turn and physical devices start empty`() = runTest {
         val engine = fakeEngine(fakeEnginePorts(executor = gitExecutor))
 
         assertTrue(engine.readDesktopTurn().isSuccess)
-        assertTrue(engine.readPhysicalDevices().isSuccess)
+        assertTrue(engine.readPhysicalDevices(emptyList()).isSuccess)
     }
 
     @Test

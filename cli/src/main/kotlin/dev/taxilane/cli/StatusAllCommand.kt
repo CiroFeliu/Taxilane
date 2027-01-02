@@ -18,7 +18,7 @@ internal class StatusAllCommand(
     suspend fun run(json: Boolean): Int {
         val projects = listProjects()
         val reads = coroutineScope {
-            reader.readAll(projects.map { it.config }, async { reader.readMachine() }, Semaphore(RepositoryStatusReader.MAX_CONCURRENT_STATUS_READS))
+            reader.readAll(projects.map { it.config }, async { reader.readMachine(projects.map { it.config.baseRepositoryPath }) }, Semaphore(RepositoryStatusReader.MAX_CONCURRENT_STATUS_READS))
         }
         when {
             json -> out.append(statusAllJson(projects.zip(reads)).compact()).append('\n')

@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.taxilane.domain.model.DeviceConnection
 import dev.taxilane.domain.model.DeviceOverview
+import dev.taxilane.domain.model.DeviceReadProblem
 import dev.taxilane.domain.model.DevicePlatform
 import dev.taxilane.domain.model.DeviceUsability
 import dev.taxilane.domain.model.toLastSeenText
@@ -108,8 +109,10 @@ private fun DeviceRow(overview: DeviceOverview, machine: MachineResources, onOpe
 private fun DeviceState(overview: DeviceOverview, strings: Strings) {
     val connected = overview.connected
     val holder = overview.holder
+    val problem = overview.connectionProblem
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         when {
+            problem != null -> StatusChip(Status.WARNING, strings.deviceConnectionUnknown(problem == DeviceReadProblem.SDK_NOT_FOUND))
             connected == null -> StatusChip(Status.NEUTRAL, strings.deviceLastSeen(Instant.ofEpochMilli(overview.device.lastSeen).toLastSeenText()))
             !connected.isUsable -> StatusChip(Status.WARNING, usabilityLabel(connected.usability, strings))
             else -> StatusChip(Status.SUCCESS, strings.deviceConnection(connected.connection == DeviceConnection.NETWORK))

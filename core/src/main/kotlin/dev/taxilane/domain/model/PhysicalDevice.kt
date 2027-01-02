@@ -59,11 +59,18 @@ data class PendingDevice(
     val usability: DeviceUsability,
 )
 
+enum class DeviceReadProblem(val key: String, val note: String) {
+    SDK_NOT_FOUND("sdk-not-found", "Android SDK not found"),
+    TOOL_FAILED("adb-failed", "adb failed"),
+}
+
 data class PhysicalDeviceListing(
     val devices: List<PhysicalDevice> = emptyList(),
     val pending: List<PendingDevice> = emptyList(),
+    val unread: Map<DevicePlatform, DeviceReadProblem> = emptyMap(),
 ) {
-    operator fun plus(other: PhysicalDeviceListing) = PhysicalDeviceListing(devices + other.devices, pending + other.pending)
+    operator fun plus(other: PhysicalDeviceListing) =
+        PhysicalDeviceListing(devices + other.devices, pending + other.pending, unread + other.unread)
 }
 
 data class RecordedDevice(
@@ -161,8 +168,12 @@ data class DeviceSnapshot(
     val inventory: List<RecordedDevice>,
     val connected: Map<String, PhysicalDevice>,
     val pending: List<PendingDevice>,
+    val unread: Map<DevicePlatform, DeviceReadProblem> = emptyMap(),
 ) {
     fun isAcquirable(device: RecordedDevice): Boolean = device.lent && connected[device.id]?.isUsable == true
+
+    fun connectionProblemOf(device: RecordedDevice): DeviceReadProblem? =
+        if (device.id in connected) null else unread[device.platform]
 }
 
 data class HeldDevice(
@@ -171,16 +182,20 @@ data class HeldDevice(
     val connected: PhysicalDevice?,
     val expiresAt: Instant,
     val agentState: AgentState?,
+    val connectionProblem: DeviceReadProblem? = null,
 ) {
     val holderName: String get() = lease.displayName
 
     val isConnected: Boolean get() = connected != null
+
+    val connectionKnown: Boolean? get() = if (connectionProblem == null) isConnected else null
 }
 
 data class DeviceOverview(
     val device: RecordedDevice,
     val connected: PhysicalDevice?,
     val holder: HeldDevice?,
+    val connectionProblem: DeviceReadProblem? = null,
 )
 
 data class PhysicalDevicesState(
@@ -189,6 +204,7 @@ data class PhysicalDevicesState(
     val waiting: Map<DevicePlatform, List<WaitTicket>>,
     val losses: List<DeviceLoss>,
     val leaseDuration: Duration,
+    val unread: Map<DevicePlatform, DeviceReadProblem> = emptyMap(),
 ) {
     fun heldBy(adminDirectory: String, platform: DevicePlatform): HeldDevice? =
         devices.mapNotNull { it.holder }.firstOrNull { it.lease.platform == platform && it.lease.adminDirectory.sameAdmin(adminDirectory) }
@@ -224,6 +240,8 @@ sealed interface DeviceBlock {
     data class Withdrawn(val device: RecordedDevice) : DeviceBlock
 
     data class Unusable(val device: RecordedDevice, val usability: DeviceUsability) : DeviceBlock
+
+    data class Unread(val device: RecordedDevice, val problem: DeviceReadProblem) : DeviceBlock
 }
 
 data class PhysicalDeviceWaitProgress(

@@ -173,7 +173,7 @@ import kotlin.time.Duration.Companion.seconds
 
 class DesktopSystem(
     val enginePorts: (HostEnvironment, TaxilaneFiles, JsonSettingsFile) -> EnginePorts = { environment, files, settings ->
-        hostEnginePorts(environment, files, settings, sdkRepository = { environment.home }, shareDeviceStates = true)
+        hostEnginePorts(environment, files, settings, shareDeviceStates = true)
     },
     val clipboard: ClipboardWriter = AwtClipboardWriter(),
     val releases: ReleaseSource = GitHubReleaseSource(BuildInfo.VERSION),
@@ -436,7 +436,7 @@ class AppContainer(
     var declaresMobileProviders: () -> Boolean = { false }
     val simulatorStorage = simulatorStorageActions(engine)
     val physicalDevices = PhysicalDevicesWatch(
-        read = { withContext(Dispatchers.IO) { readPhysicalDevices() } },
+        read = { withContext(Dispatchers.IO) { readPhysicalDevices(emptyList()) } },
         actions = PhysicalDeviceActions(
             release = { id -> withContext(Dispatchers.IO) { releasePhysicalDevice.force(id) } },
             lend = { id -> withContext(Dispatchers.IO) { managePhysicalDevices.lend(id) } },

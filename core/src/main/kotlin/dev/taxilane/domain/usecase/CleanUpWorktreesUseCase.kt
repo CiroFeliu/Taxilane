@@ -84,7 +84,7 @@ class CleanUpWorktreesUseCase(
         config, executor, fileManager, closeHerdrWorkspaces, stopHeadlessApp, releaseDesktopTurn, closeOrcaTerminals, releasePhysicalDevices, releaseCustomPools,
         removeAvds, closeHerdrAppSpaces,
     )
-    private val composeTeardown = WorktreeComposeTeardown(config, composeProjects, composeRegistry)
+    private val composeTeardown = WorktreeComposeTeardown(config, composeProjects, composeRegistry, worktreePathsOf(config, executor))
 
     suspend operator fun invoke(
         candidates: List<Worktree>,

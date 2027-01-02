@@ -274,6 +274,9 @@ class TaxilaneEngine(
     val readBuildTurn = ReadBuildTurnUseCase(buildTurnLedger)
     val runInBuildTurn = RunInBuildTurnUseCase(acquireBuildSlot, releaseBuildSlot, ports.foregroundCommands)
 
+    private fun registeredRepositories(): List<String> =
+        runSuspendCatching { ports.projectRepository.list().map { it.config.baseRepositoryPath } }.getOrDefault(emptyList())
+
     val physicalDeviceLedger: PhysicalDeviceLedger = PhysicalDeviceLedger(
         ports.physicalDevices,
         ports.deviceInventory,
@@ -282,6 +285,8 @@ class TaxilaneEngine(
         ports.deviceWaitQueue,
         ports.processLiveness,
         ::adminDirectoryOf,
+        knownRepositories = ::registeredRepositories,
+        repositoryOf = { resolveRepository(it).getOrNull() },
         resolveLimits::leaseDuration,
         agentActivity = readAgentActivity::invoke,
         clock = options.clock,

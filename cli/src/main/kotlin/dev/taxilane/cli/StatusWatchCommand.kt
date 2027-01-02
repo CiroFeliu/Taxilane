@@ -33,7 +33,7 @@ internal class StatusWatchCommand(
     }
 
     private suspend fun check(documents: List<Pair<WatchedRepository, WatchOutput.Document>>) = coroutineScope {
-        val machineRead = async { reader.readMachine() }
+        val machineRead = async { reader.readMachine(documents.map { it.first.config.baseRepositoryPath }) }
         val permits = Semaphore(RepositoryStatusReader.MAX_CONCURRENT_STATUS_READS)
         val gitReads = documents.map { (repository, _) -> async { refresh(repository, permits) } }.awaitAll()
         val readable = documents.zip(gitReads).mapNotNull { (watched, git) -> git.getOrNull()?.let { watched.first.config to it.worktrees } }

@@ -135,6 +135,8 @@ Taxilane 1.0.0 keeps the ShogunAi names working until January 10, 2027, and the 
 - Showing in the desktop app's Clean up the emulators it couldn't stop, as removing one worktree now does, and keeping a removal's resource release alive when its project's holder is replaced mid-release.
 - Finding running agents on Windows, which has no `ps` or `lsof`: today only the ones Herdr, its app and Orca report are known, and `status`, `clean` and `remove` say it on every run.
 - Hiding the values of a worktree's environment in the error of "Open in terminal" when the terminal's tool repeats the launched line in its answer, as the errors of the Herdr, Orca and Herdr app integrations now do.
+- Listing in `taxilane clean` without `--yes` only the Compose projects the removal would take down: today it also lists one that another worktree or repository uses, which the removal then keeps.
+- Telling apart, among the Compose project names another repository recorded, the ones whose worktree no longer exists: today a removal keeps them and `taxilane compose down` doesn't list them.
 
 ### The build turn everywhere
 
@@ -163,6 +165,7 @@ Provisioning and bounded resources for the stacks where a fresh worktree is furt
   - Uninstalling the project's app from a device when it's released.
   - Showing a worktree's physical devices in its row of the worktree list.
   - Giving the device's name more room in the Devices view, which cuts it at the default window width.
+  - Reporting an unknown connection for iPhones and iPads when `devicectl` fails, as Android devices do when `adb` fails.
 - Simulator storage follow-ups:
   - A `taxilane doctor` warning when simulator runtimes unused for a long time take a lot of disk.
   - A status bar item for the simulator storage, so its size is seen without opening the iOS simulators view.

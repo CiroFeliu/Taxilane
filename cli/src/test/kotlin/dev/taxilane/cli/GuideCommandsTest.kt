@@ -124,7 +124,6 @@ class GuideCommandsTest {
                 derivedData = FakeDerivedDataSource(),
                 herdrConfig = FakeHerdrConfigSource(),
                 orca = orca,
-                workingDirectory = workingDirectory,
                 environment = hostEnvironment(home, environment),
                 herdr = herdr,
                 androidCli = androidCli,
@@ -524,6 +523,22 @@ class GuideCommandsTest {
 
         assertEquals(0, cli().run(listOf("guide", "status")), err.toString())
 
+        assertTrue(err.contains("Claude Code gets the rules twice"), err.toString())
+    }
+
+    @Test
+    fun `status warns too when the hooks are outdated on another event`() {
+        cli().run(listOf("hooks", "install", "--yes"))
+        val settings = files.writtenTexts.entries.single { it.value.contains("taxilane hook session-start") }
+        files.writeText(settings.key, settings.value.replace(Regex(""",\s*"timeout": 10"""), ""))
+        cli().run(listOf("guide", "install", "--project", "--yes"))
+        out.clear()
+        err.clear()
+
+        assertEquals(0, cli().run(listOf("hooks", "status")), err.toString())
+        assertEquals(0, cli().run(listOf("guide", "status")), err.toString())
+
+        assertTrue(out.contains("outdated (SessionEnd)"), out.toString())
         assertTrue(err.contains("Claude Code gets the rules twice"), err.toString())
     }
 
