@@ -432,6 +432,53 @@ class CliHerdrClientTest {
     }
 
     @Test
+    fun `a failed command that passes an environment keeps the names and hides the values`() = runTest {
+        val secret = "postgres://app:made-up-password@db.example.test:5432/app"
+        val environment = listOf("DATABASE_URL" to secret, "PORT" to "3100")
+        val failures: List<(List<String>) -> CommandResult> = listOf(
+            { throw CommandExecutionException(it, IOException("Cannot run ${it.joinToString(" ")}")) },
+            { throw CommandExecutionException.TimedOut(it, CommandTimeouts.LOCAL_TOOL) },
+            { FakeShellCommandExecutor.failure(it, stderr = "invalid value '$secret' for --env DATABASE_URL=$secret") },
+            { FakeShellCommandExecutor.success(it, """{"error":{"message":"can't use $secret on 3100"}}""") },
+            { FakeShellCommandExecutor.success(it, """{"result":{}}""") },
+        )
+
+        failures.forEach { failure ->
+            val herdr = client(FakeShellCommandExecutor(failure), onPath = mapOf("herdr" to "/usr/local/bin/herdr"))
+            val errors = listOf(
+                assertFailsWith<WorktreeError.HerdrCommandFailed> { herdr.splitPane("w5:p1", worktree, environment, focus = true) },
+                assertFailsWith<WorktreeError.HerdrCommandFailed> { herdr.createTab("w5", worktree, environment, focus = true) },
+            )
+
+            errors.forEach { error ->
+                val shown = listOf(error.command.joinToString(" "), error.detail, error.message).joinToString("\n")
+                assertFalse("made-up-password" in shown || "3100" in shown, shown)
+                assertEquals(listOf("--cwd", worktree, "--env", "DATABASE_URL=<hidden>", "--env", "PORT=<hidden>", "--focus"), error.command.takeLast(7))
+            }
+        }
+    }
+
+    @Test
+    fun `the explanation of a failed command with an environment keeps everything but the values`() = runTest {
+        val environment = listOf("API_TOKEN" to "made-up-token-value-1234", "RETRIES" to "2", "DEBUG" to "1", "TASK" to "TASK-9")
+        val timedOut = FakeShellCommandExecutor { throw CommandExecutionException.TimedOut(it, CommandTimeouts.LOCAL_TOOL) }
+        val refused = FakeShellCommandExecutor { FakeShellCommandExecutor.failure(it, stderr = "invalid --env API_TOKEN=made-up-token-value-1234") }
+        val silent = FakeShellCommandExecutor { FakeShellCommandExecutor.failure(it, exitCode = 2, stderr = " ") }
+        val unstarted = FakeShellCommandExecutor { throw CommandExecutionException(it, IOException("error=2, made-up-token-value-1234")) }
+        val unexplained = FakeShellCommandExecutor { throw CommandExecutionException(it, IOException()) }
+        val shownCommand = "herdr pane split w5:p1 --direction right --cwd $worktree --env API_TOKEN=<hidden> --env RETRIES=<hidden> --env DEBUG=<hidden> --env TASK=<hidden> --no-focus"
+
+        suspend fun detailWith(executor: ShellCommandExecutor) =
+            assertFailsWith<WorktreeError.HerdrCommandFailed> { client(executor, onPath = mapOf("herdr" to "herdr")).splitPane("w5:p1", worktree, environment, focus = false) }.detail
+
+        assertEquals("The command did not finish within ${CommandTimeouts.LOCAL_TOOL}: $shownCommand", detailWith(timedOut))
+        assertEquals("invalid --env API_TOKEN=<hidden>", detailWith(refused))
+        assertEquals("exit code 2", detailWith(silent))
+        assertEquals("couldn't start it: error=<hidden>, <hidden>", detailWith(unstarted))
+        assertEquals("couldn't start it", detailWith(unexplained))
+    }
+
+    @Test
     fun `the binary is run from where it is found, or by name`() {
         val executor = FakeShellCommandExecutor()
 
