@@ -35,6 +35,7 @@ import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.RunnerOpening
 import dev.taxilane.domain.model.RunnerOutcome
 import dev.taxilane.domain.model.RunningAgent
+import dev.taxilane.domain.model.ComposeDownReport
 import dev.taxilane.domain.model.ComposeLeftoversReport
 import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.model.WorktreeStatus
@@ -138,14 +139,14 @@ class CommandJsonTest {
             CleanJson(
                 dryRun = true,
                 candidates = listOf(CleanCandidateJson("/a", "a", folderMissing = true), CleanCandidateJson("/b", "b", folderMissing = false)),
-                composeProjectsDown = listOf("p"),
+                composeDown = ComposeDownReport(takenDown = listOf("p")),
                 composeResources = ComposeLeftoversReport(),
             ),
         )
 
         assertEquals(listOf("folder-missing", "merged"), json.objects("candidates").map { it.text("reason") })
         val providers = json.getValue("providers").jsonObject
-        assertTrue("composeProjectsDown" in providers && "composeResources" in providers)
+        assertTrue("composeProjectsDown" in providers && "composeProjectsKept" in providers && "composeResources" in providers)
         assertFalse("composeProjectsDown" in cleanJson(CleanJson(dryRun = true)).getValue("providers").jsonObject)
     }
 

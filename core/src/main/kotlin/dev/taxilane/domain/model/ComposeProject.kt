@@ -15,9 +15,14 @@ data class WorktreeComposeProject(val project: ComposeProject, val owner: Compos
 
 data class ComposeDownFailure(val name: String, val detail: String)
 
+enum class ComposeKeptReason { ANOTHER_WORKTREE, ANOTHER_REPOSITORY }
+
+data class KeptComposeProject(val name: String, val reason: ComposeKeptReason)
+
 data class ComposeDownReport(
     val takenDown: List<String> = emptyList(),
     val failures: List<ComposeDownFailure> = emptyList(),
+    val kept: List<KeptComposeProject> = emptyList(),
 )
 
 sealed interface ComposeAction {

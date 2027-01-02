@@ -28,22 +28,32 @@ class JsonComposeProjectRegistry(
             val key = keyOf(repositoryPath)
             val current = repositories[key].orEmpty()
             if (stored in current) return@update repositories
-            repositories + (key to current.filterNot { it.project == stored.project } + stored)
+            repositories + (key to current + stored)
         }
     }
 
     override fun drop(repositoryPath: String, projects: Set<String>) {
         if (projects.isEmpty()) return
-        update { repositories ->
-            val key = keyOf(repositoryPath)
-            val kept = repositories[key].orEmpty().filterNot { it.project in projects }
-            if (kept.isEmpty()) repositories - key else repositories + (key to kept)
-        }
+        update { withoutEntries(it, keyOf(repositoryPath)) { entry -> entry.project in projects } }
     }
 
-    override fun recordedElsewhere(repositoryPath: String): Set<String> {
+    override fun forget(repositoryPath: String, entries: Set<ComposeRegistryEntry>) {
+        if (entries.isEmpty()) return
+        val forgotten = entries.map { StoredEntry(it.project, it.worktreePath) }.toSet()
+        update { withoutEntries(it, keyOf(repositoryPath)) { entry -> entry in forgotten } }
+    }
+
+    override fun recordedElsewhere(repositoryPath: String): Set<String> = recordedOutside(read().repositories, keyOf(repositoryPath))
+
+    override fun release(repositoryPath: String, entries: Set<ComposeRegistryEntry>): Set<String> {
         val key = keyOf(repositoryPath)
-        return read().repositories.filterKeys { it != key }.values.flatten().map { it.project }.toSet()
+        var elsewhere = emptySet<String>()
+        update { repositories ->
+            elsewhere = recordedOutside(repositories, key)
+            val released = entries.filter { it.project in elsewhere }.map { StoredEntry(it.project, it.worktreePath) }.toSet()
+            withoutEntries(repositories, key) { it in released }
+        }
+        return elsewhere
     }
 
     private fun update(change: (Map<String, List<StoredEntry>>) -> Map<String, List<StoredEntry>>) {

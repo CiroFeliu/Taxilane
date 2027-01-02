@@ -1345,7 +1345,7 @@ class TaxilaneCli(
                         simulatorsDeleted = deletedSimulators,
                         avdsDeleted = avds.deleted,
                         derivedDataDeleted = derivedDataDeleted,
-                        composeProjectsDown = report.composeDown?.takenDown,
+                        composeDown = report.composeDown,
                         composeResources = report.composeResources,
                     ),
                 ),
@@ -1790,7 +1790,7 @@ class TaxilaneCli(
             userHooksSettingsPath(),
             currentProjectHooksSettingsPath(),
         )
-        return paths.any { claudeHooks.status(it).getOrNull()?.state == HooksInstallState.INSTALLED }
+        return paths.any { path -> claudeHooks.status(path).map { "SessionStart" !in it.events }.getOrDefault(false) }
     }
 
     private suspend fun worktreeContaining(directory: String): Pair<String, Worktree> {

@@ -527,6 +527,22 @@ class GuideCommandsTest {
     }
 
     @Test
+    fun `status warns too when the hooks are outdated on another event`() {
+        cli().run(listOf("hooks", "install", "--yes"))
+        val settings = files.writtenTexts.entries.single { it.value.contains("taxilane hook session-start") }
+        files.writeText(settings.key, settings.value.replace(Regex(""",\s*"timeout": 10"""), ""))
+        cli().run(listOf("guide", "install", "--project", "--yes"))
+        out.clear()
+        err.clear()
+
+        assertEquals(0, cli().run(listOf("hooks", "status")), err.toString())
+        assertEquals(0, cli().run(listOf("guide", "status")), err.toString())
+
+        assertTrue(out.contains("outdated (SessionEnd)"), out.toString())
+        assertTrue(err.contains("Claude Code gets the rules twice"), err.toString())
+    }
+
+    @Test
     fun `status in a linked worktree looks for the hook in the worktree's project settings`() {
         cli(workingDirectory = base).run(listOf("hooks", "install", "--project", "--yes"))
         files.writeText("$linked/.claude/settings.json", files.writtenTexts.getValue("$base/.claude/settings.json"))

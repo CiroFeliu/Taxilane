@@ -32,6 +32,6 @@ private fun resolvedPath(path: String): String =
 
 internal fun isCaseInsensitiveFileSystem(osName: String): Boolean = osName.startsWith("Mac") || osName.startsWith("Windows")
 
-private val CASE_INSENSITIVE_FILE_SYSTEM = isCaseInsensitiveFileSystem(System.getProperty("os.name"))
+internal val CASE_INSENSITIVE_FILE_SYSTEM = isCaseInsensitiveFileSystem(System.getProperty("os.name"))
 
 internal fun normalizePath(path: String): String = path.replace('\\', '/').trimEnd('/')
