@@ -19,25 +19,31 @@ internal suspend fun holdsChangesOf(
     )
     return facts != null && facts[FORK_TREE] != facts[BRANCH_TREE] &&
         replaceableMergeDrivers(git("config", "--null", "--name-only", "--get-regexp", MERGE_DRIVER_KEYS))?.let { drivers ->
-            val merge = mergeAsPlainText(facts[OBJECT_FORMAT], drivers, target, branch)
-            mergeLeavesTarget(mergeOrConflict(executor, merge, facts[GIT_DIRECTORY]), facts[TARGET_TREE]) {
-                holdsChangesByPatch(executor, workingDirectory, branch, target, forkPoint)
+            val commands = MergeCommands(
+                git = { failingOnTimeout(executor, listOf("git") + it, workingDirectory) },
+                commitTree = { failingOnTimeout(executor, listOf("git", "commit-tree", it, "-m", "base"), workingDirectory, SQUASH_COMMIT_ENVIRONMENT) },
+                mergeTree = { failingOnTimeout(executor, mergeAsPlainText(facts[OBJECT_FORMAT], drivers, it), facts[GIT_DIRECTORY]) },
+            )
+            val merged = MergedBranch(branch, target, forkPoint, facts[BRANCH_TREE], facts[TARGET_TREE])
+            val merge = commands.mergeTree(listOf(target, branch))
+            when (merge.exitCode) {
+                MERGE_CLEAN -> mergedTree(merge) == merged.targetTree && holdsNoEarlierState(commands, merged)
+                MERGE_CONFLICTS -> false
+                else -> holdsChangesByPatch(executor, workingDirectory, branch, target, forkPoint)
             }
         } == true
 }
 
-private suspend fun mergeOrConflict(executor: ShellCommandExecutor, command: List<String>, gitDirectory: String): CommandResult =
+private suspend fun failingOnTimeout(
+    executor: ShellCommandExecutor,
+    command: List<String>,
+    directory: String,
+    environment: Map<String, String> = emptyMap(),
+): CommandResult =
     try {
-        executor.executeWithin(command, CommandTimeouts.GIT_READ, gitDirectory)
+        executor.executeWithin(command, CommandTimeouts.GIT_READ, directory, environment)
     } catch (error: CommandExecutionException.TimedOut) {
         CommandResult(command, MERGE_CONFLICTS, stdout = "", stderr = error.message)
-    }
-
-private suspend fun mergeLeavesTarget(merge: CommandResult, targetTree: String, olderGit: suspend () -> Boolean): Boolean =
-    when (merge.exitCode) {
-        MERGE_CLEAN -> merge.stdout.lineSequence().first().trim() == targetTree
-        MERGE_CONFLICTS -> false
-        else -> olderGit()
     }
 
 private fun replaceableMergeDrivers(configured: CommandResult): Set<String>? {
@@ -46,7 +52,7 @@ private fun replaceableMergeDrivers(configured: CommandResult): Set<String>? {
         .takeIf { configured.exitCode in CONFIG_READ && keys.none { key -> '=' in key } }
 }
 
-private fun mergeAsPlainText(objectFormat: String, drivers: Set<String>, target: String, branch: String): List<String> =
+private fun mergeAsPlainText(objectFormat: String, drivers: Set<String>, arguments: List<String>): List<String> =
     listOf(
         "git",
         "--git-dir=.",
@@ -54,7 +60,7 @@ private fun mergeAsPlainText(objectFormat: String, drivers: Set<String>, target:
         "-c", "core.attributesFile=",
         "-c", "merge.renormalize=false",
         "-c", "merge.default=",
-    ) + drivers.flatMap { listOf("-c", "$it=$TEXT_MERGE") } + listOf("merge-tree", "--write-tree", target, branch)
+    ) + drivers.flatMap { listOf("-c", "$it=$TEXT_MERGE") } + listOf("merge-tree", "--write-tree") + arguments
 
 private fun repositoryFacts(result: CommandResult): List<String>? =
     result.stdout.lines().map { it.trim() }.filter { it.isNotEmpty() }
@@ -97,11 +103,9 @@ private suspend fun unmatchedCommits(executor: ShellCommandExecutor, workingDire
     return if (result.isSuccess) result.stdout.trim().toIntOrNull() else null
 }
 
-private fun objectId(result: CommandResult): String? =
+internal fun objectId(result: CommandResult): String? =
     result.stdout.trim().takeIf { result.isSuccess && it.isNotEmpty() }
 
-private const val MERGE_CLEAN = 0
-private const val MERGE_CONFLICTS = 1
 private const val NULL_CHARACTER = '\u0000'
 private const val MERGE_DRIVER_KEYS = "^merge\\..*\\.driver$"
 private const val TEXT_MERGE = "git merge-file -q --marker-size=%L %A %O %B || { test $? -lt 128 || cat %O > %A; exit 1; }"
