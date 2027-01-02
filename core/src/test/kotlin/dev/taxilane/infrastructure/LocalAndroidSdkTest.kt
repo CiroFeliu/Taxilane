@@ -101,6 +101,75 @@ class LocalAndroidSdkTest {
     }
 
     @Test
+    fun `looks among several repositories in the order given, after the variables and before the default location`() {
+        val other = "/home/dev/projects/other-repo"
+        val properties = mapOf(
+            "$other/local.properties" to mapOf("sdk.dir" to "/opt/other-sdk"),
+            "$repository/local.properties" to mapOf("sdk.dir" to "/opt/android-sdk"),
+        )
+        val tools = listOf("/opt/other-sdk/emulator/emulator", "/opt/android-sdk/emulator/emulator", "/opt/home-sdk/emulator/emulator", "/home/dev/Library/Android/sdk/emulator/emulator")
+
+        assertEquals("/opt/android-sdk", sdk(existing = tools, properties = properties).locateAmong(listOf(repository, other)).root)
+        assertEquals("/opt/other-sdk", sdk(existing = tools, properties = properties).locateAmong(listOf("$other/", repository)).root)
+        assertEquals("/opt/home-sdk", sdk(existing = tools, environment = mapOf("ANDROID_HOME" to "/opt/home-sdk"), properties = properties).locateAmong(listOf(repository)).root)
+        assertEquals("/home/dev/Library/Android/sdk", sdk(existing = tools, properties = properties).locateAmong(emptyList()).root)
+    }
+
+    @Test
+    fun `a last resort's local properties are read after the default location and only when nothing else has the SDK`() {
+        val other = "/home/dev/projects/other-repo"
+        val properties = mapOf("$other/local.properties" to mapOf("sdk.dir" to "/opt/other-sdk"))
+        val default = "/home/dev/Library/Android/sdk"
+
+        val both = sdk(existing = listOf("/opt/other-sdk/emulator/emulator", "$default/emulator/emulator"), properties = properties)
+        assertEquals(default, both.locateAmong(listOf(repository), lastResort = listOf(other)).root)
+
+        val onlyThere = sdk(existing = listOf("/opt/other-sdk/emulator/emulator"), properties = properties)
+        assertEquals("/opt/other-sdk", onlyThere.locateAmong(emptyList(), lastResort = listOf(other, "$other/")).root)
+
+        val error = assertFailsWith<WorktreeError.AndroidSdkNotFound> { sdk(properties = properties).locateAmong(listOf(other), lastResort = listOf(other, repository)) }
+        assertEquals(listOf("$other/local.properties sdk.dir (/opt/other-sdk)", "default location ($default)"), error.checked)
+    }
+
+    @Test
+    fun `a folder whose local properties can't be read is skipped, and isn't read at all when a variable has the SDK`() {
+        val unreadable = object : dev.taxilane.domain.io.FileManager by FakeFileManager(existing = listOf("/opt/home-sdk/emulator/emulator", "/home/dev/Library/Android/sdk/emulator/emulator")) {
+            var reads = 0
+
+            override fun readProperties(path: String): Map<String, String> {
+                reads++
+                throw IllegalArgumentException("Malformed \\uxxxx encoding.")
+            }
+        }
+        val located = { variables: Map<String, String> ->
+            LocalAndroidSdk(FakeShellCommandExecutor(), unreadable, { variables[it] }, "/home/dev", "Mac OS X", logs).locateAmong(listOf(repository)).root
+        }
+
+        assertEquals("/opt/home-sdk", located(mapOf("ANDROID_HOME" to "/opt/home-sdk")))
+        assertEquals(0, unreadable.reads)
+        assertEquals("/home/dev/Library/Android/sdk", located(emptyMap()))
+        assertEquals(1, unreadable.reads)
+    }
+
+    @Test
+    fun `names each repository's local properties by its path when several were looked in`() {
+        val other = "/home/dev/projects/other-repo"
+        val error = assertFailsWith<WorktreeError.AndroidSdkNotFound> {
+            sdk(
+                properties = mapOf(
+                    "$other/local.properties" to mapOf("sdk.dir" to "/missing"),
+                    "$repository/local.properties" to mapOf("sdk.dir" to "/gone"),
+                ),
+            ).locateAmong(listOf(repository, other, repository))
+        }
+
+        assertEquals(
+            listOf("$repository/local.properties sdk.dir (/gone)", "$other/local.properties sdk.dir (/missing)", "default location (/home/dev/Library/Android/sdk)"),
+            error.checked,
+        )
+    }
+
+    @Test
     fun `adds exe on Windows`() {
         val windows = sdk(
             existing = listOf("C:\\Users\\dev\\AppData\\Local\\Android\\Sdk\\emulator\\emulator.exe"),

@@ -1,5 +1,6 @@
 package dev.taxilane.cli
 
+import dev.taxilane.domain.model.ComposeDownReport
 import dev.taxilane.domain.model.ComposeLeftoversReport
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -30,7 +31,7 @@ data class CleanJson(
     val avdsDeleted: List<String> = emptyList(),
     val derivedDataDeleted: List<String> = emptyList(),
     val avdPlan: AvdPlan = AvdPlan(),
-    val composeProjectsDown: List<String>? = null,
+    val composeDown: ComposeDownReport? = null,
     val composeResources: ComposeLeftoversReport? = null,
 )
 
@@ -92,7 +93,10 @@ private fun providers(clean: CleanJson): JsonObject = buildJsonObject {
     put("avdsToDelete", strings(clean.avdPlan.copies))
     put("orphanedAvdsToDelete", strings(clean.avdPlan.orphans))
     put("emulatorsToStop", strings(clean.avdPlan.emulators))
-    clean.composeProjectsDown?.let { put("composeProjectsDown", strings(it)) }
+    clean.composeDown?.let {
+        put("composeProjectsDown", strings(it.takenDown))
+        put("composeProjectsKept", keptComposeProjectsJson(it.kept))
+    }
     clean.composeResources?.let { put("composeResources", composeLeftoversJson(it)) }
 }
 

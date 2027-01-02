@@ -135,7 +135,6 @@ class PoolSlotCommandsTest {
                 derivedData = FakeDerivedDataSource(),
                 herdrConfig = FakeHerdrConfigSource(),
                 orca = FakeOrcaClient(installed = false),
-                workingDirectory = workingDirectory,
                 environment = hostEnvironment(),
                 trust = trust,
                 deviceWaitQueue = queue,

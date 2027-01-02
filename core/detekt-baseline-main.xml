@@ -415,7 +415,6 @@
     <ID>TooManyFunctions:SimctlAppleSimulators.kt:SimctlAppleSimulators : AppleSimulators</ID>
     <ID>TooManyFunctions:VersionedJsonFile.kt:VersionedJsonFile&lt;T&gt;</ID>
     <ID>TooManyFunctions:WorktreeCreation.kt:dev.taxilane.domain.usecase.WorktreeCreation.kt</ID>
-    <ID>TooManyFunctions:WorktreeError.kt:dev.taxilane.domain.model.WorktreeError.kt</ID>
     <ID>UnreachableCode:NioCustomPoolLeaseStore.kt:NioCustomPoolLeaseStore$return CustomPoolLeases(stored.leases.map { it.toLease() }, stored.losses.map { it.toLoss() })</ID>
     <ID>UnreachableCode:NioCustomPoolLeaseStore.kt:NioCustomPoolLeaseStore$val stored = try { json.decodeFromString(LeaseFile.serializer(), file.readText()) } catch (_: IllegalArgumentException) { return CustomPoolLeases() }</ID>
     <ID>UnreachableCode:NioPhysicalDeviceStores.kt:NioPhysicalDeviceLeaseStore$return DeviceLeases(file.leases.mapNotNull { it.toLease() }, file.losses.mapNotNull { it.toLoss() })</ID>

@@ -137,7 +137,6 @@ class HungEmulatorCommandsTest {
                 derivedData = FakeDerivedDataSource(),
                 herdrConfig = FakeHerdrConfigSource(),
                 orca = FakeOrcaClient(installed = false),
-                workingDirectory = workingDirectory,
                 environment = hostEnvironment(),
                 deviceWaitQueue = FakeDeviceWaitQueue(),
                 processLiveness = FakeProcessLiveness(),

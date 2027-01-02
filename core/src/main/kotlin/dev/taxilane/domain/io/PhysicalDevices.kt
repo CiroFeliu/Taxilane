@@ -4,9 +4,9 @@ import dev.taxilane.domain.model.DeviceLeases
 import dev.taxilane.domain.model.PhysicalDeviceListing
 import dev.taxilane.domain.model.RecordedDevice
 
-fun interface PhysicalDevices {
+interface PhysicalDevices {
 
-    suspend fun list(): PhysicalDeviceListing
+    suspend fun list(folders: List<String>, lastResort: List<String> = emptyList()): PhysicalDeviceListing
 }
 
 interface PhysicalDeviceInventoryStore {

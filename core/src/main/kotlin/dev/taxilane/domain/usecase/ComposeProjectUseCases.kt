@@ -15,6 +15,7 @@ import dev.taxilane.domain.model.ComposeOwner
 import dev.taxilane.domain.model.ComposeProject
 import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.model.WorktreeComposeProject
+import dev.taxilane.domain.model.folderIsGone
 import dev.taxilane.domain.model.normalizePath
 import dev.taxilane.domain.model.runSuspendCatching
 
@@ -97,7 +98,10 @@ class RunComposeProjectUseCase(
     }
 }
 
-private fun projectOwners(repositoryPath: String, worktrees: List<Worktree>, registry: ComposeProjectRegistry?): Map<String, Worktree> {
+internal fun List<Worktree>.stillThere(): List<Worktree> = filterNot { it.isPrunable && folderIsGone(it.path) }
+
+private fun projectOwners(repositoryPath: String, listed: List<Worktree>, registry: ComposeProjectRegistry?): Map<String, Worktree> {
+    val worktrees = listed.stillThere()
     val byPath = worktrees.associateBy { normalizePath(it.path) }
     val recorded = registry?.let { runSuspendCatching { it.entries(repositoryPath) }.getOrDefault(emptyList()) }.orEmpty()
         .mapNotNull { entry -> byPath[normalizePath(entry.worktreePath)]?.let { entry.project to it } }
@@ -107,7 +111,7 @@ private fun projectOwners(repositoryPath: String, worktrees: List<Worktree>, reg
 internal fun leftoverProjects(repositoryPath: String, worktrees: List<Worktree>, registry: ComposeProjectRegistry?): Set<String> {
     if (registry == null) return emptySet()
     val owned = projectOwners(repositoryPath, worktrees, registry).keys
-    val existing = worktrees.map { normalizePath(it.path) }.toSet()
+    val existing = worktrees.stillThere().map { normalizePath(it.path) }.toSet()
     val elsewhere = runSuspendCatching { registry.recordedElsewhere(repositoryPath) }.getOrDefault(emptySet())
     return runSuspendCatching { registry.entries(repositoryPath) }.getOrDefault(emptyList())
         .filter { normalizePath(it.worktreePath) !in existing }

@@ -153,7 +153,6 @@ class EnvironmentCommandsTest {
                 herdrConfig = FakeHerdrConfigSource(),
                 orca = orca,
                 herdr = herdr,
-                workingDirectory = workingDirectory,
                 environment = hostEnvironment(variables = environment),
                 trust = trust,
                 deviceWaitQueue = waitQueue,

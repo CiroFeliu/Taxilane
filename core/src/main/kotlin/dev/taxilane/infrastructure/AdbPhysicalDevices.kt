@@ -5,6 +5,7 @@ import dev.taxilane.domain.io.AndroidSdk
 import dev.taxilane.domain.io.PhysicalDevices
 import dev.taxilane.domain.model.DeviceConnection
 import dev.taxilane.domain.model.DevicePlatform
+import dev.taxilane.domain.model.DeviceReadProblem
 import dev.taxilane.domain.model.DeviceUsability
 import dev.taxilane.domain.model.PendingDevice
 import dev.taxilane.domain.model.PhysicalDevice
@@ -16,17 +17,14 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-class AdbPhysicalDevices(
-    private val sdk: AndroidSdk,
-    private val repositoryPath: () -> String,
-) : PhysicalDevices {
+class AdbPhysicalDevices(private val sdk: AndroidSdk) : PhysicalDevices {
 
     private val mutex = Mutex()
     private val identities = mutableMapOf<String, Identity>()
 
-    override suspend fun list(): PhysicalDeviceListing = mutex.withLock {
-        val location = runSuspendCatching { sdk.locate(repositoryPath()) }.getOrNull() ?: return@withLock PhysicalDeviceListing()
-        val attached = runSuspendCatching { sdk.attachedDevices(location) }.getOrDefault(emptyMap())
+    override suspend fun list(folders: List<String>, lastResort: List<String>): PhysicalDeviceListing = mutex.withLock {
+        val location = runSuspendCatching { sdk.locateAmong(folders, lastResort) }.getOrNull() ?: return@withLock unread(DeviceReadProblem.SDK_NOT_FOUND)
+        val attached = (runSuspendCatching { sdk.attachedDevices(location) }.getOrNull() ?: return@withLock unread(DeviceReadProblem.TOOL_FAILED))
             .filterKeys { !it.startsWith(EMULATOR_PREFIX) }
         identities.keys.retainAll(attached.filterValues { it == ONLINE }.keys)
         val probed = probeUnknown(location, attached.filterValues { it == ONLINE }.keys - identities.keys)
@@ -46,6 +44,8 @@ class AdbPhysicalDevices(
         }
         PhysicalDeviceListing(devices, pending)
     }
+
+    private fun unread(problem: DeviceReadProblem) = PhysicalDeviceListing(unread = mapOf(DevicePlatform.ANDROID to problem))
 
     private suspend fun probeUnknown(location: SdkLocation, serials: Set<String>): Map<String, Probe> = coroutineScope {
         serials.associateWith { serial -> async { probe(location, serial) } }.mapValues { it.value.await() }

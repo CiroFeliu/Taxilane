@@ -6,7 +6,9 @@ import dev.taxilane.domain.model.SdkLocation
 
 interface AndroidSdk {
 
-    fun locate(repositoryPath: String): SdkLocation
+    fun locate(repositoryPath: String): SdkLocation = locateAmong(listOf(repositoryPath))
+
+    fun locateAmong(folders: List<String>, lastResort: List<String> = emptyList()): SdkLocation
 
     suspend fun listAvds(sdk: SdkLocation): List<String>
 

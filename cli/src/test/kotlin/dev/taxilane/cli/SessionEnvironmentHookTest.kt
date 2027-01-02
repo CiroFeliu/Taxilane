@@ -134,7 +134,6 @@ class SessionEnvironmentHookTest {
                     derivedData = FakeDerivedDataSource(),
                     herdrConfig = FakeHerdrConfigSource(),
                     orca = FakeOrcaClient(installed = false),
-                    workingDirectory = linked,
                     environment = environment,
                     trust = FakeRepositoryTrust(approvesEverything = true),
                     physicalDevices = emptyList(),

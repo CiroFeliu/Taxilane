@@ -1345,7 +1345,7 @@ class TaxilaneCli(
                         simulatorsDeleted = deletedSimulators,
                         avdsDeleted = avds.deleted,
                         derivedDataDeleted = derivedDataDeleted,
-                        composeProjectsDown = report.composeDown?.takenDown,
+                        composeDown = report.composeDown,
                         composeResources = report.composeResources,
                     ),
                 ),
@@ -1549,7 +1549,7 @@ class TaxilaneCli(
         val waiting = usages.associate { usage ->
             usage.kind to if (usage.kind == ResourceKind.GRADLE_DAEMON) emptyList() else acquireResource.waiting(usage.kind)
         }
-        val devices = readPhysicalDevices().getOrThrow()
+        val devices = readPhysicalDevices(listOf(workingDirectory, config.baseRepositoryPath)).getOrThrow()
         val customPools = readCustomPools(config.baseRepositoryPath).getOrThrow()
         if (command.json) {
             printJson(JsonObject(poolJson(usages) { waiting.getValue(it) } + ("physicalDevices" to devicePoolJson(devices)) + ("customPools" to customPoolsJson(customPools))))
@@ -1790,7 +1790,7 @@ class TaxilaneCli(
             userHooksSettingsPath(),
             currentProjectHooksSettingsPath(),
         )
-        return paths.any { claudeHooks.status(it).getOrNull()?.state == HooksInstallState.INSTALLED }
+        return paths.any { path -> claudeHooks.status(path).map { "SessionStart" !in it.events }.getOrDefault(false) }
     }
 
     private suspend fun worktreeContaining(directory: String): Pair<String, Worktree> {
@@ -2469,7 +2469,7 @@ class TaxilaneCli(
 
     private suspend fun device(command: CliCommand.Device): Int = when (command.action) {
         DeviceAction.LIST -> {
-            val state = readPhysicalDevices().getOrThrow()
+            val state = readPhysicalDevices(listOfNotNull(workingDirectory, engine.resolveRepository(workingDirectory).getOrNull())).getOrThrow()
             if (command.json) out.line(Json.encodeToString(JsonElement.serializer(), deviceListJson(state, command.all))) else deviceListLines(state, command.all).forEach { out.line(it) }
             EXIT_OK
         }
@@ -2483,7 +2483,7 @@ class TaxilaneCli(
         DeviceAction.STATUS -> {
             val worktree = worktreeTopLevel(absolute(command.path ?: workingDirectory))
             val admin = resolveEnvironment.directoriesOf(worktree).admin
-            val state = readPhysicalDevices().getOrThrow()
+            val state = readPhysicalDevices(listOf(worktree, configFor(worktree).baseRepositoryPath)).getOrThrow()
             if (command.json) printJson(deviceStatusJson(state, admin)) else deviceStatusLines(state, admin).forEach { out.line(it) }
             EXIT_OK
         }

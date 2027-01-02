@@ -36,6 +36,7 @@ import dev.taxilane.domain.model.DeviceConnection
 import dev.taxilane.domain.model.DeviceLoss
 import dev.taxilane.domain.model.DeviceLossReason
 import dev.taxilane.domain.model.DeviceOverview
+import dev.taxilane.domain.model.DeviceReadProblem
 import dev.taxilane.domain.model.HeldDevice
 import dev.taxilane.ui.machine.ConfirmDeviceDialog
 import dev.taxilane.ui.machine.DesktopTurnWatch
@@ -279,16 +280,17 @@ private fun PhysicalDeviceRows(
         ResourceRow(strings.physicalDeviceDetailTitle(held.lease.platform.label)) {
             DataValue(held.device.displayName)
             val connected = held.connected
-            if (connected == null) {
-                StatusChip(Status.WARNING, strings.deviceDisconnected)
-            } else {
-                StatusChip(Status.SUCCESS, strings.deviceConnection(connected.connection == DeviceConnection.NETWORK))
+            val problem = held.connectionProblem
+            when {
+                problem != null -> StatusChip(Status.WARNING, strings.deviceConnectionUnknown(problem == DeviceReadProblem.SDK_NOT_FOUND))
+                connected == null -> StatusChip(Status.WARNING, strings.deviceDisconnected)
+                else -> StatusChip(Status.SUCCESS, strings.deviceConnection(connected.connection == DeviceConnection.NETWORK))
             }
             MutedValue(strings.deviceHeldUntil(held.expiresAt.toLocalClockTime()))
             if (watch.busyDevice == held.device.id) {
                 InlineProgress(size = ProgressSize.Small)
             } else {
-                GhostButton(onClick = { watch.request(PendingDeviceAction.Release(DeviceOverview(held.device, connected, held))) }) { Text(strings.releaseDevice) }
+                GhostButton(onClick = { watch.request(PendingDeviceAction.Release(DeviceOverview(held.device, connected, held, problem))) }) { Text(strings.releaseDevice) }
             }
         }
     }

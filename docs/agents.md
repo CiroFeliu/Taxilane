@@ -68,6 +68,8 @@ The hooks it installs, each one a `command` hook:
 | `PreToolUse`, for `Bash` commands that mention `computer` (`"if": "Bash(*computer *)"`) | `taxilane hook desktop-turn` |
 | `PreToolUse`, for Claude's computer-use tools that act on the desktop (clicks, typing, keys, scrolling, opening an app, writing the clipboard, batches) | `taxilane hook desktop-turn` |
 
+The `SessionEnd` hook is installed with `"timeout": 10`. Claude Code gives the hooks of that event 1.5 seconds unless they declare more, and cancels them after that, which on a busy machine could leave the session's record or its desktop turn behind. A hook without that time limit, or with a shorter one, counts as outdated; a longer one you set by hand is kept.
+
 The hooks run `taxilane`, so it must be on the `PATH` of the shell you run Claude Code from. In the desktop app, Preferences and the board's hooks notice show this prerequisite next to "Install", keep it disabled until the command is available and offer "Install command-line tool" (see [The `taxilane` command](guide/installation.md#the-taxilane-command)). When the hooks are installed but the command is incomplete or points to an app that is gone, the hooks can't run, and a notice above the board offers "Repair command-line tool".
 
 What happens then:
