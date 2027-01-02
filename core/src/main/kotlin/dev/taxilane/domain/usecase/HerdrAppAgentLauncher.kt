@@ -9,6 +9,7 @@ import dev.taxilane.domain.model.RunnerClosed
 import dev.taxilane.domain.model.RunnerId
 import dev.taxilane.domain.model.RunnerOpening
 import dev.taxilane.domain.model.RunnerOutcome
+import dev.taxilane.domain.model.hasCheckoutBetween
 import dev.taxilane.domain.model.insideFolder
 import dev.taxilane.domain.model.runSuspendCatching
 import kotlinx.coroutines.delay
@@ -23,6 +24,8 @@ class HerdrAppAgentLauncher(
     private val usesPowerShell: Boolean,
     private val timeout: Duration,
     val takesFocus: Boolean,
+    private val hasGitEntry: (String) -> Boolean,
+    private val canonical: (String) -> String,
     private val inside: (String, String) -> Boolean = ::insideFolder,
     private val startTimeout: Duration = HERDR_APP_START_SECONDS.seconds,
     private val pollInterval: Duration = 500.milliseconds,
@@ -48,21 +51,22 @@ class HerdrAppAgentLauncher(
 
     suspend fun useLiveAgent(terminals: List<HerdrAppTerminal>, folder: String, sessionName: String, preferred: String? = null): RunnerOpening? {
         val live = terminals.filter { it.hasLiveAgent }
-        val terminal = live.firstOrNull { it.address == preferred } ?: live.firstOrNull() ?: return null
+        val terminal = live.firstOrNull { it.address == preferred } ?: live.firstOrNull { inside(folder, it.folder) } ?: live.firstOrNull() ?: return null
         if (takesFocus) app.focusAgent(terminal.address)
-        val session = if (live.size == 1 && terminal.agent == CLAUDE) naming.preferredSessions(folder, sessionName).singleOrNull()?.second else null
+        val session = if (live.size == 1 && terminal.agent == CLAUDE) naming.preferredSessions(terminal.folder, sessionName).singleOrNull()?.second else null
         return RunnerOpening(RunnerId.HERDR_APP, if (takesFocus) RunnerOutcome.FOCUSED else RunnerOutcome.ALREADY_OPEN, terminal.address, terminal.agent, session)
     }
 
     suspend fun spaceOf(terminals: List<HerdrAppTerminal>, folder: String, exact: Boolean): String? {
         val addresses = terminals.map { it.address }.toSet()
         val spaces = app.spaces()
-        val own = spaces.firstOrNull { space -> space.folder?.let { matches(it, folder, exact) } == true }
+        val own = spaces.firstOrNull { space -> space.folder?.let { matches(it, folder, exact) && inside(folder, it) } == true }
+            ?: spaces.firstOrNull { space -> space.folder?.let { matches(it, folder, exact) } == true }
         return (own ?: spaces.firstOrNull { space -> space.terminals.any { it in addresses } })?.id
     }
 
     private fun matches(path: String, folder: String, exact: Boolean): Boolean =
-        inside(path, folder) && (!exact || inside(folder, path))
+        inside(path, folder) && if (exact) inside(folder, path) else !hasCheckoutBetween(canonical(path), { inside(folder, it) }, hasGitEntry)
 
     suspend fun start(
         folder: String,

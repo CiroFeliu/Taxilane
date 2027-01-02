@@ -30,11 +30,10 @@ class OpenWorktreeInHerdrAppUseCase(
     ): Result<RunnerOpening> = runSuspendCatching {
         launcher.ensureWindow()
         val folder = worktree.path
-        val exact = normalizePath(folder) == normalizePath(config.baseRepositoryPath)
-        val terminals = launcher.terminalsIn(folder, exact)
+        val terminals = launcher.terminalsIn(folder, exact = false)
         if (!newSession) launcher.useLiveAgent(terminals, folder, sessionName, terminal)?.let { return@runSuspendCatching it }
         val variables = resolveEnvironment(config.baseRepositoryPath, folder).getOrThrow().variables
-        val space = launcher.spaceOf(terminals, folder, exact)
+        val space = launcher.spaceOf(terminals, folder, exact = false)
         launcher.start(folder, space, folderName(folder), agent.resolvedCommand(), agent.displayName, sessionName, variables)
     }
 }

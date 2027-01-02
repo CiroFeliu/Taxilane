@@ -360,7 +360,13 @@ class OpenWorktreeInHerdrAppUseCaseTest {
         val nested = "$repository/.claude/worktrees/x"
         val app = FakeHerdrAppClient(terminals = listOf(agentIn("t9", nested)), spaces = listOf(HerdrAppSpace("sp9", "x", nested, listOf("t9"))))
 
-        val opening = useCase(app)(Worktree(path = repository, branch = "develop")).getOrThrow()
+        val open = OpenWorktreeInHerdrAppUseCase(
+            config,
+            ResolveWorktreeEnvironmentUseCase(gitExecutor, provisioning(), FakeEnvironmentStateStore(), FakePortProbe(), trust = FakeRepositoryTrust(approvesEverything = true)),
+            herdrAppLauncherSeeingCheckouts(app, setOf(nested)),
+        )
+
+        val opening = open(Worktree(path = repository, branch = "develop")).getOrThrow()
 
         assertEquals(RunnerOutcome.OPENED, opening.outcome)
         assertTrue(app.focused.isEmpty())
