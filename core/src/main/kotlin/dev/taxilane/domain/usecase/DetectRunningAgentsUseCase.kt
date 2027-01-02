@@ -22,6 +22,7 @@ import dev.taxilane.domain.model.RunningAgent
 import dev.taxilane.domain.model.Worktree
 import dev.taxilane.domain.model.WorktreeError
 import dev.taxilane.domain.model.canonicalDirectory
+import dev.taxilane.domain.model.hasCheckoutBetween
 import dev.taxilane.domain.model.normalizePath
 import dev.taxilane.domain.model.parseLsofWorkingDirectories
 import dev.taxilane.domain.model.runSuspendCatching
@@ -301,12 +302,7 @@ class DetectRunningAgentsUseCase(
         val worktree = owningWorktree(cwd, worktrees) ?: return null
         val root = normalizePath(worktree.path)
         if (root in exact) return worktree.takeIf { normalizePath(cwd) == root }
-        var directory = normalizePath(cwd)
-        while (directory.length > root.length) {
-            if (hasGitEntry(directory)) return null
-            directory = directory.substringBeforeLast('/')
-        }
-        return worktree
+        return if (hasCheckoutBetween(cwd, { it.length <= root.length }, hasGitEntry)) null else worktree
     }
 
     private fun agentName(agentCommand: String): String? =

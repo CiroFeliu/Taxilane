@@ -235,23 +235,28 @@ class CliHerdrClient(
 
     private fun command(arguments: List<String>): List<String> = listOf(executable()) + arguments
 
-    private fun unexpectedResponse(arguments: List<String>) =
-        WorktreeError.HerdrCommandFailed(command(arguments), "unexpected response from Herdr")
+    private fun unexpectedResponse(arguments: List<String>) = failed(command(arguments)) { "unexpected response from Herdr" }
+
+    private fun failed(command: List<String>, detail: (HerdrEnvironmentValues) -> String): WorktreeError.HerdrCommandFailed {
+        val values = HerdrEnvironmentValues(command)
+        return WorktreeError.HerdrCommandFailed(values.shownCommand, detail(values))
+    }
 
     private suspend fun run(arguments: List<String>): JsonObject? {
         val command = command(arguments)
         val result = try {
             executor.executeWithin(command, CommandTimeouts.LOCAL_TOOL)
         } catch (error: CommandExecutionException.TimedOut) {
-            throw WorktreeError.HerdrCommandFailed(command, error.message)
+            throw failed(command) { CommandExecutionException.TimedOut(it.shownCommand, error.limit).message }
         } catch (error: CommandExecutionException) {
             if (location() == null) throw WorktreeError.HerdrNotInstalled
-            throw WorktreeError.HerdrCommandFailed(command, listOfNotNull("couldn't start it", error.cause.message).joinToString(": "))
+            throw failed(command) { listOfNotNull("couldn't start it", error.cause.message?.let(it::hide)).joinToString(": ") }
         }
         val response = parse(result.stdout)
         if (!result.isSuccess || response?.get("error") != null) {
             val message = errorMessage(response) ?: errorMessage(parse(result.stderr))
-            throw WorktreeError.HerdrCommandFailed(command, message ?: result.stderr.trim().ifBlank { "exit code ${result.exitCode}" })
+            val explanation = message ?: result.stderr.trim().ifBlank { null }
+            throw failed(command) { if (explanation == null) "exit code ${result.exitCode}" else it.hide(explanation) }
         }
         return response?.get("result") as? JsonObject
     }
