@@ -92,7 +92,7 @@ class AgentLineEnvironmentInLogTest {
 
     private fun appLauncher(executor: FakeShellCommandExecutor, powershell: Boolean): HerdrAppAgentLauncher {
         val app = CliHerdrAppClient(executor, findExecutable = { "/usr/local/bin/$it" }, home = "/home/dev", variable = { null }, osName = "Mac OS X")
-        return HerdrAppAgentLauncher(app, ClaudeSessionNaming(), powershell, 10.seconds, takesFocus = true)
+        return HerdrAppAgentLauncher(app, ClaudeSessionNaming(), powershell, 10.seconds, takesFocus = true, hasGitEntry = { false }, canonical = { it })
     }
 
     private fun quoted(text: String): String = JsonPrimitive(text).toString()

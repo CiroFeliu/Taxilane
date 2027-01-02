@@ -3,6 +3,7 @@ package dev.taxilane.engine
 import dev.taxilane.domain.io.AgentRunner
 import dev.taxilane.domain.io.ProcessEnvironmentReader
 import dev.taxilane.domain.model.RunnerId
+import dev.taxilane.domain.model.canonicalDirectory
 import dev.taxilane.domain.usecase.ClaudeSessionNaming
 import dev.taxilane.domain.usecase.HerdrAgentLauncher
 import dev.taxilane.domain.usecase.HerdrAgentRunner
@@ -45,7 +46,15 @@ class AgentRunnerFactory(
     fun herdrApp(takesFocus: Boolean): HerdrAppAgentRunner = HerdrAppAgentRunner(
         ports.herdrApp,
         engine.resolveEnvironment,
-        HerdrAppAgentLauncher(ports.herdrApp, sessionNaming(), isWindows, timeout = agentStartTimeout, takesFocus = takesFocus),
+        HerdrAppAgentLauncher(
+            ports.herdrApp,
+            sessionNaming(),
+            isWindows,
+            timeout = agentStartTimeout,
+            takesFocus = takesFocus,
+            hasGitEntry = { folder -> ports.fileManager.exists("$folder/.git") },
+            canonical = ::canonicalDirectory,
+        ),
     )
 
     private fun sessionNaming() =
