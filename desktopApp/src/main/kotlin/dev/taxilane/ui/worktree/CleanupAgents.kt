@@ -13,13 +13,22 @@ import dev.taxilane.ui.i18n.Strings
 
 internal suspend fun List<ProjectWorktrees>.cleanUp(options: CleanupOptions, only: Set<String>?): WorktreeSuccess.CleanedUp? {
     forEach { it.cleanupAgents.dismissKeptGroup() }
-    if (only != null) forEach { it.rereadStatuses(only) }
-    val detections = map { it to it.detectForCleanup() }
-    if (detections.any { (_, detection) -> detection.scanTimedOut }) return null
-    detections.forEach { (holder, detection) ->
-        holder.cleanupAgents.record(detection)
-        detection.reported?.let(holder::applyAgents)
+    return try {
+        cleanUpChecked(options, only)
+    } finally {
+        forEach { it.settleHeldAgents() }
     }
+}
+
+private fun ProjectWorktrees.settleHeldAgents() {
+    val held = cleanupAgents.release()
+    if (held.isNotEmpty()) applyAgents(held + agents.orEmpty().filterValues { it.isNotEmpty() })
+}
+
+private suspend fun List<ProjectWorktrees>.cleanUpChecked(options: CleanupOptions, only: Set<String>?): WorktreeSuccess.CleanedUp? {
+    if (only != null) forEach { it.rereadStatuses(only) }
+    val detections = map { holder -> holder to holder.detectForCleanup().also(holder::recordChecked) }
+    if (detections.any { (_, detection) -> detection.scanTimedOut }) return null
     val kept = if (only == null) null else firstNotNullOfOrNull { it.keptOf(only) }
     if (kept != null) {
         detections.forEach { (holder, detection) -> holder.cleanupAgents.showNoticeWhenFailed(detection) }
@@ -31,6 +40,13 @@ internal suspend fun List<ProjectWorktrees>.cleanUp(options: CleanupOptions, onl
         keptLate?.let { holder.cleanupAgents.showKeptGroup(it.copy(othersRemoved = true)) }
         holder.cleanUp(options, only, detection)
     }.reduceOrNull { total, next -> total + next }
+}
+
+private fun ProjectWorktrees.recordChecked(detection: AgentDetection) {
+    if (detection.scanTimedOut) return
+    cleanupAgents.record(detection)
+    cleanupAgents.hold(detection)
+    detection.reported?.let(::applyAgents)
 }
 
 private fun ProjectWorktrees.keptOf(group: Set<String>): KeptGroup? {
@@ -63,6 +79,8 @@ class CleanupAgents {
 
     private var lastScanned by mutableStateOf<Map<String, List<RunningAgent>>>(emptyMap())
     private var scanFailed by mutableStateOf(false)
+    private var held by mutableStateOf<Map<String, List<RunningAgent>>>(emptyMap())
+    private var heldWasScanned = false
     var isUncheckedNoticeShown by mutableStateOf(false)
         private set
     var keptGroup by mutableStateOf<KeptGroup?>(null)
@@ -77,7 +95,20 @@ class CleanupAgents {
 
     fun known(reported: Map<String, List<RunningAgent>>?): Map<String, List<RunningAgent>> {
         val running = reported.orEmpty().filterValues { it.isNotEmpty() }
-        return if (scanFailed) lastScanned + running else running
+        val current = if (scanFailed) lastScanned + running else running
+        return held + current.filterValues { it.isNotEmpty() }
+    }
+
+    fun hold(detection: AgentDetection) {
+        held = detection.agents.filterValues { it.isNotEmpty() }
+        heldWasScanned = detection.scanFailure == null
+    }
+
+    fun release(): Map<String, List<RunningAgent>> {
+        val released = held
+        if (heldWasScanned) lastScanned = released + lastScanned.filterValues { it.isNotEmpty() }
+        held = emptyMap()
+        return released
     }
 
     fun showNoticeWhenFailed(detection: AgentDetection) {
