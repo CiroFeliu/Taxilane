@@ -1790,7 +1790,7 @@ class TaxilaneCli(
             userHooksSettingsPath(),
             currentProjectHooksSettingsPath(),
         )
-        return paths.any { claudeHooks.status(it).getOrNull()?.state == HooksInstallState.INSTALLED }
+        return paths.any { path -> claudeHooks.status(path).map { "SessionStart" !in it.events }.getOrDefault(false) }
     }
 
     private suspend fun worktreeContaining(directory: String): Pair<String, Worktree> {

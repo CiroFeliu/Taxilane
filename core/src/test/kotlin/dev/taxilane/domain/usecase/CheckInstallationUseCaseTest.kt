@@ -68,7 +68,7 @@ class CheckInstallationUseCaseTest {
           "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "taxilane hook agent-state"}]}],
           "Notification": [{"hooks": [{"type": "command", "command": "taxilane hook agent-state"}]}],
           "Stop": [{"hooks": [{"type": "command", "command": "taxilane hook agent-state"}]}],
-          "SessionEnd": [{"hooks": [{"type": "command", "command": "taxilane hook agent-state"}]}],
+          "SessionEnd": [{"hooks": [{"type": "command", "command": "taxilane hook agent-state", "timeout": 10}]}],
           "PreToolUse": [
             {"matcher": "Bash", "hooks": [{"type": "command", "command": "taxilane hook desktop-turn", "if": "Bash(*computer *)"}]},
             {"matcher": "${ClaudeComputerUse.hookMatcher}", "hooks": [{"type": "command", "command": "taxilane hook desktop-turn"}]},
