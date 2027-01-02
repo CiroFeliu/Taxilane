@@ -1345,7 +1345,7 @@ class TaxilaneCli(
                         simulatorsDeleted = deletedSimulators,
                         avdsDeleted = avds.deleted,
                         derivedDataDeleted = derivedDataDeleted,
-                        composeProjectsDown = report.composeDown?.takenDown,
+                        composeDown = report.composeDown,
                         composeResources = report.composeResources,
                     ),
                 ),

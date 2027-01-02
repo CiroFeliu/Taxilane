@@ -9,6 +9,7 @@ private fun cli(path: String): String = "cli/src/main/kotlin/dev/taxilane/cli/$p
 private fun desktop(path: String): String = "desktopApp/src/main/kotlin/dev/taxilane/$path"
 
 val DOMAIN_SYSTEM_ACCESS_EXCEPTIONS: Map<String, Set<String>> = mapOf(
+    domain("model/FileEvidence.kt") to setOf("java.nio.file"),
     domain("model/Multirepo.kt") to setOf("java.nio.file"),
     domain("model/RepositoryConfigRules.kt") to setOf("java.nio.file"),
     domain("model/SameDirectory.kt") to setOf("java.nio.file", "System.getProperty"),
@@ -32,7 +33,7 @@ val ARGV_EXCEPTIONS: Set<String> = setOf(
 )
 
 val FILE_LENGTH_CAPS: Map<String, Int> = mapOf(
-    cli("CommandJson.kt") to 850,
+    cli("CommandJson.kt") to 846,
     cli("TaxilaneCli.kt") to 2967,
     core("domain/model/WorktreeError.kt") to 456,
     desktop("AppContainer.kt") to 932,

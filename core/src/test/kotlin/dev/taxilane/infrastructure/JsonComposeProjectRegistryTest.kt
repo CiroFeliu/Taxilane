@@ -1,8 +1,11 @@
 package dev.taxilane.infrastructure
 
 import dev.taxilane.domain.io.ComposeRegistryEntry
+import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermissions
+import org.junit.Assume.assumeTrue
 import kotlin.io.path.createDirectories
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
@@ -38,11 +41,26 @@ class JsonComposeProjectRegistryTest {
     }
 
     @Test
-    fun `recording a project again replaces its worktree path`() {
-        registry.record(repository, task9)
-        registry.record(repository, task9.copy(worktreePath = "/elsewhere/TASK-9"))
+    fun `a file that holds one worktree per project gains the project's other worktrees`() {
+        storage.parent.createDirectories()
+        val key = Json.encodeToString(Path.of(repository).toRealPath().toString())
+        storage.writeText("""{"repositories":{$key:[{"project":"shared-stack","worktreePath":"/worktrees/TASK-1"}]}}""")
 
-        assertEquals(listOf(task9.copy(worktreePath = "/elsewhere/TASK-9")), registry.entries(repository))
+        registry.record(repository, ComposeRegistryEntry("shared-stack", "/worktrees/TASK-2"))
+
+        assertEquals(
+            listOf(ComposeRegistryEntry("shared-stack", "/worktrees/TASK-1"), ComposeRegistryEntry("shared-stack", "/worktrees/TASK-2")),
+            JsonComposeProjectRegistry(storage).entries(repository),
+        )
+    }
+
+    @Test
+    fun `forgetting a repository's last entry removes the repository`() {
+        registry.record(repository, task9)
+
+        registry.forget(repository, setOf(task9))
+
+        assertTrue(!storage.readText().contains("main-repo"))
     }
 
     @Test
@@ -76,6 +94,44 @@ class JsonComposeProjectRegistryTest {
 
         assertEquals(setOf("main-repo-api-task-1"), registry.recordedElsewhere(repository))
         assertEquals(setOf("main-repo-task-9"), registry.recordedElsewhere(sibling))
+    }
+
+    @Test
+    fun `names recorded by a repository whose folder is gone aren't recorded elsewhere`() {
+        val moved = home.resolve("moved").also { it.createDirectories() }
+        registry.record(moved.toString(), ComposeRegistryEntry("main-repo-task-9", "$moved-worktrees/TASK-9"))
+        assertEquals(setOf("main-repo-task-9"), registry.recordedElsewhere(repository))
+
+        moved.deleteIfExists()
+
+        assertEquals(emptySet(), registry.recordedElsewhere(repository))
+    }
+
+    @Test
+    fun `names recorded by a repository whose parent folder is gone too are still recorded elsewhere`() {
+        val volume = home.resolve("volume").also { it.createDirectories() }
+        val unmounted = volume.resolve("main-repo").also { it.createDirectories() }
+        registry.record(unmounted.toString(), ComposeRegistryEntry("main-repo-task-9", "$unmounted-worktrees/TASK-9"))
+
+        unmounted.deleteIfExists()
+        volume.deleteIfExists()
+
+        assertEquals(setOf("main-repo-task-9"), registry.recordedElsewhere(repository))
+    }
+
+    @Test
+    fun `names recorded by a repository whose folder can't be reached are still recorded elsewhere`() {
+        assumeTrue(home.fileSystem.supportedFileAttributeViews().contains("posix"))
+        val locked = home.resolve("locked").also { it.createDirectories() }
+        val hidden = locked.resolve("main-repo").also { it.createDirectories() }
+        registry.record(hidden.toString(), ComposeRegistryEntry("main-repo-task-9", "$hidden-worktrees/TASK-9"))
+        Files.setPosixFilePermissions(locked, emptySet())
+        assumeTrue(!hidden.exists())
+
+        val elsewhere = runCatching { registry.recordedElsewhere(repository) }
+        Files.setPosixFilePermissions(locked, PosixFilePermissions.fromString("rwx------"))
+
+        assertEquals(setOf("main-repo-task-9"), elsewhere.getOrThrow())
     }
 
     @Test

@@ -134,6 +134,8 @@ Taxilane 1.0.0 keeps the ShogunAi names working until January 10, 2027, and the 
 - Matching the sessions Orca and the Herdr app report to their Claude processes by session id, once they report it, instead of in order of urgency.
 - Showing in the desktop app's Clean up the emulators it couldn't stop, as removing one worktree now does, and keeping a removal's resource release alive when its project's holder is replaced mid-release.
 - Finding running agents on Windows, which has no `ps` or `lsof`: today only the ones Herdr, its app and Orca report are known, and `status`, `clean` and `remove` say it on every run.
+- Listing in `taxilane clean` without `--yes` only the Compose projects the removal would take down: today it also lists one that another worktree or repository uses, which the removal then keeps.
+- Telling apart, among the Compose project names another repository recorded, the ones whose worktree no longer exists: today a removal keeps them and `taxilane compose down` doesn't list them.
 - Hiding the values of a worktree's environment in the errors of the Orca and Herdr app integrations, which keep the agent's command line with its assignments, as failed Herdr commands now do.
 
 ### The build turn everywhere

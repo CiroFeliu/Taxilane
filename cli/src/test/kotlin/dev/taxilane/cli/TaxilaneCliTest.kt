@@ -828,6 +828,80 @@ class TaxilaneCliTest {
         )
     }
 
+    private val sharedStack = FakeComposeProjectSource(
+        listOf(composeProject("shared-stack", "$dirty/compose.yaml")),
+        resources = listOf(leftover(ComposeResourceKind.VOLUME, "shared-stack_db", "shared-stack")),
+    )
+
+    private fun sharedStackRegistry() =
+        FakeComposeProjectRegistry(mapOf(base to listOf(ComposeRegistryEntry("shared-stack", dirty), ComposeRegistryEntry("shared-stack", merged))))
+
+    private fun recordedByAnotherRepository() =
+        FakeComposeProjectRegistry(mapOf("/home/dev/other/main-repo" to listOf(ComposeRegistryEntry("main-repo-task-1", "/home/dev/other/worktrees/TASK-1"))))
+
+    @Test
+    fun `remove keeps the fixed Compose project another worktree still uses`() {
+        val registry = sharedStackRegistry()
+
+        val exitCode = cli(repositoryExecutor(), provisioning = composeDeclared, composeProjects = sharedStack, composeRegistry = registry)
+            .run(listOf("remove", "TASK-1", "--force", "--compose-volumes"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals("removed $merged\nkept Compose project shared-stack: another worktree still uses it\n", out.toString())
+        assertTrue(sharedStack.downs.isEmpty() && sharedStack.removals.isEmpty())
+        assertEquals(listOf(ComposeRegistryEntry("shared-stack", dirty)), registry.entries(base))
+    }
+
+    @Test
+    fun `remove keeps the Compose project another repository runs under the same name`() {
+        val projects = runningTask1()
+
+        val exitCode = cli(repositoryExecutor(), provisioning = composeDeclared, composeProjects = projects, composeRegistry = recordedByAnotherRepository())
+            .run(listOf("remove", "TASK-1", "--force", "--compose-volumes"))
+
+        assertEquals(0, exitCode, err.toString())
+        assertEquals("removed $merged\nkept Compose project main-repo-task-1: another repository uses the same name\n", out.toString())
+        assertTrue(projects.downs.isEmpty() && projects.removals.isEmpty())
+    }
+
+    @Test
+    fun `remove json has the Compose projects it kept and why`() {
+        cli(repositoryExecutor(), provisioning = composeDeclared, composeProjects = sharedStack, composeRegistry = sharedStackRegistry())
+            .run(listOf("remove", "TASK-1", "--force", "--json"))
+        val forWorktree = jsonOut().getValue("providers").jsonObject
+        out.clear()
+        cli(repositoryExecutor(), provisioning = composeDeclared, composeProjects = runningTask1(), composeRegistry = recordedByAnotherRepository())
+            .run(listOf("remove", "TASK-1", "--force", "--json"))
+        val forRepository = jsonOut().getValue("providers").jsonObject
+        out.clear()
+        cli(repositoryExecutor()).run(listOf("remove", "TASK-1", "--force", "--json"))
+
+        assertEquals("[]", forWorktree["composeProjectsDown"].toString())
+        assertEquals("""[{"name":"shared-stack","reason":"another-worktree"}]""", forWorktree["composeProjectsKept"].toString())
+        assertEquals("""[{"name":"main-repo-task-1","reason":"another-repository"}]""", forRepository["composeProjectsKept"].toString())
+        assertEquals(JsonNull, jsonOut().getValue("providers").jsonObject["composeProjectsKept"])
+    }
+
+    @Test
+    fun `clean --yes --down-compose-projects keeps the projects other worktrees or repositories use`() {
+        val projects = runningTask1()
+
+        cli(cleanableExecutor(), provisioning = composeDeclared, composeProjects = sharedStack, composeRegistry = sharedStackRegistry())
+            .run(listOf("clean", "--yes", "--down-compose-projects", "--compose-volumes"))
+        cli(cleanableExecutor(), provisioning = composeDeclared, composeProjects = projects, composeRegistry = recordedByAnotherRepository())
+            .run(listOf("clean", "--yes", "--down-compose-projects", "--compose-volumes"))
+        val text = out.toString()
+        out.clear()
+        cli(cleanableExecutor(), provisioning = composeDeclared, composeProjects = sharedStack, composeRegistry = sharedStackRegistry())
+            .run(listOf("clean", "--yes", "--down-compose-projects", "--json"))
+
+        assertTrue(text.contains("kept Compose project shared-stack: another worktree still uses it"), text)
+        assertTrue(text.contains("kept Compose project main-repo-task-1: another repository uses the same name"), text)
+        assertTrue(sharedStack.downs.isEmpty() && sharedStack.removals.isEmpty())
+        assertTrue(projects.downs.isEmpty() && projects.removals.isEmpty())
+        assertEquals("""[{"name":"shared-stack","reason":"another-worktree"}]""", jsonOut().getValue("providers").jsonObject["composeProjectsKept"].toString())
+    }
+
     @Test
     fun `remove --compose-volumes removes the volumes too`() {
         val projects = runningTask1()
@@ -5763,7 +5837,7 @@ class TaxilaneCliTest {
         assertEquals(merged, (json.getValue("path") as JsonPrimitive).content)
         assertEquals("feature/TASK-1", (json.getValue("branchDeleted") as JsonPrimitive).content)
         assertEquals(
-            setOf("emulatorsStopped", "simulatorsStopped", "gradleDaemonsStopped", "avdsDeleted", "composeProjectsDown", "composeResources", "composeUnavailable"),
+            setOf("emulatorsStopped", "simulatorsStopped", "gradleDaemonsStopped", "avdsDeleted", "composeProjectsDown", "composeProjectsKept", "composeResources", "composeUnavailable"),
             json.getValue("providers").jsonObject.keys,
         )
         assertEquals(listOf("emulator-5556"), json.getValue("providers").jsonObject.strings("emulatorsStopped"))
