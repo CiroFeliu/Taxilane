@@ -47,6 +47,13 @@ class RedactorTest {
     }
 
     @Test
+    fun `a line with a hidden value isn't taken for a stack frame`() {
+        val text = redactor().redact("at start<hidden>open(/Users/jane/projects/x) for main-repo on feature/TASK-123")
+
+        assertEquals("at start<hidden>open(<path>) for <project> on <branch>", text)
+    }
+
+    @Test
     fun `keeps stack frames untouched`() {
         val frame = "\tat dev.taxilane.main-repo.Foo.bar(Foo.kt:12)"
 
