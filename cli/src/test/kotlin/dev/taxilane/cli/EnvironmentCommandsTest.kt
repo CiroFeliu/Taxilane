@@ -3,13 +3,18 @@ package dev.taxilane.cli
 import dev.taxilane.domain.FakeShellCommandExecutor
 import dev.taxilane.domain.executor.CommandExecutionException
 import dev.taxilane.domain.executor.CommandTimeouts
+import dev.taxilane.domain.io.HerdrAppClient
 import dev.taxilane.domain.io.HerdrClient
+import dev.taxilane.domain.io.OrcaClient
 import dev.taxilane.engine.fakeEngineOptions
 import dev.taxilane.domain.cloneName
 import dev.taxilane.engine.TaxilaneEngine
 import dev.taxilane.domain.ScriptedShellCommandExecutor
 import dev.taxilane.domain.model.WorktreeError
+import dev.taxilane.domain.model.AgentLaunchLine
+import dev.taxilane.domain.model.HerdrAppLaunch
 import dev.taxilane.domain.model.OrcaTerminal
+import dev.taxilane.domain.model.OrcaWorkspace
 import dev.taxilane.domain.model.OrcaWorktree
 import java.time.Instant
 import dev.taxilane.domain.model.ResourceLimits
@@ -28,6 +33,7 @@ import dev.taxilane.domain.FakeProcessLiveness
 import dev.taxilane.domain.FakeDerivedDataSource
 import dev.taxilane.domain.FakeEnvironmentStateStore
 import dev.taxilane.domain.FakeFileManager
+import dev.taxilane.domain.FakeHerdrAppClient
 import dev.taxilane.domain.FakeHerdrConfigSource
 import dev.taxilane.domain.FakeOrcaClient
 import dev.taxilane.domain.FakeGradleDaemonSource
@@ -51,7 +57,9 @@ import dev.taxilane.domain.model.ResourceKind
 import dev.taxilane.domain.model.WaitTicket
 import dev.taxilane.domain.model.parseEnvironmentVariable
 import dev.taxilane.domain.model.toLocalClockTime
+import dev.taxilane.infrastructure.CliHerdrAppClient
 import dev.taxilane.infrastructure.CliHerdrClient
+import dev.taxilane.infrastructure.CliOrcaClient
 import dev.taxilane.infrastructure.ExecutableLocator
 import java.nio.file.Files
 import kotlin.io.path.readText
@@ -131,8 +139,9 @@ class EnvironmentCommandsTest {
         environment: Map<String, String> = mapOf("CLAUDE_ENV_FILE" to envFile.toString()),
         registered: Boolean = true,
         trust: RepositoryTrust = FakeRepositoryTrust(approvesEverything = true),
-        orca: FakeOrcaClient = FakeOrcaClient(installed = false),
+        orca: OrcaClient = FakeOrcaClient(installed = false),
         herdr: HerdrClient = CliHerdrClient(executor, ExecutableLocator(hostEnvironment(variables = environment))::find),
+        herdrApp: HerdrAppClient = HerdrAppClient.NONE,
     ) = TaxilaneCli(
         engine = TaxilaneEngine(
             cliEnginePorts(
@@ -153,6 +162,7 @@ class EnvironmentCommandsTest {
                 herdrConfig = FakeHerdrConfigSource(),
                 orca = orca,
                 herdr = herdr,
+                herdrApp = herdrApp,
                 environment = hostEnvironment(variables = environment),
                 trust = trust,
                 deviceWaitQueue = waitQueue,
@@ -207,6 +217,40 @@ class EnvironmentCommandsTest {
         assertEquals(1, exitCode, err.toString())
         assertTrue(herdrExecutor.executedCommands.any { "API_TOKEN=made-up-token-value-1234" in it }, herdrExecutor.executedCommands.toString())
         assertTrue(err.contains("--env API_TOKEN=<hidden>"), err.toString())
+        assertFalse((out.toString() + err).contains("made-up-token-value"), out.toString() + err)
+    }
+
+    private val hangingLaunch = FakeShellCommandExecutor { command -> throw CommandExecutionException.TimedOut(command, CommandTimeouts.LOCAL_TOOL) }
+
+    @Test
+    fun `open in Orca that times out names the variables without their values`() {
+        val real = CliOrcaClient(hangingLaunch, findExecutable = { "/usr/local/bin/orca" }, osName = "Mac OS X")
+        val orca = object : OrcaClient by FakeOrcaClient() {
+            override suspend fun createTerminal(workspace: OrcaWorkspace, title: String, command: AgentLaunchLine, focus: Boolean): OrcaTerminal =
+                real.createTerminal(workspace, title, command, focus)
+        }
+
+        val exitCode = cli(declaring("API_TOKEN" to "made-up-token-value-1234"), orca = orca).run(listOf("open", "TASK-123", "--orca"))
+
+        assertEquals(1, exitCode, err.toString())
+        assertTrue(hangingLaunch.executedCommands.any { command -> command.any { "API_TOKEN=made-up-token-value-1234" in it } }, hangingLaunch.executedCommands.toString())
+        assertTrue(err.contains("env 'API_TOKEN=<hidden>' claude"), err.toString())
+        assertFalse((out.toString() + err).contains("made-up-token-value"), out.toString() + err)
+    }
+
+    @Test
+    fun `open in the Herdr app that times out names the variables without their values`() {
+        val real = CliHerdrAppClient(hangingLaunch, findExecutable = { "/usr/local/bin/$it" }, home = "/home/dev", variable = { null }, osName = "Mac OS X")
+        val herdrApp = object : HerdrAppClient by FakeHerdrAppClient() {
+            override suspend fun newSpace(name: String, folder: String, shell: List<String>, line: AgentLaunchLine, focus: Boolean): HerdrAppLaunch =
+                real.newSpace(name, folder, shell, line, focus)
+        }
+
+        val exitCode = cli(declaring("API_TOKEN" to "made-up-token-value-1234"), herdrApp = herdrApp).run(listOf("open", "TASK-123", "--herdr-app"))
+
+        assertEquals(1, exitCode, err.toString())
+        assertTrue(hangingLaunch.executedCommands.any { command -> command.any { "API_TOKEN=made-up-token-value-1234" in it } }, hangingLaunch.executedCommands.toString())
+        assertTrue(err.contains("env 'API_TOKEN=<hidden>' claude"), err.toString())
         assertFalse((out.toString() + err).contains("made-up-token-value"), out.toString() + err)
     }
 

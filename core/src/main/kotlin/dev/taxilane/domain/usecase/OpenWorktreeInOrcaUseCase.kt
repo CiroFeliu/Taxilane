@@ -36,7 +36,7 @@ class OpenWorktreeInOrcaUseCase(
 
         val variables = resolveEnvironment(config.baseRepositoryPath, worktree.path).getOrThrow().variables
         val opening = launcher.start(workspace, worktree.path, agent.resolvedCommand(), agent.displayName, sessionName) { named ->
-            if (usesPowerShell) EnvironmentCommand.powershell(variables, named) else EnvironmentCommand.posix(variables, named)
+            EnvironmentCommand.launchLine(variables, named, usesPowerShell)
         }
         showRunningDevice(workspace, worktree.path).applyTo(opening)
     }

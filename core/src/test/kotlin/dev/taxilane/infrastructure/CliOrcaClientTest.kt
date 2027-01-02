@@ -7,6 +7,7 @@ import dev.taxilane.domain.executor.CommandResult
 import dev.taxilane.domain.executor.CommandTimeouts
 import dev.taxilane.domain.executor.ShellCommandExecutor
 import dev.taxilane.domain.model.isOlderOrcaVersion
+import dev.taxilane.domain.model.AgentLaunchLine
 import dev.taxilane.domain.model.AgentActivity
 import dev.taxilane.domain.model.AgentState
 import dev.taxilane.domain.model.AgentTool
@@ -283,7 +284,7 @@ class CliOrcaClientTest {
     fun `a terminal is created with its title, command and focus`() = runTest {
         val executor = answering("terminal-create.json")
 
-        val terminal = client(executor).createTerminal(OrcaWorkspace.Worktree(external), "main-repo-task-1", "env 'PORT=4100' claude -n main-repo-task-1", focus = true)
+        val terminal = client(executor).createTerminal(OrcaWorkspace.Worktree(external), "main-repo-task-1", AgentLaunchLine.plain("env 'PORT=4100' claude -n main-repo-task-1"), focus = true)
 
         assertEquals(OrcaTerminal("term_44a32dcb-6aa6-478f-a1f0-0731154c76d2", external, "main-repo-task-1"), terminal)
         assertEquals(
@@ -376,7 +377,7 @@ class CliOrcaClientTest {
     fun `a terminal is created in a folder workspace by its folder id`() = runTest {
         val executor = answering("terminal-create-folder.json")
 
-        val terminal = client(executor).createTerminal(folder, "product", "claude -n product", focus = true)
+        val terminal = client(executor).createTerminal(folder, "product", AgentLaunchLine.plain("claude -n product"), focus = true)
 
         assertEquals("term_f0d9d85e-d490-4984-9e25-64ce0aba0ebb", terminal.handle)
         assertEquals(
@@ -631,8 +632,8 @@ class CliOrcaClientTest {
         assertFailsWith<WorktreeError.OrcaCommandFailed> { client(replying("{}")).ports() }
         assertFailsWith<WorktreeError.OrcaCommandFailed> { client(replying("{}")).terminals(folder) }
         assertFailsWith<WorktreeError.OrcaCommandFailed> { client(replying("{}")).terminalAgent("term_1") }
-        assertFailsWith<WorktreeError.OrcaCommandFailed> { client(replying("{}")).createTerminal(folder, "t", "claude", focus = false) }
-        assertFailsWith<WorktreeError.OrcaCommandFailed> { client(replying("""{"terminal":{"title":"t"}}""")).createTerminal(folder, "t", "claude", focus = true) }
+        assertFailsWith<WorktreeError.OrcaCommandFailed> { client(replying("{}")).createTerminal(folder, "t", AgentLaunchLine.plain("claude"), focus = false) }
+        assertFailsWith<WorktreeError.OrcaCommandFailed> { client(replying("""{"terminal":{"title":"t"}}""")).createTerminal(folder, "t", AgentLaunchLine.plain("claude"), focus = true) }
     }
 
     @Test

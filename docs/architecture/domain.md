@@ -271,7 +271,7 @@ User preferences: `LIGHT` / `DARK` / `SYSTEM` and `ENGLISH` / `SPANISH`. They're
 - `BranchAlreadyCheckedOut` — the branch is already checked out in another worktree or in the base repository.
 - `HerdrNotInstalled` — the `herdr` command wasn't found.
 - `HerdrCommandFailed` — a `herdr` command failed; keeps the command and Herdr's message (e.g. no Herdr server running).
-- `OrcaNotInstalled`, `OrcaNotStarted` (Orca didn't accept commands 30 seconds after `orca open`), `OrcaCommandFailed` (keeps the command and Orca's `error.message`, or names the minimum version for an older Orca) and `OrcaAgentNotStarted` (terminal handle and command) — opening a worktree in Orca failed. `OrcaMultirepoFolderNotOpen` (the folder) — Orca has no workspace for a multirepo folder that isn't a Git repository; its message gives the two ways to add it in Orca's app. `RunnerClosed` (the runner) — Orca or the Herdr app is closed and the open can't take the focus, so it isn't started.
+- `OrcaNotInstalled`, `OrcaNotStarted` (Orca didn't accept commands 30 seconds after `orca open`), `OrcaCommandFailed` (keeps the command and Orca's `error.message`, or names the minimum version for an older Orca) and `OrcaAgentNotStarted` (terminal handle and command, with `<hidden>` in place of the environment's values) — opening a worktree in Orca failed. `OrcaMultirepoFolderNotOpen` (the folder) — Orca has no workspace for a multirepo folder that isn't a Git repository; its message gives the two ways to add it in Orca's app. `RunnerClosed` (the runner) — Orca or the Herdr app is closed and the open can't take the focus, so it isn't started.
 - `TerminalLaunchFailed`, `TerminalAutomationRefused` (macOS refused to let Taxilane control Terminal or iTerm2) and `TerminalUnsupported` (not available on this system, or tmux older than 3.0) — opening a worktree in a terminal failed.
 - `EditorLaunchFailed` and `FolderOpenFailed` — opening a worktree in an IDE or in the file manager failed; keep the tool's message.
 - `WorktreeTargetNotFound`, `AmbiguousWorktreeTarget` and `CannotRemoveMainWorktree` — `taxilane remove` was given a task id, path or branch that matches no worktree, several worktrees, or the main one.
@@ -523,7 +523,7 @@ interface OrcaClient {
     suspend fun updateWorktree(path: String, update: OrcaWorktreeUpdate)
     suspend fun terminals(workspace: OrcaWorkspace): List<OrcaTerminal>
     suspend fun terminalAgent(handle: String): String?
-    suspend fun createTerminal(workspace: OrcaWorkspace, title: String, command: String, focus: Boolean): OrcaTerminal
+    suspend fun createTerminal(workspace: OrcaWorkspace, title: String, command: AgentLaunchLine, focus: Boolean): OrcaTerminal
     suspend fun switchTo(handle: String)
     suspend fun closeTerminals(workspace: OrcaWorkspace)
     suspend fun attachEmulator(workspace: OrcaWorkspace, device: String, focus: Boolean)
@@ -550,7 +550,7 @@ interface HerdrAppClient {
 }
 ```
 
-The operations Taxilane uses on the Herdr desktop app, in its own vocabulary: herdr-core (`hc`) runs the terminals, and the window (`herdr-app`) arranges them in spaces and tabs. It shares nothing with Herdr TUI's `HerdrClient`. `coreRunning` and `windowRunning` check, without starting anything, whether the core and the window are running; `startWindow` opens the window. `terminals` lists the core's live terminals (`HerdrAppTerminal`: address, launch folder, agent state, and `shownAs`, the space and tab the app shows it in, null for a terminal the app doesn't show), and works without the window; `spaces` lists the window's spaces with their folder and terminals. `newSpace` and `newTab` open a space or tab running an argv in a folder, focused or not as their `focus`, with no default value, says, and return its space, tab and terminal (`HerdrAppLaunch`); `focusAgent`, `closeSpace` (without asking) and `killTerminal` act on one terminal or space. Errors are the `HerdrAppError` cases of `WorktreeError`: `NotInstalled`, `NotStarted`, `CommandFailed` and, raised by the open use case, `AgentNotStarted`.
+The operations Taxilane uses on the Herdr desktop app, in its own vocabulary: herdr-core (`hc`) runs the terminals, and the window (`herdr-app`) arranges them in spaces and tabs. It shares nothing with Herdr TUI's `HerdrClient`. `coreRunning` and `windowRunning` check, without starting anything, whether the core and the window are running; `startWindow` opens the window. `terminals` lists the core's live terminals (`HerdrAppTerminal`: address, launch folder, agent state, and `shownAs`, the space and tab the app shows it in, null for a terminal the app doesn't show), and works without the window; `spaces` lists the window's spaces with their folder and terminals. `newSpace` and `newTab` open a space or tab running an agent's line (an `AgentLaunchLine`: the text to run, the text to show with `<hidden>` in place of every environment value, and those values) after a shell's argv in a folder, focused or not as their `focus`, with no default value, says, and return its space, tab and terminal (`HerdrAppLaunch`); `focusAgent`, `closeSpace` (without asking) and `killTerminal` act on one terminal or space. Errors are the `HerdrAppError` cases of `WorktreeError`: `NotInstalled`, `NotStarted`, `CommandFailed` and, raised by the open use case, `AgentNotStarted`.
 
 ### `AgentRunner`
 
