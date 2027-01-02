@@ -10,7 +10,6 @@ fun hostEnginePorts(
     environment: HostEnvironment,
     files: TaxilaneFiles,
     settings: JsonSettingsFile,
-    sdkRepository: () -> String,
     shareDeviceStates: Boolean,
 ): EnginePorts {
     val executor = ProcessBuilderShellCommandExecutor(path = { environment.path.folders })
@@ -63,7 +62,7 @@ fun hostEnginePorts(
         buildTurns = NioBuildTurnStore(files.folder),
         foregroundCommands = ProcessBuilderForegroundCommandRunner(),
         physicalDevices = listOf(
-            AdbPhysicalDevices(androidSdk, sdkRepository),
+            AdbPhysicalDevices(androidSdk),
             DevicectlPhysicalDevices(executor, devicectlOsName(environment.os)),
         ),
         deviceInventory = NioPhysicalDeviceInventoryStore(files.folder),

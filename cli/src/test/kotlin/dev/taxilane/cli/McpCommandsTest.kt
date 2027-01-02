@@ -79,7 +79,6 @@ class McpCommandsTest {
             derivedData = FakeDerivedDataSource(),
             herdrConfig = FakeHerdrConfigSource(),
             orca = FakeOrcaClient(installed = false),
-            workingDirectory = workingDirectory,
             environment = environment,
         ).copy(hotMcpLaunchReader = launchReader)
         return TaxilaneCli(fakeEngine(ports), workingDirectory, out, err, environment = environment)

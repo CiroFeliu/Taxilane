@@ -126,7 +126,6 @@ class XcodeSwiftBuildCommandsTest {
                 herdrConfig = FakeHerdrConfigSource(),
                 herdr = herdr,
                 orca = FakeOrcaClient(installed = false),
-                workingDirectory = base,
                 environment = hostEnvironment(),
                 swiftBuilds = builds,
             ),

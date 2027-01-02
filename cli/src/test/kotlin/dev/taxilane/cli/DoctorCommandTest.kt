@@ -110,7 +110,6 @@ class DoctorCommandTest {
                     machineCapacity = FakeMachineCapacity(),
                     derivedData = FakeDerivedDataSource(),
                     herdrConfig = FakeHerdrConfigSource(),
-                    workingDirectory = "/",
                     environment = environment,
                     findExecutable = locator::find,
                     herdr = herdr,

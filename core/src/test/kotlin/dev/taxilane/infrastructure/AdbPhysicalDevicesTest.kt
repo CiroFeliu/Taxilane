@@ -9,6 +9,8 @@ import dev.taxilane.domain.model.DeviceUsability
 import dev.taxilane.domain.model.PendingDevice
 import dev.taxilane.domain.model.PhysicalDevice
 import dev.taxilane.domain.model.SdkLocation
+import dev.taxilane.domain.model.DeviceReadProblem
+import dev.taxilane.domain.model.PhysicalDeviceListing
 import kotlinx.coroutines.test.runTest
 import java.nio.file.Files
 import kotlin.test.Test
@@ -54,7 +56,7 @@ class AdbPhysicalDevicesTest {
 
     @Test
     fun `a USB device is listed with its identity and properties and the emulator is skipped`() = runTest {
-        val listing = AdbPhysicalDevices(localSdk("adb-devices-usb.txt")) { "/repo" }.list()
+        val listing = AdbPhysicalDevices(localSdk("adb-devices-usb.txt")).list(listOf("/repo"))
 
         assertEquals(listOf(a55), listing.devices)
         assertEquals(emptyList(), listing.pending)
@@ -63,7 +65,7 @@ class AdbPhysicalDevicesTest {
 
     @Test
     fun `a device whose properties include multi-line values is read by its marketing name`() = runTest {
-        val listing = AdbPhysicalDevices(localSdk("adb-devices-poco.txt")) { "/repo" }.list()
+        val listing = AdbPhysicalDevices(localSdk("adb-devices-poco.txt")).list(listOf("/repo"))
 
         assertEquals(
             listOf(
@@ -85,7 +87,7 @@ class AdbPhysicalDevicesTest {
 
     @Test
     fun `a wireless device keeps its identity, a TCP emulator is skipped and an unauthorized one is pending`() = runTest {
-        val listing = AdbPhysicalDevices(localSdk("adb-devices-wifi.txt")) { "/repo" }.list()
+        val listing = AdbPhysicalDevices(localSdk("adb-devices-wifi.txt")).list(listOf("/repo"))
 
         assertEquals(
             listOf(a55.copy(transport = "adb-R5CT10ABCDE-xYz._adb-tls-connect._tcp", connection = DeviceConnection.NETWORK)),
@@ -99,14 +101,14 @@ class AdbPhysicalDevicesTest {
         val sdk = FakeAndroidSdk()
         sdk.physical["R5CT10ABCDE"] = "device"
         sdk.properties["R5CT10ABCDE"] = mapOf("ro.serialno" to "R5CT10ABCDE", "ro.product.model" to "Pixel 8", "ro.product.marketname" to "Pixel 8")
-        val devices = AdbPhysicalDevices(sdk) { "/repo" }
+        val devices = AdbPhysicalDevices(sdk)
 
-        devices.list()
-        devices.list()
+        devices.list(listOf("/repo"))
+        devices.list(listOf("/repo"))
         sdk.physical.clear()
-        devices.list()
+        devices.list(listOf("/repo"))
         sdk.physical["R5CT10ABCDE"] = "device"
-        val listing = devices.list()
+        val listing = devices.list(listOf("/repo"))
 
         assertEquals(listOf("R5CT10ABCDE", "R5CT10ABCDE"), sdk.propertyQueries)
         assertEquals("Pixel 8", listing.devices.single().marketingName)
@@ -120,7 +122,7 @@ class AdbPhysicalDevicesTest {
         sdk.physical["NOSERIAL"] = "device"
         sdk.properties["NOSERIAL"] = mapOf("ro.product.model" to "X")
 
-        val listing = AdbPhysicalDevices(sdk) { "/repo" }.list()
+        val listing = AdbPhysicalDevices(sdk).list(listOf("/repo"))
 
         assertEquals(emptyList(), listing.devices)
         assertEquals(
@@ -141,7 +143,7 @@ class AdbPhysicalDevicesTest {
         sdk.physical["S1"] = "device"
         sdk.properties["S1"] = mapOf("ro.serialno" to "S1", "ro.product.model" to "Phone", "ro.product.marketname" to "", "ro.product.manufacturer" to "")
 
-        val device = AdbPhysicalDevices(sdk) { "/repo" }.list().devices.single()
+        val device = AdbPhysicalDevices(sdk).list(listOf("/repo")).devices.single()
 
         assertEquals("Phone", device.marketingName)
         assertEquals(null, device.manufacturer)
@@ -149,12 +151,20 @@ class AdbPhysicalDevicesTest {
     }
 
     @Test
-    fun `no Android SDK lists nothing and a failing adb lists nothing`() = runTest {
-        assertEquals(emptyList(), AdbPhysicalDevices(FakeAndroidSdk(missing = true)) { "/repo" }.list().devices)
+    fun `no Android SDK and a failing adb list nothing and say the Android devices weren't read`() = runTest {
+        val missing = FakeAndroidSdk(missing = true)
+        assertEquals(
+            PhysicalDeviceListing(unread = mapOf(DevicePlatform.ANDROID to DeviceReadProblem.SDK_NOT_FOUND)),
+            AdbPhysicalDevices(missing).list(listOf("/repo", "/other")),
+        )
+        assertEquals(listOf(listOf("/repo", "/other")), missing.locatedAmong)
         val failing = object : dev.taxilane.domain.io.AndroidSdk by FakeAndroidSdk() {
             override suspend fun attachedDevices(sdk: SdkLocation): Map<String, String> = error("adb failed")
         }
-        assertEquals(emptyList(), AdbPhysicalDevices(failing) { "/repo" }.list().pending)
+        assertEquals(
+            PhysicalDeviceListing(unread = mapOf(DevicePlatform.ANDROID to DeviceReadProblem.TOOL_FAILED)),
+            AdbPhysicalDevices(failing).list(listOf("/repo")),
+        )
     }
 
     @Test

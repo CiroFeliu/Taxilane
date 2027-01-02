@@ -24,7 +24,7 @@ class DevicectlPhysicalDevices(
     private val tempFile: () -> Path = { Files.createTempFile("taxilane-devicectl", ".json") },
 ) : PhysicalDevices {
 
-    override suspend fun list(): PhysicalDeviceListing {
+    override suspend fun list(folders: List<String>, lastResort: List<String>): PhysicalDeviceListing {
         if (!osName.startsWith("Mac", ignoreCase = true)) return PhysicalDeviceListing()
         val file = runSuspendCatching(tempFile).getOrNull() ?: return PhysicalDeviceListing()
         try {

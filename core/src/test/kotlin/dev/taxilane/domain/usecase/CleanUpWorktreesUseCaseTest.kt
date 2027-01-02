@@ -235,6 +235,8 @@ class CleanUpWorktreesUseCaseTest {
         PhysicalDeviceLedger(
             emptyList(), inventory, leases, FakeEnvironmentStateStore(), queue, FakeProcessLiveness(),
             { path -> "/home/dev/projects/main-repo/.git/worktrees/${path.substringAfterLast('/')}" },
+            { emptyList() },
+            { null },
             { Duration.ofMinutes(20) },
             sleep = {},
         ),

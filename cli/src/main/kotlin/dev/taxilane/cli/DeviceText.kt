@@ -17,6 +17,7 @@ import dev.taxilane.domain.model.TAXILANE_ANDROID_DEVICE_SERIAL
 import dev.taxilane.domain.model.TAXILANE_IOS_DEVICE_UDID
 import dev.taxilane.domain.model.WaitTicket
 import dev.taxilane.domain.model.repositoryPath
+import dev.taxilane.domain.model.connectionNote
 import dev.taxilane.domain.model.repositoryPathOf
 import dev.taxilane.domain.model.toLastSeenText
 import dev.taxilane.domain.model.toLocalClockTime
@@ -30,7 +31,18 @@ import java.time.Instant
 internal fun deviceListLines(state: PhysicalDevicesState, all: Boolean): List<String> {
     val shown = state.devices.filter { all || it.connected != null }
     val pending = state.pending.map { "${it.transport}  ${it.platform.label}  ${it.usability.note}" }
-    return (shown.map(::deviceListLine) + pending).ifEmpty { listOf(if (all) "no physical device recorded" else "no physical device connected") }
+    val unread = if (all) emptyList() else unreadPlatformLines(state)
+    return (shown.map(::deviceListLine) + pending).ifEmpty { if (unread.isEmpty()) listOf(if (all) "no physical device recorded" else "no physical device connected") else emptyList() } + unread
+}
+
+private fun unreadPlatformLines(state: PhysicalDevicesState): List<String> =
+    state.devices.mapNotNull { overview -> overview.connectionProblem?.let { overview.device.platform to it } }.distinct()
+        .map { (platform, problem) -> "${platform.label} devices couldn't be read: ${problem.note}" }
+
+private fun lastSeenNote(overview: DeviceOverview): String {
+    val problem = overview.connectionProblem
+    val state = if (problem == null) "disconnected" else "connection unknown: ${problem.note}"
+    return "$state, last seen ${Instant.ofEpochMilli(overview.device.lastSeen).toLastSeenText()}"
 }
 
 private fun deviceListLine(overview: DeviceOverview): String {
@@ -41,7 +53,7 @@ private fun deviceListLine(overview: DeviceOverview): String {
         device.osVersion?.let { add("${device.platform.label} $it") }
         val connected = overview.connected
         if (connected == null) {
-            add("disconnected, last seen ${Instant.ofEpochMilli(device.lastSeen).toLastSeenText()}")
+            add(lastSeenNote(overview))
         } else {
             add(connected.connection.label)
             if (!connected.isUsable) add(connected.usability.note)
@@ -60,6 +72,7 @@ internal fun deviceJson(overview: DeviceOverview): JsonObject = buildJsonObject 
     putRecorded(overview.device)
     put("connection", overview.connected?.let { it.connection.key })
     put("usability", overview.connected?.let { it.usability.key })
+    put("connectionProblem", overview.connectionProblem?.key)
     putReference(overview.device.platform, overview.connected?.transport, overview.device.id)
     put("lent", overview.device.lent)
     put("lastSeen", isoTime(overview.device.lastSeen))
@@ -99,7 +112,8 @@ internal fun heldDeviceJson(held: HeldDevice): JsonObject = buildJsonObject {
     put("model", held.device.model)
     put("marketingName", held.device.marketingName)
     put("connection", held.connected?.let { it.connection.key })
-    put("connected", held.isConnected)
+    put("connected", held.connectionKnown)
+    put("connectionProblem", held.connectionProblem?.key)
     putReference(held.lease.platform, held.connected?.transport, held.device.id)
     put("expiresAt", held.expiresAt.toString())
 }
@@ -124,7 +138,7 @@ private fun heldSummary(held: HeldDevice): String {
     val model = device.marketingName ?: device.model
     val name = if (model != null && model != device.displayName) "${device.displayName} ($model)" else device.displayName
     val connected = held.connected
-    val connection = if (connected == null) "disconnected" else "${reference(held)}, ${connected.connection.label}"
+    val connection = if (connected == null) held.connectionNote("") else "${reference(held)}, ${connected.connection.label}"
     return "$name, $connection, lease until ${held.expiresAt.toLocalClockTime()}"
 }
 
@@ -205,7 +219,7 @@ internal fun deviceStatusNotes(state: PhysicalDevicesState?, worktreePath: Strin
         val queue = state.waiting.getValue(platform)
         val position = queue.indexOfFirst { samePath(it.worktreePath, worktreePath) }
         when {
-            held != null -> "${platform.key}-device(${held.device.displayName}${if (held.isConnected) "" else ", disconnected"})"
+            held != null -> "${platform.key}-device(${held.device.displayName}${held.connectionNote(", ")})"
             position >= 0 -> "${platform.key}-device(waiting ${position + 1}/${queue.size})"
             else -> null
         }
@@ -228,7 +242,8 @@ private fun worktreeDeviceJson(state: PhysicalDevicesState, platform: DevicePlat
             put("id", held.device.id)
             put("alias", held.device.alias)
             put("model", held.device.marketingName ?: held.device.model)
-            put("connected", held.isConnected)
+            put("connected", held.connectionKnown)
+            put("connectionProblem", held.connectionProblem?.key)
             put("expiresAt", held.expiresAt.toString())
         }
         position >= 0 -> buildJsonObject {
@@ -251,7 +266,7 @@ internal fun devicePoolLines(state: PhysicalDevicesState): List<String> = Device
         shown.map { overview ->
             val holder = overview.holder
             val name = overview.device.displayName
-            if (holder == null) "  $name free" else "  $name held by ${holder.holderName} until ${holder.expiresAt.toLocalClockTime()}" + if (holder.isConnected) "" else ", disconnected"
+            if (holder == null) "  $name free" else "  $name held by ${holder.holderName} until ${holder.expiresAt.toLocalClockTime()}" + holder.connectionNote(", ")
         } +
         waiting.mapIndexed { index, ticket -> "  ${index + 1}. ${ticket.displayName} waiting since ${clockTime(ticket.since)}" }
 }
@@ -282,6 +297,7 @@ internal fun deviceWaitProgressLine(progress: PhysicalDeviceWaitProgress): Strin
             is DeviceBlock.Disconnected -> "${block.device.displayName} isn't connected; connect it"
             is DeviceBlock.Withdrawn -> "${block.device.displayName} isn't lent to agents"
             is DeviceBlock.Unusable -> "${block.device.displayName}: ${block.usability.note}"
+            is DeviceBlock.Unread -> "${block.device.displayName}'s connection couldn't be read: ${block.problem.note}"
         }
     }
     val line = "waiting for an ${progress.platform.label} device: ${ordinal(progress.position)} of ${progress.waiting} in line"

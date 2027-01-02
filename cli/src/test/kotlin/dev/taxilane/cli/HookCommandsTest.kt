@@ -169,7 +169,6 @@ class HookCommandsTest {
                 herdrConfig = FakeHerdrConfigSource(),
                 orca = orca,
                 gitHub = gitHub,
-                workingDirectory = "/",
                 environment = hostEnvironment("/home/dev", environment),
                 herdr = herdr,
                 trust = trust,

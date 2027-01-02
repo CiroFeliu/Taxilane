@@ -52,14 +52,19 @@ class PhysicalDeviceUseCasesTest {
     private val queue = FakeDeviceWaitQueue()
     private val liveness = FakeProcessLiveness()
     private val agents = mutableMapOf<String, AgentState>()
+    private val failingSource = object : PhysicalDevices {
+        override suspend fun list(folders: List<String>, lastResort: List<String>): PhysicalDeviceListing = error("adb failed")
+    }
     private val ledger = PhysicalDeviceLedger(
-        sources = listOf(devices, PhysicalDevices { error("adb failed") }),
+        sources = listOf(devices, failingSource),
         inventory = inventory,
         leases = leases,
         stateStore = FakeEnvironmentStateStore(),
         waitQueue = queue,
         liveness = liveness,
         adminDirectoryOf = { path -> if (path.endsWith("/outside")) error("not a repository") else admin(path.substringAfterLast('/')) },
+        knownRepositories = { emptyList() },
+        repositoryOf = { null },
         leaseDuration = { Duration.ofMinutes(20) },
         agentActivity = { agents[it] },
         clock = { now },
@@ -113,7 +118,7 @@ class PhysicalDeviceUseCasesTest {
     fun `a device seen for the first time is recorded as lent with the current time`() = runTest {
         connect(a55)
 
-        val state = read().getOrThrow()
+        val state = read(emptyList()).getOrThrow()
 
         assertEquals(listOf(recorded(a55)), inventory.devices)
         assertEquals(a55, state.devices.single().connected)
@@ -123,12 +128,12 @@ class PhysicalDeviceUseCasesTest {
     @Test
     fun `a disconnected device stays recorded with when it was last seen`() = runTest {
         connect(a55)
-        read()
+        read(emptyList())
         val seen = now
         now += Duration.ofDays(3)
         connect()
 
-        val state = read().getOrThrow()
+        val state = read(emptyList()).getOrThrow()
 
         assertEquals(seen.toEpochMilli(), inventory.devices.single().lastSeen)
         assertNull(state.devices.single().connected)
@@ -138,17 +143,17 @@ class PhysicalDeviceUseCasesTest {
     fun `a device seen again records its new version and nothing is written when nothing changed`() = runTest {
         inventory.devices = listOf(recorded(iphone, alias = "phone"))
         connect(iphone.copy(osVersion = "27.0", name = null, manufacturer = null, model = null, marketingName = null))
-        read()
+        read(emptyList())
         assertEquals("27.0", inventory.devices.single().osVersion)
         assertEquals("Test iPhone", inventory.devices.single().name)
         assertEquals("phone", inventory.devices.single().alias)
         assertEquals("iPhone 17", inventory.devices.single().marketingName)
         connect(iphone.copy(osVersion = null))
-        read()
+        read(emptyList())
         assertEquals("27.0", inventory.devices.single().osVersion)
         val writes = inventory.writes
 
-        read()
+        read(emptyList())
 
         assertEquals(writes, inventory.writes)
     }
@@ -158,7 +163,7 @@ class PhysicalDeviceUseCasesTest {
         val pending = PendingDevice(DevicePlatform.ANDROID, "0A1B2C3D4E", DeviceUsability.UNAUTHORIZED)
         devices.listing = PhysicalDeviceListing(listOf(a55, a55.copy(transport = "192.168.1.20:37000")), listOf(pending))
 
-        val state = read().getOrThrow()
+        val state = read(emptyList()).getOrThrow()
 
         assertEquals(1, inventory.devices.size)
         assertEquals(listOf(pending), state.pending)
@@ -182,7 +187,7 @@ class PhysicalDeviceUseCasesTest {
     @Test
     fun `a withdrawn device can't be acquired and lending it again makes it acquirable`() = runTest {
         connect(a55)
-        read()
+        read(emptyList())
         manage.rename("R5CT10ABCDE", "a55").getOrThrow()
         val withdrawn = manage.withdraw("a55").getOrThrow()
         assertFalse(withdrawn.lent)
@@ -208,7 +213,7 @@ class PhysicalDeviceUseCasesTest {
         assertEquals(DeviceLossReason.WITHDRAWN, loss.reason)
         assertEquals(admin("TASK-1"), loss.adminDirectory)
         assertNull(loss.forWorktree)
-        assertEquals(loss, read().getOrThrow().lossOf(admin("TASK-1"), DevicePlatform.ANDROID))
+        assertEquals(loss, read(emptyList()).getOrThrow().lossOf(admin("TASK-1"), DevicePlatform.ANDROID))
     }
 
     @Test
@@ -255,7 +260,7 @@ class PhysicalDeviceUseCasesTest {
         assertEquals(emptyList(), inventory.devices)
         assertEquals(emptyList(), leases.leases.leases)
         connect(a55)
-        read()
+        read(emptyList())
         assertEquals(listOf(recorded(a55)), inventory.devices)
     }
 
@@ -380,7 +385,7 @@ class PhysicalDeviceUseCasesTest {
 
         acquire(worktree("TASK-2"), android).getOrThrow()
 
-        val state = read().getOrThrow()
+        val state = read(emptyList()).getOrThrow()
         assertEquals(admin("TASK-2"), state.heldBy(admin("TASK-2"), DevicePlatform.ANDROID)?.lease?.adminDirectory)
         val loss = state.lossOf(admin("TASK-1"), DevicePlatform.ANDROID)!!
         assertEquals(DeviceLossReason.TAKEN, loss.reason)
@@ -619,7 +624,7 @@ class PhysicalDeviceUseCasesTest {
         inventory.devices = listOf(recorded(pixel))
         holding("TASK-1", pixel, Duration.ofMinutes(30))
 
-        val state = read().getOrThrow()
+        val state = read(emptyList()).getOrThrow()
         val error = assertFailsWith<WorktreeError.PhysicalDeviceUnavailable> { acquire(worktree("TASK-2"), android).getOrThrow() }
 
         val held = state.heldBy(admin("TASK-1"), DevicePlatform.ANDROID)!!
@@ -633,7 +638,7 @@ class PhysicalDeviceUseCasesTest {
         holding("TASK-1", pixel, Duration.ofMinutes(1))
         connect(pixel.copy(transport = "adb-3A281FDJH000AB-AbC._adb-tls-connect._tcp", connection = DeviceConnection.NETWORK))
 
-        val held = read().getOrThrow().heldBy(admin("TASK-1"), DevicePlatform.ANDROID)!!
+        val held = read(emptyList()).getOrThrow().heldBy(admin("TASK-1"), DevicePlatform.ANDROID)!!
 
         assertEquals("adb-3A281FDJH000AB-AbC._adb-tls-connect._tcp", held.connected?.transport)
         assertEquals(
@@ -650,7 +655,7 @@ class PhysicalDeviceUseCasesTest {
         waiter("TASK-2", android)
         waiter("TASK-3", android)
 
-        val state = read().getOrThrow()
+        val state = read(emptyList()).getOrThrow()
 
         assertEquals(2, state.waitingOf(admin("TASK-3"), DevicePlatform.ANDROID)?.first)
         assertNull(state.waitingOf(admin("TASK-3"), DevicePlatform.IOS))
@@ -742,14 +747,14 @@ class PhysicalDeviceUseCasesTest {
     fun `devices are read for status only while one is held or waited for`() = runTest {
         assertFalse(read.hasRecorded())
         connect(pixel)
-        assertNull(read.ifAnyHeld())
+        assertNull(read.ifAnyHeld(emptyList()))
         assertEquals(0, devices.lists)
         waiter("TASK-2", android)
-        assertEquals(1, read.ifAnyHeld()?.waiting?.getValue(DevicePlatform.ANDROID)?.size)
+        assertEquals(1, read.ifAnyHeld(emptyList())?.waiting?.getValue(DevicePlatform.ANDROID)?.size)
         queue.tickets.clear()
         holding("TASK-1", pixel, Duration.ofMinutes(1))
 
-        assertEquals(pixel.id, read.ifAnyHeld()?.heldBy(admin("TASK-1"), DevicePlatform.ANDROID)?.device?.id)
+        assertEquals(pixel.id, read.ifAnyHeld(emptyList())?.heldBy(admin("TASK-1"), DevicePlatform.ANDROID)?.device?.id)
         assertTrue(read.hasRecorded())
     }
 
@@ -765,14 +770,14 @@ class PhysicalDeviceUseCasesTest {
         }
         val ledgerWith = { store: dev.taxilane.domain.io.PhysicalDeviceLeaseStore, inventoryStore: dev.taxilane.domain.io.PhysicalDeviceInventoryStore ->
             ReadPhysicalDevicesUseCase(
-                PhysicalDeviceLedger(listOf(devices), inventoryStore, store, FakeEnvironmentStateStore(), queue, liveness, { admin("TASK-1") }, { Duration.ofMinutes(20) }, sleep = {}),
+                PhysicalDeviceLedger(listOf(devices), inventoryStore, store, FakeEnvironmentStateStore(), queue, liveness, { admin("TASK-1") }, { emptyList() }, { null }, { Duration.ofMinutes(20) }, sleep = {}),
             )
         }
         connect(pixel)
         holding("TASK-1", pixel, Duration.ofMinutes(1))
 
-        assertNull(ledgerWith(broken, inventory).ifAnyHeld())
-        assertNull(ledgerWith(leases, failingInventory).ifAnyHeld())
+        assertNull(ledgerWith(broken, inventory).ifAnyHeld(emptyList()))
+        assertNull(ledgerWith(leases, failingInventory).ifAnyHeld(emptyList()))
     }
 
     @Test

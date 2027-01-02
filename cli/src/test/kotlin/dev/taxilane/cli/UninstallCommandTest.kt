@@ -99,7 +99,6 @@ class UninstallCommandTest {
                     herdrConfig = FakeHerdrConfigSource(),
                     environment = environment,
                     herdr = herdr,
-                    workingDirectory = workingDirectory,
                 ),
             ),
             workingDirectory = workingDirectory,

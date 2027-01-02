@@ -171,7 +171,7 @@ sealed class WorktreeError(override val message: String, cause: Throwable? = nul
     )
 
     class PhysicalDeviceUnavailable(val request: DeviceRequest, val blocks: List<DeviceBlock>, val waiting: Int) : WorktreeError(
-        deviceUnavailableSummary(request, blocks, waiting) + ". Wait for one with --wait",
+        deviceUnavailableSummary(request, blocks, waiting) + deviceUnavailableAdvice(blocks),
     ) {
         val summary: String get() = deviceUnavailableSummary(request, blocks, waiting)
     }
@@ -431,26 +431,3 @@ private fun PoolHolder.protectionNote(): String {
 }
 
 private fun HeldDevice.platformLabel(): String = lease.platform.label
-
-private fun deviceUnavailableSummary(request: DeviceRequest, blocks: List<DeviceBlock>, waiting: Int): String {
-    val reasons = blocks.map { block ->
-        when (block) {
-            is DeviceBlock.Held -> "${block.device.device.displayName} is held by ${block.device.holderName}" + block.device.holdNote()
-            is DeviceBlock.Disconnected -> "${block.device.displayName} isn't connected (last seen ${Instant.ofEpochMilli(block.device.lastSeen).toLastSeenText()}); connect it"
-            is DeviceBlock.Withdrawn -> "${block.device.displayName} isn't lent to agents"
-            is DeviceBlock.Unusable -> "${block.device.displayName} can't be used yet: ${block.usability.note}"
-        }
-    }
-    val queue = when (waiting) {
-        0 -> emptyList()
-        1 -> listOf("1 worktree is waiting for one")
-        else -> listOf("$waiting worktrees are waiting for one")
-    }
-    val all = reasons + queue
-    return "Couldn't acquire ${request.describe()}" + if (all.isEmpty()) "" else ": " + all.joinToString("; ")
-}
-
-private fun HeldDevice.holdNote(): String = buildString {
-    if (agentState == AgentState.WORKING) append(", agent working") else append(" until ${expiresAt.toLocalClockTime()}")
-    if (!isConnected) append(", disconnected")
-}

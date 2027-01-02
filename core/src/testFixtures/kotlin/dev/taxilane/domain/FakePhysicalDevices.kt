@@ -19,8 +19,13 @@ class FakePhysicalDevices(var listing: PhysicalDeviceListing = PhysicalDeviceLis
             listing = listing.copy(devices = value)
         }
 
-    override suspend fun list(): PhysicalDeviceListing {
+    val asked = mutableListOf<List<String>>()
+    val lastResorts = mutableListOf<List<String>>()
+
+    override suspend fun list(folders: List<String>, lastResort: List<String>): PhysicalDeviceListing {
         lists++
+        asked += folders
+        lastResorts += lastResort
         return listing
     }
 }

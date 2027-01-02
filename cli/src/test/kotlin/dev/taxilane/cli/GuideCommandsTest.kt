@@ -124,7 +124,6 @@ class GuideCommandsTest {
                 derivedData = FakeDerivedDataSource(),
                 herdrConfig = FakeHerdrConfigSource(),
                 orca = orca,
-                workingDirectory = workingDirectory,
                 environment = hostEnvironment(home, environment),
                 herdr = herdr,
                 androidCli = androidCli,

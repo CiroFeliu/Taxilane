@@ -46,6 +46,8 @@ class PhysicalDeviceLedger(
     waitQueue: DeviceWaitQueue,
     liveness: ProcessLiveness,
     private val adminDirectoryOf: suspend (worktreePath: String) -> String,
+    private val knownRepositories: suspend () -> List<String>,
+    private val repositoryOf: suspend (worktreePath: String) -> String?,
     private val leaseDuration: () -> Duration,
     private val agentActivity: (worktreePath: String) -> AgentState? = { null },
     private val clock: () -> Instant = Instant::now,
@@ -61,8 +63,12 @@ class PhysicalDeviceLedger(
 
     internal suspend fun adminOf(worktreePath: String): String = normalizePath(adminDirectoryOf(worktreePath))
 
-    internal suspend fun listing(): PhysicalDeviceListing =
-        sources.fold(PhysicalDeviceListing()) { all, source -> all + runSuspendCatching { source.list() }.getOrDefault(PhysicalDeviceListing()) }
+    internal suspend fun listing(folders: List<String>): PhysicalDeviceListing {
+        val lastResort = (leases.read().leases.map { it.worktreePath } + knownRepositories()).distinct()
+        return sources.fold(PhysicalDeviceListing()) { all, source -> all + runSuspendCatching { source.list(folders, lastResort) }.getOrDefault(PhysicalDeviceListing()) }
+    }
+
+    internal suspend fun listingFor(worktreePath: String): PhysicalDeviceListing = listing(listOfNotNull(worktreePath, repositoryOf(worktreePath)))
 
     internal fun record(listing: PhysicalDeviceListing): DeviceSnapshot {
         val now = clock().toEpochMilli()
@@ -71,7 +77,7 @@ class PhysicalDeviceLedger(
         val updated = recorded.map { device -> seen[device.id].let { if (it == null) device else device.refreshedBy(it, now) } } +
             listing.devices.filter { device -> recorded.none { it.id == device.id } }.distinctBy { it.id }.map { it.recordedAt(now) }
         if (updated != recorded) inventory.write(updated)
-        return DeviceSnapshot(updated, seen, listing.pending)
+        return DeviceSnapshot(updated, seen, listing.pending, listing.unread)
     }
 
     internal fun readInventory(): List<RecordedDevice> = inventory.read()
@@ -82,17 +88,19 @@ class PhysicalDeviceLedger(
 
     internal fun writeLeases(updated: DeviceLeases) = leases.write(updated)
 
-    internal fun held(lease: PhysicalDeviceLease, device: RecordedDevice, connected: PhysicalDevice?) =
-        HeldDevice(device, lease, connected, lease.expiresAt(leaseDuration()), agentOf(lease))
+    internal fun held(lease: PhysicalDeviceLease, device: RecordedDevice, snapshot: DeviceSnapshot) =
+        HeldDevice(device, lease, snapshot.connected[device.id], lease.expiresAt(leaseDuration()), agentOf(lease), snapshot.connectionProblemOf(device))
+
+    internal fun released(lease: PhysicalDeviceLease, device: RecordedDevice) =
+        HeldDevice(device, lease, null, lease.expiresAt(leaseDuration()), agentOf(lease))
 
     internal fun state(snapshot: DeviceSnapshot, current: DeviceLeases): PhysicalDevicesState {
         val devices = snapshot.inventory.map { device ->
-            val connected = snapshot.connected[device.id]
             val lease = current.leases.firstOrNull { it.deviceId == device.id }
-            DeviceOverview(device, connected, lease?.let { held(it, device, connected) })
+            DeviceOverview(device, snapshot.connected[device.id], lease?.let { held(it, device, snapshot) }, snapshot.connectionProblemOf(device))
         }
         val waiting = DevicePlatform.entries.associateWith { inLine.liveQueue(it.queueName) }
-        return PhysicalDevicesState(devices, snapshot.pending, waiting, current.losses, leaseDuration())
+        return PhysicalDevicesState(devices, snapshot.pending, waiting, current.losses, leaseDuration(), snapshot.unread)
     }
 
     internal suspend fun <T> locked(block: () -> T): T = withContext(Dispatchers.IO) { stateStore.withLock(block) }
@@ -102,7 +110,7 @@ class PhysicalDeviceLedger(
         if (android.isEmpty()) return null
         val admin = adminOf(worktreePath)
         val lease = android.firstOrNull { normalizePath(it.adminDirectory) == admin } ?: return null
-        return listing().devices.firstOrNull { it.id == lease.deviceId }?.transport
+        return listingFor(worktreePath).devices.firstOrNull { it.id == lease.deviceId }?.transport
     }
 
     suspend fun variablesFor(worktreePath: String): List<Pair<String, String>> {
@@ -110,7 +118,7 @@ class PhysicalDeviceLedger(
         val admin = runSuspendCatching { adminOf(worktreePath) }.getOrNull() ?: return emptyList()
         val mine = leases.read().leases.filter { normalizePath(it.adminDirectory) == admin }
         if (mine.isEmpty()) return emptyList()
-        val connected = if (mine.any { it.platform == DevicePlatform.ANDROID }) listing().devices.associateBy { it.id } else emptyMap()
+        val connected = if (mine.any { it.platform == DevicePlatform.ANDROID }) listingFor(worktreePath).devices.associateBy { it.id } else emptyMap()
         val variables = mine.sortedBy { it.platform }.map { lease ->
             when (lease.platform) {
                 DevicePlatform.ANDROID -> TAXILANE_ANDROID_DEVICE_SERIAL to (connected[lease.deviceId]?.transport ?: lease.deviceId.substringAfter(':'))
@@ -137,18 +145,18 @@ private fun PhysicalDevice.recordedAt(now: Long) =
 
 class ReadPhysicalDevicesUseCase(private val ledger: PhysicalDeviceLedger) {
 
-    suspend operator fun invoke(): Result<PhysicalDevicesState> = runSuspendCatching {
-        val listing = ledger.listing()
+    suspend operator fun invoke(folders: List<String>): Result<PhysicalDevicesState> = runSuspendCatching {
+        val listing = ledger.listing(folders)
         ledger.locked { ledger.state(ledger.record(listing), ledger.readLeases()) }
     }
 
     fun hasRecorded(): Boolean = ledger.readInventory().isNotEmpty()
 
-    suspend fun ifAnyHeld(): PhysicalDevicesState? {
+    suspend fun ifAnyHeld(folders: List<String>): PhysicalDevicesState? {
         val busy = runSuspendCatching {
             ledger.locked { ledger.readLeases().leases.isNotEmpty() || DevicePlatform.entries.any { ledger.inLine.liveQueue(it.queueName).isNotEmpty() } }
         }.getOrDefault(false)
-        return if (busy) invoke().getOrNull() else null
+        return if (busy) invoke(folders).getOrNull() else null
     }
 }
 
@@ -161,7 +169,7 @@ class AcquirePhysicalDeviceUseCase(private val ledger: PhysicalDeviceLedger) {
     ): Result<DeviceAcquisition> = runSuspendCatching {
         val admin = ledger.adminOf(worktreePath)
         val worktree = normalizePath(worktreePath)
-        val listing = ledger.listing()
+        val listing = ledger.listingFor(worktreePath)
         val platformRequest = request.forPlatform(ledger.locked { platformFor(request, ledger.record(listing)) })
         if (wait == null) return@runSuspendCatching attempt(admin, worktree, platformRequest, ticketId = null, listing = listing).getOrThrow()
         val platform = platformRequest.platform!!
@@ -171,7 +179,7 @@ class AcquirePhysicalDeviceUseCase(private val ledger: PhysicalDeviceLedger) {
             adminDirectory = admin,
             worktreePath = worktree,
             timeout = wait.timeout,
-            attempt = { ticketId -> attempt(admin, worktree, platformRequest, ticketId, first ?: ledger.listing()).also { first = null } },
+            attempt = { ticketId -> attempt(admin, worktree, platformRequest, ticketId, first ?: ledger.listingFor(worktreePath)).also { first = null } },
             blockedBy = { it as? WorktreeError.PhysicalDeviceUnavailable },
             onWaiting = { line ->
                 wait.onProgress(PhysicalDeviceWaitProgress(platform, line.position, line.waiting, line.blocked.blocks))
@@ -236,7 +244,7 @@ class AcquirePhysicalDeviceUseCase(private val ledger: PhysicalDeviceLedger) {
                     losses = current.losses.filterNot { it.platform == platform && normalizePath(it.adminDirectory) == admin } + listOfNotNull(loss),
                 ),
             )
-            DeviceAcquisition(ledger.held(lease, device, snapshot.connected[device.id]), renewed = false, waitedSeconds = null, takenFrom = previous?.displayName)
+            DeviceAcquisition(ledger.held(lease, device, snapshot), renewed = false, waitedSeconds = null, takenFrom = previous?.displayName)
         }
     }
 
@@ -248,11 +256,10 @@ class AcquirePhysicalDeviceUseCase(private val ledger: PhysicalDeviceLedger) {
         now: Instant,
     ): DeviceAcquisition {
         val device = snapshot.inventory.first { it.id == mine.deviceId }
-        val connected = snapshot.connected[device.id]
-        if (device !in matching) throw WorktreeError.PhysicalDeviceAlreadyHeld(ledger.held(mine, device, connected))
+        if (device !in matching) throw WorktreeError.PhysicalDeviceAlreadyHeld(ledger.held(mine, device, snapshot))
         val renewed = mine.copy(renewedAt = now.toEpochMilli())
         ledger.writeLeases(current.copy(leases = current.leases.map { if (it == mine) renewed else it }))
-        return DeviceAcquisition(ledger.held(renewed, device, connected), renewed = true, waitedSeconds = null, takenFrom = null)
+        return DeviceAcquisition(ledger.held(renewed, device, snapshot), renewed = true, waitedSeconds = null, takenFrom = null)
     }
 
     private fun takeOver(held: List<Pair<RecordedDevice, PhysicalDeviceLease>>, now: Instant): Pair<RecordedDevice, PhysicalDeviceLease>? =
@@ -267,9 +274,11 @@ class AcquirePhysicalDeviceUseCase(private val ledger: PhysicalDeviceLedger) {
         matching.mapNotNull { device ->
             val connected = snapshot.connected[device.id]
             val lease = leases.firstOrNull { it.deviceId == device.id }
+            val problem = snapshot.connectionProblemOf(device)
             when {
-                lease != null -> DeviceBlock.Held(ledger.held(lease, device, connected))
+                lease != null -> DeviceBlock.Held(ledger.held(lease, device, snapshot))
                 !device.lent -> DeviceBlock.Withdrawn(device)
+                problem != null -> DeviceBlock.Unread(device, problem)
                 connected == null -> DeviceBlock.Disconnected(device)
                 connected.isUsable -> null
                 else -> DeviceBlock.Unusable(device, connected.usability)
@@ -308,7 +317,7 @@ class ReleasePhysicalDeviceUseCase(private val ledger: PhysicalDeviceLedger) {
         ledger.writeLeases(current.copy(leases = current.leases - released.toSet()))
         val inventory = ledger.readInventory()
         return DeviceRelease(
-            released.mapNotNull { lease -> inventory.firstOrNull { it.id == lease.deviceId }?.let { ledger.held(lease, it, null) } },
+            released.mapNotNull { lease -> inventory.firstOrNull { it.id == lease.deviceId }?.let { ledger.released(lease, it) } },
         )
     }
 }

@@ -636,6 +636,8 @@ object SpanishStrings : Strings, XcodeStrings by SpanishXcodeStrings, LegacyMigr
     override val deviceWithdrawn = "Retirado"
     override val deviceFree = "Libre"
     override val deviceDisconnected = "Desconectado"
+    override fun deviceConnectionUnknown(sdkNotFound: Boolean) =
+        "Conexión desconocida: " + if (sdkNotFound) "no se encuentra el SDK de Android" else "adb ha fallado"
     override fun deviceHeldUntil(until: String) = "Lease hasta las $until"
     override val deviceUnauthorized = "Permite la depuración USB en el dispositivo"
     override val deviceOffline = "Sin conexión"

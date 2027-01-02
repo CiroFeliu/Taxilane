@@ -23,7 +23,7 @@ class HostEnginePortsTest {
     private val files = TaxilaneFiles(home)
 
     private fun ports(shareDeviceStates: Boolean) =
-        hostEnginePorts(environment, files, JsonSettingsFile(files.settings), { "$home/projects/main-repo" }, shareDeviceStates)
+        hostEnginePorts(environment, files, JsonSettingsFile(files.settings), shareDeviceStates)
 
     @Test
     fun `the desktop app shares emulator state reads and the command line doesn't`() {
