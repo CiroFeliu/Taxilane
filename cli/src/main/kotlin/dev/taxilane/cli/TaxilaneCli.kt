@@ -275,7 +275,7 @@ class TaxilaneCli(
     private val releaseDesktopTurn = engine.releaseDesktopTurn
     private val readDesktopTurn = engine.readDesktopTurn
     private val orcaBoard = OrcaBoardCommands(engine, workingDirectory, { out.line(it) }, { err.line(it) }, ::configFor, ::canonical, now, notificationSetup)
-    private val herdrState = herdrStateHook(ports, environment, notificationSetup)
+    private val herdrState = herdrStateHook(ports, environment, notificationSetup, files.herdrWatches.toString())
     private val buildTurn = BuildTurnCommands(engine, workingDirectory, { out.line(it) }, { err.line(it) }, readInput, ::worktreeTopLevel)
     private val sessionEnvironment = SessionEnvironmentHook(engine, { environmentVariable(CLAUDE_ENV_FILE) }, ::worktreeContaining, now) { admin ->
         listOf(File(admin, NioEnvironmentStateStore.STATE_FILE_NAME).path) +
@@ -365,7 +365,7 @@ class TaxilaneCli(
             is UninstallCommand -> UninstallCommands(::machineUninstall, { fileManager.exists(files.appLock.toString()) && appLock.isHeldByAnyInstance() }, { out.line(it) }, { err.line(it) }, ::confirm).run(command)
             CliCommand.HookHerdr -> hookHerdr()
             is CliCommand.HookOrca -> hookOrca(command.action)
-            CliCommand.HookAgentState -> hookAgentState()
+            CliCommand.HookAgentState -> hookAgentState(now().toEpochMilli())
             CliCommand.HookNotifyPending -> notificationHook.notifyPending()
             CliCommand.HookDesktopTurn -> hookDesktopTurn()
             HookBuildTurn -> buildTurn.hook()
@@ -1663,7 +1663,7 @@ class TaxilaneCli(
 
     private suspend fun hookSessionStart(): Int {
         val input = hookInput("session-start") ?: return EXIT_USAGE
-        input.string("session_id")?.let { herdrState.start(null, it, agentProcessId, now().toEpochMilli()) }
+        input.string("session_id")?.takeIf { input.startsSession() }?.let { herdrState.start(null, it, agentProcessId, now().toEpochMilli()) }
         val directory = input.string("cwd") ?: workingDirectory
         val multirepo = resolveMultirepo(directory).getOrNull()
         if (multirepo?.atFolder == true) {
@@ -2560,7 +2560,7 @@ class TaxilaneCli(
         return topLevel
     }
 
-    private suspend fun hookAgentState(): Int {
+    private suspend fun hookAgentState(arrivedAt: Long): Int {
         val input = hookInput("agent-state") ?: return EXIT_USAGE
         val sessionId = input.string("session_id") ?: return EXIT_OK
         val event = input.string("hook_event_name") ?: return EXIT_OK
@@ -2585,7 +2585,7 @@ class TaxilaneCli(
             }
             if (folder == null && event in DESKTOP_RELEASING_EVENTS) releaseDesktopTurn.ifHeldBy(sessionPath)
             notify(recorded)
-            if (folder == null) owner!!.second.let { orcaBoard.startSync(it); herdrState.start(state, sessionId, agentProcessId, now().toEpochMilli(), input) }
+            if (folder == null) owner!!.second.let { orcaBoard.startSync(it); herdrState.start(state, sessionId, agentProcessId, arrivedAt, input) }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {

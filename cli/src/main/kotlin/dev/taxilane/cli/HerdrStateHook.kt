@@ -13,6 +13,7 @@ import dev.taxilane.domain.usecase.ClaudeBackgroundShells
 import dev.taxilane.domain.usecase.HerdrAgentStateReporter
 import dev.taxilane.domain.usecase.HerdrHookReport
 import dev.taxilane.domain.usecase.HerdrSidebarColors
+import dev.taxilane.domain.usecase.HerdrWatchClaims
 import java.time.Instant
 import kotlinx.serialization.json.JsonObject
 
@@ -74,9 +75,14 @@ private fun stateNamed(name: String): AgentState =
     AgentState.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
         ?: throw UsageException("unknown state '$name' for 'hook herdr-state', expected ${AgentState.entries.joinToString(", ") { it.name.lowercase() }}")
 
-internal fun herdrStateHook(ports: EnginePorts, environment: HostEnvironment, setup: NotificationSetup?) =
+internal fun herdrStateHook(ports: EnginePorts, environment: HostEnvironment, setup: NotificationSetup?, watchesFolder: String) =
     HerdrStateHook(
-        HerdrAgentStateReporter(ports.herdr, { if (setup == null) AppLanguage.ENGLISH else setup.language.load() }, ClaudeBackgroundShells(ports.executor)::runningFor),
+        HerdrAgentStateReporter(
+            ports.herdr,
+            { if (setup == null) AppLanguage.ENGLISH else setup.language.load() },
+            HerdrWatchClaims(ports.fileManager, watchesFolder),
+            ClaudeBackgroundShells(ports.executor)::runningFor,
+        ),
         HerdrSidebarColors(ports.herdr, ports.herdrConfig, ports.fileManager, environment.home) { path -> setup.recordReadOnlyConfig(path) },
         environment::variable,
         setup,

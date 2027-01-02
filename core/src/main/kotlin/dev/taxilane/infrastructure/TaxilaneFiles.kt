@@ -19,4 +19,5 @@ class TaxilaneFiles(home: String) {
     val notificationImages: Path = folder.resolve("notifications").resolve("images")
     val logs: Path = folder.resolve("logs")
     val headless: Path = folder.resolve("headless")
+    val herdrWatches: Path = folder.resolve("herdr-watches")
 }

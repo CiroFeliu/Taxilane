@@ -1,6 +1,7 @@
 package dev.taxilane.domain.usecase
 
 import dev.taxilane.domain.FakeHerdrClient
+import dev.taxilane.domain.InMemoryFileManager
 import dev.taxilane.domain.io.HerdrClient
 import dev.taxilane.domain.model.AgentState
 import dev.taxilane.domain.model.AppLanguage
@@ -20,7 +21,7 @@ class HerdrAgentStateReporterTest {
 
     private fun reporter(herdr: HerdrClient, shells: List<Boolean?> = listOf(false), language: AppLanguage = AppLanguage.ENGLISH): HerdrAgentStateReporter {
         var checks = 0
-        return HerdrAgentStateReporter(herdr, { language }) { shells[minOf(checks++, shells.lastIndex)] }
+        return HerdrAgentStateReporter(herdr, { language }, HerdrWatchClaims(InMemoryFileManager(), "/home/dev/.taxilane/herdr-watches")) { shells[minOf(checks++, shells.lastIndex)] }
     }
 
     private fun claude(state: AgentState?, shown: String?, paneId: String = pane, sessionId: String? = session) =
@@ -92,12 +93,22 @@ class HerdrAgentStateReporterTest {
     }
 
     @Test
-    fun `a failed listing of background shells is in background until a listing says otherwise`() = runTest {
-        val herdr = FakeHerdrClient(agents = listOf(claude(AgentState.DONE, "claude · in background")))
+    fun `a turn that waits for a subagent without a known Claude process is done once the pane is quiet`() = runTest {
+        val herdr = FakeHerdrClient(agents = listOf(claude(AgentState.IDLE, "claude · in background")))
 
-        reporter(herdr, shells = listOf(null, false)).report(hook(AgentState.DONE))
+        reporter(herdr).report(hook(AgentState.DONE, pid = null).copy(backgroundAgents = true))
 
         assertEquals(listOf(Triple(pane, "in background", 42L), Triple(pane, "done", 43L)), herdr.reports())
+    }
+
+    @Test
+    fun `a turn that ends while the background shells can't be listed is done`() = runTest {
+        val herdr = FakeHerdrClient(agents = listOf(claude(AgentState.DONE, null)))
+
+        reporter(herdr, shells = listOf(null)).report(hook(AgentState.DONE))
+
+        assertEquals(listOf(Triple(pane, "done", 42L)), herdr.reports())
+        assertEquals(0L, testScheduler.currentTime)
     }
 
     @Test

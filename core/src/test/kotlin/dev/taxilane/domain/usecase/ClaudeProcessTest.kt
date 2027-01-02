@@ -24,6 +24,11 @@ class ClaudeProcessTest {
     }
 
     @Test
+    fun `a running claude counts when its executable is the versioned file of the native installation`() {
+        assertTrue(isLiveClaudeProcess(FakeProcessHandle(alive = true, command = "/home/dev/.local/share/claude/versions/2.1.50")))
+    }
+
+    @Test
     fun `a process whose command can't be read is trusted to be claude`() {
         assertTrue(isLiveClaudeProcess(FakeProcessHandle(alive = true, command = null)))
     }
