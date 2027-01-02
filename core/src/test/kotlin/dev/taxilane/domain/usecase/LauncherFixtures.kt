@@ -23,7 +23,14 @@ internal fun herdrAppLauncher(
     usesPowerShell: Boolean = false,
     takesFocus: Boolean = true,
     inside: (String, String) -> Boolean = { path, root -> path == root || path.startsWith("$root/") },
-) = HerdrAppAgentLauncher(app, naming, usesPowerShell, START_TIMEOUT, takesFocus, inside)
+) = HerdrAppAgentLauncher(app, naming, usesPowerShell, START_TIMEOUT, takesFocus, { false }, { it }, inside)
+
+internal fun herdrAppLauncherSeeingCheckouts(
+    app: HerdrAppClient,
+    checkouts: Set<String>,
+    naming: ClaudeSessionNaming = ClaudeSessionNaming(),
+    canonical: (String) -> String = { it },
+) = HerdrAppAgentLauncher(app, naming, false, START_TIMEOUT, true, checkouts::contains, canonical, { path, root -> path == root || path.startsWith("$root/") })
 
 internal fun orcaLauncher(
     orca: OrcaClient,
